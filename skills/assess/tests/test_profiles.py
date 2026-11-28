@@ -384,3 +384,38 @@ def test_the_mutation_refresh_error_names_the_runs_model(version: str, hint: str
     from assess_core import _model_hint
 
     assert _model_hint({"levels_version": version}) == hint
+
+
+# Fail-closed verdict words (#1696): a profile without words of its own never loads.
+
+def test_a_profile_with_no_ready_words_fails_at_load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import lib.profiles as profiles
+    shelf = tmp_path / "profiles"
+    shelf.mkdir()
+    (shelf / "audit.toml").write_text(profile_path("handover").read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(profiles, "PROFILES_DIR", shelf)
+    with pytest.raises(ProfileError) as info:
+        resolve("audit", None)
+    message = str(info.value)
+    assert "'audit'" in message and "READY_WORDS" in message and "lib/profiles.py" in message
+    with pytest.raises(ProfileError, match="READY_WORDS"):
+        single_repo_choice("audit", None)
+
+
+def test_a_hand_built_profile_choice_without_words_never_reads_ready() -> None:
+    choice = ModelChoice(resolve("handover", None).model, "profile", "audit")
+    with pytest.raises(ProfileError, match="READY_WORDS"):
+        _summary(_blocks(), choice)
+
+
+@pytest.mark.parametrize("name", ["handover", "citizen"])
+def test_every_shipped_profile_has_its_own_ready_words(name: str) -> None:
+    from lib.profiles import READY_WORDS
+    assert name in READY_WORDS
+
+
+def test_the_default_model_keeps_the_generic_words() -> None:
+    choice = ModelChoice(default_model(), "file", "copy.toml")
+    lines = _summary(_blocks(), choice)
+    assert lines[1].startswith(("Every practice met (model: copy.toml).",
+                                "Not every practice met (model: copy.toml)."))
