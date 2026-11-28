@@ -1,6 +1,7 @@
 """Tests for the method stamp: the rules hash and collector revisions, and comparing on them (issue #952)."""
 from __future__ import annotations
 
+import copy
 import json
 import tomllib
 from datetime import date
@@ -55,6 +56,27 @@ def test_rules_hash_moves_with_a_criterion_and_not_with_names_the_version_or_dem
     assert fm.rules_sha256(renamed) == fm.rules_sha256(V1)
     assert fm.rules_sha256(with_demotions(V1, ["docs.1"])) == fm.rules_sha256(V1)
     assert fm.rules_sha256(SAME_VERSION_NEW_RULES) != fm.rules_sha256(V1)
+
+
+def test_rules_hash_leaves_out_the_decision_lines_of_rows_and_steps() -> None:
+    """``decides`` and ``blind_to`` are text (#1643): rewording them moves no hash and breaks no trend."""
+    with_lines = copy.deepcopy(V1)
+    for entry in (*with_lines["rows"], *with_lines.get("steps", [])):
+        entry["decides"], entry["blind_to"] = "An invented decision.", "An invented gap, runtime evidence."
+    assert with_lines.get("steps")
+    assert fm.rules_sha256(with_lines) == fm.rules_sha256(V1)
+    assert fm.UNHASHED_KEYS["row"] >= {"decides", "blind_to"} and fm.UNHASHED_KEYS["step"] >= {"decides", "blind_to"}
+
+
+def test_the_shipped_default_hash_ignores_its_decision_lines() -> None:
+    from lib.scoring.decision_lines import LINE_KEYS
+    from lib.scoring.level_tally import default_model
+    model = default_model()
+    bare = copy.deepcopy(model)
+    for entry in (*bare["rows"], *bare.get("steps", [])):
+        for key in LINE_KEYS:
+            entry.pop(key, None)
+    assert fm.rules_sha256(bare) == fm.rules_sha256(model)
 
 
 def test_rules_hash_reads_a_new_model_key_by_default() -> None:

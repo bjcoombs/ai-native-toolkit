@@ -10,7 +10,9 @@ tell a rule change and a scanner change from a change in the repositories.
 spaces) of the maturity model as ``fleet.py`` loaded it, the resolved model every result
 is scored with, so anything that changes the loaded model changes the hash, a named
 profile included. Keys that only name things are left out (``UNHASHED_KEYS``): ``version``
-(stamped on its own as ``levels_version``), a row's ``title`` and a Step's ``name``.
+(stamped on its own as ``levels_version``), a row's ``title`` and a Step's ``name``, and the
+``decides`` and ``blind_to`` text lines of both (``lib.scoring.decision_lines``, #1643), so a
+reworded line moves no hash.
 ``demoted`` is left out too, though it changes scoring: the exit rule (#1086) decides it per
 run from the run history after the stamp is written, and ``demotions.json`` records it. Every
 other key is hashed, a new one too. The hash is conservative: reordering rows or gates, or
@@ -59,6 +61,7 @@ import json
 from collections.abc import Mapping
 from typing import Any, TypedDict
 
+from lib.scoring.decision_lines import LINE_KEYS
 from lib.scoring.levels import MaturityModel
 from lib.manifest.check_manifest import CheckManifest, collectors, core_manifest
 
@@ -71,7 +74,8 @@ PACKS_PREFIX = "practice packs changed "
 # Model keys left out of rules_sha256, by level of the model: names, plus ``demoted``, which the
 # exit rule decides per run after the stamp and demotions.json records.
 UNHASHED_KEYS: Mapping[str, frozenset[str]] = {
-    "model": frozenset({"version", "demoted"}), "row": frozenset({"title"}), "step": frozenset({"name"}),
+    "model": frozenset({"version", "demoted"}), "row": frozenset({"title", *LINE_KEYS}),
+    "step": frozenset({"name", *LINE_KEYS}),
 }
 RULES_NOTE = ("one run did not record its maturity-model rules, so they are compared "
               "by maturity-model version only")
