@@ -6,7 +6,8 @@ selects a custom model instead, and neither flag keeps the default
 (``levels/default.toml``). ``add_model_arguments`` adds both flags, mutually exclusive;
 ``resolve`` turns them into a ``ModelChoice`` (the loaded model, its ``kind`` -
 ``default``, ``profile`` or ``file`` - and its name), raising ``ProfileError`` on an unknown
-profile or a malformed model. ``profile_path`` gives a profile's file, so ``/fleet``
+profile, a malformed model, or a profile with no verdict words in ``READY_WORDS`` (#1696:
+fail closed, so a new profile never reads as a generic pass). ``profile_path`` gives a profile's file, so ``/fleet``
 turns ``--profile`` into its ``--levels`` and every later ``--levels`` check holds.
 
 A profile may hold rows the default model lacks (#1667); ``resolve`` checks two rules on
@@ -42,8 +43,10 @@ same lines as ``card_facts.CardFact`` entries with the fact ids ``model``, ``mod
    those name the shipped models, and the report tells models apart by version;
 2. the readiness line: ``Ready for handover (profile: handover).`` when every practice
    holds, else ``Not ready for handover (profile: handover). Missing: <practice> (<state>).
-   Missing: ...``, one sentence per practice, (``READY_WORDS``; ``Every practice met`` and ``Not every practice met``
-   for a model the table does not name), naming each condition that does not hold, in model order. A positive condition
+   Missing: ...``, one sentence per practice, (``READY_WORDS`` for a profile, which every
+   profile must have: ``resolve`` refuses one it does not name, #1696; ``Every practice met``
+   and ``Not every practice met``, ``GENERIC_READY_WORDS``, for the default model and a
+   ``--levels`` file only), naming each condition that does not hold, in model order. A positive condition
    holds only when met, a hazard only when unmet; not measured, excluded by the owner and
    a ``requires`` not met are missing, each with its reason, so unknown never reads ready.
    A practice is its row's title, with ``, level N`` above level 1: like the rest of the
@@ -92,17 +95,18 @@ from lib.packs import Pack, PackError
 from lib.prior_level import base_model_key
 from lib.scoring.signal_grades import DEFAULT_LEVELS
 
-__all__ = ["CUSTOM_MODEL_SUFFIX", "check_profile", "collector_blocks", "PROFILES_DIR", "RESERVED_PREFIXES", "READY_WORDS", "ModelChoice", "ProfileError", "add_model_arguments",
+__all__ = ["CUSTOM_MODEL_SUFFIX", "GENERIC_READY_WORDS", "check_profile", "collector_blocks", "PROFILES_DIR", "RESERVED_PREFIXES", "READY_WORDS", "ModelChoice", "ProfileError", "add_model_arguments",
            "chosen_model", "model_for_level", "model_rows", "model_facts", "model_lines", "non_default_ids", "profile_names", "profile_path", "resolve",
            "run_level", "single_repo_choice"]
 
 PROFILES_DIR = DEFAULT_LEVELS.parent / "profiles"
 
 # What a run reads, before "(profile: <name>)", when every practice of a profile holds and
-# when one does not.
+# when one does not. Every profile needs an entry: one without fails at load (#1696).
 READY_WORDS = {"handover": ("Ready for handover", "Not ready for handover"),
                "citizen": ("Meets the citizen bar", "Below the citizen bar")}
-_READY_DEFAULT = ("Every practice met", "Not every practice met")
+# The words for the default model and a --levels file; never a profile's fallback.
+GENERIC_READY_WORDS = ("Every practice met", "Not every practice met")
 
 ModelKind = Literal["default", "profile", "file"]
 
@@ -129,6 +133,19 @@ class ModelChoice:
     def label(self) -> str:
         """``profile: handover``, ``model: my.toml``, or ``model: default``."""
         return f"profile: {self.name}" if self.kind == "profile" else f"model: {self.name}"
+
+
+def _ready_words(choice: ModelChoice) -> tuple[str, str]:
+    """The verdict words of ``choice``: its ``READY_WORDS`` entry for a profile, ``ProfileError``
+    when it has none (fail closed, #1696); the generic words for the default and a file."""
+    if choice.kind != "profile":
+        return GENERIC_READY_WORDS
+    if choice.name not in READY_WORDS:
+        raise ProfileError(
+            f"profile {choice.name!r} has no verdict words: add its ready and not-ready words to "
+            "READY_WORDS in skills/assess/scripts/lib/profiles.py, so the report never reads a "
+            "generic pass for it")
+    return READY_WORDS[choice.name]
 
 
 def chosen_model(choice: ModelChoice | None) -> MaturityModel:
@@ -230,7 +247,9 @@ def resolve(profile: str | None, levels: str | Path | None,
         if profile is not None:
             model = load_levels(profile_path(profile), validator)
             check_profile(profile, model)
-            return ModelChoice(model, "profile", profile)
+            choice = ModelChoice(model, "profile", profile)
+            _ready_words(choice)  # a profile without verdict words fails here, at load (#1696)
+            return choice
         if levels is not None:
             path = Path(levels)
             model = load_levels(path, validator)
@@ -311,8 +330,7 @@ def _practice(cid: str, model: MaturityModel) -> str:
 
 
 def _readiness(level: LevelResult, choice: ModelChoice, foreign: set[str]) -> str:
-    ready, not_ready = READY_WORDS.get(choice.name, _READY_DEFAULT) if choice.kind == "profile" \
-        else _READY_DEFAULT
+    ready, not_ready = _ready_words(choice)
     missing = [c for c in level["conditions"] if not _holds(c)]
     if not missing:
         return f"{ready} ({choice.label})."

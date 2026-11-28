@@ -244,3 +244,90 @@ def test_a_mutation_refresh_with_an_edited_pack_is_refused(
     both = (packs[0], edited)
     assert assess_core.run_opt_in_mutation(repo, model=_choice(both), packs=both) == 2
     assert "unedited" in capsys.readouterr().err
+
+
+# Gate isolation (#1696): a framework pack holds no gate power; a practice pack keeps #828.
+
+def _hazard_pack(name: str, gate: str, kind: str | None) -> str:
+    """A pack whose one hazard row blocks ``gate``, marked ``kind`` (None: no ``kind`` key)."""
+    header = f'[pack]\nname = "{name}"\nversion = "2026.11"\n' + (f'kind = "{kind}"\n' if kind else "")
+    return header + f'''
+[[checks]]
+id = "skip_ci"
+title = "CI skipped"
+why = "A practice of the {name}."
+exists = "SKIP_CI"
+
+[[rows]]
+id = "{name}-skip-ci"
+title = "CI skipped by a marker"
+scope = "team"
+aggregation = "min"
+
+  [[rows.levels]]
+  level = 1
+  truth = ["behaviour"]
+  polarity = "hazard"
+  blocks = "{gate}"
+  criteria = [{{ signal = "pack.{name}.skip_ci", op = "eq", value = true }}]
+'''
+
+
+def test_a_framework_pack_whose_hazard_carries_blocks_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(PackError) as info:
+        _load(tmp_path, "audit", _hazard_pack("audit", "ci_runs_tests", "framework"))
+    message = str(info.value)
+    assert "pack 'audit'" in message and "'audit-skip-ci'" in message and "'blocks'" in message
+    assert "framework" in message
+
+
+def test_a_framework_pack_naming_coverage_gate_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(PackError) as info:
+        _load(tmp_path, "audit", _hazard_pack("audit", "coverage_gate", "framework"))
+    assert "'coverage_gate'" in str(info.value) and "pack 'audit'" in str(info.value)
+
+
+def test_layering_refuses_a_framework_pack_holding_a_gate_reference(tmp_path: Path) -> None:
+    """A pack built past the loader is checked again where it meets the base Steps."""
+    practice = _load(tmp_path, "audit", _hazard_pack("audit", "coverage_gate", None))
+    framework: Pack = {**practice, "kind": "framework"}
+    with pytest.raises(PackError, match="'coverage_gate'"):
+        layer_packs(default_model(), "default", [framework], signal_path_validator([framework]))
+
+
+@pytest.mark.parametrize("kind", [None, "practice"])
+def test_a_practice_pack_with_a_valid_blocks_still_layers(tmp_path: Path, kind: str | None) -> None:
+    pack = _load(tmp_path, "team", _hazard_pack("team", "ci_runs_tests", kind))
+    assert pack["kind"] == "practice"
+    model = layer_packs(default_model(), "default", [pack], signal_path_validator([pack]))
+    assert model["rows"][-1]["levels"][0]["blocks"] == "ci_runs_tests"
+    assert row_source(model, "team-skip-ci") == "team"
+
+
+def test_a_practice_pack_blocking_no_base_gate_is_still_refused(tmp_path: Path) -> None:
+    pack = _load(tmp_path, "team", _hazard_pack("team", "no_such_gate", None))
+    with pytest.raises(PackError, match="names no Step gate"):
+        layer_packs(default_model(), "default", [pack], signal_path_validator([pack]))
+
+
+def test_a_framework_pack_without_gate_power_layers(tmp_path: Path) -> None:
+    text = COMPANY.replace('version = "2026.11"\n', 'version = "2026.11"\nkind = "framework"\n', 1)
+    pack = _load(tmp_path, "company", text)
+    assert pack["kind"] == "framework"
+    model = layer_packs(default_model(), "default", [pack], signal_path_validator([pack]))
+    assert pack_sources(model) == ["company"]
+
+
+def test_an_explicit_practice_kind_hashes_as_the_default(tmp_path: Path) -> None:
+    """Marking ``kind = "practice"`` changes no pack sha256, so no stored pack identity moves."""
+    explicit = COMPANY.replace('version = "2026.11"\n', 'version = "2026.11"\nkind = "practice"\n', 1)
+    framework = COMPANY.replace('version = "2026.11"\n', 'version = "2026.11"\nkind = "framework"\n', 1)
+    plain = _load(tmp_path, "company", COMPANY)["sha256"]
+    assert _load(tmp_path, "company", explicit)["sha256"] == plain
+    assert _load(tmp_path, "company", framework)["sha256"] != plain
+
+
+def test_an_unknown_pack_kind_is_refused(tmp_path: Path) -> None:
+    text = COMPANY.replace('version = "2026.11"\n', 'version = "2026.11"\nkind = "lens"\n', 1)
+    with pytest.raises(PackError, match="pack.kind"):
+        _load(tmp_path, "company", text)

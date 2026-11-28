@@ -11,6 +11,7 @@ Pack file (TOML, read with the stdlib ``tomllib``; the name ends ``.pack.toml``)
 [pack]
 name = "payments"          # ^[a-z][a-z0-9_]*$
 version = "2026.11"        # stamped with the pack's identity
+kind = "practice"          # optional: "practice" (the default) or "framework" (#1696)
 
 [[checks]]
 id = "glossary"            # ^[a-z][a-z0-9_]*$, unique in the pack
@@ -73,6 +74,16 @@ Rules:
 - Each ``glob_count`` and ``contains`` glob is compiled at load (``glob_regex``, the
   pattern the collector matches with), so a malformed class such as ``docs/[z-a].md`` is
   a load error naming the check, never a collector failure.
+- ``kind`` (#1696) marks what the pack is for, from the closed set ``PACK_KINDS``:
+  ``practice`` (the default when the key is absent) is a team's or company's own practices
+  and keeps the #828 behaviour, so its hazard may name ``blocks``, a Step gate of the base
+  model. ``framework`` is a compliance or other non-autonomy framework, which may never
+  move the Step: ``check_gate_power`` refuses any ``blocks`` in its rows, naming the pack,
+  the row and the key. ``blocks`` is the only field of the pack grammar that can name a
+  Step gate id (``coverage_gate``, ``ci_runs_tests``, ...): a pack defines no Steps and its
+  rows can never be gate rows, since a pack row never shares a base row's id. Layering
+  (``lib/pack_layering.py``) checks it again where the pack meets the base Steps. Any
+  other value is a load error.
 - Each check publishes its result under ``pack.<pack>.<check>`` (``signal``), a
   namespace no core signal uses.
 - ``read_packs(paths)`` loads the ``--pack`` files in pass order, each with the text it was
@@ -83,7 +94,8 @@ Rules:
 - ``Pack.sha256`` is the sha256 of the canonical JSON (sorted keys, no spaces,
   UTF-8) of the loaded pack: ``[pack]`` and every check's ``id``, ``title``,
   ``why`` and rule, in file order, plus the parsed rows when the pack has any
-  (a pack without rows hashes as it did before #1274), as
+  (a pack without rows hashes as it did before #1274) and ``kind`` when it is
+  ``framework`` (a practice pack hashes as it did before #1696), as
   ``lib/fleet/fleet_method.py`` hashes a model. Any change to the file's content, the prose included, changes it;
   formatting and comments do not.
 
@@ -113,7 +125,9 @@ RULES = ("exists", "glob_count", "contains", "key_exists")
 CODE_KEYS = frozenset({"command", "run", "exec", "script", "shell", "callable", "entry_point", "python"})
 
 _ROOT_KEYS = frozenset({"pack", "checks", "rows"})
-_PACK_KEYS = frozenset({"name", "version"})
+_PACK_KEYS = frozenset({"name", "version", "kind"})
+PackKind = Literal["practice", "framework"]
+PACK_KINDS: tuple[PackKind, ...] = ("practice", "framework")
 _CHECK_KEYS = frozenset({"id", "title", "why"}) | frozenset(RULES)
 _CONTAINS_KEYS = frozenset({"glob", "text"})
 _KEY_EXISTS_KEYS = frozenset({"file", "key"})
@@ -159,6 +173,7 @@ class PackCheck(TypedDict):
 class Pack(TypedDict):
     name: str
     version: str
+    kind: PackKind  # "practice" unless [pack] says "framework" (#1696)
     checks: list[PackCheck]
     rows: list[Row]  # practices in the lib/scoring/levels.py grammar, layered onto the model (#1274)
     sha256: str
@@ -239,15 +254,44 @@ def parse_pack(data: Mapping[str, Any]) -> Pack:
             raise PackError(f"checks[{index}].id: duplicate check id {check['id']!r}")
         seen.add(check["id"])
         checks.append(check)
+    kind = _kind(header.get("kind", "practice"))
     rows = _parse_rows(data["rows"], name) if "rows" in data else []
-    return {"name": name, "version": version, "checks": checks, "rows": rows,
-            "sha256": pack_sha256(name, version, checks, rows)}
+    check_gate_power(name, kind, rows)
+    return {"name": name, "version": version, "kind": kind, "checks": checks, "rows": rows,
+            "sha256": pack_sha256(name, version, checks, rows, kind)}
 
 
-def pack_sha256(name: str, version: str, checks: list[PackCheck], rows: list[Row] | None = None) -> str:
-    """The sha256 of the canonical JSON of a loaded pack (the derived ``signal`` left out)."""
+def check_gate_power(name: str, kind: PackKind, rows: Sequence[Row]) -> None:
+    """A framework pack holds no gate power (#1696): any ``blocks`` in its rows, the one field
+    that names a Step gate id, raises ``PackError`` naming the pack, the row and the key. A
+    practice pack passes; layering checks its ``blocks`` against the base Steps (#828)."""
+    if kind != "framework":
+        return
+    for row in rows:
+        for level in row["levels"]:
+            if "blocks" in level:
+                raise PackError(
+                    f"pack {name!r} row {row['id']!r} level {level['level']}: key 'blocks' names the Step "
+                    f"gate {level['blocks']!r}, and a framework pack never moves the Step; drop 'blocks' "
+                    "(the hazard still reads in the pack's own practices)")
+
+
+def _kind(value: object) -> PackKind:
+    for kind in PACK_KINDS:
+        if value == kind:
+            return kind
+    raise PackError(f"pack.kind: {value!r} must be one of {', '.join(PACK_KINDS)}")
+
+
+def pack_sha256(name: str, version: str, checks: list[PackCheck], rows: list[Row] | None = None,
+                kind: PackKind = "practice") -> str:
+    """The sha256 of the canonical JSON of a loaded pack (the derived ``signal`` left out);
+    ``kind`` enters it only when ``framework``, so a practice pack keeps its pre-#1696 hash."""
+    header: dict[str, str] = {"name": name, "version": version}
+    if kind != "practice":
+        header["kind"] = kind
     body: dict[str, Any] = {
-        "pack": {"name": name, "version": version},
+        "pack": header,
         "checks": [{"id": c["id"], "title": c["title"], "why": c["why"], "rule": c["rule"]} for c in checks]}
     if rows:
         body["rows"] = rows

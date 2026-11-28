@@ -164,6 +164,7 @@ What each line of `[pack]` and `[[checks]]` does:
 
 - `name` names the pack, in small letters, digits and `_`, and starts with a letter. Two packs in one run need two names.
 - `version` names this edition of the pack. Change it after each edit. The report also keeps a hash of the pack, so two editions never look the same.
+- `kind` is optional and says what the pack is for: `practice`, the default, or `framework`. A practice pack holds your team's own practices, and its hazard may name `blocks` to hold back an autonomy Step. A framework pack, such as a compliance framework, never moves the Step: a `blocks` key in it stops the pack from loading.
 - `id` is a short name for the check, unique in the pack.
 - `title` and `why` say what the check looks for and why it matters to the team.
 - `exists` is the rule. The path starts at the root of the repository and uses `/`. A path that leaves the repository, such as `../notes.md`, stops the pack from loading.
