@@ -1,0 +1,16 @@
+# Check manifest fragment: the commit_reconciliation collector (private), read by change_census.
+# Layout and merge order: skills/assess/checks/core.toml.
+
+[[entries]]
+id = "core.commit_reconciliation"
+kind = "collector"
+title = "Default-branch commits matched to changes"
+issues = [1670]
+callable = "lib.hosting.commit_reconcile:commit_reconciliation"
+offline_callable = "lib.hosting.commit_reconcile:commit_reconciliation"
+publishes = []
+reads = ["repo_root", "merged_census", "fleet_config"]
+stage = "read_side"
+private = true
+network = true
+revision = 1

@@ -82,7 +82,7 @@
     },
     {
       "id": "core.change_census",
-      "revision": 1
+      "revision": 2
     },
     {
       "id": "core.change_controls",
@@ -106,6 +106,10 @@
     },
     {
       "id": "core.claude_config",
+      "revision": 1
+    },
+    {
+      "id": "core.commit_reconciliation",
       "revision": 1
     },
     {

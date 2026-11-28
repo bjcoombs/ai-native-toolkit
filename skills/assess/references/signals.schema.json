@@ -719,6 +719,50 @@
                 "null"
               ],
               "description": "Census changes a bot authored (lib/hosting/approval_integrity.py, #1664); null when incomplete or an unknown account decides."
+            },
+            "reconciliation_complete": {
+              "type": "boolean",
+              "description": "True only when every first-parent default-branch commit in the period was matched to a change, excluded as a bot's, or found unlinked (lib/hosting/commit_reconcile.py, #1670)."
+            },
+            "reconciliation_incomplete_reason": {
+              "type": "string",
+              "description": "Why the reconciliation is incomplete: census_incomplete, truncated (the lookup ceiling or a second gateway error), shallow_clone, no_default_branch, git_error or the CLI's reason code."
+            },
+            "commit_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "First-parent default-branch commits whose committer date is in the period; null when the clone was unread. A commit made before the period and pushed in it keeps its earlier date and is not counted, so fetch first and read an unlinked count of 0 as no proof of no direct push."
+            },
+            "linked_commit_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Commits matched to a census change into the default branch by its merge commit or a per-commit lookup; null when incomplete."
+            },
+            "unlinked_commit_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Commits no merged change carried (a direct push); null when incomplete."
+            },
+            "bot_identity_unlinked_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "description": "Of the unlinked commits, those whose author is an [identities] bots account. They stay in unlinked_commit_count, since anyone can set an author address; null when incomplete."
+            },
+            "commit_lookups": {
+              "type": "integer",
+              "description": "REST calls made: the default-branch read and the per-commit lookups, retries included."
+            },
+            "commit_lookup_ceiling": {
+              "type": "integer",
+              "description": "The most REST calls a reconciliation makes."
             }
           }
         },
