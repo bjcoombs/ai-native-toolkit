@@ -12,7 +12,7 @@ Since last run: gate changes [not known](https://github.com/bjcoombs/ai-native-t
 
 Start here: [Commit an instruction file, such as AGENTS.md, of at most 200 lines that names the agent's check command and keeps its claims true](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
 
-Done when: the next `/assess` run reads that instructions name a check, hold true and fit 200 lines.
+Done when: the next `/assess` run reads that instructions name a check in 200 lines, no claim untrue.
 
 _New to these words? The [glossary](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md) explains [Step](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#step), [gate](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#gate), [practice](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#practice), [level](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#level), [evidence grade](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#evidence-grade) and [truth tag](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#truth-tag) in a sentence or two each._
 
@@ -28,7 +28,7 @@ In place: Step 1 of 4, Assisted: an agent can read and help with your code.
 
 [![Where you are on the Steps](./step-ladder.svg)](./step-ladder.svg)
 
-Step 2, Supervised agent changes, opens when instructions name a check, hold true and fit 200 lines.
+Step 2, Supervised agent changes, opens when instructions name a check in 200 lines, no claim untrue.
 
 ## Evidence behind the Step
 

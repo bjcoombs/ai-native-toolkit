@@ -110,7 +110,7 @@ def test_no_instruction_file_anywhere_ranks_the_root_file_first(tmp_path: Path) 
                                    "held": 3, "lifted": 3, "lift_per_change": 3}
     assert block["lines"] == [
         "Units: Step 1 (lowest unit) · 0 of 3 measured units at Step 2",
-        "Next unlock across units: instructions name a check, hold true and fit 200 lines, once at the root, "
+        "Next unlock across units: instructions name a check in 200 lines, no claim untrue, once at the root, "
         "moves 3 units to their next Step"]
 
 
@@ -122,7 +122,7 @@ def test_a_repo_wide_change_counts_once_and_lifts_every_unit() -> None:
                                  "held": 3, "lifted": 3, "lift_per_change": 3}]
     assert block["lines"] == [
         "Units: Step 1 (lowest unit) · 0 of 3 measured units at Step 2",
-        "Next unlock across units: instructions name a check, hold true and fit 200 lines, once at the root, "
+        "Next unlock across units: instructions name a check in 200 lines, no claim untrue, once at the root, "
         "moves 3 units to their next Step"]
 
 

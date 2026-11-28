@@ -31,7 +31,7 @@ from __future__ import annotations
 __all__ = ["GATE_CHANGE", "GATE_GAP", "GATE_NOUN", "GATE_TASK"]
 
 GATE_CHANGE = {
-    "instructions": "instructions name a check, hold true and fit 200 lines",
+    "instructions": "instructions name a check in 200 lines, no claim untrue",
     "ci_runs_tests": "CI turns red on a broken check",
     "review": "merged changes show review evidence",
     "linters": "CI runs a linter",
