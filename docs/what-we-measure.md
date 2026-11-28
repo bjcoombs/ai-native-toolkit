@@ -551,6 +551,23 @@ Every change merged in an absolute --period: whether the read was complete, how 
   - `network`: A headless run without --platform makes no GitHub or GitLab read. Run assess_signals.py with --platform and --period, or /assess --period, with gh or glab signed in.
   - `no_remote`: The repository has no GitHub or GitLab remote, so there are no merged changes to read. Nothing to change if the repository is local only.
 
+### `change_controls`: Branch change controls
+
+A review rule a merge can skip, or a branch anyone may force-push to, makes every reviewed change unprovable; this reads the settings that make review the only way in.
+
+Per branch, the review, status check, force-push and bypass settings, read through gh or glab.
+
+- Collector: `core.change_controls`, reading `repo_root`.
+- Network: yes, GitHub or GitLab (with --platform).
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `change_controls.branches.bypass_actor_count_reason` token, `change_controls.branches.bypass_defined_reason` token, `change_controls.branches.deletion_blocked_reason` token, `change_controls.branches.dismiss_stale_reviews_reason` token, `change_controls.branches.enforce_admins_reason` token, `change_controls.branches.force_push_blocked_reason` token, `change_controls.branches.last_push_approval_reason` token, `change_controls.branches.name` drop, `change_controls.branches.pr_required_reason` token, `change_controls.branches.required_approvals_reason` token, `change_controls.branches.required_status_checks_reason` token, `change_controls.provider` token, `change_controls.reason` reason.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when:
+  - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
+  - `no_remote`: The repository has no GitHub or GitLab remote, so there are no branch settings to read. Nothing to change if the repository is local only.
+
 ### `ci_checks`: CI runs a test or lint command
 
 It reads whether CI runs tests or linters on ordinary changes in a way that can stop the job, so "it passed" means a check ran and could have said no.
@@ -1414,6 +1431,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `behaviour_pins` | Tests that pin behaviour beyond coverage | `repo_root` | `behaviour_pins` | no |
 | `broken_instruction_refs` | Broken instruction references | `doc_graph`, `instruction_grading` | `broken_instruction_refs` | no |
 | `change_census` | Merged changes in a period | `merged_census`, `fleet_config` | `change_census` | yes |
+| `change_controls` | Branch change controls | `repo_root` | `change_controls` | yes |
 | `churn_degenerate` | Degenerate churn history | `doc_staleness` | `churn_degenerate` | no |
 | `ci_checks` | CI runs a test or lint command | `repo_root`, `ghsync_root`, `gitlab_merged_ci`, `external_ci`, `gitlab_include_renames` | `ci_checks` | no |
 | `ci_hazards` | CI that can be told not to fail | `repo_root` | `ci_hazards` | no |
@@ -1521,6 +1539,7 @@ The collectors below read GitHub or GitLab through `gh` or `glab`; every other s
 | `agent_environment` | Agent working environment | `agent_environment` | runs its offline form, which starts no gh or glab |
 | `backlog_outcomes` | Issue tracker read (backlog-ready level 2) | private input | runs its offline form, which starts no gh or glab |
 | `change_census` | Merged changes in a period | `change_census` | runs its offline form, which starts no gh or glab |
+| `change_controls` | Branch change controls | `change_controls` | not measured (reason `offline`) |
 | `config_drift` | Configuration drift | `config_drift` | not measured (reason `offline`) |
 | `delivery` | Delivery figures | `delivery` | not measured (reason `offline`) |
 | `deploy_controls` | Production deployment reviewers | `deploy_controls` | not measured (reason `offline`) |

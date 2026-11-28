@@ -1,0 +1,38 @@
+# Check manifest fragment: the change_controls collector. Layout and merge order:
+# skills/assess/checks/core.toml.
+
+[[entries]]
+id = "core.change_controls"
+kind = "collector"
+title = "Branch change controls"
+summary = "Per branch, the review, status check, force-push and bypass settings, read through gh or glab."
+issues = [1665]
+callable = "lib.hosting.change_controls:scan_change_controls"
+publishes = ["change_controls"]
+reads = ["repo_root"]
+stage = "read_side"
+network = true
+platform_pass = true
+headless = { change_controls = "registered" }
+whys.change_controls = "A review rule a merge can skip, or a branch anyone may force-push to, makes every reviewed change unprovable; this reads the settings that make review the only way in."
+shapes = [
+  { path = "change_controls", type = "lib.hosting.change_controls:ChangeControlsBlock" },
+]
+revision = 1
+unknown_reasons = [
+  { code = "no_remote", means = "The repository has no GitHub or GitLab remote, so there are no branch settings to read.", next_step = "Nothing to change if the repository is local only." },
+]
+  [entries.privacy]
+  "change_controls.reason" = "reason"
+  "change_controls.provider" = "token"
+  "change_controls.branches.name" = "drop"
+  "change_controls.branches.pr_required_reason" = "token"
+  "change_controls.branches.required_approvals_reason" = "token"
+  "change_controls.branches.last_push_approval_reason" = "token"
+  "change_controls.branches.dismiss_stale_reviews_reason" = "token"
+  "change_controls.branches.required_status_checks_reason" = "token"
+  "change_controls.branches.force_push_blocked_reason" = "token"
+  "change_controls.branches.deletion_blocked_reason" = "token"
+  "change_controls.branches.enforce_admins_reason" = "token"
+  "change_controls.branches.bypass_defined_reason" = "token"
+  "change_controls.branches.bypass_actor_count_reason" = "token"

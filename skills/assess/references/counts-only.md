@@ -308,6 +308,24 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `change_census.period_end` | token |
 | `change_census.incomplete_reason` | token |
 
+## change_controls
+
+| Field | Kept as |
+|---|---|
+| `change_controls.reason` | reason code |
+| `change_controls.provider` | token |
+| `change_controls.branches.name` | dropped |
+| `change_controls.branches.pr_required_reason` | token |
+| `change_controls.branches.required_approvals_reason` | token |
+| `change_controls.branches.last_push_approval_reason` | token |
+| `change_controls.branches.dismiss_stale_reviews_reason` | token |
+| `change_controls.branches.required_status_checks_reason` | token |
+| `change_controls.branches.force_push_blocked_reason` | token |
+| `change_controls.branches.deletion_blocked_reason` | token |
+| `change_controls.branches.enforce_admins_reason` | token |
+| `change_controls.branches.bypass_defined_reason` | token |
+| `change_controls.branches.bypass_actor_count_reason` | token |
+
 ## ci_checks
 
 | Field | Kept as |

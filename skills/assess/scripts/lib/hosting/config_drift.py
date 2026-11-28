@@ -318,8 +318,21 @@ def _live_ruleset(
         match = next((s for s in summaries if tname and s.get("name") == tname), None)
     if match is None or match.get("id") is None:
         return None
-    detail = gh_api(f"repos/{slug}/rulesets/{match['id']}")
+    detail = read_ruleset(slug, match["id"])
     return detail if isinstance(detail, dict) else None
+
+
+def read_ruleset(slug: str, ruleset_id: Any) -> Any:
+    """``repos/<slug>/rulesets/<id>``, the ruleset in full (shared with ``change_controls``).
+    GitHub sends its ``bypass_actors`` only to a caller with write access to it."""
+    return gh_api(f"repos/{slug}/rulesets/{ruleset_id}")
+
+
+def not_protected(error: GhUnavailable) -> bool:
+    """GitHub's 404 "Branch not protected": an unprotected branch, not an outage (shared
+    with ``change_controls``)."""
+    reason = error.reason.lower()
+    return reason.startswith("not_found") and "not protected" in reason
 
 
 # A (key, tracked, live) drift entry for a snapshot with nothing live to diff.
@@ -333,7 +346,7 @@ def _live_protection(slug: str, branch: str) -> dict[str, Any] | Missing:
         # GitHub answers 404 "Branch not protected" for an unprotected branch;
         # the snapshot says it is protected, so that is drift, not an outage.
         reason = e.reason.lower()
-        if reason.startswith("not_found") and "not protected" in reason:
+        if not_protected(e):
             return ("branch_protection", "present", "absent")
         # A deleted or renamed branch: the snapshot protects a branch that is
         # not there - drift for this snapshot, not an outage for the scan.
