@@ -42,7 +42,8 @@ counts-only output). Such a failed block never replaces an offline block that is
 available (`join`, #696): `review_evidence` credits an AI review step offline, and a slow
 host keeps that credit. Failed rows are not read. `names` is `platform_scans(--scans)`:
 `signals.PLATFORM_SCANS` narrowed by `--scans` (`review_automation` and `ci_checks` are
-listed because they read GitLab's merged CI configuration, #796). All children share one response cache
+listed because they read GitLab's merged CI configuration, #796), less the
+`signals.PERIOD_ONLY_SCANS` (the census, #1668), since a fleet passes no `--period`. All children share one response cache
 directory (`platform_cli.CACHE_ENV`) that the pass creates and removes. `after` (the
 `--delete-after` hook) runs on each row after its platform read, so a clone outlives the
 read of its remote. A new platform block (#715, #716) needs no change here: see
@@ -69,7 +70,7 @@ from lib.fleet.runner import (
     run_signals,
 )
 from lib.run_context_types import JsonDict
-from lib.run.signals import PLATFORM_SCANS, with_companions
+from lib.run.signals import PERIOD_ONLY_SCANS, PLATFORM_SCANS, with_companions
 
 DEFAULT_PLATFORM_JOBS = 4
 DEFAULT_PLATFORM_TIMEOUT = 300
@@ -83,9 +84,12 @@ _TOKENS = {SCAN_TIMEOUT: "platform_timeout", SCAN_ERROR: "platform_error",
 
 def platform_scans(scans: Sequence[str] | None) -> list[str]:
     """``PLATFORM_SCANS``, restricted to ``scans`` (the ``--scans`` selection, with its
-    ``signals.COMPANION_SCANS``) when given."""
+    ``signals.COMPANION_SCANS``) when given. A fleet passes no ``--period``, so the
+    ``PERIOD_ONLY_SCANS`` (the census, #1668) are never asked for: the child would leave them
+    out and the row would read them as a failed platform pass."""
     wanted = None if scans is None else set(with_companions(scans))
-    return [name for name in PLATFORM_SCANS if wanted is None or name in wanted]
+    return [name for name in PLATFORM_SCANS
+            if (wanted is None or name in wanted) and name not in PERIOD_ONLY_SCANS]
 
 
 def failure_reason(token: str) -> str:

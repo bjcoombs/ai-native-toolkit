@@ -261,6 +261,7 @@ def test_the_default_model_gives_layers_2_to_4_a_whole_level_from_counts_only(
     assert levels["layer-4-architecture"] == 2   # a matched CODEOWNERS path, small files
 
 
+@pytest.mark.needs_symlink
 def test_no_tool_run_reads_unknown_with_named_reasons(
     target: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
 ) -> None:

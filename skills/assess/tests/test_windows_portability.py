@@ -452,7 +452,7 @@ def test_assess_tests_name_utf8_for_text_mode_subprocess():
 # The retired skip marker for known Windows failures (#762). Every test now passes
 # on Windows or carries a POSIX-only marker, so a new failure is fixed, not parked.
 RETIRED_MARKER = "windows_followup"
-POSIX_ONLY_MARKERS = {"needs_symlink", "needs_posix_perms", "needs_posix_shell"}
+POSIX_ONLY_MARKERS = {"needs_posix_perms", "needs_posix_shell"}
 
 
 def _retired_marker_uses(tree: ast.Module) -> list[int]:
@@ -503,6 +503,9 @@ def test_the_windows_skip_markers_are_the_posix_only_set():
 # The one skip marker that is not POSIX-only (#1649): a root probe, keyed off the
 # toolkit's plugin manifest rather than the platform, so it parks nothing.
 ROOT_PROBE_MARKERS = {"toolkit_repo"}
+# The capability probe (#1650): needs_symlink skips where os.symlink fails, on any
+# platform, and runs on every runner that can make a link, windows-latest included.
+CAPABILITY_PROBE_MARKERS = {"needs_symlink"}
 # Markers that never skip: pytest-cov's coverage pause and the serial CPU-budget pass.
 NON_SKIP_MARKERS = {"no_cover", "cpu_budget"}
 
@@ -512,7 +515,7 @@ def test_the_registered_markers_are_the_known_skip_set():
     import tomllib
     config = tomllib.loads((SCRIPTS.parent / "pyproject.toml").read_text(encoding="utf-8"))
     registered = {line.split(":", 1)[0] for line in config["tool"]["pytest"]["ini_options"]["markers"]}
-    assert registered == POSIX_ONLY_MARKERS | ROOT_PROBE_MARKERS | NON_SKIP_MARKERS
+    assert registered == POSIX_ONLY_MARKERS | ROOT_PROBE_MARKERS | CAPABILITY_PROBE_MARKERS | NON_SKIP_MARKERS
 
 
 def test_the_root_probe_marker_takes_no_platform_input():
@@ -525,3 +528,16 @@ def test_the_root_probe_marker_takes_no_platform_input():
     assert list(inspect.signature(gate_toolkit_repo_tests).parameters) == [
         "items", "root", "present", "github_repository"]
     assert "sys.platform" not in inspect.getsource(gate_toolkit_repo_tests)
+
+
+def test_the_capability_probe_marker_takes_no_platform_input():
+    """The needs_symlink skip follows the probe and the CI repository only, never the platform."""
+    import inspect
+
+    from assess_test_support import SYMLINK_MARKER, WINDOWS_SKIP_MARKERS, gate_symlink_tests, symlink_verdict
+    assert {SYMLINK_MARKER} == CAPABILITY_PROBE_MARKERS
+    assert SYMLINK_MARKER not in WINDOWS_SKIP_MARKERS
+    assert list(inspect.signature(symlink_verdict).parameters) == ["probe_error", "github_repository"]
+    assert list(inspect.signature(gate_symlink_tests).parameters) == [
+        "items", "probe_error", "github_repository"]
+    assert "sys.platform" not in inspect.getsource(gate_symlink_tests)

@@ -154,6 +154,16 @@ def test_scan_entries_carry_relations_reasons_and_privacy() -> None:
     assert scans["promissory_markers"]["grades"] == [g for g in GRADE_ORDER if g in pm]
 
 
+def test_the_census_is_described_as_appearing_only_with_a_period() -> None:
+    """No fleet run passes --period (#1668), so the catalog never says a fleet reports it."""
+    census = {s["name"]: s for s in build_catalog()["scans"]}["change_census"]
+    assert census["headless"] == "period_only"
+    md = render_markdown(build_catalog())
+    section = md.split("### `change_census`", 1)[1].split("\n### ", 1)[0]
+    assert "- Headless: only when --period is passed" in section
+    assert "reported by headless and fleet runs" not in section
+
+
 def test_criterion_text_words() -> None:
     assert criterion_text({"signal": "a.b", "op": "in", "value": ["x", "y"]}, "T") == "T: is one of x, y"
     assert criterion_text({"signal": "a.b", "op": "ne", "value": False}, "T") == "T: is not false"

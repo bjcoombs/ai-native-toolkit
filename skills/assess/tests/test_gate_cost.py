@@ -108,6 +108,7 @@ def test_gate_cost_no_merge_history(world) -> None:
     assert block["reason"].startswith("no_merge_history")
 
 
+@pytest.mark.needs_symlink
 def test_gate_cost_no_gh(world, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # PATH holds git and nothing else: the remote resolves, gh is missing.
     only_git = tmp_path / "only-git"

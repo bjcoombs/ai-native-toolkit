@@ -396,6 +396,7 @@ def test_root_agents_without_a_manifest_follow_the_scope(tmp_path: Path) -> None
     assert [f["path"] for f in block["loaded_in_full"]] == ["pkg/agents/big.md"]
 
 
+@pytest.mark.needs_symlink
 def test_aliases_absent_files_and_symlinks_are_analysed_once(tmp_path: Path) -> None:
     _write(tmp_path, "CLAUDE.md", "# A\nx\n")
     (tmp_path / "AGENTS.md").symlink_to("CLAUDE.md")

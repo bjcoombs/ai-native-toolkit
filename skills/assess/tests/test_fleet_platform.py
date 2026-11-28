@@ -53,8 +53,10 @@ BLOCK: JsonDict = {"available": True, "merged_count": 3}
 def test_platform_scans_is_the_explicit_list_narrowed_by_scans():
     assert PLATFORM_SCANS == ("review_reality", "delivery", "review_evidence", "review_automation",
                               "ci_checks", "org_security_policy", "github_secret_scanning", "secrets_guard",
-                              "backlog_ready", "deploy_controls")
-    assert platform_scans(None) == list(PLATFORM_SCANS)
+                              "backlog_ready", "deploy_controls", "change_census")
+    # The census needs --period, which a fleet never passes (#1668): never asked for.
+    assert platform_scans(None) == [n for n in PLATFORM_SCANS if n != "change_census"]
+    assert platform_scans(["change_census"]) == []
     # review_reality brings its companions review_automation and review_evidence (#696),
     # rebuilt by the pass; ci_checks and review_automation read the merged CI config (#796).
     assert platform_scans(["agent_ops", "review_reality"]) == [

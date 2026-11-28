@@ -136,6 +136,7 @@ def test_config_excludes_apply(monorepo: Path) -> None:
     assert not any(p.endswith("AGENTS.md") for p in paths)
 
 
+@pytest.mark.needs_symlink
 def test_identical_or_imported_or_symlinked_agents_not_shadowed(git_repo: Any) -> None:
     repo, commit = git_repo
     _write(repo, "same/CLAUDE.md", ROOT_AGENTS)
@@ -425,6 +426,7 @@ def test_empty_override_falls_back_to_agents_md(git_repo: Any) -> None:
     assert _block(repo)["budget"]["codex"]["files"] == ["AGENTS.md"]
 
 
+@pytest.mark.needs_symlink
 def test_glob_matching_symlink_or_untracked_tree_is_not_dead(git_repo: Any) -> None:
     repo, commit = git_repo
     _write(repo, "real/target.py", "x = 1\n")

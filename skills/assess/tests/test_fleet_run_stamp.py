@@ -241,6 +241,7 @@ def test_a_plain_checkout_outside_the_layout_is_kept(tmp_path):
     assert plain.is_dir()
 
 
+@pytest.mark.needs_symlink
 def test_a_symlinked_checkout_is_kept(tmp_path):
     real = _pushed_repo(tmp_path / "root", "grp/real")
     link_dir = tmp_path / "root" / "grp" / "svc"

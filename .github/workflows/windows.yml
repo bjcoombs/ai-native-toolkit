@@ -31,10 +31,11 @@ name: Windows
 # No coverage gate here: the Linux jobs own the floors.
 #
 # Tests that need POSIX-only machinery carry one of the Windows skip markers
-# declared in skills/assess/tests/conftest.py (WINDOWS_SKIP_MARKERS:
-# needs_symlink, needs_posix_perms, needs_posix_shell), or call its
+# declared in skills/assess/tests/assess_test_support.py (WINDOWS_SKIP_MARKERS:
+# needs_posix_perms, needs_posix_shell), or call its
 # skip_without_posix_shell() from a fixture that puts a #!/bin/sh gh/glab stub
-# on PATH.
+# on PATH. Symlink tests (needs_symlink) run here: they skip only where a
+# capability probe cannot make a link, and this runner can (#1650).
 
 # merge_group: the merge queue runs the legs and the aggregator on main plus
 # the queued pull requests (#1088). Every leg runs in full there, the ghsync

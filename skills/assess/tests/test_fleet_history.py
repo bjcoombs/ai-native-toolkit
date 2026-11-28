@@ -68,6 +68,7 @@ def test_unsafe_names_are_refused(tmp_path, name):
         entry_dir(tmp_path, "org", name)
 
 
+@pytest.mark.needs_symlink
 def test_a_symlink_on_the_way_is_refused(tmp_path):
     (tmp_path / "real").mkdir()
     (tmp_path / "root").mkdir()
@@ -158,6 +159,7 @@ def test_choose_entry_gives_up_past_the_cap(tmp_path, monkeypatch):
         choose_entry(root, "org", "2026-11-20", STAMP, REPOS)
 
 
+@pytest.mark.needs_symlink
 def test_latest_matching_picks_the_newest_matching_entry(tmp_path):
     org = tmp_path / "org"
     assert latest_matching(org, STAMP) is None
@@ -372,7 +374,8 @@ def test_history_org_override_and_default_location(froot2, tmp_path, monkeypatch
     assert len(_entries(tmp_path / "xdg" / "ai-native-toolkit" / "fleet")) == 1
 
 
-@pytest.mark.parametrize("case", ["bad_org", "inside_target", "symlink", "unwritable", "bad_compare"])
+@pytest.mark.parametrize("case", ["bad_org", "inside_target", pytest.param("symlink", marks=pytest.mark.needs_symlink),
+                                  "unwritable", "bad_compare"])
 def test_unusable_history_or_compare_exits_2_before_scanning(froot2, tmp_path, case, capsys):
     hist = tmp_path / "hist"
     extra: list[str] = []
