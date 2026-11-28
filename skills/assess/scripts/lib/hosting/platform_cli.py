@@ -36,6 +36,11 @@
   that relies on the working directory's git remote would be answered for
   another repository.
 
+- **Offline (#1488).** While :func:`offline` is entered (``assess_core --offline``),
+  ``OFFLINE_ENV`` is set and ``gh_cli._run_gh`` and ``gitlab_cli._run_glab`` raise their
+  unavailable error with ``OFFLINE_REASON`` before any process starts, so no scan, network
+  collector or not, can reach GitHub or GitLab. The variable is inherited by child processes.
+
 Callers keep their own ``FileNotFoundError`` and ``subprocess.TimeoutExpired``
 mapping; this module raises both unchanged. Pure subprocess + stdlib.
 
@@ -56,7 +61,9 @@ merge-request notes (#716) and the GitLab merged list (`merged_sample.py`, #778)
 through `gitlab_cli.glab_api(..., cache=False)`, GitLab's merged CI configuration
 (`gitlab_ci_lint.py`, #796, the same way), GitLab issue lists and notes (`issue_outcomes_gitlab.py`, #1323), and the GitHub merged pull request read with
 reviews and comments (`merged_sample.py`, `gh_cli.gh_json(..., cache=False)`, #778) are read
-in memory only. Callers keep
+in memory only. `offline()` (#1488) sets `OFFLINE_ENV` (`ASSESS_OFFLINE`) for its duration;
+`offline_requested()` reads it, and both runners then refuse with `OFFLINE_REASON` (code
+`offline`) without starting `gh` or `glab`. Callers keep
 their own `FileNotFoundError` / `TimeoutExpired` mapping. Tests:
 `tests/test_platform_cli.py`.
 """
@@ -69,7 +76,8 @@ import re
 import subprocess
 import tempfile
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
 
@@ -79,6 +87,9 @@ NO_PROMPT_ENV: Mapping[str, str] = {
     "NO_PROMPT": "1",  # glab
     "GIT_TERMINAL_PROMPT": "0",
 }
+OFFLINE_ENV = "ASSESS_OFFLINE"
+OFFLINE_REASON = ("offline: reads GitHub or GitLab through gh or glab; an --offline run makes no "
+                  "network call")
 MAX_RETRIES = 3
 BASE_WAIT = 2.0
 MAX_WAIT = 60.0
@@ -110,6 +121,25 @@ def retry_wait(output: str, attempt: int) -> float:
     m = _RETRY_AFTER_RE.search(output)
     wait = float(m.group(1)) if m else BASE_WAIT * 2 ** attempt
     return min(wait, MAX_WAIT)
+
+
+def offline_requested() -> bool:
+    """True while an ``--offline`` run is in progress (``OFFLINE_ENV`` set)."""
+    return os.environ.get(OFFLINE_ENV) == "1"
+
+
+@contextmanager
+def offline() -> Iterator[None]:
+    """Set ``OFFLINE_ENV`` for the duration, restoring the prior value."""
+    prior = os.environ.get(OFFLINE_ENV)
+    os.environ[OFFLINE_ENV] = "1"
+    try:
+        yield
+    finally:
+        if prior is None:
+            os.environ.pop(OFFLINE_ENV, None)
+        else:
+            os.environ[OFFLINE_ENV] = prior
 
 
 def cli_env() -> dict[str, str]:

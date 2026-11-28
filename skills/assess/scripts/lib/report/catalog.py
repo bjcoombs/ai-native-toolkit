@@ -39,7 +39,9 @@ named key, so a later field (the #939 ``why``) is an added key, never a restruct
   while its ``evidence`` keeps each signal's manifest class (#918); classifying every
   collector is #789 step 6.
 - ``collectors``: every scan in the registry (``scan_registry.SCANS``), including the
-  private inputs other scans read.
+  private inputs other scans read, with what an ``assess_core --offline`` run does with it
+  (``offline``, #1488): ``unchanged`` for a scan that is not ``network``, ``offline_form`` for
+  a network scan whose manifest names an ``offline_callable``, ``not_measured`` otherwise.
 - ``signals``: each signal a criterion reads, with its type, collector, input class and
   grade.
 - ``findings``: each derived finding, with its inputs, rules, declared ``thresholds`` (#918)
@@ -70,7 +72,7 @@ the manifest, `input_class`, `grade`, `counts`), `scans` (one per `signals.known
 counts-only patterns, split by block for a spread collector), `used_by` (`rows`, `conditions`,
 `findings`), `unknown_reasons` (the generic `not_registered`, `network` or `platform_only`
 reason plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
-(every `scan_registry.SCANS` entry), `signals` (sorted by path) and `findings` (sorted by name, with `thresholds`). `sources` (`catalog.SOURCES`) lists the
+(every `scan_registry.SCANS` entry, with its `offline` behaviour: `unchanged`, `offline_form` or `not_measured`, #1488), `signals` (sorted by path) and `findings` (sorted by name, with `thresholds`). `sources` (`catalog.SOURCES`) lists the
 files it is generated from, repo-relative; `skills/assess/checks/core/*.toml` names the
 manifest fragments as a glob (#994). A scan no criterion reads is
 graded `unclassified` until #789 step 6 classifies every collector. Every entry is an object and
@@ -107,6 +109,8 @@ SOURCES = ("skills/assess/checks/core.toml", "skills/assess/checks/core/*.toml",
            "skills/assess/scripts/lib/run/scan_registry.py")
 
 Headless = Literal["registered", "headless_variant", "unregistered", "platform_only", "units_only"]
+# What an assess_core --offline run does with a collector (#1488).
+OfflineMode = Literal["unchanged", "offline_form", "not_measured"]
 
 # Plain words for each maturity-model operator.
 OP_WORDS = {"eq": "is", "ne": "is not", "lt": "is below", "lte": "is at most",
@@ -231,6 +235,7 @@ class CatalogCollector(TypedDict):
     reads: list[str]
     network: bool
     private: bool
+    offline: OfflineMode  # what an assess_core --offline run does with it (#1488)
 
 
 class CatalogSignal(TypedDict):
@@ -470,6 +475,13 @@ def stable_model(model: MaturityModel) -> MaturityModel:
     return out
 
 
+def offline_mode(collector: cm.CollectorEntry) -> OfflineMode:
+    """What ``assess_core --offline`` does with a collector (``lib/run/offline.py``)."""
+    if not collector.get("network"):
+        return "unchanged"
+    return "offline_form" if "offline_callable" in collector else "not_measured"
+
+
 def build_catalog(manifest: cm.CheckManifest | None = None,
                   model: MaturityModel | None = None) -> Catalog:
     """The catalog of the core manifest and the default maturity model (or the given ones)."""
@@ -497,7 +509,8 @@ def build_catalog(manifest: cm.CheckManifest | None = None,
         scans=sorted(_scans(manifest, rows, signals), key=lambda s: s["name"]),
         collectors=sorted((CatalogCollector(name=cm.scan_key(c), title=c["title"], publishes=list(c["publishes"]),
                                             reads=list(c["reads"]), network=bool(c.get("network")),
-                                            private=bool(c.get("private"))) for c in cm.collectors(manifest)),
+                                            private=bool(c.get("private")), offline=offline_mode(c))
+                     for c in cm.collectors(manifest)),
                           key=lambda c: c["name"]),
         signals=[CatalogSignal(path=s["path"], title=s["title"], type=s["type"], collector=s["collector"],
                                input_class=s["evidence"],

@@ -32,6 +32,7 @@ The LLM reads run-context.json to ground that prose in deterministic data.
 from __future__ import annotations
 
 import argparse
+from contextlib import nullcontext
 import json
 import sys
 from datetime import datetime
@@ -65,7 +66,9 @@ from lib.report.run_wiki import refresh_log_readiness
 from lib.run.run_scope import RequestedScope, assess_dir_for, load_current_stats, resolve_scope
 from lib.run.scan_plan import ScanPlan, run_plan
 from lib.run.scan_pool import add_jobs_argument
-from lib.run.scan_registry import run_scans
+from lib.run.scan_registry import SCANS, run_scans
+from lib.run.offline import offline_summary, offline_table
+from lib.hosting.platform_cli import offline as platform_offline
 from lib.run.scan_registry import safe as _safe
 from lib.run.scan_timings import TIMINGS_KEY, summary_line
 from lib.testing.test_focus import mutation_scope
@@ -76,7 +79,7 @@ def build_run_context(
     *, repo_root: Path, run_date: str, non_interactive: bool = False,
     scope: RequestedScope = None, model: ModelChoice | None = None, managed_settings: bool = False,
     plan: ScanPlan | None = None,
-    packs: tuple[Pack, ...] = (), jobs: int = 1,
+    packs: tuple[Pack, ...] = (), jobs: int = 1, offline: bool = False,
 ) -> dict[str, Any]:
     """Run the deterministic pipeline and return the structured context dict.
 
@@ -121,15 +124,21 @@ def build_run_context(
     ``jobs`` (``--jobs``, #1381) is how many scans run at a time (``lib.run.scan_pool``); the
     context is the same for every value, ``timings`` apart. The CLI defaults to
     ``scan_pool.default_jobs``; 1 runs the table one scan after another.
+
+    ``offline`` (``--offline``, #1488) makes no network call: each ``network`` collector runs
+    its offline form or reads not measured with the ``offline`` reason
+    (``lib.run.offline.offline_table``), and ``gh`` and ``glab`` refuse to start
+    (``lib.hosting.platform_cli.offline``).
     """
-    return _scan(repo_root, run_date, non_interactive, scope, model, managed_settings, plan, packs, jobs)[0]
+    return _scan(repo_root, run_date, non_interactive, scope, model, managed_settings, plan, packs, jobs,
+                 offline)[0]
 
 
 def build_and_publish_run(
     *, repo_root: Path, run_date: str, non_interactive: bool = False,
     scope: RequestedScope = None, model: ModelChoice | None = None, managed_settings: bool = False,
     plan: ScanPlan | None = None,
-    packs: tuple[Pack, ...] = (), jobs: int = 1,
+    packs: tuple[Pack, ...] = (), jobs: int = 1, offline: bool = False,
 ) -> dict[str, Any]:
     """``build_run_context``, then the publish step that writes the artifacts.
 
@@ -138,15 +147,16 @@ def build_and_publish_run(
     (``pruned_hotspots``, ``log_integrity``, ``prior_findings_snapshot``, ...).
     """
     ctx, scan_inputs = _scan(repo_root, run_date, non_interactive, scope, model, managed_settings, plan, packs,
-                             jobs)
-    publish_run(ctx, scan_inputs)
+                             jobs, offline)
+    with platform_offline() if offline else nullcontext():
+        publish_run(ctx, scan_inputs)
     return ctx
 
 
 def _scan(
     repo_root: Path, run_date: str, non_interactive: bool, scope: RequestedScope,
     model: ModelChoice | None = None, managed_settings: bool = False, plan: ScanPlan | None = None,
-    packs: tuple[Pack, ...] = (), jobs: int = 1,
+    packs: tuple[Pack, ...] = (), jobs: int = 1, offline: bool = False,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Run the scan table; return the context and the inputs it filled."""
     scan_inputs: dict[str, Any] = {
@@ -158,7 +168,8 @@ def _scan(
         "packs": packs,
     }
     ctx: dict[str, Any] = {}
-    run_scans(ctx, scan_inputs, jobs=jobs)
+    with platform_offline() if offline else nullcontext():
+        run_scans(ctx, scan_inputs, specs=offline_table(SCANS) if offline else None, jobs=jobs)
     # A diagnostic, last in the context: counts-only and the golden normalisation leave it out (#1380)
     ctx[TIMINGS_KEY] = scan_inputs[TIMINGS_KEY]
     return ctx, scan_inputs
@@ -379,6 +390,14 @@ def main(argv: list[str] | None = None) -> int:
             "context records each pack's name, version and sha256."
         ),
     )
+    parser.add_argument(
+        "--offline", action="store_true",
+        help=(
+            "Make no network call: each collector that reads GitHub or GitLab runs its offline "
+            "form or reads not measured (reason offline), and gh and glab are never started. "
+            "docs/what-we-measure.md (Network use) lists them."
+        ),
+    )
     add_jobs_argument(parser)
     add_counts_only_arguments(parser)
     parsed = parser.parse_args(argv)
@@ -405,7 +424,7 @@ def main(argv: list[str] | None = None) -> int:
             non_interactive=parsed.non_interactive,
             scope=parsed.scope, model=model, plan=run_plan(model, parsed.all_scans),
             managed_settings=parsed.managed_settings or load_managed_settings_opt_in(repo_root),
-            packs=packs, jobs=parsed.jobs,
+            packs=packs, jobs=parsed.jobs, offline=parsed.offline,
         )
     except ValueError as e:
         # Invalid --scope (missing path, outside the repo, or a pattern matching nothing). Report cleanly
@@ -423,6 +442,8 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps(ctx["diff"]))
     # stdout carries the diff as JSON for callers; the timing summary goes to stderr (#1380)
     print(summary_line(ctx.get(TIMINGS_KEY)), file=sys.stderr)
+    if parsed.offline:
+        print(offline_summary(SCANS), file=sys.stderr)
     return 0
 
 

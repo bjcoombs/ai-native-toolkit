@@ -1486,3 +1486,24 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `units` | Monorepo units | `repo_root`, `excludes` | `units` | no |
 | `untracked_instruction_files` | Untracked instruction files | `instruction_grading` | `untracked_instruction_files` | no |
 | `working_notes` | Working notes | `repo_root` | private input | no |
+
+## Network use
+
+The collectors below read GitHub or GitLab through `gh` or `glab`; every other scan reads the checkout alone. `/assess` makes these reads unless `assess_core.py` is given `--offline`, which makes no network call: `gh` and `glab` are never started, and each collector runs its offline form or reads not measured, never unmet. The headless runner (`assess_signals.py`, `/fleet`) is offline unless given `--platform`.
+
+| Collector | What it is | Writes | Under `--offline` |
+|---|---|---|---|
+| `agent_environment` | Agent working environment | `agent_environment` | runs its offline form, which starts no gh or glab |
+| `backlog_outcomes` | Issue tracker read (backlog-ready level 2) | private input | runs its offline form, which starts no gh or glab |
+| `config_drift` | Configuration drift | `config_drift` | not measured (reason `offline`) |
+| `delivery` | Delivery figures | `delivery` | not measured (reason `offline`) |
+| `deploy_controls` | Production deployment reviewers | `deploy_controls` | not measured (reason `offline`) |
+| `external_ci` | External CI on merged pull requests | private input | runs its offline form, which starts no gh or glab |
+| `gate_cost_estimate` | Gate cost estimate | `gate_cost_estimate` | not measured (reason `offline`) |
+| `github_secret_scanning` | GitHub secret scanning | `github_secret_scanning` | not measured (reason `offline`) |
+| `gitlab_include_renames` | GitLab CI include projects looked up across a rename | private input | runs its offline form, which starts no gh or glab |
+| `gitlab_merged_ci` | GitLab merged CI configuration | private input | runs its offline form, which starts no gh or glab |
+| `gitlab_note_facts` | GitLab merge request notes | private input | not measured (reason `offline`) |
+| `merged_sample` | Merged-change sample | private input | runs its offline form, which starts no gh or glab |
+| `org_security_policy` | Owner's shared security policy | `org_security_policy` | not measured (reason `offline`) |
+| `review_reality` | Review on merged changes | `review_reality` | runs its offline form, which starts no gh or glab |

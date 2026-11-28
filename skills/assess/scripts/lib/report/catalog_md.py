@@ -4,7 +4,8 @@
 ``catalog["sources"]`` (#918). It writes, in order: how grades
 count, the conditions organised by truth tag (#870), how the tags relate (shared
 conditions, Step gates, links), the maturity-model rows, each scan the headless runner
-reports, the derived findings, and every registry scan.
+reports, the derived findings, every registry scan, and the network use of each collector that
+reads GitHub or GitLab (``_network_use``, #1488: what ``assess_core --offline`` does with it).
 
 A tag section is a ``### <tag title>`` heading, then the tag's opening lines
 (``_tag_opening``), then one table of the conditions listed under that tag. Each condition
@@ -348,6 +349,28 @@ def _collectors(catalog: Catalog) -> list[str]:
     return lines
 
 
+_OFFLINE_WORDS = {
+    "offline_form": "runs its offline form, which starts no gh or glab",
+    "not_measured": "not measured (reason `offline`)",
+}
+
+
+def _network_use(catalog: Catalog) -> list[str]:
+    lines = ["## Network use", "",
+             "The collectors below read GitHub or GitLab through `gh` or `glab`; every other scan reads "
+             "the checkout alone. `/assess` makes these reads unless `assess_core.py` is given `--offline`, "
+             "which makes no network call: `gh` and `glab` are never started, and each collector runs its "
+             "offline form or reads not measured, never unmet. The headless runner (`assess_signals.py`, "
+             "`/fleet`) is offline unless given `--platform`.", "",
+             "| Collector | What it is | Writes | Under `--offline` |", "|---|---|---|---|"]
+    for c in catalog["collectors"]:
+        if c["network"]:
+            writes = "private input" if c["private"] else ", ".join(_code(p) for p in c["publishes"])
+            lines.append(f"| `{c['name']}` | {_cell(c['title'])} | {writes} | {_OFFLINE_WORDS[c['offline']]} |")
+    lines.append("")
+    return lines
+
+
 _SPAN = re.compile(r"`([^`]+)`")
 _TOKEN = re.compile(r"[a-z0-9_.]+")
 
@@ -398,6 +421,6 @@ def render_markdown(catalog: Catalog) -> str:
              "## Scans", "", "Every scan name `assess_signals.py --scans` accepts, sorted by name.", ""]
     for scan in catalog["scans"]:
         lines += _scan(scan)
-    lines += [*_findings(catalog), *_collectors(catalog)]
+    lines += [*_findings(catalog), *_collectors(catalog), *_network_use(catalog)]
     lines = _with_signal_whys("\n".join(lines).split("\n"), _feeds(catalog))
     return "\n".join(lines).rstrip("\n") + "\n"
