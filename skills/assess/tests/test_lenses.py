@@ -291,3 +291,37 @@ def test_a_rollup_lens_renders_only_its_sections(ci2: Path, tmp_path: Path,  # n
     assert headings == ["## Catalogue Coverage", "## How this was measured"]
     assert "**Roll-up of " in report
     assert report.index(DISCLOSURES["plan_gates"]) < report.index(DISCLOSURES["model_scope"])
+
+
+def _soc2_pack(where: Path, name: str = "soc2") -> Path:
+    pack = where / f"{name}.pack.toml"
+    pack.write_text(f'[pack]\nname = "{name}"\nversion = "1"\nkind = "framework"\n\n[[checks]]\nid = "policy"\n'
+                    'title = "Change policy"\nwhy = "An auditor reads it first."\nexists = "README.md"\n',
+                    encoding="utf-8")
+    return pack
+
+
+def test_a_lens_names_only_its_own_packs_in_its_outputs(ci2: Path, tmp_path: Path) -> None:  # noqa: F811
+    _core(ci2, "--pack", str(_soc2_pack(tmp_path)))
+    assert _lens_run(ci2, "--lens", "handover") == 0  # the handover lens names no pack
+    out = ci2 / ".assess" / "lenses" / "handover"
+    assert json.loads((out / "run-context.json").read_text(encoding="utf-8"))["packs"] == []
+    assert "soc2" not in (out / "prior-level.json").read_text(encoding="utf-8")
+
+
+def test_the_run_packs_may_be_passed_in_any_order(ci2: Path, tmp_path: Path,  # noqa: F811
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    import lib.lenses as lenses
+
+    first, second = _soc2_pack(tmp_path, "soc2"), _soc2_pack(tmp_path, "team")
+    _core(ci2, "--pack", str(first), "--pack", str(second))
+    shipped = tmp_path / "lenses"
+    shipped.mkdir()
+    (shipped / "soc2.toml").write_text(
+        'lens_version = "lens-soc2-1"\nmodel = "default"\npacks = ["soc2"]\nheadline_kind = "rollup"\n'
+        'sections = ["card", "measured"]\n'
+        'disclosures = ["not_attestation", "unmeasured_not_met", "token_scope", "plan_gates"]\n', encoding="utf-8")
+    monkeypatch.setattr(lenses, "LENSES_DIR", shipped)
+    assert _lens_run(ci2, "--lens", "soc2", "--pack", str(second), "--pack", str(first)) == 0
+    ctx = json.loads((ci2 / ".assess" / "lenses" / "soc2" / "run-context.json").read_text(encoding="utf-8"))
+    assert [p["name"] for p in ctx["packs"]] == ["soc2"]

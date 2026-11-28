@@ -59,15 +59,19 @@ STAMP_FILE = "lens.json"
 
 def score_lens(ctx: dict[str, Any], lens: Lens, choice: ModelChoice, out: Path, repo_root: Path) -> dict[str, Any]:
     """The run context as ``lens`` reads it: the model-bound blocks rescored under ``choice``
-    against the lens's own directory ``out``, then the ``lens`` stamp. Reads ``out`` only."""
+    against the lens's own directory ``out``, then the ``lens`` stamp. Reads ``out`` only. The
+    ``packs`` block holds only the lens's own packs, in its order, so its baseline names no pack
+    the lens did not score."""
     level = run_level(ctx, choice)
+    run_packs = {p.get("name"): p for p in ctx.get("packs") or [] if isinstance(p, dict)}
+    packs = [run_packs[n] for n in lens.packs if n in run_packs]
     superseded = superseded_run(out, str(ctx.get("run_date", "")), ctx.get("measured_commit") or {})
-    since = core_scans.since_last_run(level, out, repo_root, superseded, ctx.get("instruction_placement"),
-                                      ctx.get("packs"))
+    since = core_scans.since_last_run(level, out, repo_root, superseded, ctx.get("instruction_placement"), packs)
     rollup = core_scans.unit_rollup(ctx.get("unit_levels"), ctx.get("units"), choice)
     headline = run_headline(level, since, choice, rollup, ctx.get("measured_commit"), out,
                             ctx.get("owner_exclusions"), lens.headline_kind, lens.disclosures)
-    return {**ctx, "level": level, "since_last_run": since, "unit_rollup": rollup, "headline": headline,
+    own = {"packs": packs} if "packs" in ctx else {}  # a run without --pack keeps its context as it was
+    return {**ctx, **own, "level": level, "since_last_run": since, "unit_rollup": rollup, "headline": headline,
             "prior_level": load_prior_level(out), "lens": lens_stamp(lens)}
 
 
@@ -121,9 +125,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: could not read run-context.json: {e}; run assess_core.py first", file=sys.stderr)
         return 1
     refusal = _refusal(ctx)
-    if refusal is None and [pack_identity(p) for p in packs] != [p for p in ctx.get("packs") or []
-                                                                  if p.get("name") in {q["name"] for q in packs}]:
-        refusal = "each --pack must be one of the same --pack files the run used, unedited; the run context's packs block names them"
+    run_packs = {p.get("name"): p for p in ctx.get("packs") or [] if isinstance(p, dict)}
+    if refusal is None and any(run_packs.get(p["name"]) != pack_identity(p) for p in packs):
+        refusal = ("each --pack must be one of the same --pack files the run used, unedited, in any order; "
+                   "the run context's packs block names them")
     by_name = {p["name"]: p for p in packs}
     chosen: list[tuple[Lens, ModelChoice]] = []
     try:

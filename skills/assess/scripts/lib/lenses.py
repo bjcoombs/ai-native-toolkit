@@ -64,7 +64,7 @@ __all__ = ["LENS_KEYS", "LENSES_DIR", "SECTION_IDS", "Lens", "LensError", "lens_
 LENSES_DIR = DEFAULT_LEVELS.parent.parent / "lenses"
 
 # The report's fixed menu of sections, in the order the default report renders them; each id is a
-# code renderer in assess_report.SECTION_RENDERERS (tests/test_assess_report.py pins the two equal).
+# code renderer in assess_report.SECTION_RENDERERS (tests/test_report_sections.py pins the two equal).
 SECTION_IDS = ("card", "in_place", "catalogue_coverage", "diagrams", "metrics", "keyhole", "structure_drift",
                "changes", "measured")
 
