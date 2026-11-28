@@ -30,9 +30,14 @@ page refused with HTTP 502 or 504, or the CLI timeout, is read again once at
 ``inconsistent``.
 
 GitLab. ``projects/<id>/merge_requests?state=merged&updated_after=<A>T00:00:00Z
-&order_by=updated_at&sort=desc&per_page=GITLAB_PER_PAGE&page=<n>`` (100, read again once at
+&order_by=created_at&sort=desc&per_page=GITLAB_PER_PAGE&page=<n>`` (100, read again once at
 50 on a 502, 504 or timeout) until a short page; a merge is never after its last update, so
-every merge in the period is listed. The merges whose ``merged_at`` is inside the period are
+every merge in the period is listed. The pages are offsets, so they are ordered by
+``created_at``, which never changes: a merge request updated mid-census keeps its place
+(ordered by ``updated_at`` it would jump to a page already read and be missed). A change
+merged mid-census can only push rows later, so a row is read twice, never skipped, and the
+repeat is dropped by ``iid``. A period that reaches the day of the read is the population as
+listed: a change merged during the read may be missing, on either provider. The merges whose ``merged_at`` is inside the period are
 kept, newest first, and each costs two reads: ``merge_requests/<iid>/approvals`` and
 ``merge_requests/<iid>/closes_issues?per_page=1``.
 
@@ -271,7 +276,7 @@ def _gitlab_census(project: GitlabProject, period: Period, budget: _Budget,
         try:
             page = _glab(project, f"projects/{enc}/merge_requests?state=merged"
                                   f"&updated_after={period.start.isoformat()}T00:00:00Z"
-                                  f"&order_by=updated_at&sort=desc&per_page={size}"
+                                  f"&order_by=created_at&sort=desc&per_page={size}"
                                   f"&page={len(listed) // size + 1}", budget)
         except GhUnavailable as e:
             if size < GITLAB_PER_PAGE or not _too_heavy(e):
@@ -284,9 +289,11 @@ def _gitlab_census(project: GitlabProject, period: Period, budget: _Budget,
         if len(page) < size:
             break
     kept: list[tuple[datetime, dict[str, Any]]] = []
+    seen: set[Any] = set()
     for mr in listed:
-        if not isinstance(mr, dict):
-            continue
+        if not isinstance(mr, dict) or mr.get("iid") in seen:
+            continue  # an offset page shifted by a merge mid-census repeats a row
+        seen.add(mr.get("iid"))
         inside = _in_period(mr.get("merged_at"), period)
         if inside is None:
             raise GhUnavailable("glab_bad_json: a merged merge request has no merged_at")

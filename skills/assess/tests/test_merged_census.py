@@ -244,9 +244,14 @@ def _mr(i: int, *, linked: bool = True, merged_at: str | None = None) -> dict[st
 
 
 class FakeGlab:
-    def __init__(self, mrs: list[dict[str, Any]], refuse: str = "") -> None:
+    """The merged list, ordered by creation; ``shift_after_page`` inserts a row at the top once
+    that page is read, as a change merged mid-census does to offset pages."""
+
+    def __init__(self, mrs: list[dict[str, Any]], refuse: str = "",
+                 shift_after_page: int = 0) -> None:
         self.mrs = mrs
         self.refuse = refuse
+        self.shift_after_page = shift_after_page
         self.calls: list[list[str]] = []
 
     def __call__(self, cmd: list[str], timeout: int, cache: bool = True) -> CliResult:
@@ -264,9 +269,13 @@ class FakeGlab:
         if url.path.endswith("/closes_issues"):
             iid = int(url.path.split("/")[-2])
             return CliResult(0, json.dumps([{"iid": 3}] if by_iid[iid]["linked"] else []), "")
+        assert query["order_by"] == ["created_at"], "offset pages need a stable order"
         size, page = int(query["per_page"][0]), int(query["page"][0])
         rows = [{k: v for k, v in mr.items() if k != "linked"} for mr in self.mrs]
-        return CliResult(0, json.dumps(rows[(page - 1) * size:page * size]), "")
+        out = rows[(page - 1) * size:page * size]
+        if page == self.shift_after_page:
+            self.mrs.insert(0, _mr(500, merged_at=_stamp(1)))  # merged mid-census: every later row moves down one
+        return CliResult(0, json.dumps(out), "")
 
 
 def _gitlab(monkeypatch: pytest.MonkeyPatch, fake: FakeGlab) -> mc.CensusOrReason:
@@ -290,6 +299,15 @@ def test_gitlab_census_reads_every_page_and_links_by_closes_issues(monkeypatch) 
     listed = [c for c in fake.calls if "merge_requests?state=merged" in c[-1]]
     assert len(listed) == -(-251 // mc.GITLAB_PER_PAGE) + (251 % mc.GITLAB_PER_PAGE == 0)
     assert all("updated_after=2026-07-01T00:00:00Z" in c[-1] for c in listed)
+
+
+def test_gitlab_a_merge_mid_census_repeats_a_row_and_skips_none(monkeypatch) -> None:
+    fake = FakeGlab([_mr(i) for i in range(150)], shift_after_page=1)
+    census = _gitlab(monkeypatch, fake)
+    assert isinstance(census, mc.MergedCensus)
+    # page 2 repeats the last row of page 1; it is read once, and no listed row is skipped
+    assert sorted(mr["iid"] for mr in census.changes) == [40 + i for i in range(150)]
+    assert _block(census)["merged_count"] == 150
 
 
 def test_gitlab_refused_approvals_read_is_no_access_and_nulls_counts(monkeypatch) -> None:
