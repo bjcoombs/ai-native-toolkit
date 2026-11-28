@@ -33,6 +33,7 @@ Every `test_*.py` file in this directory has a row below.
 | Suite | Pins |
 |---|---|
 | `test_assess_core.py` | `scripts/assess_core.py` - end-to-end orchestrator; drives `build_run_context` without running lizard/scc; tests of code that moved into a `lib/` module sit in that module's suite below |
+| `test_assess_evidence.py` | `scripts/assess_evidence.py` + `lib/hosting/evidence_export.py` (#1669) - the evidence export over stubbed gh and glab: rows hold SHAs and flags that add up to the census counts, overlapping periods give byte-identical rows, no login-shaped field or fixture account appears, the manifest names source, method, parameters, completeness and every refused read, an incomplete census writes no rows, `--out` inside the target is refused |
 | `assess_core_helpers.py` | repo-seeding helpers shared by `test_assess_core.py` and the lib suites split from it (not a test module) |
 | `test_assess_finalize.py` | `scripts/assess_finalize.py` - LLM write-back; placeholder substitution in `log.md` and `hotspots/*.md` |
 | `test_assess_gate.py` | `scripts/assess_gate.py` - CI regression gate; complexity and containment threshold checks and exit codes |

@@ -47,8 +47,15 @@ status, on a missing commit or on an unreadable time is undecided, and one undec
 makes that count null. A known answer is kept where the unknown account cannot change it:
 a person's approval on the head commit before the merge settles all three approval facts.
 
-Privacy: logins are read in memory only; the counts are the only output. Tests:
-``tests/test_approval_integrity.py``.
+Per change (#1669). ``change_flags`` gives one change's answers as booleans (None: undecided),
+from the same rules the counts use, so the evidence export's rows (``lib/hosting/evidence_export.py``)
+add up to the counts: ``independent_approval``, ``bot_only_approval``, ``stale_approval``,
+``approved_after_merge``, ``self_merged_unapproved``, ``bot_authored``, ``merged_by_author``
+(the author's own account merged it) and ``self_approved`` (an approval by the author's own
+account, which no count admits as qualifying; None when the author's login is missing).
+
+Privacy: logins are read in memory only; the counts and flags are the only output. Tests:
+``tests/test_approval_integrity.py``, ``tests/test_assess_evidence.py``.
 """
 from __future__ import annotations
 
@@ -69,6 +76,19 @@ COUNT_FIELDS = (
     "bot_only_approval_count", "stale_approval_count", "approved_after_merge_count",
     "self_merged_unapproved_count", "bot_authored_count",
 )
+
+
+class ChangeFlags(TypedDict):
+    """One change's answers (see the module docstring); None is undecided."""
+
+    independent_approval: bool | None
+    self_approved: bool | None
+    bot_only_approval: bool | None
+    stale_approval: bool | None
+    approved_after_merge: bool | None
+    merged_by_author: bool | None
+    self_merged_unapproved: bool | None
+    bot_authored: bool | None
 
 
 class ApprovalIntegrityCounts(TypedDict):
@@ -99,6 +119,7 @@ class Change:
     self_merged: bool | None
     approvals: tuple[Approval, ...]
     merged_at: datetime | None
+    self_approved: bool | None = None
 
 
 def _confirmed(matcher: AuthorMatcher, names: Sequence[str]) -> Party:
@@ -233,6 +254,20 @@ def counts(changes: Sequence[Change], stale_readable: bool = True) -> ApprovalIn
     }
 
 
+def change_flags(c: Change, stale_readable: bool = True) -> ChangeFlags:
+    """One change's answers, by the rules ``counts`` sums (GitLab: ``stale_readable`` False)."""
+    return {
+        "independent_approval": _independent(c),
+        "self_approved": c.self_approved,
+        "bot_only_approval": _bot_only(c),
+        "stale_approval": _stale(c) if stale_readable else None,
+        "approved_after_merge": _after_merge(c),
+        "merged_by_author": c.self_merged,
+        "self_merged_unapproved": _self_merged_unapproved(c),
+        "bot_authored": None if c.author is None else c.author == "bot",
+    }
+
+
 def _oid(value: Any) -> str | None:
     oid = value.get("oid") if isinstance(value, dict) else None
     return oid if isinstance(oid, str) and oid else None
@@ -244,10 +279,12 @@ def github_change(pr: dict[str, Any], party: PartyOf) -> Change:
     head = pr.get("headRefOid")
     head = head if isinstance(head, str) and head else None
     approvals: list[Approval] = []
+    self_approved = False
     for review in pr.get("reviews") or []:
         if not isinstance(review, dict) or review.get("state") != "APPROVED":
             continue
         reviewer = login(review.get("author"))
+        self_approved = self_approved or (reviewer is not None and reviewer == author)
         if reviewer is None or reviewer == author:
             continue
         oid = _oid(review.get("commit"))
@@ -256,7 +293,8 @@ def github_change(pr: dict[str, Any], party: PartyOf) -> Change:
                                   parse_time(review.get("submittedAt"))))
     merger = login(pr.get("mergedBy"))
     return Change(party(pr.get("author")), same_account(author, merger),
-                  tuple(approvals), parse_time(pr.get("mergedAt")))
+                  tuple(approvals), parse_time(pr.get("mergedAt")),
+                  None if author is None else self_approved)
 
 
 def github_counts(prs: Sequence[dict[str, Any]], bots: BotClassifier,
@@ -277,14 +315,17 @@ def gitlab_change(mr: dict[str, Any], approvals: Any, party: PartyOf) -> Change:
     merger = _gl_name(mr.get("merge_user")) or _gl_name(mr.get("merged_by"))
     entries = approvals.get("approved_by") if isinstance(approvals, dict) else None
     out: list[Approval] = []
+    self_approved = False
     for entry in entries or []:
         user = entry.get("user") if isinstance(entry, dict) else None
         name = _gl_name(user)
+        self_approved = self_approved or (name is not None and name == author)
         if name is None or name == author:
             continue
         out.append(Approval(party(user), None, parse_time(entry.get("approved_at"))))
     return Change(party(mr.get("author")), same_account(author, merger),
-                  tuple(out), parse_time(mr.get("merged_at")))
+                  tuple(out), parse_time(mr.get("merged_at")),
+                  None if author is None else self_approved)
 
 
 def gitlab_counts(mrs: Sequence[dict[str, Any]], approvals: Sequence[Any],
