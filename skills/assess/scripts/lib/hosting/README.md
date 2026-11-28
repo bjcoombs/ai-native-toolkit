@@ -30,6 +30,7 @@ hide Python's own `platform` module from any script run from `lib/`.
 | Every change merged in an absolute `--period`, and how many closed no issue | `merged_census` |
 | Do production deployment environments require a reviewer? | `deploy_controls` |
 | What do the branch settings enforce, and who may bypass them? | `change_controls` |
+| The evidence export of a `--period`: change SHAs and flags, the controls, a manifest (not a block) | `evidence_export` |
 | Are issues answered, triaged and closed? (backlog-ready level 2) | `issue_outcomes`, with `issue_outcomes_gitlab` on GitLab |
 
 The package list and the shared rules are in [lib/README.md](../README.md).

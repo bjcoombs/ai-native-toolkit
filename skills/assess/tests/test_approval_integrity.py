@@ -17,7 +17,8 @@ from lib.agent_identity import AuthorMatcher, ConfirmedIdentities
 from lib.counts_only.content_free import counts_only
 from lib.fleet_config import parse_fleet_config
 from lib.hosting.approval_integrity import (
-    COUNT_FIELDS, github_counts, gitlab_counts,
+    COUNT_FIELDS, change_flags, github_change, github_counts, github_party, gitlab_change,
+    gitlab_counts, gitlab_party,
 )
 from lib.hosting.gitlab_notes import classifier_from_config
 from lib.hosting.merged_sample import BotClassifier
@@ -386,3 +387,39 @@ def test_gitlab_missing_merger_reads_unknown() -> None:
     assert out["self_merged_unapproved_count"] is None
     approved = gitlab_counts([mr], [_approvals(("ben", BEFORE))], classifier)
     assert approved["self_merged_unapproved_count"] == 0
+
+
+# ---- per-change flags (#1669) ----------------------------------------------
+
+def _flags(pr: dict[str, Any]) -> dict[str, Any]:
+    return dict(change_flags(github_change(pr, github_party(FixedBots(), AuthorMatcher()))))
+
+
+def test_change_flags_answer_each_count_for_one_change() -> None:
+    assert _flags(_pr(_review("ben"))) == {
+        "independent_approval": True, "self_approved": False, "bot_only_approval": False,
+        "stale_approval": False, "approved_after_merge": False, "merged_by_author": False,
+        "self_merged_unapproved": False, "bot_authored": False}
+    late = _flags(_pr(_review("ben", at=AFTER, commit=OLD)))
+    assert late["approved_after_merge"] is True and late["stale_approval"] is True
+    alone = _flags(_pr(merger="ann"))
+    assert alone["merged_by_author"] is True and alone["self_merged_unapproved"] is True
+    assert _flags(_pr(_review("lintbot")))["bot_only_approval"] is True
+    assert _flags(_pr(_review("mystery")))["independent_approval"] is None
+
+
+def test_an_approval_by_the_author_is_self_approved_and_never_qualifying() -> None:
+    own = _flags(_pr(_review("ann")))
+    assert own["self_approved"] is True and own["independent_approval"] is False
+    nameless = {**_pr(_review("ben")), "author": None}
+    assert _flags(nameless)["self_approved"] is None
+
+
+def test_gitlab_change_flags_read_self_approval_and_no_stale_commit() -> None:
+    party = gitlab_party(classifier_from_config(None))
+    mr = {"author": {"username": "ann"}, "merge_user": {"username": "ben"}, "merged_at": MERGED}
+    own = {"approved_by": [{"user": {"username": "ann"}, "approved_at": BEFORE},
+                           {"user": {"username": "cat"}, "approved_at": BEFORE}]}
+    flags = change_flags(gitlab_change(mr, own, party), stale_readable=False)
+    assert flags["self_approved"] is True and flags["independent_approval"] is True
+    assert flags["stale_approval"] is None
