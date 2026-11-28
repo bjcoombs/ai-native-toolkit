@@ -71,11 +71,19 @@ def test_every_shipped_blind_to_names_the_evidence_class_that_would_show_it(path
 
 
 @pytest.mark.parametrize("path", SHIPPED[1:], ids=lambda p: p.name)
-def test_a_profile_row_keeps_the_default_rows_lines(path: Path) -> None:
+def test_a_profile_row_keeps_the_default_rows_lines_unless_it_is_cut(path: Path) -> None:
+    """A row with the default's levels keeps both lines; a row cut to fewer levels keeps ``blind_to``
+    (a missing level is still a gap) and words ``decides`` for its own levels only."""
     default = {row["id"]: row for row in load_levels(DEFAULT_LEVELS)["rows"]}
     for row in load_levels(path)["rows"]:
-        if row["id"] in default:
-            assert [row.get(k) for k in LINE_KEYS] == [default[row["id"]].get(k) for k in LINE_KEYS], row["id"]
+        base = default.get(row["id"])
+        if base is None:
+            continue
+        assert row.get("blind_to") == base.get("blind_to"), row["id"]
+        if row["levels"] == base["levels"]:
+            assert row.get("decides") == base.get("decides"), row["id"]
+        else:
+            assert "level 2" not in row.get("decides", ""), row["id"]
 
 
 def test_step_3_says_a_ci_check_existing_is_not_a_check_that_catches_a_change() -> None:
