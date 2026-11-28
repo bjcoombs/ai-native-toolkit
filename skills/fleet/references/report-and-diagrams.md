@@ -41,7 +41,8 @@ It then lists each practice no measured repository holds, from `in_place`'s `not
 `not_measured_reasons` (#1350): "not found at its top level in N measured repositories; M not
 measured" with the reason codes and their counts while any repository reads the practice not
 measured, and "not in place at its top level in any of the N measured repositories" only when
-none does. A sentence written about the
+none does. With no repository measured on the practice, it reads "not measured in any of the M
+repositories" with the reason codes, never "in 0 measured repositories" (#1683). A sentence written about the
 fleet follows the same rule: never say a practice is in place nowhere, or nowhere in the fleet,
 while `not_measured` is above 0 for it; say where it was not found and how many repositories
 were not measured, split by reason (`included_jobs` and `ci_includes_unresolved` name CI in an

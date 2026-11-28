@@ -10,7 +10,9 @@ the toolkit's own gate template (status ``toolkit_gate``) runs no coverage, so n
 reading. A gate read in the checkout keeps its reading (a low one stays
 ``threshold_below_minimum``, an unread one ``threshold_not_read``): the include is not where that
 number is. A Go or Rust module with no gate, which reads null (``go_rust_gate_form_not_read``),
-takes the include's reason as well.
+takes the include's reason as well. A root gate a scoped run read but could not resolve for the
+scope (``unmeasured_reason`` ``root_unresolved``) is a gate read in the checkout too, so its null
+keeps ``threshold_not_read`` (#1683).
 
 Inward-only imports: ``lib.ci.ci_includes``; never an orchestrator. Tests:
 ``tests/test_unresolved_includes.py``.
@@ -38,7 +40,8 @@ def unread_includes(root: Path) -> int:
 def include_hold(reading: tuple[bool | None, EnforcedBasis], root: Path,
                  found: bool = False) -> tuple[bool | None, EnforcedBasis]:
     """``reading`` (``enforced_meets_minimum``, ``enforced_basis``), null when no gate was found and
-    an unread include could hold one. ``found``: a gate was read in the checkout. With none, a
+    an unread include could hold one. ``found``: a gate was read in the checkout, a root gate
+    that may not govern the scope included (#1683). With none, a
     ``threshold_not_read`` (a go.mod or Cargo.toml with no gate, ``go_rust_gate_form_not_read``)
     takes the include's reason too; a gate whose threshold is unread keeps its own."""
     if (reading[1] == "no_gate" or (reading[1] == "threshold_not_read" and not found)) and unread_includes(root):
