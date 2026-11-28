@@ -38,7 +38,7 @@ PERIOD = mc.Period(date(2026, 7, 1), date(2026, 9, 30))
 BOTS = parse_fleet_config('[identities]\nbots = ["release-bot@example.com"]\n')
 
 RECONCILE_FIELDS = ("commit_count", "linked_commit_count", "unlinked_commit_count",
-                    "excluded_commit_count")
+                    "bot_identity_unlinked_count")
 
 # Variables that point git at another repository; a hook can set them around pytest.
 _GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
@@ -160,41 +160,51 @@ def test_merge_squash_and_rebase_merges_link_and_a_direct_push_is_unlinked(monke
     assert rec.commit_count == 6  # merge, squash, two rebased, direct push, bot; the side branch is not first-parent
     assert dict(rec.linked) == {clone.merge: "901", clone.squash: "902",
                                 clone.rebase_last: "903", clone.rebase_first: "903"}
-    assert rec.unlinked == (clone.direct,)
-    assert rec.excluded == (clone.bot,)
-    assert clone.feature not in {*dict(rec.linked), *rec.unlinked, *rec.excluded}
-    # the merge commit matched three commits; only the first rebased commit and the push were looked up
-    assert sorted(c[2].split("/")[4] for c in fake.lookups) == sorted([clone.rebase_first, clone.direct])
+    assert set(rec.unlinked) == {clone.direct, clone.bot}
+    assert rec.bot_identity == (clone.bot,)
+    assert clone.feature not in {*dict(rec.linked), *rec.unlinked}
+    # the merge commit matched three commits; the rest were looked up, the bot's commit included
+    assert sorted(c[2].split("/")[4] for c in fake.lookups) == sorted(
+        [clone.rebase_first, clone.direct, clone.bot])
     block = cr.reconciliation_fields(rec)
     assert block["commit_count"] == 6 and block["linked_commit_count"] == 4
-    assert block["unlinked_commit_count"] == 1 and block["excluded_commit_count"] == 1
+    assert block["unlinked_commit_count"] == 2 and block["bot_identity_unlinked_count"] == 1
     assert block["reconciliation_complete"] is True and "reconciliation_incomplete_reason" not in block
-    # the default-branch read and two lookups
-    assert block["commit_lookups"] == 3 and block["commit_lookup_ceiling"] == cr.LOOKUP_CEILING
+    # the default-branch read and three lookups
+    assert block["commit_lookups"] == 4 and block["commit_lookup_ceiling"] == cr.LOOKUP_CEILING
 
 
-def test_a_bot_commit_is_excluded_not_unlinked_and_costs_no_lookup(monkeypatch, clone) -> None:
+def test_a_direct_push_under_a_bot_address_stays_unlinked(monkeypatch, clone) -> None:
+    # anyone can commit as release-bot@example.com: the identity is looked up, never trusted
     fake = FakeGh({clone.rebase_first: [_merged(903)]})
     rec = _reconcile(monkeypatch, clone, fake)
-    assert rec is not None and clone.bot in rec.excluded and clone.bot not in rec.unlinked
-    assert not any(clone.bot in c[2] for c in fake.lookups)
+    assert rec is not None and clone.bot in rec.unlinked and clone.bot in rec.bot_identity
+    assert any(clone.bot in c[2] for c in fake.lookups)
 
 
-def test_without_identities_a_bot_commit_is_unlinked(monkeypatch, clone) -> None:
+def test_a_bot_commit_a_change_carried_links(monkeypatch, clone) -> None:
+    census = _census(clone, extra=(_pr(905, "e" * 40),))
+    rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)],
+                                                 clone.bot: [_merged(905)]}), census)
+    assert rec is not None and rec.complete and dict(rec.linked)[clone.bot] == "905"
+    assert rec.unlinked == (clone.direct,) and rec.bot_identity == ()
+
+
+def test_without_identities_a_bot_commit_is_unlinked_with_no_bot_identity(monkeypatch, clone) -> None:
     monkeypatch.setattr(gh_cli, "run_cli", FakeGh({clone.rebase_first: [_merged(903)]}))
     rec = cr.commit_reconciliation(clone.root, _census(clone), None)
-    assert rec is not None and set(rec.unlinked) == {clone.direct, clone.bot} and rec.excluded == ()
+    assert rec is not None and set(rec.unlinked) == {clone.direct, clone.bot} and rec.bot_identity == ()
 
 
 def test_an_open_pull_request_holding_the_commit_does_not_link_it(monkeypatch, clone) -> None:
     opened = {"number": 950, "merged_at": None}
     rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)],
                                                  clone.direct: [opened]}))
-    assert rec is not None and rec.unlinked == (clone.direct,)
+    assert rec is not None and set(rec.unlinked) == {clone.direct, clone.bot}
 
 
 def test_past_the_lookup_ceiling_unlinked_reads_null_truncated_and_no_lookup_is_made(monkeypatch, clone) -> None:
-    monkeypatch.setattr(cr, "LOOKUP_CEILING", 2)  # the default-branch read, then two commits need a lookup
+    monkeypatch.setattr(cr, "LOOKUP_CEILING", 3)  # the default-branch read, then three commits need a lookup
     fake = FakeGh({clone.rebase_first: [_merged(903)]})
     rec = _reconcile(monkeypatch, clone, fake)
     assert rec is not None and not rec.complete and rec.reason == "truncated"
@@ -202,7 +212,8 @@ def test_past_the_lookup_ceiling_unlinked_reads_null_truncated_and_no_lookup_is_
     block = cr.reconciliation_fields(rec)
     assert block["unlinked_commit_count"] is None and block["linked_commit_count"] is None
     assert block["reconciliation_incomplete_reason"] == "truncated"
-    assert block["commit_count"] == 6 and block["excluded_commit_count"] == 1  # read locally
+    assert block["bot_identity_unlinked_count"] is None
+    assert block["commit_count"] == 6  # read locally
 
 
 def test_a_refused_lookup_fails_closed_with_its_code(monkeypatch, clone) -> None:
@@ -216,8 +227,8 @@ def test_a_gateway_error_is_read_again_once(monkeypatch, clone) -> None:
     fake = FakeGh({clone.rebase_first: [_merged(903)]},
                   refuse={clone.rebase_first: ["gh: Bad Gateway (HTTP 502)"]})
     rec = _reconcile(monkeypatch, clone, fake)
-    assert rec is not None and rec.complete and rec.unlinked == (clone.direct,)
-    assert rec.lookups == 4  # the default branch, the refused read, its retry and the direct push
+    assert rec is not None and rec.complete and set(rec.unlinked) == {clone.direct, clone.bot}
+    assert rec.lookups == 5  # the default branch, the refused read, its retry, the push and the bot
 
 
 def test_a_second_gateway_error_is_truncated(monkeypatch, clone) -> None:
@@ -277,13 +288,13 @@ def test_a_change_into_another_branch_links_no_commit(monkeypatch, clone) -> Non
     census = _census(clone, extra=(_pr(904, clone.direct, base="develop"),))
     rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)],
                                                  clone.direct: [_merged(904, base="develop")]}), census)
-    assert rec is not None and rec.complete and rec.unlinked == (clone.direct,)
+    assert rec is not None and rec.complete and clone.direct in rec.unlinked
 
 
 def test_a_lookup_links_only_a_change_in_the_census(monkeypatch, clone) -> None:
     rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)],
                                                  clone.direct: [_merged(990)]}))
-    assert rec is not None and rec.complete and rec.unlinked == (clone.direct,)
+    assert rec is not None and rec.complete and clone.direct in rec.unlinked
 
 
 def test_the_remote_tracking_default_branch_is_read_first(monkeypatch, clone, tmp_path) -> None:
@@ -296,13 +307,32 @@ def test_the_remote_tracking_default_branch_is_read_first(monkeypatch, clone, tm
     assert rec is not None and rec.complete and rec.commit_count == 6
 
 
+def test_a_sole_remote_not_named_origin_is_read(monkeypatch, clone, tmp_path) -> None:
+    copy = tmp_path / "copy"
+    subprocess.run(["git", "clone", "-q", "-o", "upstream", clone.root.as_uri(), str(copy)], check=True,
+                   capture_output=True, env=_env())
+    _git(copy, "checkout", "-qb", "topic")
+    _git(copy, "branch", "-qD", "main")  # only refs/remotes/upstream/main holds the history
+    monkeypatch.setattr(gh_cli, "run_cli", FakeGh({clone.rebase_first: [_merged(903)]}))
+    rec = cr.commit_reconciliation(copy, _census(clone), BOTS)
+    assert rec is not None and rec.complete and rec.commit_count == 6
+
+
+def test_a_local_branch_is_read_when_no_remote_tracks_the_default(monkeypatch, clone) -> None:
+    _git(clone.root, "remote", "add", "one", "https://example.com/a.git")
+    _git(clone.root, "remote", "add", "two", "https://example.com/b.git")  # two remotes, neither origin
+    monkeypatch.setattr(gh_cli, "run_cli", FakeGh({clone.rebase_first: [_merged(903)]}))
+    rec = cr.commit_reconciliation(clone.root, _census(clone), BOTS)
+    assert rec is not None and rec.complete and rec.commit_count == 6
+
+
 def test_the_change_census_block_carries_the_counts(monkeypatch, clone) -> None:
     rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)]}))
     # the approval counts probe each login's bot account: every one here is a person
     monkeypatch.setattr(gh_cli, "run_cli", lambda cmd, timeout, cache=True: CliResult(1, "", "gh: Not Found (HTTP 404)\n"))
     block = mc.change_census(_census(clone), None, rec)
-    assert block["merged_count"] == 3 and block["unlinked_commit_count"] == 1
-    assert block["excluded_commit_count"] == 1 and block["reconciliation_complete"] is True
+    assert block["merged_count"] == 3 and block["unlinked_commit_count"] == 2
+    assert block["bot_identity_unlinked_count"] == 1 and block["reconciliation_complete"] is True
 
 
 # ---- GitLab -------------------------------------------------------------------------
@@ -343,7 +373,7 @@ def test_a_squash_merged_gitlab_merge_request_is_no_finding(monkeypatch, clone) 
     linked = dict(rec.linked)
     assert linked[clone.squash] == "!42" and linked[clone.merge] == "!41"
     assert linked[clone.rebase_last] == "!43" and linked[clone.rebase_first] == "!43"
-    assert rec.unlinked == (clone.direct,) and rec.excluded == (clone.bot,)
+    assert set(rec.unlinked) == {clone.direct, clone.bot} and rec.bot_identity == (clone.bot,)
     assert not any(clone.squash in c[-1] for c in fake.calls)
 
 
@@ -370,13 +400,13 @@ def test_a_period_run_reconciles_and_counts_only_keeps_no_sha(monkeypatch, clone
     blocks = signals.collect(clone.root, ["change_census"], platform=True, period=PERIOD,
                              fleet_config=BOTS)
     block = blocks["change_census"]
-    assert block["unlinked_commit_count"] == 1 and block["excluded_commit_count"] == 1
+    assert block["unlinked_commit_count"] == 2 and block["bot_identity_unlinked_count"] == 1
     assert block["linked_commit_count"] == 4
     text = json.dumps(counts_only_scans(blocks)) + json.dumps(blocks)
     for sha in (clone.merge, clone.direct, clone.bot, clone.rebase_first):
         assert sha not in text and sha[:12] not in text
     kept = counts_only_scans(blocks)["change_census"]
-    assert kept["unlinked_commit_count"] == 1 and kept["reconciliation_complete"] is True
+    assert kept["unlinked_commit_count"] == 2 and kept["reconciliation_complete"] is True
 
 
 def test_census_reads_ask_for_the_merge_commit() -> None:

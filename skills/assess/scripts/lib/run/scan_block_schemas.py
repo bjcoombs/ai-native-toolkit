@@ -733,8 +733,10 @@ CHANGE_CENSUS: JsonDict = {
                                                      "lookup; null when incomplete."),
         "unlinked_commit_count": _field(_CENSUS_COUNT, "Commits no merged change carried (a direct "
                                                        "push); null when incomplete."),
-        "excluded_commit_count": _field(_CENSUS_COUNT, "Commits by an [identities] bots account, never "
-                                                       "unlinked; null when the clone was unread."),
+        "bot_identity_unlinked_count": _field(
+            _CENSUS_COUNT, "Of the unlinked commits, those whose author is an [identities] bots "
+                           "account. They stay in unlinked_commit_count, since anyone can set an "
+                           "author address; null when incomplete."),
         "commit_lookups": _field(_INT, "REST calls made: the default-branch read and the "
                                        "per-commit lookups, retries included."),
         "commit_lookup_ceiling": _field(_INT, "The most REST calls a reconciliation makes."),

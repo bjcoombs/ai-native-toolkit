@@ -7,8 +7,9 @@ default branch from the local clone, matches each to a change, and fails closed.
 
 Default branch. The platform names it (GitHub ``GET repos/<slug>`` ``default_branch``, GitLab
 ``projects/<id>`` ``default_branch``): a local ``origin/HEAD`` can still name a branch the
-remote no longer uses. Its history is read from ``refs/remotes/origin/<name>``, else a local
-branch of that name; with neither the read is ``no_default_branch`` (the checked-out branch is
+remote no longer uses. Its history is read from ``refs/remotes/<remote>/<name>``, where the
+remote is the one the census read (``origin``, else the sole remote, as
+``gh_cli.git_remote_url`` picks it), else a local branch of that name; with neither the read is ``no_default_branch`` (the checked-out branch is
 never taken). The read is one call and counts toward the ceiling.
 
 Commits. ``git log --first-parent`` over that ref. A commit is in the period when its
@@ -28,15 +29,20 @@ that was then pushed to the default branch never links a commit.
    commit, the squash commit, or the last commit of a rebase merge); GitLab
    ``merge_commit_sha``, ``squash_commit_sha`` and, for a fast-forward merge, the head
    ``sha``.
-2. Excluded, no call: a commit whose author e-mail or noreply login is in ``[identities]
-   bots`` (merge-queue and housekeeping commits; ``lib.agent_identity.ConfirmedIdentities``).
-   Excluded is never unlinked. A bot commit that a change merged links in step 1.
-3. Looked up, one REST call per commit (#1660 question 12): GitHub ``GET
+2. Looked up, one REST call per commit (#1660 question 12): GitHub ``GET
    repos/<slug>/commits/<sha>/pulls``, GitLab
    ``projects/<id>/repository/commits/<sha>/merge_requests``. Linked only to a returned change
    that is merged, targets the default branch and is in the census; the earlier commits of a
    rebase merge link here. Anything else is unlinked: a direct push, or a commit only a change
    outside the period or the default branch holds.
+
+Bot identities. A commit's author e-mail and name are whatever the person who made it set, so
+an ``[identities] bots`` entry never excludes a commit unchecked: a direct push made under a
+bot's address would otherwise read as clean. A bot's commit is looked up like any other; one a
+change carried links, and one no change carried is unlinked. ``bot_identity_unlinked_count``
+says how many of the unlinked commits carry a bot identity (``lib.agent_identity
+.ConfirmedIdentities``), so a reader can tell merge-queue and housekeeping commits from a
+person's push without the count ever hiding one.
 
 Ceiling. At most ``LOOKUP_CEILING`` (500) calls, the default-branch read and retries included.
 When more commits need a lookup than the calls left, none is made and the reconciliation is
@@ -45,14 +51,13 @@ second refusal is ``truncated``, any other refusal its code (``no_access``, ``no
 ``rate_limited``, ``gh_error``, ...).
 
 Fails closed. An incomplete census is ``census_incomplete`` and nothing is read. On any
-failure ``linked_commit_count`` and ``unlinked_commit_count`` read null; ``commit_count`` and
-``excluded_commit_count`` stay when the local read finished (a lookup failure does not change
-them) and read null when it did not.
+failure ``linked_commit_count``, ``unlinked_commit_count`` and ``bot_identity_unlinked_count``
+read null; ``commit_count`` stays when the local read finished and reads null when it did not.
 
 Value. ``commit_reconciliation`` is the private ``network=True`` registry entry (reads
 ``repo_root``, ``merged_census``, ``fleet_config``); its :class:`CommitReconciliation` holds
-the linked (sha, change reference: ``"901"`` on GitHub, ``"!42"`` on GitLab), unlinked and
-excluded SHAs for the evidence export. None when the census is unavailable. The published
+the linked (sha, change reference: ``"901"`` on GitHub, ``"!42"`` on GitLab) and unlinked
+SHAs, and the unlinked ones with a bot identity, for the evidence export. None when the census is unavailable. The published
 ``change_census`` block takes only :func:`reconciliation_fields`: counts, a flag and a reason
 code, never a SHA. Lookups pass ``cache=False``: their responses carry logins. Tests:
 ``tests/test_commit_reconcile.py``.
@@ -70,7 +75,7 @@ from lib.agent_identity import ConfirmedIdentities, identity_keys
 from lib.fleet_config import FleetConfig, identities_section
 from lib.hosting.gh_cli import GhUnavailable, GithubRepo, gh_json
 from lib.hosting.gitlab_cli import GitlabProject, glab_api
-from lib.hosting.merged_sample import RETRY_STATUSES
+from lib.hosting.merged_sample import _too_heavy
 
 if TYPE_CHECKING:
     from lib.hosting.merged_census import CensusOrReason, MergedCensus
@@ -98,7 +103,7 @@ class CommitReconciliation:
     commit_count: int | None
     linked: tuple[tuple[str, str], ...] = ()
     unlinked: tuple[str, ...] = ()
-    excluded: tuple[str, ...] = ()
+    bot_identity: tuple[str, ...] = ()  # unlinked commits whose author is an [identities] bot
     lookups: int = 0
 
 
@@ -110,7 +115,7 @@ class ReconciliationFields(TypedDict, total=False):
     commit_count: int | None
     linked_commit_count: int | None
     unlinked_commit_count: int | None
-    excluded_commit_count: int | None
+    bot_identity_unlinked_count: int | None
     commit_lookups: int
     commit_lookup_ceiling: int
 
@@ -157,10 +162,6 @@ def _code(e: GhUnavailable) -> str:
     return code if code.isidentifier() and code.islower() else "unavailable"
 
 
-def _too_heavy(e: GhUnavailable) -> bool:
-    return e.status in RETRY_STATUSES or e.reason.startswith(("gh_timeout", "glab_timeout"))
-
-
 def _platform_default(census: MergedCensus, calls: _Calls) -> str:
     """The default branch's name, as the platform reports it."""
     source = census.source
@@ -176,8 +177,18 @@ def _platform_default(census: MergedCensus, calls: _Calls) -> str:
     return name
 
 
+def _remote_name(repo_root: Path) -> str | None:
+    """The remote the census read: ``origin``, else the sole remote (``gh_cli.git_remote_url``)."""
+    remotes = (_git(repo_root, "remote") or "").split()
+    if "origin" in remotes:
+        return "origin"
+    return remotes[0] if len(remotes) == 1 else None
+
+
 def _branch_ref(repo_root: Path, name: str) -> str:
-    for ref in (f"refs/remotes/origin/{name}", f"refs/heads/{name}"):
+    remote = _remote_name(repo_root)
+    tracking = [f"refs/remotes/{remote}/{name}"] if remote else []
+    for ref in (*tracking, f"refs/heads/{name}"):
         if _git(repo_root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}") is not None:
             return ref
     raise _Stop("no_default_branch")
@@ -271,31 +282,29 @@ def commit_reconciliation(repo_root: Path, merged_census: CensusOrReason,
     keys, bots = _merge_keys(census, default), _bots(fleet_config)
     members = frozenset(_reference(census, c) for c in census.changes if _base(census, c) == default)
     linked: list[tuple[str, str]] = []
-    excluded: list[str] = []
-    pending: list[str] = []
+    pending: list[LocalCommit] = []
     for c in commits:
         if c.sha in keys:
             linked.append((c.sha, keys[c.sha]))
-        elif bots.class_of(identity_keys(c.email, c.name)) == "bot":
-            excluded.append(c.sha)
         else:
-            pending.append(c.sha)
+            pending.append(c)  # a bot identity is looked up too: an author address can be set by anyone
     if len(pending) > LOOKUP_CEILING - calls.made:
-        return CommitReconciliation(False, "truncated", len(commits), excluded=tuple(excluded),
-                                    lookups=calls.made)
+        return CommitReconciliation(False, "truncated", len(commits), lookups=calls.made)
     unlinked: list[str] = []
+    bot_identity: list[str] = []
     try:
-        for sha in pending:
-            ref = _lookup(census, sha, calls, default, members)
-            if ref is None:
-                unlinked.append(sha)
-            else:
-                linked.append((sha, ref))
+        for c in pending:
+            ref = _lookup(census, c.sha, calls, default, members)
+            if ref is not None:
+                linked.append((c.sha, ref))
+                continue
+            unlinked.append(c.sha)
+            if bots.class_of(identity_keys(c.email, c.name)) == "bot":
+                bot_identity.append(c.sha)
     except _Stop as e:
-        return CommitReconciliation(False, e.code, len(commits), excluded=tuple(excluded),
-                                    lookups=calls.made)
+        return CommitReconciliation(False, e.code, len(commits), lookups=calls.made)
     return CommitReconciliation(True, None, len(commits), tuple(linked), tuple(unlinked),
-                                tuple(excluded), calls.made)
+                                tuple(bot_identity), calls.made)
 
 
 def reconciliation_fields(rec: CommitReconciliation) -> ReconciliationFields:
@@ -305,7 +314,7 @@ def reconciliation_fields(rec: CommitReconciliation) -> ReconciliationFields:
         "commit_count": rec.commit_count,
         "linked_commit_count": len(rec.linked) if rec.complete else None,
         "unlinked_commit_count": len(rec.unlinked) if rec.complete else None,
-        "excluded_commit_count": None if rec.commit_count is None else len(rec.excluded),
+        "bot_identity_unlinked_count": len(rec.bot_identity) if rec.complete else None,
         "commit_lookups": rec.lookups,
         "commit_lookup_ceiling": LOOKUP_CEILING,
     }

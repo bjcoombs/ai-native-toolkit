@@ -84,7 +84,7 @@ private ``commit_reconciliation`` entry (``lib/hosting/commit_reconcile.py``) ca
 default branch's first-parent commits in the period to these changes. ``change_census`` adds
 its counts to the block: ``reconciliation_complete``, ``reconciliation_incomplete_reason``,
 ``commit_count``, ``linked_commit_count``, ``unlinked_commit_count``,
-``excluded_commit_count``, ``commit_lookups`` and ``commit_lookup_ceiling``; never a SHA.
+``bot_identity_unlinked_count``, ``commit_lookups`` and ``commit_lookup_ceiling``; never a SHA.
 
 Privacy. Logins, titles, bodies and issue numbers are read in memory only and never
 cached (every read passes ``cache=False``); the block carries counts, dates, flags and
@@ -403,7 +403,7 @@ class ChangeCensusBlock(TypedDict, total=False):
     commit_count: int | None
     linked_commit_count: int | None
     unlinked_commit_count: int | None
-    excluded_commit_count: int | None
+    bot_identity_unlinked_count: int | None
     commit_lookups: int
     commit_lookup_ceiling: int
 
