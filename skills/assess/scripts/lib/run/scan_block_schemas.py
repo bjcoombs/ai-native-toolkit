@@ -724,15 +724,20 @@ CHANGE_CENSUS: JsonDict = {
             "or a second gateway error), shallow_clone, no_default_branch, git_error or the CLI's "
             "reason code."),
         "commit_count": _field(_CENSUS_COUNT, "First-parent default-branch commits whose committer "
-                                              "date is in the period; null when the clone was unread."),
-        "linked_commit_count": _field(_CENSUS_COUNT, "Commits matched to a merged change by its merge "
-                                                     "commit or a per-commit lookup; null when incomplete."),
+                                              "date is in the period; null when the clone was unread. "
+                                              "A commit made before the period and pushed in it keeps "
+                                              "its earlier date and is not counted, so fetch first and "
+                                              "read an unlinked count of 0 as no proof of no direct push."),
+        "linked_commit_count": _field(_CENSUS_COUNT, "Commits matched to a census change into the "
+                                                     "default branch by its merge commit or a per-commit "
+                                                     "lookup; null when incomplete."),
         "unlinked_commit_count": _field(_CENSUS_COUNT, "Commits no merged change carried (a direct "
                                                        "push); null when incomplete."),
         "excluded_commit_count": _field(_CENSUS_COUNT, "Commits by an [identities] bots account, never "
                                                        "unlinked; null when the clone was unread."),
-        "commit_lookups": _field(_INT, "Per-commit REST lookups made, retries included."),
-        "commit_lookup_ceiling": _field(_INT, "The most per-commit lookups a reconciliation makes."),
+        "commit_lookups": _field(_INT, "REST calls made: the default-branch read and the "
+                                       "per-commit lookups, retries included."),
+        "commit_lookup_ceiling": _field(_INT, "The most REST calls a reconciliation makes."),
     },
 }
 

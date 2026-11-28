@@ -40,12 +40,25 @@ BOTS = parse_fleet_config('[identities]\nbots = ["release-bot@example.com"]\n')
 RECONCILE_FIELDS = ("commit_count", "linked_commit_count", "unlinked_commit_count",
                     "excluded_commit_count")
 
+# Variables that point git at another repository; a hook can set them around pytest.
+_GIT_LOCATION = ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
+                 "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX")
+
+
+@pytest.fixture(autouse=True)
+def _own_repositories(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in _GIT_LOCATION:
+        monkeypatch.delenv(name, raising=False)
+
+
+def _env(**extra: str) -> dict[str, str]:
+    return {**{k: v for k, v in os.environ.items() if k not in _GIT_LOCATION}, **extra}
+
 
 def _git(repo: Path, *args: str, when: str = "2026-06-15T12:00:00Z",
          email: str = "dev-one@example.com") -> str:
-    env = {**os.environ, "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when,
-           "GIT_AUTHOR_NAME": "Dev", "GIT_AUTHOR_EMAIL": email,
-           "GIT_COMMITTER_NAME": "Dev", "GIT_COMMITTER_EMAIL": email}
+    env = _env(GIT_AUTHOR_DATE=when, GIT_COMMITTER_DATE=when, GIT_AUTHOR_NAME="Dev",
+               GIT_AUTHOR_EMAIL=email, GIT_COMMITTER_NAME="Dev", GIT_COMMITTER_EMAIL=email)
     out = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
                          encoding="utf-8", errors="replace", env=env, check=True)
     return out.stdout.strip()
@@ -67,7 +80,7 @@ class Clone:
         root.mkdir()
         self.root = root
         _git(root, "init", "-q", "-b", "main")
-        _commit(root, "base", "2026-06-15T12:00:00Z")
+        self.base = _commit(root, "base", "2026-06-15T12:00:00Z")
         _git(root, "checkout", "-qb", "feature")
         self.feature = _commit(root, "feature", "2026-07-02T09:00:00Z", "dev-two@example.com")
         _git(root, "checkout", "-q", "main")
@@ -86,22 +99,24 @@ def clone(tmp_path: Path) -> Clone:
     return Clone(tmp_path / "widgets")
 
 
-def _pr(number: int, merge_sha: str) -> dict[str, Any]:
-    return {"number": number, "mergedAt": "2026-08-01T10:00:00Z",
+def _pr(number: int, merge_sha: str, base: str = "main") -> dict[str, Any]:
+    return {"number": number, "mergedAt": "2026-08-01T10:00:00Z", "baseRefName": base,
             "author": {"login": "dev-one"}, "mergedBy": {"login": "dev-two"},
             "reviews": [], "comments": [], "headRefOid": "0" * 40,
             "mergeCommit": {"oid": merge_sha}, "closingIssuesReferences": []}
 
 
-def _census(clone: Clone, *, complete: bool = True) -> mc.MergedCensus:
-    changes = (_pr(901, clone.merge), _pr(902, clone.squash), _pr(903, clone.rebase_last))
-    return mc.MergedCensus("github", PERIOD, changes, (False,) * 3, complete,
+def _census(clone: Clone, *, complete: bool = True,
+            extra: tuple[dict[str, Any], ...] = ()) -> mc.MergedCensus:
+    changes = (_pr(901, clone.merge), _pr(902, clone.squash), _pr(903, clone.rebase_last), *extra)
+    return mc.MergedCensus("github", PERIOD, changes, (False,) * len(changes), complete,
                            None if complete else "truncated", 3, source=REPO)
 
 
 class FakeGh:
-    """``gh api repos/<slug>/commits/<sha>/pulls``: ``pulls`` maps a sha to its pull requests
-    (none for any other); ``refuse`` maps a sha to the stderr line of each refusal in turn."""
+    """``gh api repos/<slug>`` (default branch ``main``) and ``gh api
+    repos/<slug>/commits/<sha>/pulls``: ``pulls`` maps a sha to its pull requests (none for any
+    other); ``refuse`` maps a sha to the stderr line of each refusal in turn."""
 
     def __init__(self, pulls: dict[str, list[dict[str, Any]]],
                  refuse: dict[str, list[str]] | None = None) -> None:
@@ -112,11 +127,17 @@ class FakeGh:
     def __call__(self, cmd: list[str], timeout: int, cache: bool = True) -> CliResult:
         self.calls.append(cmd)
         assert cache is False, "a commit's pull requests carry logins: never cached"
+        if cmd[1:] == ["api", "repos/example-org/widgets"]:
+            return CliResult(0, json.dumps({"default_branch": "main"}), "")
         assert cmd[1] == "api" and cmd[2].startswith("repos/example-org/widgets/commits/")
         sha = cmd[2].split("/")[4]
         if self.refuse.get(sha):
             return CliResult(1, "", self.refuse[sha].pop(0) + "\n")
         return CliResult(0, json.dumps(self.pulls.get(sha, [])), "")
+
+    @property
+    def lookups(self) -> list[list[str]]:
+        return [c for c in self.calls if "/commits/" in c[2]]
 
 
 def _reconcile(monkeypatch: pytest.MonkeyPatch, clone: Clone, fake: FakeGh,
@@ -125,8 +146,9 @@ def _reconcile(monkeypatch: pytest.MonkeyPatch, clone: Clone, fake: FakeGh,
     return cr.commit_reconciliation(clone.root, census if census is not None else _census(clone), BOTS)
 
 
-def _merged(number: int) -> dict[str, Any]:
-    return {"number": number, "merged_at": "2026-08-01T10:00:01Z", "user": {"login": "dev-one"}}
+def _merged(number: int, base: str = "main") -> dict[str, Any]:
+    return {"number": number, "merged_at": "2026-08-01T10:00:01Z", "user": {"login": "dev-one"},
+            "base": {"ref": base}}
 
 
 # ---- GitHub -------------------------------------------------------------------------
@@ -142,19 +164,20 @@ def test_merge_squash_and_rebase_merges_link_and_a_direct_push_is_unlinked(monke
     assert rec.excluded == (clone.bot,)
     assert clone.feature not in {*dict(rec.linked), *rec.unlinked, *rec.excluded}
     # the merge commit matched three commits; only the first rebased commit and the push were looked up
-    assert sorted(c[2].split("/")[4] for c in fake.calls) == sorted([clone.rebase_first, clone.direct])
+    assert sorted(c[2].split("/")[4] for c in fake.lookups) == sorted([clone.rebase_first, clone.direct])
     block = cr.reconciliation_fields(rec)
     assert block["commit_count"] == 6 and block["linked_commit_count"] == 4
     assert block["unlinked_commit_count"] == 1 and block["excluded_commit_count"] == 1
     assert block["reconciliation_complete"] is True and "reconciliation_incomplete_reason" not in block
-    assert block["commit_lookups"] == 2 and block["commit_lookup_ceiling"] == cr.LOOKUP_CEILING
+    # the default-branch read and two lookups
+    assert block["commit_lookups"] == 3 and block["commit_lookup_ceiling"] == cr.LOOKUP_CEILING
 
 
 def test_a_bot_commit_is_excluded_not_unlinked_and_costs_no_lookup(monkeypatch, clone) -> None:
     fake = FakeGh({clone.rebase_first: [_merged(903)]})
     rec = _reconcile(monkeypatch, clone, fake)
     assert rec is not None and clone.bot in rec.excluded and clone.bot not in rec.unlinked
-    assert not any(clone.bot in c[2] for c in fake.calls)
+    assert not any(clone.bot in c[2] for c in fake.lookups)
 
 
 def test_without_identities_a_bot_commit_is_unlinked(monkeypatch, clone) -> None:
@@ -171,11 +194,11 @@ def test_an_open_pull_request_holding_the_commit_does_not_link_it(monkeypatch, c
 
 
 def test_past_the_lookup_ceiling_unlinked_reads_null_truncated_and_no_lookup_is_made(monkeypatch, clone) -> None:
-    monkeypatch.setattr(cr, "LOOKUP_CEILING", 1)  # two commits need a lookup
+    monkeypatch.setattr(cr, "LOOKUP_CEILING", 2)  # the default-branch read, then two commits need a lookup
     fake = FakeGh({clone.rebase_first: [_merged(903)]})
     rec = _reconcile(monkeypatch, clone, fake)
     assert rec is not None and not rec.complete and rec.reason == "truncated"
-    assert fake.calls == []
+    assert fake.lookups == []
     block = cr.reconciliation_fields(rec)
     assert block["unlinked_commit_count"] is None and block["linked_commit_count"] is None
     assert block["reconciliation_incomplete_reason"] == "truncated"
@@ -194,7 +217,7 @@ def test_a_gateway_error_is_read_again_once(monkeypatch, clone) -> None:
                   refuse={clone.rebase_first: ["gh: Bad Gateway (HTTP 502)"]})
     rec = _reconcile(monkeypatch, clone, fake)
     assert rec is not None and rec.complete and rec.unlinked == (clone.direct,)
-    assert rec.lookups == 3  # the refused read, its retry and the direct push
+    assert rec.lookups == 4  # the default branch, the refused read, its retry and the direct push
 
 
 def test_a_second_gateway_error_is_truncated(monkeypatch, clone) -> None:
@@ -220,7 +243,7 @@ def test_an_unavailable_census_has_no_reconciliation(monkeypatch, clone) -> None
 def test_a_shallow_clone_fails_closed(monkeypatch, clone, tmp_path) -> None:
     shallow = tmp_path / "shallow"
     subprocess.run(["git", "clone", "-q", "--depth", "2", clone.root.as_uri(), str(shallow)],
-                   check=True, capture_output=True)
+                   check=True, capture_output=True, env=_env())
     monkeypatch.setattr(gh_cli, "run_cli", FakeGh({}))
     rec = cr.commit_reconciliation(shallow, _census(clone), BOTS)
     assert rec is not None and rec.reason == "shallow_clone"
@@ -231,13 +254,41 @@ def test_a_clone_with_no_default_branch_fails_closed(monkeypatch, clone, tmp_pat
     empty = tmp_path / "empty"
     empty.mkdir()
     _git(empty, "init", "-q", "-b", "trunk")
+    monkeypatch.setattr(gh_cli, "run_cli", FakeGh({}))
     rec = cr.commit_reconciliation(empty, _census(clone), BOTS)
     assert rec is not None and rec.reason == "no_default_branch"
 
 
+def test_the_platform_names_the_default_branch_not_a_stale_origin_head(monkeypatch, clone, tmp_path) -> None:
+    copy = tmp_path / "copy"
+    subprocess.run(["git", "clone", "-q", clone.root.as_uri(), str(copy)], check=True, capture_output=True,
+                   env=_env())
+    _git(copy, "update-ref", "refs/remotes/origin/trunk", clone.base)  # the new default, behind main
+    fake = FakeGh({})
+    monkeypatch.setattr(gh_cli, "run_cli", lambda cmd, timeout, cache=True: (
+        CliResult(0, json.dumps({"default_branch": "trunk"}), "") if cmd[1:] == ["api", "repos/example-org/widgets"]
+        else fake(cmd, timeout, cache)))
+    rec = cr.commit_reconciliation(copy, _census(clone), BOTS)
+    assert rec is not None and rec.complete and rec.commit_count == 0  # trunk has no commit in the period
+
+
+def test_a_change_into_another_branch_links_no_commit(monkeypatch, clone) -> None:
+    # the direct push is the merge commit of a pull request into develop, and a lookup finds only it
+    census = _census(clone, extra=(_pr(904, clone.direct, base="develop"),))
+    rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)],
+                                                 clone.direct: [_merged(904, base="develop")]}), census)
+    assert rec is not None and rec.complete and rec.unlinked == (clone.direct,)
+
+
+def test_a_lookup_links_only_a_change_in_the_census(monkeypatch, clone) -> None:
+    rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)],
+                                                 clone.direct: [_merged(990)]}))
+    assert rec is not None and rec.complete and rec.unlinked == (clone.direct,)
+
+
 def test_the_remote_tracking_default_branch_is_read_first(monkeypatch, clone, tmp_path) -> None:
     copy = tmp_path / "copy"
-    subprocess.run(["git", "clone", "-q", clone.root.as_uri(), str(copy)], check=True, capture_output=True)
+    subprocess.run(["git", "clone", "-q", clone.root.as_uri(), str(copy)], check=True, capture_output=True, env=_env())
     _git(copy, "checkout", "-qb", "topic")
     _git(copy, "branch", "-qD", "main")
     monkeypatch.setattr(gh_cli, "run_cli", FakeGh({clone.rebase_first: [_merged(903)]}))
@@ -267,6 +318,8 @@ class FakeGlab:
         self.calls.append(cmd)
         assert cache is False
         path = cmd[-1]
+        if path == "projects/example-org%2Fwidgets":
+            return CliResult(0, json.dumps({"default_branch": "main"}), "")
         assert path.startswith("projects/example-org%2Fwidgets/repository/commits/"), path
         sha = path.split("/")[4]
         return CliResult(0, json.dumps(self.mrs.get(sha, [])), "")
@@ -274,6 +327,7 @@ class FakeGlab:
 
 def _mr(iid: int, *, merge: str | None, squash: str | None = None, head: str = "f" * 40) -> dict[str, Any]:
     return {"iid": iid, "merged_at": "2026-07-10T10:00:00Z", "author": {"username": "dev-one"},
+            "target_branch": "main",
             "merge_commit_sha": merge, "squash_commit_sha": squash, "sha": head}
 
 
@@ -281,7 +335,7 @@ def test_a_squash_merged_gitlab_merge_request_is_no_finding(monkeypatch, clone) 
     changes = (_mr(41, merge=clone.merge), _mr(42, merge=None, squash=clone.squash),
                _mr(43, merge=None, head=clone.rebase_last))
     census = mc.MergedCensus("gitlab", PERIOD, changes, (True,) * 3, True, None, 6, source=PROJECT)
-    fake = FakeGlab({clone.rebase_first: [{"iid": 43, "state": "merged"}],
+    fake = FakeGlab({clone.rebase_first: [{"iid": 43, "state": "merged", "target_branch": "main"}],
                      clone.direct: [{"iid": 50, "state": "opened"}]})
     monkeypatch.setattr(gitlab_cli, "run_cli", fake)
     rec = cr.commit_reconciliation(clone.root, census, BOTS)
@@ -299,7 +353,7 @@ def test_a_period_run_reconciles_and_counts_only_keeps_no_sha(monkeypatch, clone
     pulls = {clone.rebase_first: [_merged(903)]}
 
     def fake(cmd: list[str], timeout: int, cache: bool = True) -> CliResult:
-        if cmd[1] == "api" and "/commits/" in cmd[2]:
+        if cmd[1] == "api" and ("/commits/" in cmd[2] or cmd[2] == "repos/example-org/widgets"):
             return FakeGh(pulls)(cmd, timeout, cache)
         if cmd[1] == "api":  # a bot probe: every login here is a person
             return CliResult(1, "", "gh: Not Found (HTTP 404)\n")

@@ -78,7 +78,7 @@ Block (``change_census`` in run-context.json)::
      "independent_approval_count", ..., "bot_authored_count"}
 
 Commit reconciliation (#1670). ``CENSUS_FIELDS`` also reads each pull request's
-``mergeCommit`` and :class:`MergedCensus` keeps the repository it read (``source``), so the
+``mergeCommit`` and ``baseRefName``, and :class:`MergedCensus` keeps the repository it read (``source``), so the
 private ``commit_reconciliation`` entry (``lib/hosting/commit_reconcile.py``) can match the
 default branch's first-parent commits in the period to these changes. ``change_census`` adds
 its counts to the block: ``reconciliation_complete``, ``reconciliation_incomplete_reason``,
@@ -119,7 +119,7 @@ CENSUS_CALL_CEILING = 1000
 # Merge requests per GitLab list page; read again once at half on a 502, 504 or timeout.
 GITLAB_PER_PAGE = 100
 
-CENSUS_FIELDS = PR_FIELDS + ",closingIssuesReferences,mergeCommit"
+CENSUS_FIELDS = PR_FIELDS + ",closingIssuesReferences,mergeCommit,baseRefName"
 
 NOT_REQUESTED_REASON = "not_requested: no --period was given, so no census was read"
 NETWORK_REASON = "network: the census reads GitHub or GitLab; run with --platform"

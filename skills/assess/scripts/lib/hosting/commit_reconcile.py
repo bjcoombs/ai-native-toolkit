@@ -5,34 +5,44 @@ The census (``lib/hosting/merged_census.py``, #1668) lists the changes merged in
 branch in the period came through one of them. It reads the first-parent commits of the
 default branch from the local clone, matches each to a change, and fails closed.
 
-Commits. ``git log --first-parent --format=%H %ct %ae %an`` over the default branch:
-``refs/remotes/origin/HEAD``'s target when the clone has one, else a local ``main`` or
-``master``; with none of these the read is ``no_default_branch`` (the checked-out branch is
-never taken, since a feature branch would read as the default). A commit is in the period
-when its committer date, in UTC, falls on one of the period's days; a merge, squash or rebase
-merge stamps the committer date at the merge. A shallow clone is ``shallow_clone``: the
-history in the period may be cut. The clone is read as fetched, so fetch before a period that
-reaches the day of the run.
+Default branch. The platform names it (GitHub ``GET repos/<slug>`` ``default_branch``, GitLab
+``projects/<id>`` ``default_branch``): a local ``origin/HEAD`` can still name a branch the
+remote no longer uses. Its history is read from ``refs/remotes/origin/<name>``, else a local
+branch of that name; with neither the read is ``no_default_branch`` (the checked-out branch is
+never taken). The read is one call and counts toward the ceiling.
 
-Matching, in order, each commit once:
+Commits. ``git log --first-parent`` over that ref. A commit is in the period when its
+committer date, in UTC, falls on one of the period's days. A merge, squash or rebase merge
+stamps the committer date at the merge, but a direct push keeps the date the commit was made:
+a commit made before the period and pushed in it is out of ``commit_count``, neither linked
+nor unlinked. Git cannot see a push time, so ``unlinked_commit_count`` 0 is no proof that no
+commit was pushed directly. A shallow clone is ``shallow_clone``: the history in the period
+may be cut. The clone is read as fetched, so fetch before a period that reaches the day of
+the run.
 
-1. Linked by merge commit, no call: GitHub ``mergeCommit.oid`` of a census change (the
-   merge commit, the squash commit, or the last commit of a rebase merge); GitLab
+Matching, in order, each commit once. Only census changes whose base is the default branch
+count (GitHub ``baseRefName``, GitLab ``target_branch``): a change merged into another branch
+that was then pushed to the default branch never links a commit.
+
+1. Linked by merge commit, no call: GitHub ``mergeCommit.oid`` of such a change (the merge
+   commit, the squash commit, or the last commit of a rebase merge); GitLab
    ``merge_commit_sha``, ``squash_commit_sha`` and, for a fast-forward merge, the head
    ``sha``.
 2. Excluded, no call: a commit whose author e-mail or noreply login is in ``[identities]
    bots`` (merge-queue and housekeeping commits; ``lib.agent_identity.ConfirmedIdentities``).
    Excluded is never unlinked. A bot commit that a change merged links in step 1.
 3. Looked up, one REST call per commit (#1660 question 12): GitHub ``GET
-   repos/<slug>/commits/<sha>/pulls``, linked when a returned pull request has ``merged_at``;
-   GitLab ``projects/<id>/repository/commits/<sha>/merge_requests``, linked when a returned
-   merge request is ``merged``. The earlier commits of a rebase merge link here. Anything else
-   is unlinked: a direct push.
+   repos/<slug>/commits/<sha>/pulls``, GitLab
+   ``projects/<id>/repository/commits/<sha>/merge_requests``. Linked only to a returned change
+   that is merged, targets the default branch and is in the census; the earlier commits of a
+   rebase merge link here. Anything else is unlinked: a direct push, or a commit only a change
+   outside the period or the default branch holds.
 
-Ceiling. At most ``LOOKUP_CEILING`` (500) lookups, retries included. When more commits need
-one, no lookup is made and the reconciliation is ``truncated``. A lookup refused with HTTP 502
-or 504, or the CLI timeout, is read again once; a second refusal is ``truncated``, any other
-refusal its code (``no_access``, ``not_found``, ``rate_limited``, ``gh_error``, ...).
+Ceiling. At most ``LOOKUP_CEILING`` (500) calls, the default-branch read and retries included.
+When more commits need a lookup than the calls left, none is made and the reconciliation is
+``truncated``. A call refused with HTTP 502 or 504, or the CLI timeout, is read again once; a
+second refusal is ``truncated``, any other refusal its code (``no_access``, ``not_found``,
+``rate_limited``, ``gh_error``, ...).
 
 Fails closed. An incomplete census is ``census_incomplete`` and nothing is read. On any
 failure ``linked_commit_count`` and ``unlinked_commit_count`` read null; ``commit_count`` and
@@ -122,22 +132,60 @@ def _git(repo_root: Path, *args: str) -> str | None:
     return proc.stdout if proc.returncode == 0 else None
 
 
-def _default_ref(repo_root: Path) -> str:
-    head = (_git(repo_root, "symbolic-ref", "-q", "refs/remotes/origin/HEAD") or "").strip()
-    candidates = [head] if head else []
-    candidates += ["refs/heads/main", "refs/heads/master"]
-    for ref in candidates:
+class _Calls:
+    """The calls one reconciliation makes against ``LOOKUP_CEILING``, each read again once on
+    a gateway error or timeout."""
+
+    def __init__(self) -> None:
+        self.made = 0
+
+    def call(self, read: Callable[[], Any]) -> Any:
+        for attempt in (0, 1):
+            if self.made >= LOOKUP_CEILING:
+                raise _Stop("truncated")
+            self.made += 1
+            try:
+                return read()
+            except GhUnavailable as e:
+                if attempt or not _too_heavy(e):
+                    raise _Stop("truncated" if _too_heavy(e) else _code(e)) from None
+        raise _Stop("truncated")  # not reached: the second attempt returns or raises
+
+
+def _code(e: GhUnavailable) -> str:
+    code = e.reason.split(":", 1)[0].strip()
+    return code if code.isidentifier() and code.islower() else "unavailable"
+
+
+def _too_heavy(e: GhUnavailable) -> bool:
+    return e.status in RETRY_STATUSES or e.reason.startswith(("gh_timeout", "glab_timeout"))
+
+
+def _platform_default(census: MergedCensus, calls: _Calls) -> str:
+    """The default branch's name, as the platform reports it."""
+    source = census.source
+    if isinstance(source, GithubRepo):
+        got = calls.call(lambda: gh_json(["api", f"repos/{source.slug}"], cache=False))
+    elif isinstance(source, GitlabProject):
+        got = calls.call(lambda: glab_api(source, f"projects/{source.encoded}", cache=False))
+    else:
+        raise _Stop("no_remote")
+    name = got.get("default_branch") if isinstance(got, dict) else None
+    if not isinstance(name, str) or not name:
+        raise _Stop("no_default_branch")
+    return name
+
+
+def _branch_ref(repo_root: Path, name: str) -> str:
+    for ref in (f"refs/remotes/origin/{name}", f"refs/heads/{name}"):
         if _git(repo_root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}") is not None:
             return ref
     raise _Stop("no_default_branch")
 
 
-def local_commits(repo_root: Path, census: MergedCensus) -> list[LocalCommit]:
-    """The default branch's first-parent commits in the census period, newest first.
-    Raises ``_Stop`` with the reason code when the clone cannot answer."""
-    if (_git(repo_root, "rev-parse", "--is-shallow-repository") or "").strip() == "true":
-        raise _Stop("shallow_clone")
-    ref = _default_ref(repo_root)
+def local_commits(repo_root: Path, census: MergedCensus, ref: str) -> list[LocalCommit]:
+    """``ref``'s first-parent commits in the census period, newest first. Raises ``_Stop``
+    with the reason code when the clone cannot answer."""
     out = _git(repo_root, "log", "--first-parent", "--format=%H%x1f%ct%x1f%ae%x1f%an", ref, "--")
     if out is None:
         raise _Stop("git_error")
@@ -152,21 +200,28 @@ def local_commits(repo_root: Path, census: MergedCensus) -> list[LocalCommit]:
     return commits
 
 
-def _merge_keys(census: MergedCensus) -> dict[str, str]:
-    """Each SHA a census change landed as -> the change's reference."""
+def _base(census: MergedCensus, change: dict[str, Any]) -> Any:
+    return change.get("baseRefName" if census.provider == "github" else "target_branch")
+
+
+def _reference(census: MergedCensus, change: dict[str, Any]) -> str:
+    return str(change.get("number")) if census.provider == "github" else f"!{change.get('iid')}"
+
+
+def _merge_keys(census: MergedCensus, default: str) -> dict[str, str]:
+    """Each SHA a census change into the default branch landed as -> the change's reference."""
     keys: dict[str, str] = {}
     for change in census.changes:
+        if _base(census, change) != default:
+            continue
         if census.provider == "github":
             merge = change.get("mergeCommit")
-            oid = merge.get("oid") if isinstance(merge, dict) else None
-            if isinstance(oid, str) and oid:
-                keys[oid] = str(change.get("number"))
-            continue
-        ref = f"!{change.get('iid')}"
-        for name in ("merge_commit_sha", "squash_commit_sha", "sha"):
-            sha = change.get(name)
+            shas = [merge.get("oid") if isinstance(merge, dict) else None]
+        else:
+            shas = [change.get(n) for n in ("merge_commit_sha", "squash_commit_sha", "sha")]
+        for sha in shas:
             if isinstance(sha, str) and sha:
-                keys.setdefault(sha, ref)
+                keys.setdefault(sha, _reference(census, change))
     return keys
 
 
@@ -176,43 +231,25 @@ def _bots(fleet_config: FleetConfig | None) -> ConfirmedIdentities:
     return ConfirmedIdentities.from_section(cast(Mapping[str, object], identities_section(fleet_config)))
 
 
-def _github_lookup(repo: GithubRepo) -> Callable[[str], str | None]:
-    def lookup(sha: str) -> str | None:
-        got = gh_json(["api", f"repos/{repo.slug}/commits/{sha}/pulls"], cache=False)
-        if not isinstance(got, list):
-            raise GhUnavailable("gh_bad_json: a commit's pull requests were not a list")
-        merged = [pr for pr in got if isinstance(pr, dict) and pr.get("merged_at")]
-        return str(merged[0].get("number")) if merged else None
-    return lookup
-
-
-def _gitlab_lookup(project: GitlabProject) -> Callable[[str], str | None]:
-    def lookup(sha: str) -> str | None:
-        got = glab_api(project, f"projects/{project.encoded}/repository/commits/{sha}/merge_requests",
-                       cache=False)
-        if not isinstance(got, list):
-            raise GhUnavailable("glab_bad_json: a commit's merge requests were not a list")
-        merged = [mr for mr in got if isinstance(mr, dict) and mr.get("state") == "merged"]
-        return f"!{merged[0].get('iid')}" if merged else None
-    return lookup
-
-
-def _code(e: GhUnavailable) -> str:
-    code = e.reason.split(":", 1)[0].strip()
-    return code if code.isidentifier() and code.islower() else "unavailable"
-
-
-def _too_heavy(e: GhUnavailable) -> bool:
-    return e.status in RETRY_STATUSES or e.reason.startswith(("gh_timeout", "glab_timeout"))
-
-
-def _lookup_fn(census: MergedCensus) -> Callable[[str], str | None]:
-    source: Any = census.source
+def _lookup(census: MergedCensus, sha: str, calls: _Calls, default: str,
+            members: frozenset[str]) -> str | None:
+    """The census change into the default branch that a lookup says carried ``sha``, or None."""
+    source = census.source
     if isinstance(source, GithubRepo):
-        return _github_lookup(source)
-    if isinstance(source, GitlabProject):
-        return _gitlab_lookup(source)
-    raise _Stop("no_remote")
+        got = calls.call(lambda: gh_json(["api", f"repos/{source.slug}/commits/{sha}/pulls"], cache=False))
+        found = [str(pr.get("number")) for pr in got if isinstance(pr, dict) and pr.get("merged_at")
+                 and isinstance(pr.get("base"), dict) and pr["base"].get("ref") == default] \
+            if isinstance(got, list) else None
+    elif isinstance(source, GitlabProject):
+        got = calls.call(lambda: glab_api(
+            source, f"projects/{source.encoded}/repository/commits/{sha}/merge_requests", cache=False))
+        found = [f"!{mr.get('iid')}" for mr in got if isinstance(mr, dict) and mr.get("state") == "merged"
+                 and mr.get("target_branch") == default] if isinstance(got, list) else None
+    else:
+        raise _Stop("no_remote")
+    if found is None:
+        raise _Stop("gh_bad_json" if census.provider == "github" else "glab_bad_json")
+    return next((ref for ref in found if ref in members), None)
 
 
 def commit_reconciliation(repo_root: Path, merged_census: CensusOrReason,
@@ -223,11 +260,16 @@ def commit_reconciliation(repo_root: Path, merged_census: CensusOrReason,
     census = merged_census
     if not census.complete:
         return CommitReconciliation(False, "census_incomplete", None)
+    calls = _Calls()
     try:
-        commits = local_commits(repo_root, census)
+        if (_git(repo_root, "rev-parse", "--is-shallow-repository") or "").strip() == "true":
+            raise _Stop("shallow_clone")
+        default = _platform_default(census, calls)
+        commits = local_commits(repo_root, census, _branch_ref(repo_root, default))
     except _Stop as e:
-        return CommitReconciliation(False, e.code, None)
-    keys, bots = _merge_keys(census), _bots(fleet_config)
+        return CommitReconciliation(False, e.code, None, lookups=calls.made)
+    keys, bots = _merge_keys(census, default), _bots(fleet_config)
+    members = frozenset(_reference(census, c) for c in census.changes if _base(census, c) == default)
     linked: list[tuple[str, str]] = []
     excluded: list[str] = []
     pending: list[str] = []
@@ -238,33 +280,22 @@ def commit_reconciliation(repo_root: Path, merged_census: CensusOrReason,
             excluded.append(c.sha)
         else:
             pending.append(c.sha)
-    partial = CommitReconciliation(False, "truncated", len(commits), excluded=tuple(excluded))
-    if len(pending) > LOOKUP_CEILING:
-        return partial
-    lookups = 0
+    if len(pending) > LOOKUP_CEILING - calls.made:
+        return CommitReconciliation(False, "truncated", len(commits), excluded=tuple(excluded),
+                                    lookups=calls.made)
     unlinked: list[str] = []
     try:
-        lookup = _lookup_fn(census)
         for sha in pending:
-            ref: str | None = None
-            for attempt in (0, 1):
-                if lookups >= LOOKUP_CEILING:
-                    raise _Stop("truncated")
-                lookups += 1
-                try:
-                    ref = lookup(sha)
-                    break
-                except GhUnavailable as e:
-                    if attempt or not _too_heavy(e):
-                        raise _Stop("truncated" if _too_heavy(e) else _code(e)) from None
+            ref = _lookup(census, sha, calls, default, members)
             if ref is None:
                 unlinked.append(sha)
             else:
                 linked.append((sha, ref))
     except _Stop as e:
-        return CommitReconciliation(False, e.code, len(commits), excluded=tuple(excluded), lookups=lookups)
+        return CommitReconciliation(False, e.code, len(commits), excluded=tuple(excluded),
+                                    lookups=calls.made)
     return CommitReconciliation(True, None, len(commits), tuple(linked), tuple(unlinked),
-                                tuple(excluded), lookups)
+                                tuple(excluded), calls.made)
 
 
 def reconciliation_fields(rec: CommitReconciliation) -> ReconciliationFields:

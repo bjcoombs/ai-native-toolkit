@@ -659,14 +659,14 @@
                     "integer",
                     "null"
                   ],
-                  "description": "First-parent default-branch commits whose committer date is in the period; null when the clone was unread."
+                  "description": "First-parent default-branch commits whose committer date is in the period; null when the clone was unread. A commit made before the period and pushed in it keeps its earlier date and is not counted, so fetch first and read an unlinked count of 0 as no proof of no direct push."
                 },
                 "linked_commit_count": {
                   "type": [
                     "integer",
                     "null"
                   ],
-                  "description": "Commits matched to a merged change by its merge commit or a per-commit lookup; null when incomplete."
+                  "description": "Commits matched to a census change into the default branch by its merge commit or a per-commit lookup; null when incomplete."
                 },
                 "unlinked_commit_count": {
                   "type": [
@@ -684,11 +684,11 @@
                 },
                 "commit_lookups": {
                   "type": "integer",
-                  "description": "Per-commit REST lookups made, retries included."
+                  "description": "REST calls made: the default-branch read and the per-commit lookups, retries included."
                 },
                 "commit_lookup_ceiling": {
                   "type": "integer",
-                  "description": "The most per-commit lookups a reconciliation makes."
+                  "description": "The most REST calls a reconciliation makes."
                 }
               }
             },
