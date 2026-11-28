@@ -717,7 +717,7 @@ CHANGE_CENSUS: JsonDict = {
         "reconciliation_complete": _field(
             {"type": "boolean"},
             "True only when every first-parent default-branch commit in the period was matched to a "
-            "change, excluded as a bot's, or found unlinked (lib/hosting/commit_reconcile.py, #1670)."),
+            "change or found unlinked (lib/hosting/commit_reconcile.py, #1670)."),
         "reconciliation_incomplete_reason": _field(
             {"type": "string"},
             "Why the reconciliation is incomplete: census_incomplete, truncated (the lookup ceiling "

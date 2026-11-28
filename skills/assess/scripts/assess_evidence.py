@@ -2,8 +2,10 @@
 
 Reads every change merged in ``--period`` (the census, ``lib/hosting/merged_census.py``), the
 branch settings (``change_controls``) and the production deployment environments
-(``deploy_controls``) through gh or glab, and writes ``changes.jsonl``, ``controls.json`` and
-``manifest.json`` to ``--out``: the population for the auditor to sample. The rows hold commit
+(``deploy_controls``) through gh or glab, reconciles the period's default-branch commits with
+the changes (``lib/hosting/commit_reconcile.py``, #1672), and writes ``changes.jsonl``,
+``unlinked_commits.jsonl``, ``controls.json`` and ``manifest.json`` to ``--out``: the
+population for the auditor to sample. The rows hold commit
 SHAs and boolean flags, never a login or a name (``references/identities.md``). File shapes:
 ``lib/hosting/evidence_export.py``.
 
@@ -11,9 +13,10 @@ Every run reads the platform: this command exists to make those reads, so it has
 ``--platform`` flag. ``--out`` inside the target is refused, as for ``assess_signals.py``.
 
 Exit codes:
-    0  the three files written, the census complete
-    1  ``manifest.json`` and ``controls.json`` written, the census incomplete or unavailable
-       (the manifest names the reason; no ``changes.jsonl`` is written)
+    0  the four files written, the census and the commit reconciliation complete
+    1  the census or the reconciliation incomplete or unavailable: the manifest names the
+       reason, and the file the gap affects is not written (no ``changes.jsonl`` for the
+       census, no ``unlinked_commits.jsonl`` for either)
     2  usage error: a target that is not a directory, ``--out`` inside it, a malformed
        ``--period``, an unknown ``--profile`` or an unreadable ``--fleet-config``
 
@@ -104,7 +107,11 @@ def main(argv: list[str] | None = None) -> int:
     if not complete:
         print(f"census incomplete ({manifest['completeness']['incomplete_reason']}): wrote "
               f"{out / 'manifest.json'} without changes.jsonl", file=sys.stderr)
-    return 0 if complete else 1
+    reconciled = manifest["reconciliation"]["reconciliation_complete"]
+    if not reconciled:
+        print(f"commit reconciliation incomplete ({manifest['reconciliation']['incomplete_reason']}): "
+              f"wrote {out / 'manifest.json'} without unlinked_commits.jsonl", file=sys.stderr)
+    return 0 if complete and reconciled else 1
 
 
 if __name__ == "__main__":

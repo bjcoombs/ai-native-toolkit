@@ -16,7 +16,7 @@ for how the scans plug in.
 |---|---|
 | `assess_core.py` | Runs the scans for one repository and writes `run-context.json` and the `.assess/` wiki |
 | `assess_signals.py` | Runs the same scans headless and writes one JSON document outside the repository; `/fleet` uses it |
-| `assess_evidence.py` | Writes the change-management evidence export for an absolute period: changes, controls and a manifest |
+| `assess_evidence.py` | Writes the change-management evidence export for an absolute period: changes, unlinked default-branch commits, controls and a manifest |
 | `assess_finalize.py` | Fills in the parts of the wiki the model writes after the core has run |
 | `assess_report.py` | Renders the report from `run-context.json` with no model |
 | `assess_gate.py` | The CI gate: fails a pull request that drops below the configured floors |
