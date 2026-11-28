@@ -581,7 +581,8 @@ def test_the_default_steps_stage_their_gates():
     assert prefixes == [[], ["0"], ["0", "5", "7", "3", "guard"], ["0", "5", "7", "3", "guard", "6", "7", "8", "4"]]
     assert [g["id"] for g in steps[3]["gates"]] == ["instructions", "ci_runs_tests", "review", "linters", "secrets_guard",
                                                      "coverage_gate", "wide_review", "agent_permissions", "boundaries"]
-    assert all(set(s) == {"step", "name", "gates"} for s in steps)  # gates only, no count (#1083)
+    # gates only, no count (#1083); the text lines change nothing (#1643)
+    assert all(set(s) == {"step", "name", "gates", "decides", "blind_to"} for s in steps)
 
 
 # --- output: determinism, schema, counts-only --------------------------------

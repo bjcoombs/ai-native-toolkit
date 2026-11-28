@@ -73,7 +73,7 @@ The run stops with this error. It names the line of the typo and the closest rea
 
 <!-- guide-example: typo-error -->
 ```text
-error: unknown signal path(s): team:coverage_gate.threshold (row 'coverage-80') at line 241, did you mean coverage_gate.max_threshold_percent, coverage_gate.threshold_meets_minimum or coverage_gate.configured?
+error: unknown signal path(s): team:coverage_gate.threshold (row 'coverage-80') at line 267, did you mean coverage_gate.max_threshold_percent, coverage_gate.threshold_meets_minimum or coverage_gate.configured?
 ```
 
 ## 4. Run it

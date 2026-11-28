@@ -37,27 +37,22 @@ Semantics:
 - Levels are whole numbers numbered 1..K with no gap; level 0 is the implicit
   "no level reached". A row reaches level N only when every criterion of N and
   of every lower level holds. No halves, no averages.
-- A signal is unavailable when its key is missing, its value is null, or the
-  path runs through a block carrying ``available: false`` (reading that
-  ``available`` flag itself is allowed). A criterion whose signal is
-  unavailable, or whose value has the wrong type for the operator, is
-  ``unknown``. Unknown criteria give a row bounds: ``low`` is the level the
-  definitely-met levels climb to, ``high`` the level below the first level
-  above ``low`` that is definitely unmet (K when there is none). The row is
-  ``unknown`` only when the bounds differ, so it is never reported as a false 0
-  or a false pass; when a definitely unmet level caps it, the level is known
-  even with a higher-level signal missing. ``missing_signals`` names every
-  signal whose criterion is unknown, unavailable or mistyped, either way, so a
-  non-empty list does not by itself mean ``unknown``. An ``unknown`` row whose
-  ``low`` is at least 1 also carries ``floor`` (that ``low``, #697): every
-  criterion up to it is met, and only a higher level's signal is unmeasured.
-  The key is absent otherwise (never null), so a known row and an unknown row
-  with nothing confirmed read exactly as before. Every criterion at every level is evaluated, so the result does
-  not depend on criterion order and the unmet criteria of every level are
-  exposed for next-step guidance.
-  Consequence: a null that a scan means as "absent" (``instructions_grade:
-  null``) reads as unknown here; ``layer_grades.instruction_file_present``
-  carries that absence as a boolean.
+- A signal is unavailable when its key is missing, its value is null, or the path runs through a
+  block carrying ``available: false`` (reading that ``available`` flag itself is allowed). A
+  criterion whose signal is unavailable, or whose value has the wrong type for the operator, is
+  ``unknown``. Unknown criteria give a row bounds: ``low`` is the level the definitely-met levels
+  climb to, ``high`` the level below the first level above ``low`` that is definitely unmet (K when
+  there is none). The row is ``unknown`` only when the bounds differ, so it is never reported as a
+  false 0 or a false pass; when a definitely unmet level caps it, the level is known even with a
+  higher-level signal missing. ``missing_signals`` names every signal whose criterion is unknown,
+  unavailable or mistyped, either way, so a non-empty list does not by itself mean ``unknown``. An
+  ``unknown`` row whose ``low`` is at least 1 also carries ``floor`` (that ``low``, #697): every
+  criterion up to it is met, and only a higher level's signal is unmeasured. The key is absent
+  otherwise (never null), so a known row and an unknown row with nothing confirmed read exactly as
+  before. Every criterion at every level is evaluated, so the result does not depend on criterion
+  order and the unmet criteria of every level are exposed for next-step guidance. Consequence: a
+  null that a scan means as "absent" (``instructions_grade: null``) reads as unknown here;
+  ``layer_grades.instruction_file_present`` carries that absence as a boolean.
 - A statistic over an empty set is unknown, never met or unmet (#906): a signal
   listed in ``signal_grades.EMPTY_DENOMINATORS`` whose set's count reads exactly
   0 (``stats_summary.loc_by_class.source.p95`` with its ``files_scored`` 0) gives
@@ -101,7 +96,8 @@ Two optional additions feed the verified tally and the Steps (``lib/scoring/leve
 
 Six condition fields come from ``lib/scoring/levels_fields.py`` (#843), which documents them:
 ``truth`` (required tags, with the legacy layer alias for a model that carries none) and the
-additive ``polarity`` (with a hazard's ``blocks``, #828), ``guarded_by``, ``eq_signal``, ``predicted`` and ``review`` (#1086).
+additive ``polarity`` (with a hazard's ``blocks``, #828), ``guarded_by``, ``eq_signal``, ``predicted`` and ``review`` (#1086). Rows and Steps may carry the text lines ``decides`` and
+``blind_to`` (``lib/scoring/decision_lines.py``, #1643): optional here, required in the shipped models.
 
 Loading raises ``LevelsError`` before any evaluation on a malformed maturity model: a
 missing version, an unset or invalid scope, a gap or duplicate in level
@@ -128,6 +124,7 @@ from lib.scoring.levels_fields import LevelsError as LevelsError, MixedTruthErro
 from lib.scoring.levels_fields import check_guards, check_truth, legacy_truth, parse_eq_signal, parse_guard
 from lib.scoring.levels_fields import HazardFields, ModelDemotions, ReviewFields, apply_hazard, apply_review, parse_truth
 from lib.scoring.levels_fields import check_hazard_gates
+from lib.scoring.decision_lines import DecisionLines, apply_lines
 from lib.scoring.levels_hints import UnknownSignalError as UnknownSignalError
 from lib.signal_aliases import dealias_model
 from lib.scoring.signal_grades import empty_set_code
@@ -149,9 +146,9 @@ _EQUALITY_OPS = ("eq", "ne")
 OPERATORS = _EQUALITY_OPS + _ORDER_OPS + _MEMBER_OPS
 
 _ROOT_KEYS = frozenset({"version", "rows", "steps"})
-_ROW_KEYS = frozenset({"id", "title", "scope", "aggregation", "share", "levels"})
+_ROW_KEYS = frozenset({"id", "title", "scope", "aggregation", "share", "levels", "decides", "blind_to"})
 _LEVEL_KEYS = frozenset({"level", "criteria", "requires", "truth", "polarity", "blocks", "guarded_by", "predicted", "review"})
-_STEP_KEYS = frozenset({"step", "name", "gates"})
+_STEP_KEYS = frozenset({"step", "name", "gates", "decides", "blind_to"})
 # The 2.x and 3.0 Step count key, refused by name since #1083: Steps are gates only.
 REMOVED_STEP_KEY = "threshold"
 _GATE_KEYS = frozenset({"id", "row", "level"})
@@ -199,7 +196,7 @@ class Aggregation(TypedDict):
     share: int | float
 
 
-class Row(TypedDict):
+class Row(DecisionLines):  # decides, blind_to: optional text lines (#1643)
     id: str
     title: str
     scope: Scope
@@ -216,7 +213,7 @@ class StepGate(TypedDict):
     level: int
 
 
-class StepDef(TypedDict):
+class StepDef(DecisionLines):
     step: int
     name: str
     gates: list[StepGate]  # the only thing a Step needs (#1083)
@@ -384,7 +381,9 @@ def _parse_row(raw: Any, index: int) -> Row:
         raise LevelsError(f"{where}: 'scope' must be one of {', '.join(SCOPES)} (got {scope!r})")
     aggregation = _parse_aggregation(raw, where, scope)
     levels = _parse_levels(raw.get("levels"), where)
-    return {"id": row_id, "title": title, "scope": scope, "aggregation": aggregation, "levels": levels}
+    row: Row = {"id": row_id, "title": title, "scope": scope, "aggregation": aggregation, "levels": levels}
+    apply_lines(row, raw, where)
+    return row
 
 
 def _parse_aggregation(raw: Mapping[str, Any], where: str, scope: Scope) -> Aggregation | None:
@@ -543,6 +542,7 @@ def _parse_steps(raw: Any, rows: list[Row]) -> list[StepDef]:
             raise LevelsError(f"{where}: 'gates' must be an array of tables")
         step: StepDef = {"step": number, "name": _text(entry, "name", where),
                          "gates": [_parse_gate(g, where, by_id) for g in gates]}
+        apply_lines(step, entry, where)
         if number == 1 and step["gates"]:
             raise LevelsError(f"{where}: step 1 is always reached: no gates")
         if steps:

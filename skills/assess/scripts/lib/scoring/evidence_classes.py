@@ -13,8 +13,9 @@ Three evidence classes (issue #1344, requirement 1) say what kind of evidence a 
 
 ``INPUT_EVIDENCE`` is the one table, keyed by ``lib.scoring.signal_grades.InputClass``; no check
 carries a hand-set tag (maintainer decision on #1344). ``criteria_classes(criteria)`` gives a
-condition's classes: those of its criteria's signals (``SIGNAL_INPUTS``), once each, in
-``EVIDENCE_CLASSES`` order; a signal with no input class (a ``--pack`` check) adds none.
+condition's classes: those of its criteria's signals (``SIGNAL_INPUTS``), each criterion's
+``eq_signal`` operand included (#1643), once each, in ``EVIDENCE_CLASSES`` order; a signal with
+no input class (a ``--pack`` check) adds none.
 ``lib.scoring.level_tally`` sets it on every condition as ``evidence_classes``.
 
 ``evidence_coverage(conditions)`` is the level result's ``evidence_coverage``: ``covered``, the
@@ -55,8 +56,9 @@ _READ_STATES = frozenset({"met", "unmet"})
 
 
 def criteria_classes(criteria: Sequence[Criterion]) -> list[str]:
-    """The evidence classes of a condition's criteria, once each, in ``EVIDENCE_CLASSES`` order."""
-    found = {INPUT_EVIDENCE[SIGNAL_INPUTS[c["signal"]]] for c in criteria if c["signal"] in SIGNAL_INPUTS}
+    """The evidence classes of a condition's criteria and their ``eq_signal`` operands, once each, in order."""
+    paths = [p for c in criteria for p in (c["signal"], c.get("eq_signal")) if p in SIGNAL_INPUTS]
+    found = {INPUT_EVIDENCE[SIGNAL_INPUTS[p]] for p in paths if p is not None}
     return [e for e in EVIDENCE_CLASSES if e in found]
 
 
