@@ -6,6 +6,7 @@ lines; a caller's own ``--levels`` model may carry neither and still loads and s
 from __future__ import annotations
 
 import copy
+import re
 from pathlib import Path
 from typing import Any
 
@@ -82,8 +83,16 @@ def test_a_profile_row_keeps_the_default_rows_lines_unless_it_is_cut(path: Path)
         assert row.get("blind_to") == base.get("blind_to"), row["id"]
         if row["levels"] == base["levels"]:
             assert row.get("decides") == base.get("decides"), row["id"]
-        else:
-            assert "level 2" not in row.get("decides", ""), row["id"]
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
+def test_a_decides_line_names_only_levels_its_row_has(path: Path) -> None:
+    """Every ``level N`` a row's ``decides`` names is a level of that row, so a cut row never
+    describes a level it dropped."""
+    for row in load_levels(path)["rows"]:
+        top = max(level["level"] for level in row["levels"])
+        named = [int(n) for n in re.findall(r"\blevel (\d+)\b", row.get("decides", ""), flags=re.IGNORECASE)]
+        assert all(n <= top for n in named), (path.name, row["id"], named, top)
 
 
 def test_step_3_says_a_ci_check_existing_is_not_a_check_that_catches_a_change() -> None:
