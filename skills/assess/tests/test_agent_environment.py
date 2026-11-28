@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import stat
 import subprocess
 import sys
@@ -27,6 +26,7 @@ from lib.agents.agent_environment import (
     ci_duration,
     scan_agent_environment,
 )
+import lib.hosting.gh_cli as gh_cli
 from lib.counts_only.content_free import counts_only_scans
 from lib.named_check import is_named_check
 from lib.run.scan_registry import SCANS
@@ -489,17 +489,14 @@ def test_ci_duration_degrades(gh_world, setup: str, prefix: str) -> None:
     assert block["reason"].startswith(prefix)
 
 
-@pytest.mark.needs_symlink
 def test_ci_duration_without_gh_or_remote(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     root = _repo(tmp_path, {"README.md": "x"})
     assert ci_duration(root)["reason"].startswith("no_remote")
     _git(root, "remote", "add", "origin", "git@github.com:acme/widget.git")
-    git_dir = tmp_path / "only-git"
-    git_dir.mkdir()
-    real_git = shutil.which("git")
-    assert real_git is not None
-    (git_dir / "git").symlink_to(real_git)
-    monkeypatch.setenv("PATH", str(git_dir))
+
+    def no_gh(cmd: list[str], *args: object) -> None:
+        raise FileNotFoundError(cmd[0])  # what subprocess raises when gh is not on PATH
+    monkeypatch.setattr(gh_cli, "run_cli", no_gh)
     assert ci_duration(root)["reason"].startswith("gh_not_installed")
 
 

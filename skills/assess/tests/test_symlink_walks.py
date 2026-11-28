@@ -154,7 +154,7 @@ def test_scratch_copy_never_links_back_into_the_assessed_tree(tmp_path: Path) ->
     real = _linked_repo(repo)
     (repo / "abs_dir").symlink_to(outside / "data")
     (repo / "abs_file").symlink_to(outside / "note.txt")
-    (repo / "pkg" / "up_file").symlink_to("../../outside/note.txt")
+    (repo / "pkg" / "up_file").symlink_to(Path("..", "..", "outside", "note.txt"))  # native separators
     (repo / "pkg" / "in_file").symlink_to(real)  # absolute but inside the repo
     for cmd in (["init", "-q"], ["add", "-A"]):
         subprocess.run(["git", *cmd], cwd=repo, check=True, capture_output=True)
