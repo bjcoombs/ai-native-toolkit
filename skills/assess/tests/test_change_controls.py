@@ -420,6 +420,20 @@ def test_gitlab_refused_protection_names_its_reason_for_approval_coverage(
     assert entry["required_approvals"] is None and entry["required_approvals_reason"] == "no_access"
 
 
+def test_gitlab_every_approval_rules_page_is_read_and_a_full_list_is_null(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    filler = [{"rule_type": "regular", "approvals_required": 0, "protected_branches": []}] * cc.PAGE
+    covering = [{"rule_type": "regular", "approvals_required": 3, "protected_branches": [{"name": "main"}]}]
+    calls = _gitlab(monkeypatch, _gl_pages(**{GL_RULES: filler, f"{GL_RULES}&page=2": covering}))
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["required_approvals"] == 3 and f"{GL_RULES}&page=2" in calls
+    pages = {GL_RULES if n == 1 else f"{GL_RULES}&page={n}": filler for n in range(1, cc.MAX_PAGES + 1)}
+    _gitlab(monkeypatch, _gl_pages(**pages))
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["required_approvals"] is None and entry["required_approvals_reason"] == "truncated"
+    assert entry["pr_required"] is True  # the cap nulls only the field it decides
+
+
 def test_gitlab_refused_approval_reads_are_null_with_reason(tmp_path: Path,
                                                             monkeypatch: pytest.MonkeyPatch) -> None:
     _gitlab(monkeypatch, _gl_pages(**{GL_RULES: REFUSED, GL_APPROVALS: REFUSED}))

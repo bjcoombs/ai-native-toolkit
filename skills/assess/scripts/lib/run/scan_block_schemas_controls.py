@@ -38,8 +38,9 @@ _SETTINGS: tuple[tuple[str, JsonDict, str], ...] = (
      "on GitLab)."),
     ("bypass_defined", _BOOL_OR_NULL,
      "Some actor may bypass the rules: a listed bypass actor or allowance, or administrators "
-     "when classic protection does not bind them; null when a ruleset's bypass list was not "
-     "returned (it needs write access to the ruleset)."),
+     "when classic protection does not bind them and no ruleset applies; null when a ruleset's "
+     "bypass list was not returned (it needs write access to the ruleset), or with "
+     "mixed_sources when classic protection exempts administrators and a ruleset also applies."),
     ("bypass_actor_count", _INT_OR_NULL,
      "Actors allowed to bypass: ruleset bypass actors and classic bypass allowances on GitHub, "
      "push grants naming a user, group or deploy key on GitLab. A count, never a list."),

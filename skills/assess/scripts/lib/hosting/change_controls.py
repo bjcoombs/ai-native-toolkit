@@ -31,8 +31,9 @@ ruleset however many branches it covers) to classic protection's
 ``bypass_pull_request_allowances`` users, teams and apps. GitHub returns ``bypass_actors`` only
 to a caller with write access to the ruleset, so a ruleset without the field makes the count
 null (``not_reported``); ``bypass_defined`` is true when any read source names an actor, or
-classic protection exempts administrators (``enforce_admins`` off), else null when one was not
-read, else false.
+classic protection exempts administrators (``enforce_admins`` off) while no ruleset applies,
+else null when one was not read or (``mixed_sources``) when classic protection exempts
+administrators and a ruleset also applies, else false.
 
 GitLab. ``projects/<id>`` gives the default branch and namespace. Per branch, the merged
 protected-branch rules (``gitlab_cli.branch_protection`` over one ``protected_branches`` read):
@@ -43,7 +44,8 @@ Maintainer can delete it, and not by a push). ``required_status_checks`` and
 ``enforce_admins`` have no GitLab counterpart read here: null with ``not_supported``. The
 approval fields come from ``projects/<id>/approval_rules`` (the largest ``approvals_required``
 of the rules covering the branch, ``review_reality.rule_covers``; report-approver rules
-skipped) and ``projects/<id>/approvals`` (``merge_requests_disable_committers_approval`` for
+skipped; read ``PAGE`` a page, and a list still full after ``MAX_PAGES`` makes
+``required_approvals`` null with ``truncated``) and ``projects/<id>/approvals`` (``merge_requests_disable_committers_approval`` for
 last-push approval, ``reset_approvals_on_push`` for stale approvals). On GitLab Free approvals
 cannot block a merge: when ``namespaces/<path>`` reports ``plan`` ``free`` the approval reads
 are skipped and the three fields are null with ``tier_not_enforceable``, which a profile reads
@@ -94,6 +96,7 @@ NOT_REPORTED = "not_reported"
 NOT_SUPPORTED = "not_supported"
 PLAN_GATED = "plan_gated"
 MIXED_SOURCES = "mixed_sources"
+TRUNCATED = "truncated"
 TIER_NOT_ENFORCEABLE = "tier_not_enforceable"
 _GRANTEES = ("user_id", "group_id", "deploy_key_id")
 PAGE = 100
@@ -373,6 +376,23 @@ def _glab_read(project: GitlabProject, path: str, kind: type, what: str) -> Read
     return got, ""
 
 
+def _approval_rules(project: GitlabProject, enc: str) -> Reading:
+    """Every approval rule, ``PAGE`` a page until a short page. A list still full after
+    ``MAX_PAGES`` reads null with ``truncated``, never a partial count; a refusal reads null
+    with its code."""
+    base = f"projects/{enc}/approval_rules?per_page={PAGE}"
+    out: list[Any] = []
+    for page in range(1, MAX_PAGES + 1):
+        got, reason = _glab_read(project, base if page == 1 else f"{base}&page={page}",
+                                 list, "approval rules")
+        if got is None:
+            return None, reason
+        out += got
+        if len(got) < PAGE:
+            return out, ""
+    return None, TRUNCATED
+
+
 def _required_approvals(rules: Reading, name: str, protected: bool | None,
                         prot_reason: str) -> Reading:
     listed, reason = rules
@@ -433,8 +453,7 @@ def _gitlab(project: GitlabProject, configured: list[str]) -> ChangeControlsBloc
         prot_reason = _refusal(e)
     free = _free_plan(project, meta)
     tier: Reading = (None, TIER_NOT_ENFORCEABLE)
-    approval_rules = tier if free else _glab_read(project, f"projects/{enc}/approval_rules?per_page=100",
-                                                  list, "approval rules")
+    approval_rules = tier if free else _approval_rules(project, enc)
     settings = tier if free else _glab_read(project, f"projects/{enc}/approvals", dict, "approvals")
     entries: list[ChangeControlsBranch] = []
     for name in _branches(default, configured):
