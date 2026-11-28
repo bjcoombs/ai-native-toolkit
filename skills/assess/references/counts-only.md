@@ -594,6 +594,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `headline.call_to_action` | dropped |
 | `headline.summary_markdown` | dropped |
 | `headline.reason` | token |
+| `headline.kind` | token |
 | `headline.tags.tag` | token |
 
 ## instruction_claims

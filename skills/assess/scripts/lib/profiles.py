@@ -35,7 +35,8 @@ the same Step as ``/fleet --levels`` for the same repository.
 ``model_lines(level, choice)`` are the lines the executive summary (``lib/exec_summary.py``)
 adds for a model that is not the default, ``[]`` for the default; ``model_facts`` returns the
 same lines as ``card_facts.CardFact`` entries with the fact ids ``model``, ``model_holds`` and
-``model_extra`` (#1253):
+``model_extra`` (#1253); ``readiness_fact`` is line 2 alone, which a ``readiness`` headline over
+the default model leads with (#1697):
 
 1. ``Maturity model: profile handover, not the default.`` (``Maturity model: my.toml, a
    custom file, not the default.`` for ``--levels``). A custom file's ``version`` may not
@@ -83,7 +84,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from lib.card_facts import CardFact
+from lib.card_facts import CardFact, holds
 from lib.scoring.headline import reason_word
 from lib.scoring.level_result_types import ConditionResult, LevelResult
 from lib.scoring.level_tally import DEFAULT_BLOCKS, PROFILE_BLOCKS, default_model, level_result, model_blocks, run_context_level
@@ -96,7 +97,7 @@ from lib.prior_level import base_model_key
 from lib.scoring.signal_grades import DEFAULT_LEVELS
 
 __all__ = ["CUSTOM_MODEL_SUFFIX", "GENERIC_READY_WORDS", "check_profile", "collector_blocks", "PROFILES_DIR", "RESERVED_PREFIXES", "READY_WORDS", "ModelChoice", "ProfileError", "add_model_arguments",
-           "chosen_model", "model_for_level", "model_rows", "model_facts", "model_lines", "non_default_ids", "profile_names", "profile_path", "resolve",
+           "chosen_model", "model_for_level", "model_rows", "model_facts", "model_lines", "non_default_ids", "profile_names", "profile_path", "readiness_fact", "resolve",
            "run_level", "single_repo_choice"]
 
 PROFILES_DIR = DEFAULT_LEVELS.parent / "profiles"
@@ -298,13 +299,6 @@ def non_default_ids(model: MaturityModel) -> list[str]:
     return [cid for cid, d in _definitions(model).items() if default.get(cid) != d]
 
 
-def _holds(condition: ConditionResult) -> bool:
-    """Met for a positive practice, unmet for a hazard; any other state (not measured,
-    excluded, declined) never holds, so an unknown never reads ready."""
-    state = condition["state"]
-    return state == ("unmet" if condition.get("polarity") == "hazard" else "met")
-
-
 def _state_words(condition: ConditionResult) -> str:
     state = condition["state"]
     if condition.get("disposition") == "excluded_by_owner":
@@ -331,7 +325,7 @@ def _practice(cid: str, model: MaturityModel) -> str:
 
 def _readiness(level: LevelResult, choice: ModelChoice, foreign: set[str]) -> str:
     ready, not_ready = _ready_words(choice)
-    missing = [c for c in level["conditions"] if not _holds(c)]
+    missing = [c for c in level["conditions"] if not holds(c)]
     if not missing:
         return f"{ready} ({choice.label})."
     parts = [f"{_practice(c['id'], choice.model)} ({_state_words(c)})"
@@ -342,7 +336,7 @@ def _readiness(level: LevelResult, choice: ModelChoice, foreign: set[str]) -> st
 
 def _packs_fact(level: LevelResult, model: MaturityModel, packs: list[str]) -> CardFact:
     """Every condition of a pack row with its state, naming its pack (#1274)."""
-    parts = [f"{_practice(c['id'], model)} ({'in place' if _holds(c) else _state_words(c)})"
+    parts = [f"{_practice(c['id'], model)} ({'in place' if holds(c) else _state_words(c)})"
              for c in level["conditions"] if c.get("source") in packs]
     return {"fact_id": "model_packs", "text": f"Practice packs {', '.join(packs)}: {'; '.join(parts)}."}
 
@@ -364,6 +358,13 @@ def model_facts(level: LevelResult, choice: ModelChoice | None) -> list[CardFact
     if packs:
         facts.append(_packs_fact(level, choice.model, packs))
     return facts
+
+
+def readiness_fact(level: LevelResult, choice: ModelChoice | None) -> CardFact:
+    """The readiness line alone as the ``model_holds`` fact, for a ``readiness`` headline over
+    the default model (``lib/headline_kinds.py``, #1697), whose ``model_facts`` holds no such line."""
+    choice = choice or ModelChoice(default_model(), "default", "default")
+    return {"fact_id": "model_holds", "text": _readiness(level, choice, set(non_default_ids(choice.model)))}
 
 
 def model_lines(level: LevelResult, choice: ModelChoice | None) -> list[str]:

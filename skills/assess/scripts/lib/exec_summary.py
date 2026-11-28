@@ -15,6 +15,13 @@
   deterministic report (``assess_report.py``) and the findings template paste verbatim at the
   very top.
 
+- ``kind``: the card's headline kind (``lib/headline_kinds.py``, #1697), ``kind_for`` the run's
+  model choice unless the caller names one: ``step`` for the default run, whose card is as it
+  was, and ``readiness`` for a profile or a model with no Steps, whose bold lead is then the
+  readiness line, not the Step. A ``readiness`` card over the default model gains that line
+  (``profiles.readiness_fact``). The card ends with the kind's disclosures, which
+  ``assess_finalize.py`` checks in the report byte for byte.
+
 ``summary_facts`` returns the same lines with the fact id of each (``profiles.model_facts``
 then ``top_card.card_facts``), for the construction tests (``tests/test_card_construction.py``,
 #1253). The card reads the ``since_last_run`` block, the ``unit_rollup`` block (the sibling unit that
@@ -38,35 +45,48 @@ from lib.scoring.level_result_types import DeclineRecord, Headline, LevelResult
 from lib.scoring.level_tally import EXCLUSIONS_BLOCK, run_declines
 from lib.scoring.levels import MaturityModel
 from lib.card_facts import CardFact
-from lib.profiles import ModelChoice, chosen_model, model_facts
+from lib.headline_kinds import HeadlineKind, kind_for, require_kind
+from lib.profiles import ModelChoice, chosen_model, model_facts, readiness_fact
 from lib.top_card import GATE_TASK, STEP_GATES_URL, CardAction, card_facts, card_markdown, read_first_action
 
 __all__ = ["GATE_TASK", "STEP_GATES_URL", "run_headline", "summarised", "summary_facts"]
 
 
+def _kind(choice: ModelChoice | None, model: MaturityModel, kind: str | None) -> HeadlineKind:
+    return kind_for("default" if choice is None else choice.kind, model) if kind is None else require_kind(kind)
+
+
 def summary_facts(level: LevelResult, model: MaturityModel, since: Any, choice: ModelChoice | None = None,
                   rollup: Any = None, head_sha: str | None = None,
-                  action: CardAction | None = None) -> list[CardFact]:
-    """The card's lines with their fact ids: the model lines of a profile or ``--levels`` run,
-    then the card."""
-    return [*model_facts(level, choice), *card_facts(level, model, since, rollup, head_sha, action)]
+                  action: CardAction | None = None, kind: str | None = None) -> list[CardFact]:
+    """The card's lines with their fact ids: the model lines of a profile or ``--levels`` run
+    (with the readiness line for a ``readiness`` card that has none), then the card."""
+    headline_kind = _kind(choice, model, kind)
+    named = model_facts(level, choice)
+    if headline_kind == "readiness" and not any(f["fact_id"] == "model_holds" for f in named):
+        named = [readiness_fact(level, choice), *named]
+    return [*named, *card_facts(level, model, since, rollup, head_sha, action, headline_kind)]
 
 
 def summarised(block: Headline, level: Any, since: Any, model: MaturityModel,
                choice: ModelChoice | None = None, rollup: Any = None, head_sha: str | None = None,
-               action: CardAction | None = None) -> Headline:
+               action: CardAction | None = None, kind: str | None = None) -> Headline:
     """``block`` with its summary fields holding the top card; unchanged when the headline is
     unavailable or ``level`` is not a level result. ``choice`` is the run's model choice: a
     profile or ``--levels`` model leads the lines with ``profiles.model_lines``."""
     if block.get("available") is not True or not isinstance(level, dict) or "tally" not in level:
         return block
     result = cast(LevelResult, level)  # narrowed by the tally check above
-    facts = summary_facts(result, model, since, choice, rollup, head_sha, action)
+    headline_kind = _kind(choice, model, kind)
+    facts = summary_facts(result, model, since, choice, rollup, head_sha, action, headline_kind)
     lines = [f["text"] for f in facts]
     start = next((f["text"] for f in facts if f["fact_id"] == "start_here"), "")
     named = sum(1 for f in facts if f["fact_id"].startswith("model"))
-    return {**block, "summary_lines": lines, "call_to_action": start,
-            "summary_markdown": card_markdown(lines, lead_at=named)}
+    ids = [f["fact_id"] for f in facts]
+    lead = ids.index("model_holds") if headline_kind == "readiness" else named
+    step_at = ids.index("lead") if "lead" in ids else -1  # no Step line: no Step link
+    return {**block, "summary_lines": lines, "call_to_action": start, "kind": headline_kind,
+            "summary_markdown": card_markdown(lines, lead_at=lead, named=named, step_at=step_at)}
 
 
 def _head_sha(measured: Any) -> str | None:

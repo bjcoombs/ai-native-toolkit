@@ -32,6 +32,8 @@ Writes (when the input carries an ``actions`` array):
                                           v2 - carries per-action status/mode and
                                           preserves done state across re-runs)
 
+Before any write it stops the run, naming each disclosure id the run's headline kind requires
+that assess-report.md does not carry byte for byte (lib/headline_kinds.py, #1697).
 Then re-renders the top card's Start here and Done when from that actions.json
 (lib/card_refresh.py, #1252) in run-context.json and assess-report.md, and warns on
 stderr, naming the action, for each Top 3 ``done_when`` with no backticked command or path,
@@ -66,6 +68,7 @@ from lib.scoring.action_conditions import condition_errors
 from lib.card_lint import done_when_warnings
 from lib.card_refresh import refresh_card
 from lib.scoring.headline import as_headline
+from lib.headline_kinds import disclosure_errors
 from lib.report.evidence_check import check_evidence, describe
 from lib.report.gap_actions import action_mode
 from lib.testing.mutation_cap import layer6_cap_violation
@@ -683,6 +686,8 @@ def finalize_run(*, assess_dir: Path, repo_root: Path | None = None) -> None:
     ctx = _load_run_context(assess_dir)
     root = assess_dir.parent if repo_root is None else repo_root
     tolerated = _validate_finalize_input(data, ctx, repo_root=root)
+    if errors := disclosure_errors(ctx.get("headline"), assess_dir / "assess-report.md"):
+        raise FinalizeValidationError("; ".join(errors))
     target = _log_target(assess_dir, ctx.get("run_id") or data.get("run_id"))
     _validate_no_earlier_same_date_placeholders(assess_dir, target)
     _finalize_log(

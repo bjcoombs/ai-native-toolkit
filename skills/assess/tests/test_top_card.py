@@ -19,6 +19,7 @@ from lib.exec_summary import summarised
 from lib.scoring.headline import GLOSSARY_URL, headline
 from lib.scoring.level_tally import default_model
 from lib.plain_english import lint
+from lib.headline_kinds import HeadlineKindError
 from lib.since_last_run import FIRST_RUN
 from lib.top_card import (GATE_GAP, GATE_TASK, STEP_GATES_URL, card_lines, card_markdown, first_action,
                           in_place_section, read_first_action)
@@ -196,7 +197,10 @@ def test_below_step_one_and_a_model_without_steps() -> None:
                          "Holding: 0 of 1 Step 1 gates held · 0 of 1 measured catalogue conditions met, 0 verified.",
                          "Blocks Step 1: the own gate does not hold yet."]
     flat = {**MODEL, "steps": []}
-    assert card_lines(_level(None, None), flat, FIRST)[0] == "This maturity model defines no Steps."  # type: ignore[arg-type]
+    # #1697: a model without Steps has no Step line and is never a step headline
+    with pytest.raises(HeadlineKindError, match="needs a model with Steps"):
+        card_lines(_level(None, None), flat, FIRST)  # type: ignore[arg-type]
+    assert not any("Step" in line for line in card_lines(_level(None, None), flat, FIRST, kind="readiness"))  # type: ignore[arg-type]
     assert card_lines({"available": False}, MODEL, FIRST) == []  # type: ignore[arg-type]
 
 

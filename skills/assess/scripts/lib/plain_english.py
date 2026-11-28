@@ -12,7 +12,7 @@ and no phrasal verb. ``lint(text)`` returns a ``PlainIssue`` per sentence that b
 
 ``fixed_lines()`` names every fixed line by source and key: ``headline.GATE_CHANGE`` and
 ``GATE_NOUN``, ``top_card.GATE_TASK`` and ``GATE_GAP``, ``assess_diagrams_ladder.STEP_MEANING``,
-``keyhole_signals.FINDING_ACTIONS``, and the summary lines and call to action rendered for
+``keyhole_signals.FINDING_ACTIONS``, ``headline_kinds.DISCLOSURES`` (#1697), and the summary lines and call to action rendered for
 every Step of the default model (``top_card.card_lines``, #1252), so the words as printed
 are checked, not only the tables. ``tests/test_plain_english.py`` asserts the
 lint passes on all of them. Machine-read output (run-context keys, reason codes, the badge)
@@ -125,11 +125,13 @@ def fixed_lines() -> dict[str, str]:
     from lib.assess_diagrams_ladder import STEP_MEANING
     from lib.scoring.headline import GATE_CHANGE, GATE_NOUN
     from lib.keyhole.keyhole_signals import FINDING_ACTIONS
+    from lib.headline_kinds import DISCLOSURES
     from lib.top_card import GATE_GAP, GATE_TASK
     out: dict[str, str] = {}
     for source, table in (("GATE_CHANGE", GATE_CHANGE), ("GATE_NOUN", GATE_NOUN), ("GATE_TASK", GATE_TASK),
                           ("GATE_GAP", GATE_GAP),
-                          ("STEP_MEANING", STEP_MEANING), ("FINDING_ACTIONS", FINDING_ACTIONS)):
+                          ("STEP_MEANING", STEP_MEANING), ("FINDING_ACTIONS", FINDING_ACTIONS),
+                          ("DISCLOSURES", DISCLOSURES)):
         out.update({f"{source}.{k}": str(v) for k, v in table.items()})
     out.update(_rendered())
     return out

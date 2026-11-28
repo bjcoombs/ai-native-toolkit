@@ -15,6 +15,9 @@ maturity model that produced it:
 - ``fully_in_place(level)``: the level result's ``in_place`` entries whose row is at its top
   level (#1334), in model order: the practices fully in place. The card's In place block and
   the badge summary's count read it; ``[]`` for a result written before #1334;
+- ``holds(condition)``: whether a condition holds: met for a positive practice, unmet for a
+  hazard; not measured, excluded and declined never hold, so an unknown never reads as held
+  (the readiness verdict in ``lib/profiles.py`` and the roll-up and level headlines read it, #1697);
 - ``advisories(level, model)``: the counted conditions measured and not met that no Step
   gate waits on, that is, outside rows 1..``level`` of every gate of every Step. They are
   advice: none of them moves the Step.
@@ -35,7 +38,8 @@ from typing import Any, TypedDict
 from lib.scoring.level_result_types import Blocker, InPlace
 from lib.scoring.levels import MaturityModel
 
-__all__ = ["CardFact", "advisories", "blocking_gates", "fully_in_place", "step_gate_ids", "step_name", "top_step"]
+__all__ = ["CardFact", "advisories", "blocking_gates", "fully_in_place", "holds", "step_gate_ids", "step_name",
+           "top_step"]
 
 
 class CardFact(TypedDict):
@@ -76,6 +80,12 @@ def step_gate_ids(model: MaturityModel, step: int) -> list[str]:
 def step_name(model: MaturityModel, step: int) -> str:
     """The Step's name in the model; ``""`` for a Step it does not define."""
     return next((s["name"] for s in model.get("steps", []) if s["step"] == step), "")
+
+
+def holds(condition: Mapping[str, object]) -> bool:
+    """Met for a positive practice, unmet for a hazard; any other state (not measured,
+    excluded, declined) never holds."""
+    return condition.get("state") == ("unmet" if condition.get("polarity") == "hazard" else "met")
 
 
 def _gate_conditions(model: MaturityModel) -> set[str]:

@@ -3,7 +3,7 @@
 The card replaces the three summaries that used to open the report (the executive summary,
 the Since Last Run list and the headline's Step and Next lines). Each fact on it comes from
 one fact function in ``lib/card_facts.py``; this module only words them.
-``card_facts(level, model, since, rollup=None, head_sha=None, action=None)`` returns the lines
+``card_facts(level, model, since, rollup=None, head_sha=None, action=None, kind="step")`` returns the lines
 as ``card_facts.CardFact`` entries, each with its ``fact_id`` (``lead``, ``in_place``, ``holding``,
 ``blocks``, ``since``, ``start_here``, ``done_when``: ``FACT_IDS``), and ``card_lines`` the same
 lines as plain text, in order. Strengths come first: the In place block follows the lead and
@@ -20,7 +20,17 @@ precedes every gate line.
      (``lib/scoring/step_reading.py``, #1640): ``Step 2, Step 3 not measured · Step 2 of 4:
      supervised agent changes.``, never the next Step;
    - below the first Step of a model whose Step 1 has a gate (#889): ``Not yet at Step 1 of 3.``;
-   - a model without Steps: ``This maturity model defines no Steps.``;
+   - a model without Steps has no Step line: its kind is ``readiness`` (#1697), so the
+     readiness verdict before the card leads;
+   - under the ``rollup`` and ``level`` kinds (``lib/headline_kinds.py``, #1697) the lead is
+     the kind's headline instead: ``Roll-up of 15 conditions: held 9, not held 3, not measured
+     2, excluded by the owner 1.`` (every condition of the level result, each in one of the
+     four states, ``card_facts.holds``) or ``Level 1 of 2: every practice holds level 1.``
+     (the highest level every row holds from level 1 up, out of the fewest levels a row
+     defines; ``Below level 1 of 2 across 3 practices: level 1 not held for 1, not measured for
+     1.`` when one holds none, each such practice under why: not held, not measured or excluded
+     by the owner, never an unknown read as a gap), and the card has no Holding or Blocks
+     line, which are Step facts;
 
 1a. the In place line (#1334), when a practice is fully in place: ``In place: 5 practices at their
    top level: Runtime legibility; Code design (module structure); Linters run in CI, suppression
@@ -69,12 +79,18 @@ precedes every gate line.
    ``.assess/<slug>/actions.json`` and never the whole-repo ``.assess/actions.json``, whose
    actions belong to another scope; without its own file it falls back as above.
 
+7. the disclosures of the card's headline kind (``headline_kinds.disclosure_facts``, #1697), one
+   paragraph each, fact ids ``disclosure:<id>``; ``step`` has none. ``kind`` is checked with
+   ``headline_kinds.require_kind``: an unknown kind, or ``step`` for a model with no Steps,
+   raises ``HeadlineKindError``.
+
 A profile or ``--levels`` run leads the card with ``profiles.model_lines`` (``lib/exec_summary.py``
-adds them). ``card_markdown(lines)`` joins the lines into paragraphs with the lead line bold and
+adds them). ``card_markdown(lines, lead_at, named)`` joins the lines into paragraphs with the lead line bold and
 its first "Step" (or "Steps") linked to the glossary (``headline.GLOSSARY_URL``, #1102), as are
 "measured catalogue conditions" and "verified" on the Holding line and "not known" on the Since
 line (to the glossary's Not measured entry); the profile lines before the lead link the profile
-to its file and put a custom model's file name in backticks (``_model_markdown``). ``lines`` stay
+to its file and put a custom model's file name in backticks (``_model_markdown``); under the
+``readiness`` kind the lead is the readiness line among them (``lead_at`` below ``named``). ``lines`` stay
 plain text. Every rendered line so carries a number, a link or a command (#1253).
 The badge message and the ``log.md`` readiness line (``headline.summary``) read the same
 ``card_facts`` functions.
@@ -88,7 +104,9 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, TypedDict
 
-from lib.card_facts import CardFact, advisories, blocking_gates, fully_in_place, step_gate_ids, step_name, top_step
+from lib.card_facts import (CardFact, advisories, blocking_gates, fully_in_place, holds, step_gate_ids, step_name,
+                             top_step)
+from lib.headline_kinds import HeadlineKind, HeadlineKindError, disclosure_facts, require_kind
 from lib.scoring.gate_words import GATE_GAP, GATE_TASK
 from lib.scoring.headline import (GATE_CHANGE, GATE_NOUN, GLOSSARY_URL, gate_note, one_change_ceiling, reason_word,
                                   verified_count)
@@ -207,11 +225,11 @@ def _special_start(level: Mapping[str, Any], blocker: Mapping[str, Any]) -> tupl
     return None
 
 
-def _lead(level: Mapping[str, Any], model: MaturityModel) -> str:
+def _lead(level: Mapping[str, Any], model: MaturityModel) -> str | None:
     top = top_step(model)
     step, nxt = level.get("step"), level.get("next_step")
     if top is None:
-        return "This maturity model defines no Steps."
+        return None  # a model without Steps leads with its readiness verdict (#1697)
     if step is None:
         target = nxt.get("step", 1) if isinstance(nxt, Mapping) else 1
         return f"Not yet at Step {target} of {top}."
@@ -226,6 +244,51 @@ def _lead(level: Mapping[str, Any], model: MaturityModel) -> str:
         held = f"Step {step} of {top}: {_lower_first(name)}" if name else f"Step {step} of {top}"
         return f"{reading} · {held}."  # the held Step's name stays beside its number
     return f"Step {step} of {top}: {_lower_first(name)}." if name else f"Step {step} of {top}."
+
+
+def _conditions(level: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    conditions = level.get("conditions")
+    return [c for c in conditions if isinstance(c, Mapping)] if isinstance(conditions, list) else []
+
+
+def _rollup(level: Mapping[str, Any]) -> str:
+    """The ``rollup`` headline (#1697): every condition counted in one of four states."""
+    conditions = _conditions(level)
+    excluded = [c for c in conditions if c.get("disposition") == "excluded_by_owner"]
+    rest = [c for c in conditions if c.get("disposition") != "excluded_by_owner"]
+    unread = sum(1 for c in rest if c.get("state") == "not_measured")
+    held = sum(1 for c in rest if holds(c))
+    return (f"Roll-up of {len(conditions)} conditions: held {held}, not held {len(rest) - held - unread}, "
+            f"not measured {unread}, excluded by the owner {len(excluded)}.")
+
+
+def _first_gap(condition: Mapping[str, Any] | None) -> str:
+    """Why a practice stands below level 1: never an unknown read as a gap (#1640)."""
+    if condition is not None and condition.get("disposition") == "excluded_by_owner":
+        return "excluded by the owner"
+    if condition is None or condition.get("state") == "not_measured":
+        return "not measured"
+    return "not held"
+
+
+def _level_line(level: Mapping[str, Any], model: MaturityModel) -> str:
+    """The ``level`` headline (#1697): the highest level every practice holds from level 1 up,
+    out of the fewest levels any practice defines, so the level named exists in each."""
+    by_id = {str(c.get("id")): c for c in _conditions(level)}
+    reached = []
+    for row in model["rows"]:
+        n = 0
+        while (c := by_id.get(f"{row['id']}.{n + 1}")) is not None and holds(c):
+            n += 1
+        reached.append(n)
+    top = min((len(row["levels"]) for row in model["rows"]), default=0)
+    least = min(reached, default=0)
+    if least:
+        return f"Level {least} of {top}: every practice holds level {least}."
+    gaps = [_first_gap(by_id.get(f"{row['id']}.1")) for row, n in zip(model["rows"], reached) if n == 0]
+    parts = [f"{word} for {gaps.count(word)}" for word in ("not held", "not measured", "excluded by the owner")
+             if word in gaps]
+    return f"Below level 1 of {top} across {len(reached)} practices: level 1 {', '.join(parts)}."
 
 
 def _title(row_id: str, model: MaturityModel) -> str:
@@ -355,22 +418,32 @@ def start_lines(level: Mapping[str, Any], action: CardAction | None) -> tuple[st
 
 
 def card_facts(level: Any, model: MaturityModel, since: Any, rollup: Any = None,
-               head_sha: str | None = None, action: CardAction | None = None) -> list[CardFact]:
-    """The card's lines in order, each with its fact id (see the module docstring); ``[]``
-    when ``level`` is not a level result."""
+               head_sha: str | None = None, action: CardAction | None = None,
+               kind: HeadlineKind = "step") -> list[CardFact]:
+    """The card's lines in order, each with its fact id (see the module docstring), then the
+    disclosures of ``kind``; ``[]`` when ``level`` is not a level result. ``HeadlineKindError``
+    for an unknown kind or a ``step`` headline over a model with no Steps."""
+    kind = require_kind(kind)
+    stepped = top_step(model) is not None
+    if kind == "step" and not stepped:
+        raise HeadlineKindError("headline kind step needs a model with Steps; this model defines none")
     if not isinstance(level, Mapping) or "tally" not in level:
         return []
     start, done = start_lines(level, action)
-    texts = (_lead(level, model), _in_place(level, model),
-             _holding(level, model, head_sha) if top_step(model) is not None else None,
-             _blocks(level, model, rollup), since_line(since), start, done)
-    return [{"fact_id": fid, "text": text} for fid, text in zip(FACT_IDS, texts) if text]
+    steps = kind in ("step", "readiness")
+    lead = _lead(level, model) if steps else _rollup(level) if kind == "rollup" else _level_line(level, model)
+    texts = (lead, _in_place(level, model),
+             _holding(level, model, head_sha) if steps and stepped else None,
+             _blocks(level, model, rollup) if steps else None, since_line(since), start, done)
+    facts: list[CardFact] = [{"fact_id": fid, "text": text} for fid, text in zip(FACT_IDS, texts) if text]
+    return [*facts, *disclosure_facts(kind)]
 
 
 def card_lines(level: Any, model: MaturityModel, since: Any, rollup: Any = None,
-               head_sha: str | None = None, action: CardAction | None = None) -> list[str]:
+               head_sha: str | None = None, action: CardAction | None = None,
+               kind: HeadlineKind = "step") -> list[str]:
     """The card's lines in order, as plain text; ``[]`` when ``level`` is not a level result."""
-    return [f["text"] for f in card_facts(level, model, since, rollup, head_sha, action)]
+    return [f["text"] for f in card_facts(level, model, since, rollup, head_sha, action, kind)]
 
 
 def _model_markdown(line: str) -> str:
@@ -384,18 +457,24 @@ def _model_markdown(line: str) -> str:
     return line.replace("Not in the default model:", f"Not in the [default model]({DEFAULT_MODEL_URL}):", 1)
 
 
-def card_markdown(lines: Sequence[str], lead_at: int = 0) -> str:
+def card_markdown(lines: Sequence[str], lead_at: int = 0, named: int | None = None,
+                  step_at: int | None = None) -> str:
     """The lines as paragraphs: the lead line (index ``lead_at``) bold, its first "Step" linked
     to the glossary, "measured catalogue conditions" and "verified" on the Holding line linked
     to the catalogue coverage and evidence grade entries, "not known" on the Since line to the
-    Not measured entry, and the profile lines before the lead through ``_model_markdown``."""
+    Not measured entry, and the first ``named`` lines, the profile lines (``lead_at`` when
+    None), through ``_model_markdown``. The Step line (``step_at``, ``lead_at`` when None) has
+    its first "Step" linked, bold or not."""
+    named = lead_at if named is None else named
+    step_at = lead_at if step_at is None else step_at
     out: list[str] = []
     for i, line in enumerate(lines):
-        if i < lead_at:
+        if i < named:
             line = _model_markdown(line)
-        elif i == lead_at:
-            linked = _STEP_WORD.sub(lambda m: f"[{m.group(0)}]({GLOSSARY_URL}#step)", line, count=1)
-            line = f"**{linked}**"
+        if i == step_at:
+            line = _STEP_WORD.sub(lambda m: f"[{m.group(0)}]({GLOSSARY_URL}#step)", line, count=1)
+        if i == lead_at:
+            line = f"**{line}**"
         elif line.startswith("Holding: "):
             line = line.replace(" measured catalogue conditions met,",
                                 f" [measured catalogue conditions]({GLOSSARY_URL}#catalogue-coverage) met,", 1)
