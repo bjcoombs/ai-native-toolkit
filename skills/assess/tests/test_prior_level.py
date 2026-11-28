@@ -187,7 +187,7 @@ def test_a_run_over_an_unreadable_earlier_file_says_so_and_replaces_it(repo: Pat
     assert load_prior_level(repo / ".assess") == build_prior_level(ctx["level"], baseline_record(ctx))
 
 
-@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+@pytest.mark.needs_symlink
 def test_a_symlink_in_the_file_place_is_replaced_never_written_through(tmp_path: Path) -> None:
     outside = tmp_path / "outside.json"
     outside.write_text("keep", encoding="utf-8")

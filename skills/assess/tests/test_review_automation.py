@@ -244,6 +244,7 @@ def test_unknown_tracking_is_unavailable(tmp_path: Path) -> None:
     assert block["reason"].startswith("git_tracking_unknown:")
 
 
+@pytest.mark.needs_symlink
 def test_symlinked_config_is_skipped(tmp_path: Path) -> None:
     outside = tmp_path / "outside.yaml"
     outside.write_text("x\n", encoding="utf-8")

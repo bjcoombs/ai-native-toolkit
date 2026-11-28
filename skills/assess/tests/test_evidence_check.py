@@ -136,6 +136,7 @@ def test_malformed_or_unverifiable_entries_are_rejected(repo: Path, entry, reaso
     assert reason in result["evidence_rejected"][0]["reason"]
 
 
+@pytest.mark.needs_symlink
 def test_named_path_through_a_symlinked_directory_out_of_the_repo_is_rejected(
     repo: Path, tmp_path_factory
 ) -> None:
@@ -267,6 +268,7 @@ def _not_referenced(needle: str, path: str = ".github/workflows") -> dict:
     return {"layer": 7, "kind": "not_referenced_in", "needle": needle, "path": path}
 
 
+@pytest.mark.needs_symlink
 def test_walk_skips_symlinks_out_of_the_repo(repo: Path, tmp_path_factory) -> None:
     outside = tmp_path_factory.mktemp("outside")
     (outside / "hosts").write_text("scripts/secret.sh\n", encoding="utf-8")
@@ -300,6 +302,7 @@ def test_fifo_under_the_path_makes_a_negative_claim_incomplete(repo: Path) -> No
     assert check_evidence(repo, [ok])["evidence"] == [ok]
 
 
+@pytest.mark.needs_symlink
 def test_symlinked_file_inside_the_repo_is_searched_at_its_target(repo: Path) -> None:
     (repo / "ci-shared").mkdir()
     (repo / "ci-shared" / "deploy.yml").write_text("run: scripts/deploy.sh\n", encoding="utf-8")
@@ -310,6 +313,7 @@ def test_symlinked_file_inside_the_repo_is_searched_at_its_target(repo: Path) ->
     assert "needle found" in result["evidence_rejected"][0]["reason"]
 
 
+@pytest.mark.needs_symlink
 def test_symlinked_directory_inside_the_repo_makes_a_negative_claim_incomplete(
     repo: Path,
 ) -> None:
@@ -380,6 +384,7 @@ def test_cli_refuses_evidence_that_is_not_utf8(repo: Path, tmp_path_factory) -> 
     assert not (out_dir / "out.json").exists()
 
 
+@pytest.mark.needs_symlink
 def test_symlinks_into_git_metadata_are_not_searched(repo: Path) -> None:
     (repo / ".git").mkdir()
     (repo / ".git" / "config").write_text("scripts/hidden.sh\n", encoding="utf-8")

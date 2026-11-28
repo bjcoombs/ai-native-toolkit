@@ -363,6 +363,7 @@ def test_root_skill_md_plugin_loads_as_a_single_skill(tmp_path: Path) -> None:
     assert [f["file"] for f in scan_claude_config(tmp_path)["findings"]] == []
 
 
+@pytest.mark.needs_symlink
 def test_symlinked_project_skills_are_reported_once(tmp_path: Path) -> None:
     _write(tmp_path, ".claude-plugin/plugin.json", '{"name": "p"}')
     _write(tmp_path, "skills/s/SKILL.md", _fm("bogus: 1"))

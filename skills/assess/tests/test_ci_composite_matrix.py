@@ -141,16 +141,14 @@ def test_a_composite_input_takes_the_callers_literal_value(
     assert _scan(tmp_path, _wf(_CALL + with_) | {_ACT: action})[:3] == reading
 
 
+@pytest.mark.needs_symlink
 def test_a_symlinked_action_outside_the_checkout_is_not_read(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "action.yml").write_text(_action("pytest"), encoding="utf-8")
     repo = tmp_path / "repo"
     (repo / ".github" / "actions" / "check").mkdir(parents=True)
-    try:
-        (repo / _ACT).symlink_to(outside / "action.yml")
-    except OSError:
-        pytest.skip("symlinks are not available here")
+    (repo / _ACT).symlink_to(outside / "action.yml")
     assert _scan(repo, _wf(_CALL))[:3] == (False, False, "no_check_command")
 
 

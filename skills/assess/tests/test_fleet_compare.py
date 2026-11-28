@@ -312,6 +312,7 @@ def test_first_version_reports_malformed_lines(tmp_path):
         fc._first_version(tmp_path / "absent", "k")
 
 
+@pytest.mark.needs_symlink
 def test_write_and_clear_comparison_touch_only_this_tools_file(tmp_path, monkeypatch):
     comparison = compare(_run(EARLIER), _run(LATER))
     path = fc.write_comparison(tmp_path, comparison)

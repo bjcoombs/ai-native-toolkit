@@ -263,6 +263,7 @@ def test_default_owners_take_the_last_catch_all_rule() -> None:
     assert default_owners("/src/ @a\n") == ()
 
 
+@pytest.mark.needs_symlink
 def test_codeowners_outside_the_checkout_are_never_read(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()

@@ -261,6 +261,7 @@ def test_poetry_pyproject_and_setup_cfg_pytest(tmp_path: Path) -> None:
         assert resolve(cmd, index=index).resolved, cmd
 
 
+@pytest.mark.needs_symlink
 def test_tracked_files_only_in_a_git_repo(git_repo) -> None:
     repo, commit = git_repo
     (repo / "package.json").write_text(json.dumps({"scripts": {"test": "x"}}), encoding="utf-8")

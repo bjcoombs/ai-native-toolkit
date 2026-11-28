@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 import pytest
+from assess_test_support import skip_without_symlinks
 
 from lib.instructions.agent_consistency import (
     NOT_APPLICABLE_REASON,
@@ -52,6 +53,7 @@ def _repo(tmp_path: Path, files: dict[str, str], links: dict[str, str] | None = 
     for rel, text in files.items():
         _write(root, rel, text)
     for rel, target in (links or {}).items():
+        skip_without_symlinks()
         os.symlink(target, root / rel)
     _commit(root)
     return root

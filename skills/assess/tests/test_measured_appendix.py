@@ -137,3 +137,25 @@ def test_a_whole_link_destination_or_url_is_not_prose(text: str) -> None:
     """#918: a complete Markdown destination, title included, and a URL with brackets are addresses."""
     assert not banned_hits(text), text
     assert banned_hits(f"{text} and a missing word")
+
+
+def test_a_census_nobody_asked_for_is_left_out_of_the_section() -> None:
+    """Without --period the census is in no list and no count (#1668): an interactive run's
+    not_requested block and a headless document's missing block read alike."""
+    names = ["ci_checks", "change_census"]
+    interactive = _doc(ci_checks={"ci_files": 1},
+                       change_census={"available": False, "reason": "not_requested: no --period"})
+    headless = _doc(ci_checks={"ci_files": 1})
+    for docs in ([interactive], [headless], [interactive, headless]):
+        text = measured_section(docs, names, absent_code="no_block")
+        assert "change_census" not in text
+        assert "1 scan was measured everywhere, 0 ran but were not measured everywhere" in text
+        assert "### Ran (1)" in text and "### Skipped (0)" in text
+
+
+def test_a_census_that_was_asked_for_is_listed() -> None:
+    names = ["change_census"]
+    read = _doc(change_census={"available": True, "population_complete": True})
+    refused = _doc(change_census={"available": False, "reason": "no_remote: none"})
+    assert "- `change_census`\n" in measured_section([read], names) + "\n"
+    assert "- `change_census`: not measured in 1 of 1 (no_remote)" in measured_section([refused], names)

@@ -31,13 +31,25 @@ copy of the skill tree, where that directory is another repository, the conftest
 skips the marked tests with a reason (``gate_toolkit_repo_tests``). It is a root
 probe, not a parking marker: in this repository's CI (``GITHUB_REPOSITORY``
 names it) a missing root fails the session, so the tests never skip there.
+
+Symlink tests (#1650). Whether a test can make a symlink depends on the account,
+not the platform: Windows needs the symlink privilege or Developer Mode, and
+``windows-latest`` runners have it. ``symlink_probe_error`` makes a file link and
+a directory link in a temporary directory once per session. A test that makes a
+link carries ``needs_symlink``; ``gate_symlink_tests`` skips those with the
+probe's reason when it fails. A helper or fixture that makes a link calls
+``skip_without_symlinks()`` first. In this repository's CI a failed probe fails
+instead of skipping, as the root probe does.
 """
 from __future__ import annotations
 
 import datetime as _dt
+import functools
 import importlib
 import json
+import os
 import sys
+import tempfile
 import types
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -49,8 +61,8 @@ import pytest
 # that needs POSIX-only machinery carries one of these markers and is skipped
 # there with the marker's reason, so the skip list reads as a category, not a
 # scatter of ad-hoc skipif lines. Anything else that fails on Windows is a bug.
+# Symlinks are not here: needs_symlink follows a capability probe (#1650, below).
 WINDOWS_SKIP_MARKERS = {
-    "needs_symlink": "symlink creation is not reliable on Windows",
     "needs_posix_perms": "chmod/getuid permission semantics are POSIX-only",
     "needs_posix_shell": "runs a #!/bin/sh stub or sh -c, which Windows cannot execute",
 }
@@ -108,6 +120,82 @@ def gate_toolkit_repo_tests(items: Iterable[_MarkableItem], *, root: Path, prese
     reason = f"reads the {TOOLKIT_PLUGIN_NAME} repository, and {where} is not its root (#1649)"
     for item in marked:
         item.add_marker(pytest.mark.skip(reason=reason))
+
+
+# The symlink capability probe (#1650).
+SYMLINK_MARKER = "needs_symlink"
+
+
+def probe_symlinks(directory: Path) -> str | None:
+    """Make a file link and a directory link under ``directory``; the error, or None.
+
+    The reason names the exception and its message, never the temporary path.
+    The probe removes what it made.
+    """
+    target, folder = directory / "probe-target", directory / "probe-dir"
+    links = (directory / "probe-file-link", directory / "probe-dir-link")
+    target.write_text("probe", encoding="utf-8")
+    folder.mkdir()
+    try:
+        links[0].symlink_to(target)
+        links[1].symlink_to(folder, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        detail = getattr(exc, "strerror", None) or (exc.args[0] if exc.args else "")
+        return f"{type(exc).__name__}: {detail}" if detail else type(exc).__name__
+    finally:
+        for link in links:
+            if link.is_symlink():
+                link.unlink()
+        target.unlink()
+        folder.rmdir()
+    return None
+
+
+@functools.cache
+def symlink_probe_error() -> str | None:
+    """The session's probe: why this account cannot make a symlink, or None when it can."""
+    with tempfile.TemporaryDirectory(prefix="assess-symlink-probe-") as tmp:
+        return probe_symlinks(Path(tmp))
+
+
+def symlink_verdict(probe_error: str | None, github_repository: str | None) -> Literal["run", "skip", "fail"]:
+    """Run the symlink tests where links can be made; skip them elsewhere, except in this repository's CI."""
+    return toolkit_root_verdict(probe_error is None, github_repository)
+
+
+def _no_symlink_failure(probe_error: str) -> str:
+    return (f"GITHUB_REPOSITORY is {TOOLKIT_REPOSITORY}, but this account cannot make a symlink "
+            f"({probe_error}), so the needs_symlink tests would skip (#1650)")
+
+
+def gate_symlink_tests(items: Iterable[_MarkableItem], *, probe_error: str | None,
+                       github_repository: str | None) -> None:
+    """Skip the ``needs_symlink`` tests when the probe failed, or fail the session in this repository's CI."""
+    verdict = symlink_verdict(probe_error, github_repository)
+    if verdict == "run" or probe_error is None:
+        return
+    marked = [item for item in items if item.get_closest_marker(SYMLINK_MARKER)]
+    if verdict == "fail" and marked:
+        raise pytest.UsageError(_no_symlink_failure(probe_error))
+    reason = f"this account cannot make a symlink: {probe_error} (#1650)"
+    for item in marked:
+        item.add_marker(pytest.mark.skip(reason=reason))
+
+
+_SESSION_PROBE = object()
+
+
+def skip_without_symlinks(*, probe_error: str | None | object = _SESSION_PROBE) -> None:
+    """Call in a helper or fixture before it makes a link: the fixture-level form of ``needs_symlink``.
+
+    ``probe_error`` defaults to the session's probe.
+    """
+    error = symlink_probe_error() if probe_error is _SESSION_PROBE else probe_error
+    if not isinstance(error, str):
+        return
+    if symlink_verdict(error, os.environ.get("GITHUB_REPOSITORY")) == "fail":
+        pytest.fail(_no_symlink_failure(error))
+    pytest.skip(f"this account cannot make a symlink: {error} (#1650)")
 
 
 def skip_without_posix_shell() -> None:
