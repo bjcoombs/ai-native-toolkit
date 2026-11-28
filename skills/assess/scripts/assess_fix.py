@@ -26,7 +26,7 @@ network.
 Run:
     uv run assess_fix.py <repo> --fix [--pr | --offline] [--json]
     uv run assess_fix.py <repo> --starter [--language python] [--check-command "pytest"]
-        [--ci github|gitlab] [--pr] [--json]
+        [--ci github|gitlab] [--pr | --offline] [--json]
 
 Exit codes:
     0  ran: files written, or nothing to do (every targeted gate already held)
