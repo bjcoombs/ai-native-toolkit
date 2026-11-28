@@ -91,7 +91,7 @@ aggregation = "min"
 id = "layer-7-review"
 title = "Review on merged pull requests"
 decides = "Whether merged changes show review by a person or a review agent."
-blind_to = "Practice evidence shows that a review happened, not how closely the reviewer read. No evidence class reads review depth."
+blind_to = "Static evidence shows that some review happened, not how many changes had one. Practice evidence from merged pull requests would show that."
 scope = "team"
 aggregation = "min"
 
