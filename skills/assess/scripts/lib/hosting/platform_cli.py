@@ -39,7 +39,10 @@
 - **Offline (#1488).** While :func:`offline` is entered (``assess_core --offline``),
   ``OFFLINE_ENV`` is set and ``gh_cli._run_gh`` and ``gitlab_cli._run_glab`` raise their
   unavailable error with ``OFFLINE_REASON`` before any process starts, so no scan, network
-  collector or not, can reach GitHub or GitLab. The variable is inherited by child processes.
+  collector or not, can reach GitHub or GitLab. The variable is inherited by child processes,
+  and setting ``ASSESS_OFFLINE=1`` from outside is a supported switch with the same effect on
+  every ``gh_cli`` and ``gitlab_cli`` caller, ``fleet --platform`` included: each read is then
+  unavailable with reason ``offline``.
 
 Callers keep their own ``FileNotFoundError`` and ``subprocess.TimeoutExpired``
 mapping; this module raises both unchanged. Pure subprocess + stdlib.
