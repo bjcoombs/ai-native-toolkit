@@ -5,7 +5,6 @@ from pathlib import Path
 
 import pytest
 
-
 import lib.docs.doc_graph as doc_graph
 from lib.docs.doc_graph import build_doc_graph
 
@@ -275,17 +274,15 @@ def test_graph_object_exposed_for_renderer(tmp_path: Path) -> None:
 
 @pytest.mark.needs_symlink
 def test_is_repo_file_rejects_symlink_escape(tmp_path: Path) -> None:
-    import os
-    from lib.docs.doc_graph import is_repo_file
     repo = tmp_path / "repo"
     repo.mkdir()
     outside = tmp_path / "outside.md"
     outside.write_text("not ours", encoding="utf-8")
     (repo / "real.md").write_text("ours", encoding="utf-8")
-    os.symlink(outside, repo / "link.md")  # symlink inside repo -> outside
+    (repo / "link.md").symlink_to(outside)  # symlink inside repo -> outside
     rr = repo.resolve()
-    assert is_repo_file(repo / "real.md", rr, None) is True
-    assert is_repo_file(repo / "link.md", rr, None) is False  # resolves outside repo
+    assert doc_graph.is_repo_file(repo / "real.md", rr, None) is True
+    assert doc_graph.is_repo_file(repo / "link.md", rr, None) is False  # resolves outside repo
 
 
 def test_untracked_files_excluded_in_git_repo(git_repo) -> None:
