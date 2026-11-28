@@ -10,7 +10,9 @@ The classification data `level_signals.py` documents and re-exports: `InputClass
 `INPUT_GRADES`, `LISTED_GRADES`, `STAGED_BLOCKS` (blocks whose signals a test model reads before
 their row enters a shipped model, #1322), `SIGNAL_INPUTS`, `UNMEASURED_VALUES`, `EMPTY_DENOMINATORS` (signal
 to its set's count and the code when that count is 0, read by `levels.py`: `no_source_files`,
-`no_manifests`, `no_instruction_claims`, `no_loaded_instructions`) and the `DEFAULT_LEVELS` path, importing only `lib.manifest.check_manifest` (which imports only
+`no_manifests`, `unchecked_instruction_claims`, `no_loaded_instructions`), `UNCHECKED_SETS` (a signal
+whose empty set is a measurement when nothing in it went unchecked, #1695) and `empty_set_code`, the
+rule `levels.py` applies with both, and the `DEFAULT_LEVELS` path, importing only `lib.manifest.check_manifest` (which imports only
 `lib.manifest.check_validation` and `lib.manifest.manifest_whys`, neither a scanner), so `level_tally.py` and the run context's `level` entry read them
 without importing the scanners (#744). Tests: `tests/test_signal_inputs.py`,
 `tests/test_level_tally.py`, `tests/test_manifest_tables.py`.
@@ -18,7 +20,7 @@ without importing the scanners (#744). Tests: `tests/test_signal_inputs.py`,
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Literal, cast
+from typing import Callable, Literal, cast
 
 from lib.manifest.check_manifest import core_manifest, signal_inputs
 
@@ -75,10 +77,32 @@ EMPTY_DENOMINATORS: dict[str, tuple[str, str]] = {
     "skill_personal_data.files_with_personal_data": ("skill_personal_data.files_considered", "no_skill_files"),
     # No model-backed CI job is not a gated one (#1242).
     "ci_model_jobs.ungated": ("ci_model_jobs.model_jobs", "no_model_jobs"),
-    # No instruction claim checked is not an instruction set with no false claim (#827).
-    "instruction_claims.failed": ("instruction_claims.total", "no_instruction_claims"),
+    # No instruction claim checked, beside a claim that could not be, is not an instruction set
+    # with no false claim (#827); with nothing unchecked, see UNCHECKED_SETS (#1695).
+    "instruction_claims.failed": ("instruction_claims.total", "unchecked_instruction_claims"),
     # No file loaded at launch is not an instruction set within its budget (#827). The set is
     # the loaded file list, counted by its length (lib/scoring/levels.py `_empty_set`).
     "nested_instructions.budget.claude_code.lines": (
         "nested_instructions.budget.claude_code.files", "no_loaded_instructions"),
 }
+
+# Signal -> the path of its set's unchecked count (#1695). With the set's count 0, an unchecked
+# count of exactly 0 means there was nothing to check, so the statistic is a measurement: an
+# instruction file that makes no checkable claim has no failed claim. Any other value (a claim
+# found that the repository could not settle, or a block from before the count) keeps the code.
+UNCHECKED_SETS: dict[str, str] = {"instruction_claims.failed": "instruction_claims.unchecked"}
+
+
+def _zero(count: object) -> bool:
+    count = len(count) if isinstance(count, list) else count  # a set given as its members (#827)
+    return isinstance(count, (int, float)) and not isinstance(count, bool) and count == 0
+
+
+def empty_set_code(signal: str, resolve: Callable[[str], object]) -> str | None:
+    """The ``EMPTY_DENOMINATORS`` code when ``signal``'s set has a count of exactly 0 and, for an
+    ``UNCHECKED_SETS`` signal, its unchecked count is not exactly 0. ``resolve`` reads a path."""
+    rule = EMPTY_DENOMINATORS.get(signal)
+    if rule is None or not _zero(resolve(rule[0])):
+        return None
+    unchecked = UNCHECKED_SETS.get(signal)
+    return None if unchecked is not None and _zero(resolve(unchecked)) else rule[1]

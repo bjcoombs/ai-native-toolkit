@@ -14,7 +14,7 @@ whys.instruction_claims = "An agent trusts its instruction file without checking
 shapes = [
   { path = "instruction_claims", type = "lib.counts_only.block_shapes:InstructionClaimsBlock" },
 ]
-revision = 1
+revision = 2
   [entries.privacy]
   "instruction_claims.failures.kind" = "token"
   "instruction_claims.failures.version" = "drop"
@@ -28,7 +28,7 @@ collector = "core.instruction_claims"
 path = "instruction_claims.failed"
 type = "number"
 evidence = "head_structure"
-null_means = "no_instruction_claims: the instruction files make no claim this check reads (instruction_claims.total 0), so there is nothing to hold"
+null_means = "unchecked_instruction_claims: no claim was checked (instruction_claims.total 0), but a claim could not be settled or a file could not be read (instruction_claims.unchecked above 0). A file that makes no claim reads 0"
 
 [[entries]]
 id = "core.cond.layer-0-instructions.2.failed"

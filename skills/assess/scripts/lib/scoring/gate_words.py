@@ -20,17 +20,18 @@ the fallback its reader gives:
 The words follow the plain-English rule (``lib/plain_english.py``: short sentences, no idiom)
 and hold no critical word; ``tests/test_plain_english.py`` lints them through
 ``plain_english.fixed_lines``. A ``GATE_CHANGE`` entry with its longest state fits one line of
-the Step ladder (``tests/test_assess_diagrams_ladder.py``). The instructions gate also needs a
-claim the scan can check (an enforcement, pin or count claim): ``instruction_claims.failed``
-reads not measured on a file that makes none (#827). ``headline`` and ``top_card`` re-export the tables under their
-old names. Tests: ``tests/test_cumulative_gates.py``.
+the Step ladder (``tests/test_assess_diagrams_ladder.py``). The instructions gate reads three
+things, and its words name each: a named check command, no instruction claim that does not hold,
+and the 200-line budget of always-loaded text (``nested_instructions.budget.claude_code.lines``).
+A file that makes no checkable claim has none that does not hold, so the words never ask for one
+(#1695). ``headline`` and ``top_card`` re-export the tables under their old names. Tests: ``tests/test_cumulative_gates.py``.
 """
 from __future__ import annotations
 
 __all__ = ["GATE_CHANGE", "GATE_GAP", "GATE_NOUN", "GATE_TASK"]
 
 GATE_CHANGE = {
-    "instructions": "the instruction file names a check, and its claims hold",
+    "instructions": "instructions name a check, hold true and fit 200 lines",
     "ci_runs_tests": "CI turns red on a broken check",
     "review": "merged changes show review evidence",
     "linters": "CI runs a linter",
@@ -54,8 +55,8 @@ GATE_NOUN = {
 }
 
 GATE_TASK = {
-    "instructions": "commit an instruction file, such as AGENTS.md, that names the command an agent runs "
-                    "and makes a claim the scan can check",
+    "instructions": "commit an instruction file, such as AGENTS.md, of at most 200 lines that names the "
+                    "agent's check command and keeps its claims true",
     "ci_runs_tests": "make CI turn red when a check breaks",
     "review": "commit an AI review step in CI, or review each change before it is merged",
     "linters": "run a linter in CI",
@@ -67,7 +68,8 @@ GATE_TASK = {
 }
 
 GATE_GAP = {
-    "instructions": "no committed instruction file names the agent's check and makes a claim that holds",
+    "instructions": "no committed instruction file of at most 200 lines names the agent's check with "
+                    "every claim true",
     "ci_runs_tests": "CI does not turn red when a check breaks",
     "review": "merged changes show no review evidence",
     "linters": "CI runs no linter",

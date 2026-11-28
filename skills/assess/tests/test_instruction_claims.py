@@ -50,13 +50,15 @@ def test_enforcement_claim_verifies_when_a_workflow_calls_the_script(repo: Path)
     (repo / "AGENTS.md").write_text(ENFORCED, encoding="utf-8")
     (repo / ".github" / "workflows" / "ci.yml").write_text(WORKFLOW_WITH, encoding="utf-8")
     block = scan_instruction_claims(repo, ["AGENTS.md"])
-    assert block == {"total": 1, "verified": 1, "failed": 0, "failures": []}
+    assert block == {"total": 1, "verified": 1, "failed": 0, "unchecked": 0, "failures": []}
 
 
 def test_enforcement_claim_is_skipped_when_the_repo_has_no_ci_config(tmp_path: Path) -> None:
     # Nothing to check against: unverifiable, not false - no accusation.
     (tmp_path / "AGENTS.md").write_text(ENFORCED, encoding="utf-8")
-    assert scan_instruction_claims(tmp_path, ["AGENTS.md"])["total"] == 0
+    block = scan_instruction_claims(tmp_path, ["AGENTS.md"])
+    # #1695: the claim is counted as unchecked, so the claims criterion reads not measured
+    assert (block["total"], block["unchecked"]) == (0, 1)
 
 
 def test_enforcement_failure_carries_a_reason(repo: Path) -> None:
@@ -92,18 +94,20 @@ def test_enforcement_claim_verifies_through_a_task_runner(repo: Path, runner: st
 def test_file_with_no_matching_pattern_yields_zero_claims(repo: Path) -> None:
     (repo / "AGENTS.md").write_text("# Agents\n\nKeep changes small. Prefer plain names.\n", encoding="utf-8")
     block = scan_instruction_claims(repo, ["AGENTS.md"])
-    assert block == {"total": 0, "verified": 0, "failed": 0, "failures": []}
+    assert block == {"total": 0, "verified": 0, "failed": 0, "unchecked": 0, "failures": []}
 
 
 def test_no_instruction_files_yields_the_empty_block(tmp_path: Path) -> None:
     assert scan_instruction_claims(tmp_path, []) == {
-        "total": 0, "verified": 0, "failed": 0, "failures": []}
+        "total": 0, "verified": 0, "failed": 0, "unchecked": 0, "failures": []}
 
 
 def test_unreadable_or_missing_file_is_skipped_not_raised(tmp_path: Path) -> None:
     (tmp_path / "AGENTS.md").write_bytes(b"\xff\xfe not utf-8 `scripts/a.sh` runs in CI")
     block = scan_instruction_claims(tmp_path, ["AGENTS.md", "CLAUDE.md"])
-    assert block["total"] == 0
+    # #1695: the unreadable file's claims are unknown, so it counts as one unchecked; a missing
+    # file holds no claim and counts nothing
+    assert (block["total"], block["unchecked"]) == (0, 1)
 
 
 def test_pin_claims_verify_on_version_either_side_of_pinned_in(tmp_path: Path) -> None:
@@ -267,7 +271,7 @@ def test_count_claim_far_from_the_pattern_fails_with_both_numbers(counted: Path)
 def test_count_sentence_without_a_backticked_pattern_is_no_claim(counted: Path) -> None:
     (counted / "AGENTS.md").write_text("# Agents\n\nWe maintain 43 pgTAP suites.\n", encoding="utf-8")
     assert scan_instruction_claims(counted, ["AGENTS.md"]) == {
-        "total": 0, "verified": 0, "failed": 0, "failures": []}
+        "total": 0, "verified": 0, "failed": 0, "unchecked": 0, "failures": []}
 
 
 def test_count_within_ten_percent_or_two_verifies(counted: Path) -> None:
@@ -302,7 +306,8 @@ def test_count_pattern_matching_nothing_in_an_existing_directory_fails_with_actu
 def test_count_pattern_whose_directory_is_missing_is_unverifiable_not_failed(
         tmp_path: Path) -> None:
     (tmp_path / "AGENTS.md").write_text("There are 12 suites in `tests/*.sql`.\n", encoding="utf-8")
-    assert scan_instruction_claims(tmp_path, ["AGENTS.md"])["total"] == 0
+    block = scan_instruction_claims(tmp_path, ["AGENTS.md"])
+    assert (block["total"], block["unchecked"]) == (0, 1)  # #1695: found, not settled
 
 
 def _thirty_pages(root: Path) -> None:
@@ -525,3 +530,20 @@ def test_a_pin_subject_is_not_part_of_the_failure(tmp_path: Path) -> None:
     (tmp_path / "CLAUDE.md").write_text("Node 20.11.0 is pinned in `.nvmrc`.\n", encoding="utf-8")
     [failure] = scan_instruction_claims(tmp_path, ["CLAUDE.md"])["failures"]
     assert "subject" not in failure
+
+
+def test_checked_and_unchecked_claims_are_counted_apart(repo: Path) -> None:
+    """#1695: a claim the repository settles counts in ``total``; one it cannot, in ``unchecked``."""
+    (repo / "AGENTS.md").write_text(ENFORCED + "\nThere are 12 suites in `missing/*.sql`.\n", encoding="utf-8")
+    (repo / ".github" / "workflows" / "ci.yml").write_text(WORKFLOW_WITH, encoding="utf-8")
+    block = scan_instruction_claims(repo, ["AGENTS.md"])
+    assert (block["total"], block["verified"], block["failed"], block["unchecked"]) == (1, 1, 0, 1)
+
+
+def test_counts_only_keeps_the_unchecked_count(tmp_path: Path) -> None:
+    """#1695: the claims criterion reads ``unchecked``, so a counts-only run must keep it."""
+    from lib.counts_only.content_free import counts_only
+
+    (tmp_path / "AGENTS.md").write_text("There are 12 suites in `tests/*.sql`.\n", encoding="utf-8")
+    kept = counts_only({"instruction_claims": scan_instruction_claims(tmp_path, ["AGENTS.md"])})
+    assert kept["instruction_claims"]["unchecked"] == 1

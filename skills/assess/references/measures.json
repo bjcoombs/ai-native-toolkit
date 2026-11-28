@@ -8612,7 +8612,7 @@
       "collector": "core.instruction_claims",
       "input_class": "head_structure",
       "grade": "measured",
-      "null_means": "no_instruction_claims: the instruction files make no claim this check reads (instruction_claims.total 0), so there is nothing to hold"
+      "null_means": "unchecked_instruction_claims: no claim was checked (instruction_claims.total 0), but a claim could not be settled or a file could not be read (instruction_claims.unchecked above 0). A file that makes no claim reads 0"
     },
     {
       "path": "layer_grades.instruction_file_present",

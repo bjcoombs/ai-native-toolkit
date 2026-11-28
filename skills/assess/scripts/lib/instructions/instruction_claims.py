@@ -104,9 +104,13 @@ and `node_modules/` are not counted). Each failure carries a `reason`. The
 enforcement and pin checks use
 `evidence_check.is_referenced_in`, so the search is the same fail-closed one.
 The core writes the result as the run-context block `instruction_claims`
-(`{total, verified, failed, failures[{file, line, kind, path, reason, ...}]}`, zeros when
+(`{total, verified, failed, unchecked, failures[{file, line, kind, path, reason, ...}]}`, zeros when
 nothing matched; `{available: false, reason}` with no counts when the scan itself
-raised, since it runs from the `scan_registry` table); failures feed Layer 0 evidence and a Lying Signals row. A new
+raised, since it runs from the `scan_registry` table). `unchecked` (#1695) counts the claims
+found that the repository could not settle (an enforcement claim with no CI configuration, a
+verifier raising `Unverifiable`) and each graded instruction file that exists but could not be
+read: with `total` 0 and `unchecked` 0 the files make no checkable claim, so `failed` 0 is a
+measurement, while `total` 0 beside an unchecked claim is not (`signal_grades.UNCHECKED_SETS`); failures feed Layer 0 evidence and a Lying Signals row. A new
 claim kind is one extractor in `_EXTRACTORS` and one verifier in `_VERIFIERS`
 (which returns the extra failure fields). `tally_claims` and `has_ci_config` are
 public for `doc_claims`. Tests: `tests/test_instruction_claims.py`.
@@ -499,19 +503,23 @@ def empty_block() -> dict[str, Any]:
 
 
 def tally_claims(block: dict[str, Any], repo_root: Path, rel: str,
-                 claims: Iterable[Claim], ci_configured: bool) -> None:
+                 claims: Iterable[Claim], ci_configured: bool) -> int:
     """Verify ``claims`` read from the file ``rel`` and add them to ``block``.
 
     An enforcement claim in a repo with no CI configuration, and a claim whose
-    verifier raises ``Unverifiable``, is skipped rather than counted.
+    verifier raises ``Unverifiable``, is skipped rather than counted. Returns
+    the number skipped (``instruction_claims.unchecked``, #1695).
     """
+    unchecked = 0
     for claim in claims:
         if claim.kind == "enforcement" and not ci_configured:
-            continue  # nothing to check against: unverifiable, not false
+            unchecked += 1  # nothing to check against: unverifiable, not false
+            continue
         try:
             detail = _VERIFIERS[claim.kind](repo_root, claim)
         except Unverifiable:
-            continue  # the repository cannot settle it: skipped, not false
+            unchecked += 1  # the repository cannot settle it: skipped, not false
+            continue
         block["total"] += 1
         if detail is None:
             block["verified"] += 1
@@ -521,23 +529,25 @@ def tally_claims(block: dict[str, Any], repo_root: Path, rel: str,
             "file": rel, "line": claim.line, "kind": claim.kind,
             "path": claim.path, **claim.fields, **detail,
         })
+    return unchecked
 
 
 def scan_instruction_claims(repo_root: Path | str, files: Iterable[str]) -> dict[str, Any]:
     """Extract and verify the claims in each instruction file.
 
     ``files`` are paths relative to ``repo_root`` (the keys of the core's
-    ``instruction_files``). A file that cannot be read as UTF-8 is skipped, and
-    two keys that resolve to the same file (an ``AGENTS.md`` symlinked to
-    ``CLAUDE.md``) are scanned once, under the first key.
+    ``instruction_files``). A file that exists but cannot be read as UTF-8 is
+    skipped and counts one ``unchecked`` (its claims are unknown); a missing one
+    holds no claim. Two keys that resolve to the same file (an ``AGENTS.md``
+    symlinked to ``CLAUDE.md``) are scanned once, under the first key.
 
-    Returns ``{total, verified, failed, failures}``; each failure carries
+    Returns ``{total, verified, failed, unchecked, failures}``; each failure carries
     ``file``, ``line``, ``kind``, ``path`` (the script, pinned file or counted
     pattern) and ``reason``, plus the kind's own fields (``version`` for a pin,
     ``claimed`` and ``actual`` for a count).
     """
     root = Path(repo_root)
-    block = empty_block()
+    block = {**empty_block(), "unchecked": 0}
     seen: set[Path] = set()
     ci_configured = has_ci_config(root)
     for rel in files:
@@ -545,10 +555,13 @@ def scan_instruction_claims(repo_root: Path | str, files: Iterable[str]) -> dict
         try:
             real = candidate.resolve()
             text = candidate.read_text(encoding="utf-8")
+        except FileNotFoundError:
+            continue  # no file, no claim
         except (OSError, RuntimeError, UnicodeDecodeError):
+            block["unchecked"] += 1  # a file whose claims could not be read is not one with none
             continue
         if real in seen:
             continue
         seen.add(real)
-        tally_claims(block, root, rel, extract_claims(text), ci_configured)
+        block["unchecked"] += tally_claims(block, root, rel, extract_claims(text), ci_configured)
     return block

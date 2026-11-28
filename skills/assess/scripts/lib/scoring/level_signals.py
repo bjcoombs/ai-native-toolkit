@@ -90,10 +90,12 @@ the count of that set and the reason code the tally gives when the count is 0:
 ``stats_summary.loc_by_class.source.p95`` over that class's ``files_scored``
 (``no_source_files``, #906, #820). A p95 of no files would pass an "at most
 500 lines" test, so the condition reads not measured instead. A count over a set
-is the same: ``instruction_claims.failed`` over its ``total``
-(``no_instruction_claims``) and ``nested_instructions.budget.claude_code.lines``
-over its loaded ``files`` list (``no_loaded_instructions``, #827), since no failure
-among no claims and no file loaded are not an instruction set that holds or fits.
+is the same: ``nested_instructions.budget.claude_code.lines`` over its loaded
+``files`` list (``no_loaded_instructions``, #827), since no file loaded is not an
+instruction set that fits. ``instruction_claims.failed`` over its ``total``
+(``unchecked_instruction_claims``) is also in ``UNCHECKED_SETS`` (#1695): with
+``instruction_claims.unchecked`` 0 the files make no checkable claim, so none failed
+and the criterion is measured; a claim found but not settled keeps it not measured.
 
 Maintainer rulings (#783 and #789 triage decisions, 2026-11-21):
 
@@ -180,6 +182,7 @@ from lib.scoring.signal_grades import EMPTY_DENOMINATORS as EMPTY_DENOMINATORS
 from lib.scoring.signal_grades import INPUT_GRADES as INPUT_GRADES
 from lib.scoring.signal_grades import LISTED_GRADES as LISTED_GRADES
 from lib.scoring.signal_grades import SIGNAL_INPUTS as SIGNAL_INPUTS
+from lib.scoring.signal_grades import UNCHECKED_SETS as UNCHECKED_SETS
 from lib.scoring.signal_grades import STAGED_BLOCKS as STAGED_BLOCKS
 from lib.scoring.signal_grades import UNMEASURED_VALUES as UNMEASURED_VALUES
 from lib.scoring.signal_grades import Grade as Grade

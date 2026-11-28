@@ -10,8 +10,8 @@
 # criteria, cut to fewer levels (tests/test_profiles.py fails on any
 # difference). The Steps are the default model's first three, so a Step means
 # the same under this profile; the bar holds every row those Steps' gates read
-# (#1641). Step 4 needs the coverage gate and wide review, which this bar does
-# not ask for.
+# (#1641). Step 4 needs four more gates, which this bar does not ask for: the
+# coverage gate, wide review, agent permissions and a boundary map.
 #
 # The secrets guard is a general practice in the check catalogue, carried by
 # the default model at both levels; this profile is one working example of a
@@ -21,7 +21,8 @@
 # - layer-0-instructions.1: an instruction file is the cheapest way to tell
 #   the agent building the app how to build and test it.
 # - layer-0-instructions.2: the file names the check command the agent runs,
-#   so the agent can check its own work (the instructions gate of Step 2).
+#   so the agent can check its own work, no checkable claim in it is untrue,
+#   and it loads at most 200 lines (the instructions gate of Step 2).
 # - layer-3-linters.1: a linter that CI runs catches the slips a test does not
 #   look for (the linters gate of Step 3).
 # - layer-5-ci.1: CI running the tests is the one check that catches a broken

@@ -175,6 +175,9 @@ class InstructionClaimsBlock(TypedDict):
     total: int
     verified: int
     failed: int
+    # Claims found that the repository could not settle, plus instruction files that could not
+    # be read (#1695): 0 beside ``total`` 0 means the files make no checkable claim.
+    unchecked: int
     failures: list[InstructionClaimFailure]
 
 
