@@ -13,6 +13,9 @@ headless runner accepts (``signals.known_scans()``):
   (``network``, with or without a ``--platform`` remedy), a ``--profile`` or ``--levels``
   run's scan plan left it out ("not run under profile citizen", #1268), it exists only on the platform
   (``signals.PLATFORM_ONLY_SCANS``), or a ``--scans`` selection left it out.
+- **Left out**: a ``signals.PERIOD_ONLY_SCANS`` block (the census, #1668) that no document
+  requested, absent or ``not_requested`` everywhere, is in neither list nor any count, as a
+  run without ``--period`` leaves it out of the headless document.
 
 The section opens with an ``In place:`` line (``vocabulary.IN_PLACE``, #743) and names the
 catalog, ``docs/what-we-measure.md``, by absolute URL because a report is written outside
@@ -38,16 +41,18 @@ tracker read stopped at its page cap in k of n" where `outcomes.truncated` is tr
 `window_truncated` or `open_truncated`, naming those codes, so a partial read never passes for a
 whole one. Where any of those k reads was only a capped issue timeline (`outcomes.truncated` with no
 such code), the line says "a tracker read was cut short in k of n" instead (#1628). The skip codes are `signals.FULL_RUN_ONLY_REASONS` plus the scan plan's not-run code, imported,
-never listed (#918). Tests: `tests/test_measured_appendix.py`.
+never listed (#918). A `signals.PERIOD_ONLY_SCANS` block (`change_census`, #1668) absent or
+`not_requested` in every document is left out of both lists and every count. Tests: `tests/test_measured_appendix.py`.
 """
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
 from lib.counts_only.content_free import reason_code
+from lib.hosting.merged_census import NOT_REQUESTED_REASON
 from lib.run.scan_plan import NOT_RUN_CODE, not_run_text
-from lib.run.signals import (FULL_RUN_ONLY_REASONS, NETWORK_REASON, PLATFORM_ONLY_SCANS, PLATFORM_SCANS,
-                             UNREGISTERED_REASON, known_scans)
+from lib.run.signals import (FULL_RUN_ONLY_REASONS, NETWORK_REASON, PERIOD_ONLY_SCANS, PLATFORM_ONLY_SCANS,
+                             PLATFORM_SCANS, UNREGISTERED_REASON, known_scans)
 from lib.vocabulary import IN_PLACE
 
 HEADING = "## How this was measured"
@@ -57,6 +62,16 @@ CATALOG_URL = "https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what
 NETWORK_CODE = reason_code(NETWORK_REASON)
 UNREGISTERED_CODE = reason_code(UNREGISTERED_REASON)
 SKIP_CODES = FULL_RUN_ONLY_REASONS | {NOT_RUN_CODE}
+# A census nobody asked for (no --period, #1668): left out of the section, as the headless
+# document leaves the block out.
+NOT_REQUESTED_CODE = reason_code(NOT_REQUESTED_REASON)
+
+
+def _not_requested(name: str, documents: Sequence[Mapping[str, object]]) -> bool:
+    """True for a ``PERIOD_ONLY_SCANS`` name that no document requested: every block is absent
+    or reads ``not_requested``."""
+    return name in PERIOD_ONLY_SCANS and all(
+        name not in doc or _state(doc[name]) == NOT_REQUESTED_CODE for doc in documents)
 
 
 def _skip_reason(name: str, codes: set[str], absent: str, not_run: str | None = None) -> str:
@@ -160,6 +175,8 @@ def measured_section(documents: Sequence[Mapping[str, object]],
     skipped: list[str] = []
     unread = 0  # scans that ran but were unavailable or skipped in at least one repository
     for name in names:
+        if _not_requested(name, documents):
+            continue
         states = [_state(doc[name]) if name in doc else (absent_code or "absent") for doc in documents]
         run = [s for s in states if s not in SKIP_CODES and s != "absent"]
         if not run:
