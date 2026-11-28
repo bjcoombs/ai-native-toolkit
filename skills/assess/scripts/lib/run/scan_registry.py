@@ -120,6 +120,7 @@ from lib.pack_checks import collect as collect_packs
 from lib.hosting.org_security_policy import scan_org_security_policy
 from lib.hosting.github_secret_scanning import scan_github_secret_scanning
 from lib.hosting.deploy_controls import scan_deploy_controls
+from lib.hosting.change_controls import scan_change_controls
 from lib.scoring.layer_grades import scan_layer_grades
 from lib.hosting.merged_sample import merged_sample, offline_merged_sample
 from lib.hosting.gitlab_ci_lint import no_merged_ci, read_merged_ci
@@ -596,6 +597,9 @@ SCANS: tuple[ScanSpec, ...] = (
     # Production deployment environments (issue #1666): how many there are, how many need no
     # reviewer, and how many let the person who started a deployment approve it. Network.
     _spec("deploy_controls", scan_deploy_controls),
+    # Branch change controls (issue #1665): per branch, the settings that make a reviewed pull
+    # or merge request the only way in, and who may bypass them. Network.
+    _spec("change_controls", scan_change_controls),
     _spec("contributor_files", cs.contributor_files),
     # Secrets guard (issue #1173): a secrets hook in the pre-commit config and a secrets scan in CI,
     # each with its own grade; level 1 any guard (listed), level 2 one an agent cannot skip (counted).

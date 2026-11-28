@@ -22,6 +22,7 @@ from lib.counts_only.content_free import counts_only_scans
 from lib.testing.coverage_gate import CoverageGateBlock
 from lib.hosting.delivery import DeliveryBlock
 from lib.hosting.deploy_controls import DeployControlsBlock
+from lib.hosting.change_controls import ChangeControlsBlock, ChangeControlsBranch
 from lib.instructions.guardrails import GuardrailsBlock
 from lib.scoring.layer_grades import LayerGradesBlock
 from lib.fleet.fleet_schema import build_schema as build_row_schema
@@ -33,7 +34,8 @@ TYPED = {"ai_usage": AiUsageBlock, "ci_checks": CiChecksBlock, "coverage_gate": 
          "delivery": DeliveryBlock, "guardrails": GuardrailsBlock,
          "agent_consistency": AgentConsistencyBlock, "layer_grades": LayerGradesBlock,
          "agent_outcome": AgentOutcomeBlock, "concurrency": ConcurrencyBlock,
-         "review_reality": ReviewRealityBlock, "deploy_controls": DeployControlsBlock}
+         "review_reality": ReviewRealityBlock, "deploy_controls": DeployControlsBlock,
+         "change_controls": ChangeControlsBlock}
 
 
 @pytest.mark.parametrize("name", sorted(BLOCK_SCHEMAS))
@@ -156,6 +158,25 @@ def test_deploy_controls_blocks_validate_and_null_counts_carry_a_reason() -> Non
         jsonschema.validate({**full, "provider": "bitbucket"}, described_block("deploy_controls"))
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({**full, "production_environments": None}, described_block("deploy_controls"))
+
+
+def test_change_controls_branch_fields_are_described() -> None:
+    described = set(described_block("change_controls")["properties"]["branches"]["items"]["properties"])
+    assert described == set(get_type_hints(ChangeControlsBranch))
+
+
+def test_change_controls_blocks_validate_and_null_settings_carry_a_reason() -> None:
+    branch = {"name": "main", "default": True, "pr_required": True, "required_approvals": None,
+              "required_approvals_reason": "no_access", "required_status_checks": 2,
+              "bypass_defined": None, "bypass_defined_reason": "not_reported"}
+    full = {"available": True, "provider": "gitlab", "configured": False, "branches": [branch]}
+    _validate({"change_controls": full})
+    _validate(counts_only_scans({"change_controls": full}))
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**full, "provider": "bitbucket"}, described_block("change_controls"))
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**full, "branches": [{**branch, "required_approvals": "two"}]},
+                            described_block("change_controls"))
 
 
 def test_coverage_gate_blocks_validate_full_and_counts_only(repo: Path) -> None:

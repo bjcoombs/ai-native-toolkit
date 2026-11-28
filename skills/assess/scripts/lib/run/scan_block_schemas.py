@@ -6,7 +6,8 @@ published schemas (``skills/assess/references/signals.schema.json`` and
 ``skills/fleet/references/repos.schema.json``) name and explain their fields
 here: ``ai_usage`` (#547, #695), ``ci_checks`` (#698), ``coverage_gate`` (#781),
 ``delivery`` (#715), ``review_reality`` (#943), ``guardrails`` (#767), ``agent_consistency`` (#768),
-``agent_outcome`` (#1085), ``concurrency`` (#985), ``deploy_controls`` (#1666) and
+``agent_outcome`` (#1085), ``concurrency`` (#985), ``deploy_controls`` (#1666),
+``change_controls`` (#1665, described in ``scan_block_schemas_controls.py``) and
 ``layer_grades`` (#620, #821).
 Both generators read :data:`BLOCK_SCHEMAS`, so the two files describe the same
 fields in the same words.
@@ -21,7 +22,7 @@ a field of the block's TypedDict, and that real documents validate.
 `BLOCK_SCHEMAS` (`dict[str, JsonDict]`): hand-written field descriptions (with units: delivery durations are hours)
 of the blocks a fleet reader compares, `ai_usage`, `ci_checks`, `coverage_gate` (#781),
 `delivery` (#779), `review_reality` (#943), `guardrails` (#767), `agent_consistency` (#768) and
-`agent_outcome` (#1085), `concurrency` (#985) and `deploy_controls` (#1666), read
+`agent_outcome` (#1085), `concurrency` (#985), `deploy_controls` (#1666) and `change_controls` (#1665), read
 by both `signals_schema` and `fleet_schema` so `signals.schema.json` and `repos.schema.json`
 describe them alike. Tests: `tests/test_scan_block_schemas.py` (every described field is a
 TypedDict field and every TypedDict field is described; real full and counts-only blocks
@@ -33,6 +34,7 @@ from __future__ import annotations
 
 from lib.ci.ci_includes import KINDS, RENAME_BASES, STATUSES
 from lib.ci.merged_ci import MERGED_STATUSES
+from lib.run.scan_block_schemas_controls import CHANGE_CONTROLS
 from lib.run_context_types import JsonDict
 
 _NUM_OR_NULL: JsonDict = {"type": ["number", "null"]}
@@ -711,6 +713,7 @@ BLOCK_SCHEMAS: dict[str, JsonDict] = {
     "agent_consistency": AGENT_CONSISTENCY,
     "agent_outcome": AGENT_OUTCOME,
     "ai_usage": AI_USAGE,
+    "change_controls": CHANGE_CONTROLS,
     "ci_checks": CI_CHECKS,
     "concurrency": CONCURRENCY,
     "coverage_gate": COVERAGE_GATE,

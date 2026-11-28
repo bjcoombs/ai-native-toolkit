@@ -253,18 +253,32 @@ def _known_share(flags: Sequence[bool | None], total: int) -> float | None:
     return None if None in flags else _share(sum(bool(f) for f in flags), total)
 
 
-def _approvals(params: Any) -> int:
+def approval_count(params: Any) -> int:
+    """``required_approving_review_count`` of a rule's parameters or a protection's
+    ``required_pull_request_reviews``; 0 when absent (shared with ``change_controls``)."""
     n = params.get("required_approving_review_count") if isinstance(params, dict) else None
     return n if isinstance(n, int) else 0
+
+
+_approvals = approval_count
+
+
+def read_branch_rules(slug: str, ref: str) -> list[Any]:
+    """A branch's effective rules (rulesets, inherited ones included); ``ref`` is URL-quoted.
+    Raises GhUnavailable, ``gh_bad_json`` when the answer is not a list (shared with
+    ``change_controls``)."""
+    rules = gh_api(f"repos/{slug}/rules/branches/{ref}")
+    if not isinstance(rules, list):
+        raise GhUnavailable("gh_bad_json: the branch rules were not a list")
+    return rules
 
 
 def _branch_rules(slug: str, ref: str) -> list[Any] | None:
     """The default branch's effective rules (rulesets, inherited ones included), or None."""
     try:
-        rules = gh_api(f"repos/{slug}/rules/branches/{ref}")
+        return read_branch_rules(slug, ref)
     except GhUnavailable:
         return None
-    return rules if isinstance(rules, list) else None
 
 
 def _ruleset_requires(rules: list[Any] | None) -> bool | None:
@@ -409,9 +423,10 @@ def _username(actor: Any) -> str | None:
     return None
 
 
-def _rule_covers(rule: dict[str, Any], branch: str,
+def rule_covers(rule: dict[str, Any], branch: str,
                  protected: Callable[[], bool | None]) -> bool | None:
-    """Whether an approval rule applies to ``branch``; None when undecidable.
+    """Whether a GitLab approval rule applies to ``branch``; None when undecidable
+    (shared with ``change_controls``).
 
     ``protected`` answers whether ``branch`` is protected, for a rule scoped to
     all protected branches."""
@@ -462,7 +477,7 @@ def gitlab_review_required(project: GitlabProject) -> bool | None:
         need = rule.get("approvals_required")
         if not isinstance(need, int) or need < 1:
             continue
-        covers = _rule_covers(rule, branch, protected)
+        covers = rule_covers(rule, branch, protected)
         if covers:
             return True
         if covers is None:

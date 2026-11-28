@@ -534,6 +534,22 @@ Test practices that pin behaviour beyond line coverage, each read from a depende
 - Evidence: `unclassified`.
 - Not measured when: it cannot read its input; the block says why.
 
+### `change_controls`: Branch change controls
+
+A review rule a merge can skip, or a branch anyone may force-push to, makes every reviewed change unprovable; this reads the settings that make review the only way in.
+
+Per branch, the review, status check, force-push and bypass settings, read through gh or glab.
+
+- Collector: `core.change_controls`, reading `repo_root`.
+- Network: yes, GitHub or GitLab (with --platform).
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `change_controls.branches.bypass_actor_count_reason` token, `change_controls.branches.bypass_defined_reason` token, `change_controls.branches.deletion_blocked_reason` token, `change_controls.branches.dismiss_stale_reviews_reason` token, `change_controls.branches.enforce_admins_reason` token, `change_controls.branches.force_push_blocked_reason` token, `change_controls.branches.last_push_approval_reason` token, `change_controls.branches.name` drop, `change_controls.branches.pr_required_reason` token, `change_controls.branches.required_approvals_reason` token, `change_controls.branches.required_status_checks_reason` token, `change_controls.provider` token, `change_controls.reason` reason.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when:
+  - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
+  - `no_remote`: The repository has no GitHub or GitLab remote, so there are no branch settings to read. Nothing to change if the repository is local only.
+
 ### `ci_checks`: CI runs a test or lint command
 
 It reads whether CI runs tests or linters on ordinary changes in a way that can stop the job, so "it passed" means a check ran and could have said no.
@@ -1390,6 +1406,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `backlog_ready` | Backlog kept agent-ready (intake configuration) | `repo_root`, `backlog_outcomes` | `backlog_ready` | no |
 | `behaviour_pins` | Tests that pin behaviour beyond coverage | `repo_root` | `behaviour_pins` | no |
 | `broken_instruction_refs` | Broken instruction references | `doc_graph`, `instruction_grading` | `broken_instruction_refs` | no |
+| `change_controls` | Branch change controls | `repo_root` | `change_controls` | yes |
 | `churn_degenerate` | Degenerate churn history | `doc_staleness` | `churn_degenerate` | no |
 | `ci_checks` | CI runs a test or lint command | `repo_root`, `ghsync_root`, `gitlab_merged_ci`, `external_ci`, `gitlab_include_renames` | `ci_checks` | no |
 | `ci_hazards` | CI that can be told not to fail | `repo_root` | `ci_hazards` | no |
