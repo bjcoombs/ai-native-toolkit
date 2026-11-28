@@ -2953,7 +2953,13 @@
         ],
         "findings": []
       },
-      "unknown_reasons": [],
+      "unknown_reasons": [
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
+        }
+      ],
       "evidence": [
         {
           "signal": "agent_environment.check.named_total",
@@ -3728,6 +3734,11 @@
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no merged changes to read.",
           "next_step": "Nothing to change if the repository is local only."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -3779,14 +3790,14 @@
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
         },
         {
-          "code": "offline",
-          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
-          "next_step": "Run /assess without --offline, with gh or glab signed in."
-        },
-        {
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no branch settings to read.",
           "next_step": "Nothing to change if the repository is local only."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -4556,14 +4567,14 @@
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
         },
         {
-          "code": "offline",
-          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
-          "next_step": "Run /assess without --offline, with gh or glab signed in."
-        },
-        {
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no deployment environments to read.",
           "next_step": "Nothing to change if the repository is local only."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -5018,14 +5029,14 @@
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
         },
         {
-          "code": "offline",
-          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
-          "next_step": "Run /assess without --offline, with gh or glab signed in."
-        },
-        {
           "code": "settings_not_readable",
           "means": "Only a repository admin, organization owner or security manager can read GitHub's secret scanning and push protection settings.",
           "next_step": "Run /assess with gh signed in as a repository admin, organization owner or security manager, or add a secrets scan to CI."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -5360,14 +5371,14 @@
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
         },
         {
-          "code": "offline",
-          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
-          "next_step": "Run /assess without --offline, with gh or glab signed in."
-        },
-        {
           "code": "no_remote",
           "means": "The repository has no github.com remote, so there is no owner .github repository to read.",
           "next_step": "Nothing to change: the shared-policy fallback is GitHub's; commit a SECURITY.md in the repository."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -5691,6 +5702,11 @@
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no merged changes to read.",
           "next_step": "Nothing to change if the repository is local only; with a GitHub or GitLab remote, /assess and fleet --platform read its merged changes."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [

@@ -12,6 +12,7 @@ import os
 import socket
 import stat
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -21,6 +22,7 @@ import assess_core
 from assess_core_helpers import _seed_assess
 from lib.counts_only.reason_codes import reason_code
 from lib.hosting import gh_cli, gitlab_cli, platform_cli
+from lib.hosting.gh_cli import NETWORK_REASON
 from lib.report.catalog import build_catalog
 from lib.report.catalog_md import render_markdown
 from lib.run.offline import OFFLINE_REASON, offline_table, offline_summary
@@ -36,11 +38,22 @@ def test_offline_table_swaps_every_network_collector() -> None:
         if not before.network:
             assert after is before
         elif before.offline_fn is not None:
-            assert after.fn is before.offline_fn
+            assert after.fn.__wrapped__ is before.offline_fn
         else:
             marker = after.fn(*([None] * len(before.reads)))
             assert marker == {"available": False, "reason": OFFLINE_REASON}
             assert reason_code(marker["reason"]) == "offline"
+
+
+def test_an_offline_form_network_reason_reads_offline() -> None:
+    """The headless ``network`` reason advises --platform, which assess_core lacks."""
+    spec = next(s for s in SCANS if s.key == "merged_sample")
+    calls = iter([{"available": False, "reason": NETWORK_REASON}, {"available": False, "reason": "no_remote: x"},
+                  {"available": True, "count": 3}])
+    swapped = next(s for s in offline_table([replace(spec, offline_fn=lambda *_: next(calls))]))
+    assert swapped.fn(None, None, None) == {"available": False, "reason": OFFLINE_REASON}
+    assert swapped.fn(None, None, None) == {"available": False, "reason": "no_remote: x"}
+    assert swapped.fn(None, None, None) == {"available": True, "count": 3}
 
 
 def test_the_collectors_added_since_triage_are_network_collectors() -> None:
@@ -75,10 +88,10 @@ def test_catalog_says_what_each_network_collector_does_offline() -> None:
         expected = ("unchanged" if not spec.network
                     else "offline_form" if spec.offline_fn is not None else "not_measured")
         assert by_name[spec.key]["offline"] == expected, spec.key
-    not_measured = {b for c in catalog["collectors"] if c["offline"] == "not_measured" for b in c["publishes"]}
+    network = {b for c in catalog["collectors"] if c["network"] for b in c["publishes"]}
     for scan in catalog["scans"]:
         codes = [r["code"] for r in scan["unknown_reasons"]]
-        assert ("offline" in codes) == (scan["name"] in not_measured), scan["name"]
+        assert ("offline" in codes) == (scan["name"] in network), scan["name"]
     page = render_markdown(catalog)
     section = page.split("## Network use", 1)[1].split("\n## ", 1)[0]
     assert "--offline" in section
@@ -137,6 +150,7 @@ def test_offline_run_makes_no_network_call(git_repo, tmp_path: Path, monkeypatch
         assert ctx[key]["available"] is False, key
         assert reason_code(ctx[key]["reason"]) == "offline", key
     assert ctx["review_reality"]["available"] is False
+    assert reason_code(ctx["review_reality"]["reason"]) == "offline"
     _skipped_blocks_read_not_measured(ctx)
 
 

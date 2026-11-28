@@ -2,8 +2,10 @@
 
 ``offline_table(specs)`` keeps every spec not marked ``network`` as it is. A ``network``
 spec with an ``offline_fn`` (the manifest's ``offline_callable``) runs that instead, the
-same offline form the headless runner uses without ``--platform`` (``lib/run/signals.py``);
-one without an offline form is replaced by a callable that returns
+same offline form the headless runner uses without ``--platform`` (``lib/run/signals.py``),
+except that an unavailable result whose reason code is ``network`` (the headless reason, whose
+advice is to rerun with ``--platform``, a flag ``assess_core`` lacks) is rewritten to
+``OFFLINE_REASON``; one without an offline form is replaced by a callable that returns
 ``{"available": false, "reason": OFFLINE_REASON}`` (code ``offline``), written where its
 value would go, so the block reads not measured, never zero or unmet. ``offline_summary``
 is the one stderr line ``assess_core`` prints naming the collectors of each kind.
@@ -16,20 +18,37 @@ each network collector and what it does offline. Tests: ``tests/test_offline.py`
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
+from functools import wraps
 from typing import Any
 
 from lib.hosting.platform_cli import OFFLINE_REASON as OFFLINE_REASON  # re-exported
+from lib.counts_only.reason_codes import reason_code
 from lib.run.scan_spec import ScanSpec
+
+# The headless runner's reason code for a platform read (``gh_cli.NETWORK_REASON``).
+_HEADLESS_NETWORK = "network"
 
 
 def _not_measured(*_reads: Any) -> dict[str, Any]:
     return {"available": False, "reason": OFFLINE_REASON}
 
 
+def _offline_reason(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """``fn`` with a ``network``-coded unavailable result reworded to ``OFFLINE_REASON``."""
+    @wraps(fn)
+    def run(*reads: Any) -> Any:
+        value = fn(*reads)
+        if (isinstance(value, Mapping) and value.get("available") is False
+                and reason_code(value.get("reason")) == _HEADLESS_NETWORK):
+            return {**value, "reason": OFFLINE_REASON}
+        return value
+    return run
+
+
 def _offline_fn(spec: ScanSpec) -> Callable[..., Any]:
-    return spec.offline_fn if spec.offline_fn is not None else _not_measured
+    return _offline_reason(spec.offline_fn) if spec.offline_fn is not None else _not_measured
 
 
 def offline_table(specs: Iterable[ScanSpec]) -> tuple[ScanSpec, ...]:
