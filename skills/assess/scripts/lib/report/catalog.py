@@ -32,7 +32,8 @@ named key, so a later field (the #939 ``why``) is an added key, never a restruct
   builds it, what it reads, what its headless variant reads (``headless_reads``, the
   manifest's ``headless_variants`` entry; null without one, #918), whether it needs the
   network, how a headless or fleet run
-  reports it (``units_only``: the ``signals.UNIT_SCANS``, #866), its counts-only privacy class, the rows, conditions and findings that use
+  reports it (``units_only``: the ``signals.UNIT_SCANS``, #866; ``period_only``: the
+  ``signals.PERIOD_ONLY_SCANS``, present only when ``--period`` is passed, #1668), its counts-only privacy class, the rows, conditions and findings that use
   it, its unknown reasons (a reason declared with a ``block`` only on that block, #918), and
   the input class and grade of each signal it feeds. A scan's ``grades`` come only from the
   signals a criterion of the model reads, so a scan no criterion reads is ``unclassified``
@@ -66,7 +67,7 @@ row's levels, each one condition with its `id`, `truth`, `polarity`, `requires`,
 `step_gates`, a hazard's `blocks` (the gate it holds while met, #828), `grade` and `counts`, and its criteria with the condition `key`, `producer`, `eq_signal`, plain-words `text`, `title` and `fix` from
 the manifest, `input_class`, `grade`, `counts`), `scans` (one per `signals.known_scans()` name:
 `collector`, `reads`, `headless_reads`, `network`, `platform`, `headless` (`registered`, `headless_variant`,
-`unregistered` or `platform_only`), `privacy` (`written`, `strings_kept`: the collector's
+`unregistered`, `platform_only`, `units_only` or `period_only`), `privacy` (`written`, `strings_kept`: the collector's
 counts-only patterns, split by block for a spread collector), `used_by` (`rows`, `conditions`,
 `findings`), `unknown_reasons` (the generic `not_registered`, `network` or `platform_only`
 reason plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
@@ -94,7 +95,8 @@ from lib.manifest.check_validation import ValidationError, finding
 from lib.scoring.level_signals import INPUT_GRADES, counts_toward_level, load_default_levels
 from lib.scoring.levels import Criterion, MaturityModel, Scalar, condition_id
 from lib.scoring.levels_fields import DEFAULT_POLARITY, TRUTH_TAGS
-from lib.run.signals import NETWORK_REASON, PLATFORM_ONLY_SCANS, PLATFORM_SCANS, UNIT_SCANS, known_scans
+from lib.run.signals import (NETWORK_REASON, PERIOD_ONLY_SCANS, PLATFORM_ONLY_SCANS, PLATFORM_SCANS, UNIT_SCANS,
+                             known_scans)
 
 CATALOG_VERSION = 1
 GRADE_ORDER = ("config_only", "declared", "measured", "verified")
@@ -106,7 +108,8 @@ SOURCES = ("skills/assess/checks/core.toml", "skills/assess/checks/core/*.toml",
            "skills/assess/scripts/lib/scoring/level_signals.py", "skills/assess/scripts/lib/run/signals.py",
            "skills/assess/scripts/lib/run/scan_registry.py")
 
-Headless = Literal["registered", "headless_variant", "unregistered", "platform_only", "units_only"]
+Headless = Literal["registered", "headless_variant", "unregistered", "platform_only", "units_only",
+                   "period_only"]
 
 # Plain words for each maturity-model operator.
 OP_WORDS = {"eq": "is", "ne": "is not", "lt": "is below", "lte": "is at most",
@@ -362,6 +365,8 @@ def _headless(name: str, collector: cm.CollectorEntry) -> Headless:
         return "platform_only"
     if name in UNIT_SCANS:
         return "units_only"
+    if name in PERIOD_ONLY_SCANS:
+        return "period_only"
     status = collector.get("headless", {}).get(name)
     if status == "registered":
         return "registered"

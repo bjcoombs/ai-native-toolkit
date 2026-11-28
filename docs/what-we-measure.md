@@ -542,7 +542,7 @@ Every change merged in an absolute --period: whether the read was complete, how 
 
 - Collector: `core.change_census`, reading `merged_census`, `fleet_config`.
 - Network: yes, GitHub or GitLab (with --platform).
-- Headless: reported by headless and fleet runs.
+- Headless: only when --period is passed (/assess --period, or assess_signals --platform --period); left out otherwise, and no fleet run reports it.
 - Counts-only: numbers, booleans and nulls kept; strings by field: `change_census.incomplete_reason` token, `change_census.period_end` token, `change_census.period_start` token, `change_census.population` token, `change_census.provider` token, `change_census.reason` reason.
 - Used by: no row or finding yet.
 - Evidence: `unclassified`.

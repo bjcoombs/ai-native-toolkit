@@ -3696,7 +3696,7 @@
       "headless_reads": null,
       "network": true,
       "platform": true,
-      "headless": "registered",
+      "headless": "period_only",
       "privacy": {
         "written": true,
         "strings_kept": {
