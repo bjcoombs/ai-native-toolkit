@@ -229,7 +229,7 @@ New code imports the new path.
   Named `hosting`, not `platform`, because a `lib/platform/` package would shadow the standard
   library's `platform` module for any script run by path from `lib/` (decision 9 on #917).
   `external_ci`, `external_ci_rules`, `gitlab_rules` and `unread_ci` (#884, #928) postdate the
-  #917 module map and stay at the root. Files: `__init__.py`, `approval_integrity.py`, `change_controls.py`, `commit_reconcile.py`, `config_drift.py`, `config_snapshots.py`, `delivery.py`, `deploy_controls.py`, `gh_cli.py`, `github_secret_scanning.py`, `gitlab_ci_lint.py`, `gitlab_cli.py`, `gitlab_include_renames.py`, `gitlab_notes.py`, `issue_outcomes.py`, `issue_outcomes_gitlab.py`, `merged_census.py`, `merged_sample.py`, `org_security_policy.py`, `platform_cli.py`, `review_reality.py`.
+  #917 module map and stay at the root. Files: `__init__.py`, `approval_integrity.py`, `change_controls.py`, `commit_reconcile.py`, `config_drift.py`, `config_snapshots.py`, `delivery.py`, `deploy_controls.py`, `evidence_export.py`, `gh_cli.py`, `github_secret_scanning.py`, `gitlab_ci_lint.py`, `gitlab_cli.py`, `gitlab_include_renames.py`, `gitlab_notes.py`, `issue_outcomes.py`, `issue_outcomes_gitlab.py`, `merged_census.py`, `merged_sample.py`, `org_security_policy.py`, `platform_cli.py`, `review_reality.py`.
 - **`instructions/`**: agent instruction files read offline, the `instructions` group (#1394):
   discovery of root, nested and path-scoped files and their scope globs, section placement,
   content and claim checks, the always-loaded budget, the grader and the per-file records it
@@ -271,7 +271,7 @@ New code imports the new path.
   the input class and grade of each signal a condition reads, the verified tally with its
   per-tag rows and result types, the layer and signal grades, the headline, the action
   conditions and the next-step guidance. `signal_grades` locates `levels/default.toml` from
-  its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `evidence_classes.py`, `headline.py`, `layer_grades.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
+  its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `evidence_classes.py`, `gate_words.py`, `headline.py`, `layer_grades.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
 - **`test_pressure/`** (predates #917): write-side truth pressure, with a facade
   `__init__.py` that re-exports the package's names. Files: `__init__.py`, `aggregate.py`, `common.py`, `heuristics.py`, `mutation.py`, `mutmut3.py`, `reason_paths.py`.
 - **`testing/`** ([README](testing/README.md)): the Layer 6 test signals outside `test_pressure/`: the coverage gate and

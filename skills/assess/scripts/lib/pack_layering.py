@@ -22,7 +22,10 @@ Load errors (``PackError``), raised before any scan:
 - a ``requires`` naming a condition of a later pack (a pack row may require the base model or
   an earlier pack, never a later one), or a condition no source defines;
 - a pack row signal path ``validator`` rejects (``lib.scoring.levels.validate_paths``).
-- a pack hazard whose ``blocks`` names no gate of the base model's Steps (#828).
+- a pack hazard whose ``blocks`` names no gate of the base model's Steps (#828);
+- any ``blocks`` in a framework pack (``kind = "framework"``, #1696), the check the loader
+  makes (``lib.packs.check_gate_power``) made again here, so a pack built past the loader
+  still never moves the Step. A practice pack keeps the #828 behaviour.
 
 ``pack_sources(model)`` lists the pack names a layered model holds rows from, in order;
 ``row_source(model, row_id)`` is one row's source, or None for an unlayered model.
@@ -35,7 +38,7 @@ from collections.abc import Sequence
 
 from lib.scoring.levels import LevelsError, MaturityModel, PathValidator, Row, condition_id, validate_paths
 from lib.scoring.levels_fields import check_hazard_gates
-from lib.packs import Pack, PackError
+from lib.packs import Pack, PackError, check_gate_power
 
 __all__ = ["layer_packs", "pack_sources", "row_source"]
 
@@ -81,6 +84,7 @@ def layer_packs(base: MaturityModel, base_source: str, packs: Sequence[Pack],
         later = {cid: p["name"] for p in packs[index + 1:] for cid in _conditions(p["rows"])}
         defined |= _conditions(pack["rows"])
         _check_requires(pack, defined, later)
+        check_gate_power(pack["name"], pack.get("kind", "practice"), pack["rows"])  # a framework pack holds no gate (#1696)
         try:
             if validator is not None:
                 validate_paths(pack["rows"], validator)

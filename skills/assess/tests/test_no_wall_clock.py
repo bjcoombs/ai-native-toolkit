@@ -47,6 +47,8 @@ ALLOWED: dict[tuple[str, str], str] = {
         "network scan: forge state is not a function of the commit (unavailable headless)",
     ("lib/hosting/issue_outcomes.py", "_utc_now"):
         "network scan: the issue tracker's state is not a function of the commit (unavailable headless)",
+    ("lib/hosting/evidence_export.py", "export_evidence"):
+        "the evidence manifest's generated_at is run metadata, not a signal",
     ("lib/report/gate_cost.py", "estimate_gate_cost"):
         "network scan: a monthly Actions-cost estimate, not a level signal",
 }
