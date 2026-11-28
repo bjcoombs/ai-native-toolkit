@@ -72,7 +72,7 @@ the manifest, `input_class`, `grade`, `counts`), `scans` (one per `signals.known
 `unregistered`, `platform_only`, `units_only` or `period_only`), `privacy` (`written`, `strings_kept`: the collector's
 counts-only patterns, split by block for a spread collector), `used_by` (`rows`, `conditions`,
 `findings`), `unknown_reasons` (the generic `not_registered`, `network` or `platform_only`
-reason, `offline` for every network collector, which an `--offline` run skips or whose offline form needs the platform (#1488), plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
+reason, `offline` for a network collector an `--offline` run skips, or one listing the `network` reason, which `--offline` rewords (#1488), plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
 (every `scan_registry.SCANS` entry, with its `offline` behaviour: `unchanged`, `offline_form` or `not_measured`, #1488), `signals` (sorted by path) and `findings` (sorted by name, with `thresholds`). `sources` (`catalog.SOURCES`) lists the
 files it is generated from, repo-relative; `skills/assess/checks/core/*.toml` names the
 manifest fragments as a glob (#994). A scan no criterion reads is
@@ -402,7 +402,8 @@ def _reasons(name: str, collector: cm.CollectorEntry, headless: Headless) -> lis
         if "carried_in" in declared:
             reason["carried_in"] = declared["carried_in"]
         out.append(reason)
-    if collector.get("network"):  # skipped, or an offline form needing the platform (lib/run/offline.py)
+    # lib/run/offline.py: a skipped collector reads offline, and so does an offline form's network reason
+    if offline_mode(collector) == "not_measured" or any(r["code"] == "network" for r in out):
         out.append(CatalogReason(code="offline", means=GENERIC_REASONS["offline"][0],
                                  next_step=GENERIC_REASONS["offline"][1]))
     return out

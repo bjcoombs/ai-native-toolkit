@@ -2953,13 +2953,7 @@
         ],
         "findings": []
       },
-      "unknown_reasons": [
-        {
-          "code": "offline",
-          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
-          "next_step": "Run /assess without --offline, with gh or glab signed in."
-        }
-      ],
+      "unknown_reasons": [],
       "evidence": [
         {
           "signal": "agent_environment.check.named_total",
@@ -5643,6 +5637,11 @@
           "code": "no_remote",
           "means": "No AI review step is committed in CI and the repository has no GitHub or GitLab remote, so there are no merged changes to read.",
           "next_step": "Nothing to change if the repository is local only; with a GitHub or GitLab remote, /assess and fleet --platform read its merged changes."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [

@@ -331,8 +331,7 @@ Committed agent setup, the check command an instruction file names, lockfiles pe
 - Counts-only: numbers, booleans and nulls kept; strings by field: `agent_environment.check.entry_points.command` drop, `agent_environment.check.entry_points.source` drop, `agent_environment.check.named.command` drop, `agent_environment.check.named.reason` drop, `agent_environment.check.named.verdict` token, `agent_environment.check.unresolved.command` drop, `agent_environment.check.unresolved.reason` drop, `agent_environment.check.unresolved.verdict` token, `agent_environment.ci_duration.branch` drop, `agent_environment.ci_duration.reason` drop, `agent_environment.ci_duration.workflows.workflow` drop, `agent_environment.findings.detail` drop, `agent_environment.findings.fix` drop, `agent_environment.findings.kind` token, `agent_environment.layer5_cap.ceiling` token, `agent_environment.layer5_cap.reason` drop, `agent_environment.layer5_cap.unmet` token, `agent_environment.pinning.manifests.ecosystem` token, `agent_environment.pinning.manifests.lockfile` path, `agent_environment.pinning.manifests.manifest` path, `agent_environment.pinning.manifests.note` token, `agent_environment.reason` drop, `agent_environment.setup.sources.detail` drop, `agent_environment.setup.sources.kind` token.
 - Used by: row `layer-0-instructions`, row `layer-5-ci`.
 - Evidence: `agent_environment.check.named_total` head_text (declared), `agent_environment.pinning.unlocked_total` head_text (declared).
-- Not measured when:
-  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
+- Not measured when: it cannot read its input; the block says why.
 
 Why the signals named here matter:
 
@@ -1116,6 +1115,7 @@ An AI review step committed in CI, or a reviewed merged change.
 - Not measured when:
   - `network`: No AI review step is committed in CI, and a headless run without --platform makes no GitHub or GitLab read. Run fleet or assess_signals.py with --platform, or /assess, with gh or glab signed in.
   - `no_remote`: No AI review step is committed in CI and the repository has no GitHub or GitLab remote, so there are no merged changes to read. Nothing to change if the repository is local only; with a GitHub or GitLab remote, /assess and fleet --platform read its merged changes.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 Why the signals named here matter:
 
