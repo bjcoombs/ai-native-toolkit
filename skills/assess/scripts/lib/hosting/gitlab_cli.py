@@ -14,6 +14,8 @@ same contract:
   ``not_found``; 429 still refused after the backoff gives ``rate_limited``;
   any other non-zero exit is ``glab_error``. A refusal is never read as a
   clean result. ``glab`` runs through ``lib.hosting.platform_cli.run_cli`` as ``gh`` does.
+- While ``platform_cli.offline`` is entered (``assess_core --offline``, #1488), ``_run_glab``
+  raises ``GhUnavailable(OFFLINE_REASON)`` without starting ``glab``.
 
 Provider detection (:func:`open_gitlab`), from the same remote ``gh_cli``
 reads (``origin``, else the sole remote):
@@ -103,7 +105,7 @@ from typing import Any
 from urllib.parse import quote
 
 from lib.hosting.gh_cli import GhUnavailable, git_remote_url
-from lib.hosting.platform_cli import rate_limited, run_cli
+from lib.hosting.platform_cli import OFFLINE_REASON, offline_requested, rate_limited, run_cli
 
 GITLAB_COM = "gitlab.com"
 
@@ -211,6 +213,8 @@ def _status(stderr: str) -> str | None:
 
 def _run_glab(args: list[str], timeout: int = GLAB_TIMEOUT_SECONDS, cache: bool = True) -> str:
     """Run ``glab`` and return stdout, raising GhUnavailable with a mapped reason."""
+    if offline_requested():
+        raise GhUnavailable(OFFLINE_REASON)
     cmd = ["glab", *args]
     shown = " ".join(cmd)
     try:
