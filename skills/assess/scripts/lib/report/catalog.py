@@ -72,7 +72,7 @@ the manifest, `input_class`, `grade`, `counts`), `scans` (one per `signals.known
 `unregistered`, `platform_only`, `units_only` or `period_only`), `privacy` (`written`, `strings_kept`: the collector's
 counts-only patterns, split by block for a spread collector), `used_by` (`rows`, `conditions`,
 `findings`), `unknown_reasons` (the generic `not_registered`, `network` or `platform_only`
-reason plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
+reason, `offline` for a collector an `--offline` run does not measure (#1488), plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
 (every `scan_registry.SCANS` entry, with its `offline` behaviour: `unchanged`, `offline_form` or `not_measured`, #1488), `signals` (sorted by path) and `findings` (sorted by name, with `thresholds`). `sources` (`catalog.SOURCES`) lists the
 files it is generated from, repo-relative; `skills/assess/checks/core/*.toml` names the
 manifest fragments as a glob (#994). A scan no criterion reads is
@@ -133,6 +133,9 @@ GENERIC_REASONS: dict[str, tuple[str, str]] = {
     "platform_only": (
         "The block exists only on the platform: without --platform it is left out.",
         "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."),
+    "offline": (
+        "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+        "Run /assess without --offline, with gh or glab signed in."),
 }
 
 
@@ -389,6 +392,8 @@ def _reasons(name: str, collector: cm.CollectorEntry, headless: Headless) -> lis
     elif collector.get("network") and "offline_callable" not in collector:
         codes.append(("network_platform" if name in PLATFORM_SCANS else "network_full",
                       NETWORK_REASON.split(":", 1)[0]))
+    if offline_mode(collector) == "not_measured":
+        codes.append(("offline", "offline"))
     out = [CatalogReason(code=code, means=GENERIC_REASONS[key][0], next_step=GENERIC_REASONS[key][1])
            for key, code in codes]
     for declared in collector.get("unknown_reasons", []):

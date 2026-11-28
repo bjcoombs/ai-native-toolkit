@@ -668,6 +668,7 @@ An agent that reads a committed ruleset or branch-protection export as the curre
 - Evidence: `unclassified`.
 - Not measured when:
   - `network`: It reads GitHub or GitLab, which only a full /assess run does. Run /assess on the repository with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `contributor_files`: Contributor files
 
@@ -748,6 +749,7 @@ Run plumbing: no row or finding reads this scan.
 - Evidence: `unclassified`.
 - Not measured when:
   - `platform_only`: The block exists only on the platform: without --platform it is left out. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `deploy_controls`: Production deployment reviewers
 
@@ -763,6 +765,7 @@ Production deployment environments, how many need no reviewer and how many let t
 - Evidence: `unclassified`.
 - Not measured when:
   - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
   - `no_remote`: The repository has no GitHub or GitLab remote, so there are no deployment environments to read. Nothing to change if the repository is local only.
 
 ### `derived_findings`: Keyhole blocks: derived_findings
@@ -877,6 +880,7 @@ Run plumbing: no row or finding reads this scan.
 - Evidence: `unclassified`.
 - Not measured when:
   - `network`: It reads GitHub or GitLab, which only a full /assess run does. Run /assess on the repository with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `github_secret_scanning`: GitHub secret scanning
 
@@ -892,6 +896,7 @@ GitHub's own secret scanning and push protection settings, read through gh. They
 - Evidence: `unclassified`.
 - Not measured when:
   - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
   - `settings_not_readable`: Only a repository admin, organization owner or security manager can read GitHub's secret scanning and push protection settings. Run /assess with gh signed in as a repository admin, organization owner or security manager, or add a secrets scan to CI.
 
 ### `guardrails`: Guardrails stated
@@ -1007,6 +1012,7 @@ The SECURITY file in the owner's public .github repository, which GitHub shows o
 - Evidence: `unclassified`.
 - Not measured when:
   - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
   - `no_remote`: The repository has no github.com remote, so there is no owner .github repository to read. Nothing to change: the shared-policy fallback is GitHub's; commit a SECURITY.md in the repository.
 
 ### `owner_exclusions`: Owner exclusions

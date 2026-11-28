@@ -4165,6 +4165,11 @@
           "code": "network",
           "means": "It reads GitHub or GitLab, which only a full /assess run does.",
           "next_step": "Run /assess on the repository with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -4445,6 +4450,11 @@
           "code": "platform_only",
           "means": "The block exists only on the platform: without --platform it is left out.",
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -4485,6 +4495,11 @@
           "code": "network",
           "means": "It reads GitHub or GitLab, and a run makes no network call without --platform.",
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         },
         {
           "code": "no_remote",
@@ -4900,6 +4915,11 @@
           "code": "network",
           "means": "It reads GitHub or GitLab, which only a full /assess run does.",
           "next_step": "Run /assess on the repository with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -4937,6 +4957,11 @@
           "code": "network",
           "means": "It reads GitHub or GitLab, and a run makes no network call without --platform.",
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         },
         {
           "code": "settings_not_readable",
@@ -5274,6 +5299,11 @@
           "code": "network",
           "means": "It reads GitHub or GitLab, and a run makes no network call without --platform.",
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         },
         {
           "code": "no_remote",

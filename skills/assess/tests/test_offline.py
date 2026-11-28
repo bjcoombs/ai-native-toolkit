@@ -75,6 +75,10 @@ def test_catalog_says_what_each_network_collector_does_offline() -> None:
         expected = ("unchanged" if not spec.network
                     else "offline_form" if spec.offline_fn is not None else "not_measured")
         assert by_name[spec.key]["offline"] == expected, spec.key
+    not_measured = {b for c in catalog["collectors"] if c["offline"] == "not_measured" for b in c["publishes"]}
+    for scan in catalog["scans"]:
+        codes = [r["code"] for r in scan["unknown_reasons"]]
+        assert ("offline" in codes) == (scan["name"] in not_measured), scan["name"]
     page = render_markdown(catalog)
     section = page.split("## Network use", 1)[1].split("\n## ", 1)[0]
     assert "--offline" in section
