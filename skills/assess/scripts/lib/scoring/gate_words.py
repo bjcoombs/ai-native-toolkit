@@ -54,8 +54,8 @@ GATE_NOUN = {
 }
 
 GATE_TASK = {
-    "instructions": "commit an AGENTS.md or CLAUDE.md that names the command an agent runs and makes one "
-                    "claim the scan can check",
+    "instructions": "commit an instruction file, such as AGENTS.md, that names the command an agent runs "
+                    "and makes a claim the scan can check",
     "ci_runs_tests": "make CI turn red when a check breaks",
     "review": "commit an AI review step in CI, or review each change before it is merged",
     "linters": "run a linter in CI",

@@ -10,7 +10,7 @@ Blocks Step 2: no committed instruction file names the agent's check and makes a
 
 Since last run: gate changes [not known](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#not-measured); closed actions not known (no baseline is committed yet, and this run's result cannot be recorded as one).
 
-Start here: [Commit an AGENTS.md or CLAUDE.md that names the command an agent runs and makes one claim the scan can check](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
+Start here: [Commit an instruction file, such as AGENTS.md, that names the command an agent runs and makes a claim the scan can check](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
 
 Done when: the next `/assess` run reads that the instruction file names a check, and its claims hold.
 
