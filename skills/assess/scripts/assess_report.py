@@ -1,7 +1,9 @@
 """Deterministic report renderer for /assess.
 
-Reads ``.assess/run-context.json`` and renders a Markdown report from a stdlib
-``string.Template``. This is the *frozen harness*: it runs with zero model
+Reads ``.assess/run-context.json`` and renders a Markdown report from stdlib
+``string.Template`` sections: ``SECTION_RENDERERS`` is the fixed menu a lens composes
+(``lib/lenses.SECTION_IDS``, #1698; ``render_report(..., sections=)``), and the default report
+renders every section in menu order. This is the *frozen harness*: it runs with zero model
 tokens and produces the same report for the same context, on every PR forever.
 
 It renders:
@@ -33,6 +35,7 @@ It renders:
   Drift heading does (#1253) (the generated-files
   disclosure follows them, so its ``<details>`` fold never sits above a ``lying_map``
   finding, #1254), and
+- the Structure Drift section (``lib/report/structure_drift_report.py``),
 - the regression deltas (graduated / new / regressed / restructured / persistent), and
 - "How this was measured": the scans that ran and were skipped, with the catalog link
   (``lib/report/measured_appendix.py``, #794).
@@ -62,6 +65,7 @@ import sys
 from pathlib import Path
 from string import Template
 from typing import Any
+from collections.abc import Sequence
 
 # Make sibling lib package importable when run as a script
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -76,6 +80,8 @@ from lib.report.evidence_header import evidence_line
 from lib.top_card import in_place_section
 from lib.report.measured_appendix import measured_section
 from lib.run.scan_plan import not_run_text
+from lib.lenses import SECTION_IDS
+from lib.report.structure_drift_report import format_structure_drift_findings
 
 # The findings section's heading, as lib/keyhole/keyhole_signals.render_findings_markdown writes
 # it; a narrowed run keeps it above its not-run line (#1253).
@@ -95,48 +101,21 @@ DIFF_CATEGORIES = [
     ("persistent", "Persistent", "still in the hotspot list"),
 ]
 
-# Caps on listed empty-ownership patterns so a pathologically broken ownership
-# map can't bloat the frozen report. The full list stays in run-context.json.
-MAX_EMPTY_PATTERNS_RENDERED = 20
-
-# Tier 1 grouping-disagreement metrics, in render order. Each row is the
-# run-context key stem (the ``_count`` suffix is added at read time), a
-# human label, and the one-line interpretation - the disagreement (or
-# agreement) the metric measures between the declared boundary, the static
-# import graph, and the co-change history. The objective count is rendered
-# first, the interpretation second (SKILL.md deterministic-findings rule).
-TIER1_METRICS = [
-    ("human_grouped_static_splits",
-     "declared together, import graph splits them",
-     "a boundary the dependency structure no longer backs"),
-    ("human_split_static_fuses",
-     "import graph fuses them, no declared boundary does",
-     "cohesion the ownership map misses"),
-    ("human_grouped_never_cochange",
-     "declared together, commit log never couples them",
-     "a boundary history does not exercise as a unit"),
-    ("human_split_but_cochange",
-     "keep co-changing, no declared boundary groups them",
-     "a hidden seam the map omits (folded into hidden_coupling above)"),
-    ("human_static_agree",
-     "declared and dependency lenses agree",
-     "boundary backed by the import graph"),
-    ("human_cochange_agree",
-     "declared and historical lenses agree",
-     "boundary exercised as a unit by history"),
-]
-
-REPORT_TEMPLATE = Template("""# Deterministic Assessment Snapshot: $repo_name
+REPORT_HEADER = Template("""# Deterministic Assessment Snapshot: $repo_name
 
 _Generated $run_date by $made_by.${commit_note}${evidence_line}_
 
-${summary_section}${in_place_section}## Catalogue Coverage
+""")
 
-$headline
-
-$diagrams_section
-
-## Metrics Dashboard
+# The report's fixed menu of sections (#1698), in default order: each id is the one a lens names
+# (lib/lenses.SECTION_IDS), rendered from the values ``render_report`` computes. ``measured``, the
+# appendix, follows the closing note.
+SECTION_RENDERERS: dict[str, Template] = {
+    "card": Template("${summary_section}"),
+    "in_place": Template("${in_place_section}"),
+    "catalogue_coverage": Template("## Catalogue Coverage\n\n$headline\n\n"),
+    "diagrams": Template("$diagrams_section\n\n"),
+    "metrics": Template("""## Metrics Dashboard
 
 - **Files scored:** $files_scored
 - **Total LOC:** $loc_total
@@ -147,20 +126,17 @@ $diagrams_section
 
 $hotspots_table
 
-## Keyhole Readiness
+"""),
+    "keyhole": Template("## Keyhole Readiness\n\n$keyhole_summary\n\n$findings_section\n\n"),
+    "structure_drift": Template("${structure_drift_section}"),
+    "changes": Template("## Changes Since Last Run\n\n$diff_section\n\n"),
+    "measured": Template("${measured_section}"),
+}
 
-$keyhole_summary
-
-$findings_section
-$structure_drift_section
-## Changes Since Last Run
-
-$diff_section
-
----
+REPORT_FOOTER = """---
 
 _Deterministic portion of the assessment: headline, metrics, hotspots, and cross-practice findings. The per-practice assessments and prose, and the Top 3 Actions priority narrative require LLM judgement and are written separately._
-""")
+"""
 
 
 def _fmt(value: Any) -> str:
@@ -371,123 +347,6 @@ def render_findings_section(ctx: dict[str, Any]) -> str:
     return markdown.strip()
 
 
-def _render_tier0_drift(tier_0: dict[str, Any]) -> list[str]:
-    """Tier 0 ownership-map drift: declared globs matching zero tracked files.
-
-    Each empty pattern is a slice of the tree the ownership map *claims* to
-    cover but no file satisfies, so any edit there silently skips the declared
-    owner's review. Lists the pattern, where it was declared, and the owners it
-    would have routed to. Returns ``[]`` (caller omits the section) when Tier 0
-    is unavailable or no pattern is empty - absence reads as "nothing stale",
-    never a broken half-section.
-    """
-    if not tier_0.get("available"):
-        return []
-    patterns = tier_0.get("empty_ownership_patterns") or []
-    if not patterns:
-        return []
-    ordered = sorted(
-        patterns,
-        key=lambda p: (p.get("pattern", ""), p.get("declared_in", "")),
-    )
-    lines = [
-        "### Tier 0 - Ownership Map Drift",
-        "",
-        (f"{len(patterns)} declared ownership pattern"
-         f"{'' if len(patterns) == 1 else 's'} match zero tracked files. "
-         "Stale ownership silently drops review coverage: an edit under one of "
-         "these patterns routes to no declared owner."),
-        "",
-    ]
-    for p in ordered[:MAX_EMPTY_PATTERNS_RENDERED]:
-        owners = p.get("owners") or []
-        owners_text = ", ".join(owners) if owners else "_no owners declared_"
-        lines.append(
-            f"- `{p.get('pattern', '?')}` "
-            f"(declared in {p.get('declared_in', '?')}; owners: {owners_text})"
-        )
-    overflow = len(ordered) - MAX_EMPTY_PATTERNS_RENDERED
-    if overflow > 0:
-        lines.append(f"- ...and {overflow} more")
-    lines.append("")
-    return lines
-
-
-def _render_tier1_disagreement(tier_1: dict[str, Any], repo_name: str) -> list[str]:
-    """Tier 1 grouping disagreement: six set-algebra counts over the declared,
-    static-import, and co-change groupings, plus the seam-allowlist note.
-
-    The objective counts lead; the interpretation follows each (SKILL.md
-    deterministic-findings rule). The hidden-seam direction
-    (``human_split_but_cochange``) already folds into the ``hidden_coupling``
-    finding above, so this block surfaces the explicit magnitudes and the
-    allowlist transparency line rather than re-rendering that finding. Returns
-    ``[]`` (caller omits) when the static lens was unavailable.
-    """
-    if not tier_1.get("available"):
-        return []
-    lines = [
-        "### Tier 1 - Grouping Disagreement",
-        "",
-        ("Set-algebra over three groupings - the declared boundary, the static "
-         "import graph, and the co-change history - counting the file pairs each "
-         "lens pair agrees or disagrees on:"),
-        "",
-    ]
-    for key, label, interpretation in TIER1_METRICS:
-        count = tier_1.get(f"{key}_count", 0)
-        if count is None:  # unknown, never a measured zero (issue #710)
-            count = f"n/a ({tier_1.get('static_lens_reason') or 'unavailable'})"
-        lines.append(f"- **{count}** `{key}` - {label}: {interpretation}")
-    lines.append("")
-    if tier_1.get("seam_allowlist_applied"):
-        n = tier_1.get("allowlist_pairs_count", 0)
-        note = (
-            f"Seam allowlist applied: {n} owned seam pair"
-            f"{'' if n == 1 else 's'} excluded from the disagreement counts "
-            "before they were reported."
-        )
-        if _is_self_assessment(repo_name):
-            note += " See `lib/README.md` for the owned seams."
-        lines.append(note)
-        lines.append("")
-    return lines
-
-
-def _is_self_assessment(repo_name: str) -> bool:
-    """True when /assess is assessing its own repo - the only case where the
-    ``lib/README.md`` owned-seams footnote points at a file that exists."""
-    return repo_name == "ai-native-toolkit"
-
-
-def format_structure_drift_findings(
-    structure_drift: dict[str, Any] | None, repo_name: str = "",
-) -> str:
-    """Render the run-context ``structure_drift`` block as a Markdown section.
-
-    Two tiers, each independently omitted when it has nothing to say:
-    - **Tier 0** lists declared ownership patterns matching no tracked file.
-    - **Tier 1** surfaces the six grouping-disagreement counts and the
-      seam-allowlist transparency line.
-
-    Counts lead, interpretation follows; the harness never auto-prescribes
-    regenerating the ownership map - that is a human decision, stated here only
-    so the human can make it. Returns ``""`` (caller omits the heading) when the
-    block is absent or both tiers are empty - graceful degrade, no broken
-    markdown.
-    """
-    if not structure_drift:
-        return ""
-    body: list[str] = []
-    body += _render_tier0_drift(structure_drift.get("tier_0") or {})
-    body += _render_tier1_disagreement(
-        structure_drift.get("tier_1") or {}, repo_name,
-    )
-    if not body:
-        return ""
-    return "## Structure Drift\n\n" + "\n".join(body).rstrip() + "\n"
-
-
 def _signed(value: float) -> str:
     """A delta with its sign; ``11.0`` prints as ``+11``, ``2.5`` as ``+2.5``."""
     return f"{value:+g}"
@@ -660,10 +519,13 @@ def _headline_markdown(ctx: dict[str, Any]) -> str:
     return f"{markdown}\n\n{extra}" if isinstance(extra, str) and extra else markdown
 
 
-def render_report(ctx: dict[str, Any], repo_name: str, assess_dir: Path | None = None) -> str:
+def render_report(ctx: dict[str, Any], repo_name: str, assess_dir: Path | None = None,
+                  sections: Sequence[str] = SECTION_IDS) -> str:
     """Render the full deterministic Markdown report from a run-context dict.
 
-    Takes the loaded context and the repo name, returns the report string. Pure when
+    Takes the loaded context and the repo name, returns the report string: the header, each of
+    ``sections`` (``SECTION_RENDERERS`` ids, every one in menu order by default; a lens names
+    its own, #1698), the closing note, then the ``measured`` appendix when named. Pure when
     ``assess_dir`` is None; with it (the CLI passes ``<repo>/.assess``), it checks each
     drawn diagram's file on disk and says ``Not drawn:`` for one that is not there
     instead of linking it.
@@ -690,7 +552,7 @@ def render_report(ctx: dict[str, Any], repo_name: str, assess_dir: Path | None =
     generated = render_generated_disclosure(ctx)
     if generated:
         findings_section = f"{findings_section}\n\n### Excluded as generated\n\n{generated}"
-    report = REPORT_TEMPLATE.substitute(
+    values = dict(
         repo_name=repo_name,
         run_date=ctx.get("run_date", "unknown"),
         made_by=made_by(ctx),
@@ -713,12 +575,14 @@ def render_report(ctx: dict[str, Any], repo_name: str, assess_dir: Path | None =
         findings_section=findings_section,
         structure_drift_section=_structure_drift_section(ctx, repo_name),
         diff_section=render_diff_section(ctx),
+        # The scans this run measured, the ones it skipped and why, and the catalog link (#794).
+        # A full run runs every scan; one that left no block (a degraded scan) ran but was not
+        # measured. structure_drift with no ownership map leaves a no_ownership_map marker.
+        measured_section=f"\n{measured_section([ctx], absent_code='no_block')}\n" if "measured" in sections else "",
     )
-    # The scans this run measured, the ones it skipped and why, and the catalog link (#794).
-    # A full run runs every scan; one that left no block (a degraded scan) ran but was not
-    # measured. structure_drift with no ownership map leaves a no_ownership_map marker.
-    measured = measured_section([ctx], absent_code="no_block")
-    return f"{report.rstrip()}\n\n{measured}\n"
+    body = "".join(SECTION_RENDERERS[s].substitute(values) for s in sections if s != "measured")
+    report = REPORT_HEADER.substitute(values) + body + REPORT_FOOTER
+    return f"{report.rstrip()}\n{values['measured_section']}" if "measured" in sections else report
 
 
 def _evidence_header(ctx: dict[str, Any]) -> str:
@@ -741,12 +605,11 @@ def made_by(ctx: dict[str, Any]) -> str:
 
 def _structure_drift_section(ctx: dict[str, Any], repo_name: str) -> str:
     """Template-ready structure-drift block: the rendered section followed by a
-    blank line, or ``""`` when there's nothing to render (the surrounding blank
-    line in the template then collapses on the final ``rstrip``)."""
+    blank line, or ``""`` when there's nothing to render."""
     skipped = _not_run(ctx, "structure_drift")
     section = (f"## Structure Drift\n\n{skipped}" if skipped is not None
                else format_structure_drift_findings(ctx.get("structure_drift"), repo_name))
-    return f"\n{section.rstrip()}\n" if section else ""
+    return f"{section.rstrip()}\n\n" if section else ""
 
 
 def load_context(repo_root: Path) -> dict[str, Any]:

@@ -3,7 +3,7 @@
 The card replaces the three summaries that used to open the report (the executive summary,
 the Since Last Run list and the headline's Step and Next lines). Each fact on it comes from
 one fact function in ``lib/card_facts.py``; this module only words them.
-``card_facts(level, model, since, rollup=None, head_sha=None, action=None, kind="step")`` returns the lines
+``card_facts(level, model, since, rollup=None, head_sha=None, action=None, kind="step", disclosures=None)`` returns the lines
 as ``card_facts.CardFact`` entries, each with its ``fact_id`` (``lead``, ``in_place``, ``holding``,
 ``blocks``, ``since``, ``start_here``, ``done_when``: ``FACT_IDS``), and ``card_lines`` the same
 lines as plain text, in order. Strengths come first: the In place block follows the lead and
@@ -24,8 +24,10 @@ precedes every gate line.
      readiness verdict before the card leads;
    - under the ``rollup`` and ``level`` kinds (``lib/headline_kinds.py``, #1697) the lead is
      the kind's headline instead: ``Roll-up of 15 conditions: held 9, not held 3, not measured
-     2, excluded by the owner 1.`` (every condition of the level result, each in one of the
-     four states, ``card_facts.holds``) or ``Level 1 of 2: every practice holds level 1.``
+     2, excluded by the owner 1.`` (every condition of the level result, each in one state,
+     ``card_facts.holds``; "not held" is a measured condition that does not hold, and the line
+     adds ``not applicable N``, ``declined N`` and ``waiting on another condition N`` (a
+     ``requires:`` not met) only when some condition is in that state, #1698) or ``Level 1 of 2: every practice holds level 1.``
      (the highest level every row holds from level 1 up, out of the fewest levels a row
      defines; ``Below level 1 of 2 across 3 practices: level 1 not held for 1, not measured for
      1.`` when one holds none, each such practice under why: not held, not measured or excluded
@@ -80,7 +82,8 @@ precedes every gate line.
    actions belong to another scope; without its own file it falls back as above.
 
 7. the disclosures of the card's headline kind (``headline_kinds.disclosure_facts``, #1697), one
-   paragraph each, fact ids ``disclosure:<id>``; ``step`` has none. ``kind`` is checked with
+   paragraph each, fact ids ``disclosure:<id>``; ``step`` has none. A lens passes its own ordered
+   ids (``disclosures``, #1698). ``kind`` is checked with
    ``headline_kinds.require_kind``: an unknown kind, or ``step`` for a model with no Steps,
    raises ``HeadlineKindError``.
 
@@ -251,15 +254,33 @@ def _conditions(level: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     return [c for c in conditions if isinstance(c, Mapping)] if isinstance(conditions, list) else []
 
 
+# The roll-up's states after the first four, each named only when some condition is in it (#1698).
+_ROLLUP_EXTRA = (("not_applicable", "not applicable"), ("declined", "declined"),
+                 ("waiting", "waiting on another condition"))
+
+
+def _rollup_state(condition: Mapping[str, Any]) -> str:
+    """The roll-up state of one condition: held, not held (measured and not holding), not
+    measured, excluded by the owner, not applicable, declined, or waiting (a ``requires:`` not met)."""
+    if condition.get("disposition") == "excluded_by_owner":
+        return "excluded"
+    if holds(condition):
+        return "held"
+    if str(condition.get("reason", "")).startswith("requires:"):
+        return "waiting"
+    state = str(condition.get("state"))
+    return state if state in ("not_measured", "not_applicable", "declined") else "not_held"
+
+
 def _rollup(level: Mapping[str, Any]) -> str:
-    """The ``rollup`` headline (#1697): every condition counted in one of four states."""
+    """The ``rollup`` headline (#1697): every condition counted in one state, "not held" only
+    for a measured condition that does not hold (#1698)."""
     conditions = _conditions(level)
-    excluded = [c for c in conditions if c.get("disposition") == "excluded_by_owner"]
-    rest = [c for c in conditions if c.get("disposition") != "excluded_by_owner"]
-    unread = sum(1 for c in rest if c.get("state") == "not_measured")
-    held = sum(1 for c in rest if holds(c))
-    return (f"Roll-up of {len(conditions)} conditions: held {held}, not held {len(rest) - held - unread}, "
-            f"not measured {unread}, excluded by the owner {len(excluded)}.")
+    states = [_rollup_state(c) for c in conditions]
+    extra = "".join(f", {words} {states.count(s)}" for s, words in _ROLLUP_EXTRA if s in states)
+    return (f"Roll-up of {len(conditions)} conditions: held {states.count('held')}, not held "
+            f"{states.count('not_held')}, not measured {states.count('not_measured')}, excluded by the owner "
+            f"{states.count('excluded')}{extra}.")
 
 
 def _first_gap(condition: Mapping[str, Any] | None) -> str:
@@ -419,7 +440,7 @@ def start_lines(level: Mapping[str, Any], action: CardAction | None) -> tuple[st
 
 def card_facts(level: Any, model: MaturityModel, since: Any, rollup: Any = None,
                head_sha: str | None = None, action: CardAction | None = None,
-               kind: HeadlineKind = "step") -> list[CardFact]:
+               kind: HeadlineKind = "step", disclosures: Sequence[str] | None = None) -> list[CardFact]:
     """The card's lines in order, each with its fact id (see the module docstring), then the
     disclosures of ``kind``; ``[]`` when ``level`` is not a level result. ``HeadlineKindError``
     for an unknown kind or a ``step`` headline over a model with no Steps."""
@@ -436,14 +457,14 @@ def card_facts(level: Any, model: MaturityModel, since: Any, rollup: Any = None,
              _holding(level, model, head_sha) if steps and stepped else None,
              _blocks(level, model, rollup) if steps else None, since_line(since), start, done)
     facts: list[CardFact] = [{"fact_id": fid, "text": text} for fid, text in zip(FACT_IDS, texts) if text]
-    return [*facts, *disclosure_facts(kind)]
+    return [*facts, *disclosure_facts(kind, disclosures)]
 
 
 def card_lines(level: Any, model: MaturityModel, since: Any, rollup: Any = None,
                head_sha: str | None = None, action: CardAction | None = None,
-               kind: HeadlineKind = "step") -> list[str]:
+               kind: HeadlineKind = "step", disclosures: Sequence[str] | None = None) -> list[str]:
     """The card's lines in order, as plain text; ``[]`` when ``level`` is not a level result."""
-    return [f["text"] for f in card_facts(level, model, since, rollup, head_sha, action, kind)]
+    return [f["text"] for f in card_facts(level, model, since, rollup, head_sha, action, kind, disclosures)]
 
 
 def _model_markdown(line: str) -> str:

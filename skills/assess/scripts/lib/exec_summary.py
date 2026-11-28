@@ -20,7 +20,8 @@
   was, and ``readiness`` for a profile or a model with no Steps, whose bold lead is then the
   readiness line, not the Step. A ``readiness`` card over the default model gains that line
   (``profiles.readiness_fact``). The card ends with the kind's disclosures, which
-  ``assess_finalize.py`` checks in the report byte for byte.
+  ``assess_finalize.py`` checks in the report byte for byte. A lens (``lib/lenses.py``, #1698)
+  passes its own kind and its ordered disclosure ids to ``run_headline``.
 
 ``summary_facts`` returns the same lines with the fact id of each (``profiles.model_facts``
 then ``top_card.card_facts``), for the construction tests (``tests/test_card_construction.py``,
@@ -36,7 +37,7 @@ the ``log.md`` readiness line carry only that line; a default run's summary is u
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, cast
 
@@ -58,19 +59,21 @@ def _kind(choice: ModelChoice | None, model: MaturityModel, kind: str | None) ->
 
 def summary_facts(level: LevelResult, model: MaturityModel, since: Any, choice: ModelChoice | None = None,
                   rollup: Any = None, head_sha: str | None = None,
-                  action: CardAction | None = None, kind: str | None = None) -> list[CardFact]:
+                  action: CardAction | None = None, kind: str | None = None,
+                  disclosures: Sequence[str] | None = None) -> list[CardFact]:
     """The card's lines with their fact ids: the model lines of a profile or ``--levels`` run
     (with the readiness line for a ``readiness`` card that has none), then the card."""
     headline_kind = _kind(choice, model, kind)
     named = model_facts(level, choice)
     if headline_kind == "readiness" and not any(f["fact_id"] == "model_holds" for f in named):
         named = [readiness_fact(level, choice), *named]
-    return [*named, *card_facts(level, model, since, rollup, head_sha, action, headline_kind)]
+    return [*named, *card_facts(level, model, since, rollup, head_sha, action, headline_kind, disclosures)]
 
 
 def summarised(block: Headline, level: Any, since: Any, model: MaturityModel,
                choice: ModelChoice | None = None, rollup: Any = None, head_sha: str | None = None,
-               action: CardAction | None = None, kind: str | None = None) -> Headline:
+               action: CardAction | None = None, kind: str | None = None,
+               disclosures: Sequence[str] | None = None) -> Headline:
     """``block`` with its summary fields holding the top card; unchanged when the headline is
     unavailable or ``level`` is not a level result. ``choice`` is the run's model choice: a
     profile or ``--levels`` model leads the lines with ``profiles.model_lines``."""
@@ -78,7 +81,7 @@ def summarised(block: Headline, level: Any, since: Any, model: MaturityModel,
         return block
     result = cast(LevelResult, level)  # narrowed by the tally check above
     headline_kind = _kind(choice, model, kind)
-    facts = summary_facts(result, model, since, choice, rollup, head_sha, action, headline_kind)
+    facts = summary_facts(result, model, since, choice, rollup, head_sha, action, headline_kind, disclosures)
     lines = [f["text"] for f in facts]
     start = next((f["text"] for f in facts if f["fact_id"] == "start_here"), "")
     named = sum(1 for f in facts if f["fact_id"].startswith("model"))
@@ -95,15 +98,17 @@ def _head_sha(measured: Any) -> str | None:
 
 
 def run_headline(level: Any, since: Any, choice: ModelChoice | None, rollup: Any = None,
-                 measured: Any = None, assess_dir: Path | None = None, exclusions: Any = None) -> Headline:
+                 measured: Any = None, assess_dir: Path | None = None, exclusions: Any = None,
+                 kind: str | None = None, disclosures: Sequence[str] | None = None) -> Headline:
     """The run context's ``headline`` block: the headline of ``level`` under the run's model
     (``choice``, the default when None), with the top card from ``since``, the unit roll-up,
     the measured commit and ``<assess_dir>/actions.json``, and the DECLINED badge's owner and
-    reason from the ``owner_exclusions`` block's decline records (#828)."""
+    reason from the ``owner_exclusions`` block's decline records (#828). A lens (``lib/lenses.py``,
+    #1698) names its ``kind`` and its ordered ``disclosures``; None keeps the run's own."""
     model = chosen_model(choice)
     declines = cast("list[DeclineRecord]", run_declines({EXCLUSIONS_BLOCK: exclusions}))
     block = summarised(headline(level, model, declines), level, since, model, choice, rollup,
-                       _head_sha(measured), read_first_action(assess_dir))
+                       _head_sha(measured), read_first_action(assess_dir), kind, disclosures)
     if choice is None or choice.kind == "default":
         return block
     # the badge and the log.md line carry only the summary: it names the model it came from

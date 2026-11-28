@@ -14,8 +14,8 @@ A run's card (``lib/top_card.py``) leads with one of four headlines, a closed se
   level 1.``).
 
 ``kind_for(choice_kind, model)`` is the kind a run gets from its model choice: ``readiness``
-for a profile or a model with no Steps, else ``step``. A lens (#1698) will name its kind
-instead; ``require_kind(value)`` is the one check every kind passes, raising
+for a profile or a model with no Steps, else ``step``. A lens (``lib/lenses.py``, #1698) names
+its kind instead; ``require_kind(value)`` is the one check every kind passes, raising
 ``HeadlineKindError`` naming the four kinds for any other value, so an unknown kind is an
 error, never a default.
 
@@ -23,7 +23,8 @@ error, never a default.
 ``KIND_DISCLOSURES`` gives each kind its ordered ids. ``step`` carries none: its caveats are
 the card's own gate lines (a gate not measured is worded so, #1640), and the default card stays
 as it was. The card ends with its kind's disclosures, one paragraph each
-(``disclosure_facts``), so both report paths paste them with the card. ``assess_finalize.py``
+(``disclosure_facts``), so both report paths paste them with the card; a lens (#1698) names
+its own ordered ids, which hold every id of its kind and may add others. ``assess_finalize.py``
 calls ``disclosure_errors(headline, report_path)`` before it writes anything and stops the
 run, naming each disclosure id the report does not carry byte for byte. A headline block
 without ``kind`` (written before #1697) or without a card (counts-only, unavailable) needs
@@ -31,7 +32,7 @@ none. Tests: ``tests/test_headline_kinds.py``.
 """
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import get_args
 
@@ -88,9 +89,10 @@ def kind_for(choice_kind: str, model: MaturityModel) -> HeadlineKind:
     return "readiness" if choice_kind == "profile" or top_step(model) is None else "step"
 
 
-def disclosure_facts(kind: HeadlineKind) -> list[CardFact]:
-    """The disclosures of ``kind`` in order, each a card fact ``disclosure:<id>``."""
-    return [{"fact_id": f"disclosure:{d}", "text": DISCLOSURES[d]} for d in KIND_DISCLOSURES[kind]]
+def disclosure_facts(kind: HeadlineKind, ids: Sequence[str] | None = None) -> list[CardFact]:
+    """The disclosures of ``kind`` in order, each a card fact ``disclosure:<id>``; a lens's own
+    ``ids`` (``lib/lenses.py``, which holds every id of the kind) in their order instead."""
+    return [{"fact_id": f"disclosure:{d}", "text": DISCLOSURES[d]} for d in (KIND_DISCLOSURES[kind] if ids is None else ids)]
 
 
 def disclosure_errors(block: object, report: Path) -> list[str]:
