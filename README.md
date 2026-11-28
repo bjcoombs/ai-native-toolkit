@@ -91,7 +91,7 @@ The pair above is this toolkit assessing a private monorepo. Below is `/assess` 
 
 ### Five more views: the Step ladder and one llama.cpp run
 
-`/assess` also draws five smaller diagrams beside the report. The Step ladder below is an illustrative sample; the other four come from one run of the current toolkit against [`llama.cpp`](https://github.com/ggml-org/llama.cpp) at commit `1f8baae` (22 November 2026), the same public repo as the middle heatmap above. That run's headline is **Step 3, Unattended agent changes**, with "Catalogue coverage: 6 of 14 measured, 3 verified" and one condition not measured. Click any image for the full SVG; hover any square, cell or tick for its numbers.
+`/assess` also draws five smaller diagrams beside the report. The Step ladder below is an illustrative sample; the other four come from one run against [`llama.cpp`](https://github.com/ggml-org/llama.cpp) at commit `1f8baae` (22 November 2026), the same public repo as the middle heatmap above, read under the earlier Steps, which added one gate per Step. That run's headline was **Step 3**, with "Catalogue coverage: 6 of 14 measured, 3 verified" and one condition not measured; under the current Steps, Step 3 also needs review, linter and secrets guard evidence. Click any image for the full SVG; hover any square, cell or tick for its numbers.
 
 <table>
   <tr>
