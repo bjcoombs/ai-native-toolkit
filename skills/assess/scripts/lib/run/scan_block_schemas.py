@@ -714,6 +714,25 @@ CHANGE_CENSUS: JsonDict = {
                ("approved_after_merge_count", "first approved by a person after the merge"),
                ("self_merged_unapproved_count", "merged by their author with no such approval"),
                ("bot_authored_count", "a bot authored"))},
+        "reconciliation_complete": _field(
+            {"type": "boolean"},
+            "True only when every first-parent default-branch commit in the period was matched to a "
+            "change, excluded as a bot's, or found unlinked (lib/hosting/commit_reconcile.py, #1670)."),
+        "reconciliation_incomplete_reason": _field(
+            {"type": "string"},
+            "Why the reconciliation is incomplete: census_incomplete, truncated (the lookup ceiling "
+            "or a second gateway error), shallow_clone, no_default_branch, git_error or the CLI's "
+            "reason code."),
+        "commit_count": _field(_CENSUS_COUNT, "First-parent default-branch commits whose committer "
+                                              "date is in the period; null when the clone was unread."),
+        "linked_commit_count": _field(_CENSUS_COUNT, "Commits matched to a merged change by its merge "
+                                                     "commit or a per-commit lookup; null when incomplete."),
+        "unlinked_commit_count": _field(_CENSUS_COUNT, "Commits no merged change carried (a direct "
+                                                       "push); null when incomplete."),
+        "excluded_commit_count": _field(_CENSUS_COUNT, "Commits by an [identities] bots account, never "
+                                                       "unlinked; null when the clone was unread."),
+        "commit_lookups": _field(_INT, "Per-commit REST lookups made, retries included."),
+        "commit_lookup_ceiling": _field(_INT, "The most per-commit lookups a reconciliation makes."),
     },
 }
 

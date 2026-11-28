@@ -3687,11 +3687,12 @@
     {
       "name": "change_census",
       "title": "Merged changes in a period",
-      "summary": "Every change merged in an absolute --period: whether the read was complete, how many closed no issue, and who approved them.",
+      "summary": "Every change merged in an absolute --period: whether the read was complete, how many closed no issue, and who approved them. It also counts the default-branch commits that no change carried.",
       "collector": "core.change_census",
       "reads": [
         "merged_census",
-        "fleet_config"
+        "fleet_config",
+        "commit_reconciliation"
       ],
       "headless_reads": null,
       "network": true,
@@ -3705,7 +3706,8 @@
           "change_census.period_start": "token",
           "change_census.population": "token",
           "change_census.provider": "token",
-          "change_census.reason": "reason"
+          "change_census.reason": "reason",
+          "change_census.reconciliation_incomplete_reason": "token"
         }
       },
       "used_by": {
@@ -6808,7 +6810,8 @@
       ],
       "reads": [
         "merged_census",
-        "fleet_config"
+        "fleet_config",
+        "commit_reconciliation"
       ],
       "network": true,
       "private": false
@@ -6891,6 +6894,18 @@
       ],
       "network": false,
       "private": false
+    },
+    {
+      "name": "commit_reconciliation",
+      "title": "Default-branch commits matched to changes",
+      "publishes": [],
+      "reads": [
+        "repo_root",
+        "merged_census",
+        "fleet_config"
+      ],
+      "network": true,
+      "private": true
     },
     {
       "name": "concurrency",

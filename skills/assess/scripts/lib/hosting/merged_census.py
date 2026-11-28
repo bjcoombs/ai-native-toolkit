@@ -77,6 +77,14 @@ Block (``change_census`` in run-context.json)::
      # over the census; ``review_reality`` keeps them over the sample
      "independent_approval_count", ..., "bot_authored_count"}
 
+Commit reconciliation (#1670). ``CENSUS_FIELDS`` also reads each pull request's
+``mergeCommit`` and :class:`MergedCensus` keeps the repository it read (``source``), so the
+private ``commit_reconciliation`` entry (``lib/hosting/commit_reconcile.py``) can match the
+default branch's first-parent commits in the period to these changes. ``change_census`` adds
+its counts to the block: ``reconciliation_complete``, ``reconciliation_incomplete_reason``,
+``commit_count``, ``linked_commit_count``, ``unlinked_commit_count``,
+``excluded_commit_count``, ``commit_lookups`` and ``commit_lookup_ceiling``; never a SHA.
+
 Privacy. Logins, titles, bodies and issue numbers are read in memory only and never
 cached (every read passes ``cache=False``); the block carries counts, dates, flags and
 codes. Tests: ``tests/test_merged_census.py``.
@@ -93,6 +101,7 @@ from typing import Any, Literal, TypedDict
 from lib.fleet_config import FleetConfig
 from lib.history.ai_usage import matcher_from_config
 from lib.hosting.approval_integrity import COUNT_FIELDS, github_counts, gitlab_counts
+from lib.hosting.commit_reconcile import CommitReconciliation, reconciliation_fields
 from lib.hosting.gh_cli import GhUnavailable, GithubRepo, gh_json, git_remote_url, open_github, unavailable
 from lib.hosting.gitlab_cli import GitlabProject, glab_api, open_gitlab
 from lib.hosting.gitlab_notes import classifier_from_config
@@ -110,7 +119,7 @@ CENSUS_CALL_CEILING = 1000
 # Merge requests per GitLab list page; read again once at half on a 502, 504 or timeout.
 GITLAB_PER_PAGE = 100
 
-CENSUS_FIELDS = PR_FIELDS + ",closingIssuesReferences"
+CENSUS_FIELDS = PR_FIELDS + ",closingIssuesReferences,mergeCommit"
 
 NOT_REQUESTED_REASON = "not_requested: no --period was given, so no census was read"
 NETWORK_REASON = "network: the census reads GitHub or GitLab; run with --platform"
@@ -179,6 +188,7 @@ class MergedCensus:
     calls: int
     approvals: tuple[Any, ...] = ()
     bots: BotClassifier = field(default_factory=BotClassifier, compare=False)
+    source: GithubRepo | GitlabProject | None = field(default=None, compare=False)
 
 
 CensusOrReason = MergedCensus | dict[str, Any]
@@ -349,7 +359,7 @@ def merged_census(repo_root: Path, census_period: Period | None) -> CensusOrReas
         reason = _code(e)
     return MergedCensus("gitlab" if project is not None else "github", census_period,
                         tuple(changes), tuple(linked), reason is None, reason, budget.calls,
-                        tuple(approvals))
+                        tuple(approvals), source=project if project is not None else repo)
 
 
 def offline_merged_census(repo_root: Path, census_period: Period | None) -> CensusOrReason:
@@ -386,16 +396,34 @@ class ChangeCensusBlock(TypedDict, total=False):
     approved_after_merge_count: int | None
     self_merged_unapproved_count: int | None
     bot_authored_count: int | None
+    # the commit reconciliation (lib/hosting/commit_reconcile.py, #1670)
+    reconciliation_complete: bool
+    reconciliation_incomplete_reason: str
+    commit_count: int | None
+    linked_commit_count: int | None
+    unlinked_commit_count: int | None
+    excluded_commit_count: int | None
+    commit_lookups: int
+    commit_lookup_ceiling: int
 
 
 def _unlinked(flags: Sequence[bool | None]) -> int | None:
     return None if None in flags else sum(not f for f in flags)
 
 
-def change_census(census: CensusOrReason, fleet_config: FleetConfig | None) -> ChangeCensusBlock:
-    """The ``change_census`` block; an unavailable census is returned as the block."""
+def change_census(census: CensusOrReason, fleet_config: FleetConfig | None,
+                  commit_reconciliation: CommitReconciliation | None = None) -> ChangeCensusBlock:
+    """The ``change_census`` block; an unavailable census is returned as the block. With
+    ``commit_reconciliation`` the block also carries its counts (``reconciliation_fields``)."""
     if not isinstance(census, MergedCensus):
         return census  # type: ignore[return-value]  # the unavailable block, reason and all
+    block = _census_block(census, fleet_config)
+    if commit_reconciliation is not None:
+        block.update(reconciliation_fields(commit_reconciliation))  # type: ignore[typeddict-item]
+    return block
+
+
+def _census_block(census: MergedCensus, fleet_config: FleetConfig | None) -> ChangeCensusBlock:
     block: ChangeCensusBlock = {
         "available": True, "provider": census.provider, "population": "census",
         "period_start": census.period.start.isoformat(),

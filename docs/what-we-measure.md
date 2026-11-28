@@ -538,12 +538,12 @@ Test practices that pin behaviour beyond line coverage, each read from a depende
 
 An auditor samples from the whole population of changes in a period; a census with a gap reads as complete, so any cap or refused read marks it incomplete and leaves every count unmeasured.
 
-Every change merged in an absolute --period: whether the read was complete, how many closed no issue, and who approved them.
+Every change merged in an absolute --period: whether the read was complete, how many closed no issue, and who approved them. It also counts the default-branch commits that no change carried.
 
-- Collector: `core.change_census`, reading `merged_census`, `fleet_config`.
+- Collector: `core.change_census`, reading `merged_census`, `fleet_config`, `commit_reconciliation`.
 - Network: yes, GitHub or GitLab (with --platform).
 - Headless: only when --period is passed (/assess --period, or assess_signals --platform --period); left out otherwise, and no fleet run reports it.
-- Counts-only: numbers, booleans and nulls kept; strings by field: `change_census.incomplete_reason` token, `change_census.period_end` token, `change_census.period_start` token, `change_census.population` token, `change_census.provider` token, `change_census.reason` reason.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `change_census.incomplete_reason` token, `change_census.period_end` token, `change_census.period_start` token, `change_census.population` token, `change_census.provider` token, `change_census.reason` reason, `change_census.reconciliation_incomplete_reason` token.
 - Used by: no row or finding yet.
 - Evidence: `unclassified`.
 - Not measured when:
@@ -1423,13 +1423,14 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `backlog_ready` | Backlog kept agent-ready (intake configuration) | `repo_root`, `backlog_outcomes` | `backlog_ready` | no |
 | `behaviour_pins` | Tests that pin behaviour beyond coverage | `repo_root` | `behaviour_pins` | no |
 | `broken_instruction_refs` | Broken instruction references | `doc_graph`, `instruction_grading` | `broken_instruction_refs` | no |
-| `change_census` | Merged changes in a period | `merged_census`, `fleet_config` | `change_census` | yes |
+| `change_census` | Merged changes in a period | `merged_census`, `fleet_config`, `commit_reconciliation` | `change_census` | yes |
 | `change_controls` | Branch change controls | `repo_root` | `change_controls` | yes |
 | `churn_degenerate` | Degenerate churn history | `doc_staleness` | `churn_degenerate` | no |
 | `ci_checks` | CI runs a test or lint command | `repo_root`, `ghsync_root`, `gitlab_merged_ci`, `external_ci`, `gitlab_include_renames` | `ci_checks` | no |
 | `ci_hazards` | CI that can be told not to fail | `repo_root` | `ci_hazards` | no |
 | `ci_model_jobs` | Model-backed CI jobs | `repo_root`, `ghsync_root` | `ci_model_jobs` | no |
 | `claude_config` | Claude Code configuration | `repo_root`, `scope`, `excludes` | `claude_config` | no |
+| `commit_reconciliation` | Default-branch commits matched to changes | `repo_root`, `merged_census`, `fleet_config` | private input | yes |
 | `concurrency` | Concurrency readiness | `repo_root`, `scope`, `history_window` | `concurrency` | no |
 | `config_drift` | Configuration drift | `repo_root` | `config_drift` | yes |
 | `contributor_files` | Contributor files | `repo_root`, `archetype`, `org_security_policy` | `contributor_files` | no |

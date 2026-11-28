@@ -307,6 +307,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `change_census.period_start` | token |
 | `change_census.period_end` | token |
 | `change_census.incomplete_reason` | token |
+| `change_census.reconciliation_incomplete_reason` | token |
 
 ## change_controls
 

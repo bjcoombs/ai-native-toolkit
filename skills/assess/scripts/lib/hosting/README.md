@@ -28,6 +28,7 @@ hide Python's own `platform` module from any script run from `lib/`.
 | GitHub secret scanning and push protection | `github_secret_scanning` |
 | The organisation's fallback security policy | `org_security_policy` |
 | Every change merged in an absolute `--period`, and how many closed no issue | `merged_census` |
+| Did every default-branch commit in the period come through a change? | `commit_reconcile` |
 | Do production deployment environments require a reviewer? | `deploy_controls` |
 | What do the branch settings enforce, and who may bypass them? | `change_controls` |
 | Are issues answered, triaged and closed? (backlog-ready level 2) | `issue_outcomes`, with `issue_outcomes_gitlab` on GitLab |
