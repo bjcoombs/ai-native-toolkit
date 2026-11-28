@@ -20,17 +20,18 @@ whether it now holds or the one manual step left. When the tree was clean before
 pull request; nothing is pushed. ``--pr`` (opt-in) also pushes and opens the pull (merge)
 request, only when ``gh`` or ``glab`` is authenticated for ``origin`` and the run started on the
 default branch's tip (``lib/starter_delivery.py``). A dirty tree commits nothing: the files
-stay staged.
+stay staged. ``--offline`` refuses ``--pr`` (#1704); without ``--pr`` nothing here reaches the
+network.
 
 Run:
-    uv run assess_fix.py <repo> --fix [--pr] [--json]
+    uv run assess_fix.py <repo> --fix [--pr | --offline] [--json]
     uv run assess_fix.py <repo> --starter [--language python] [--check-command "pytest"]
-        [--ci github|gitlab] [--pr] [--json]
+        [--ci github|gitlab] [--pr | --offline] [--json]
 
 Exit codes:
     0  ran: files written, or nothing to do (every targeted gate already held)
     1  ran, and a targeted gate still does not hold (the report names the manual step)
-    2  usage error: no mode, both modes, or a target that is not a directory
+    2  usage error: no mode, both modes, --offline with --pr, or a target that is not a directory
 """
 # /// script
 # requires-python = ">=3.11"
@@ -236,8 +237,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--check-command", help="the command that runs the tests")
     parser.add_argument("--ci", choices=("github", "gitlab"), help="the CI system, when none is detected")
     parser.add_argument("--pr", action="store_true", help="also push the fix branch and open a pull request")
+    parser.add_argument("--offline", action="store_true",
+                        help="the run is offline: refuse --pr, which pushes and opens a pull request")
     parser.add_argument("--json", action="store_true", help="print the report as JSON")
     args = parser.parse_args(argv)
+    if args.offline and args.pr:  # --pr pushes outside the offline guard (#1704)
+        parser.error("--offline and --pr cannot run together: --pr pushes the fix branch and opens a "
+                     "pull request. Drop --pr to commit the fix to a local branch only.")
     if not args.repo.is_dir():
         parser.error(f"{args.repo} is not a directory")
     report = fix(args.repo.resolve(), starter=args.starter, language=args.language,

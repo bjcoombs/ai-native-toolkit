@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 import assess_core
+import assess_fix
 from assess_core_helpers import _seed_assess
 from lib.counts_only.reason_codes import reason_code
 from lib.hosting import gh_cli, gitlab_cli, platform_cli
@@ -170,3 +171,29 @@ def _skipped_blocks_read_not_measured(ctx: dict[str, Any]) -> None:
     affected = [cid for cid, blocks in reads.items() if blocks & missing and cid in states]
     assert affected
     assert [cid for cid in affected if states[cid] == "unmet"] == []
+
+
+@pytest.mark.parametrize("argv, words", [
+    (["--offline", "--opt-in-mutation"], "--offline and --opt-in-mutation"),
+    (["--fix", "--offline", "--pr"], "--offline and --pr"),
+    (["--starter", "--offline", "--pr"], "--offline and --pr"),
+])
+def test_offline_refuses_a_flag_that_reaches_the_network(
+        argv: list[str], words: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str]) -> None:
+    """--pr pushes and opens a pull request, and the mutation pass runs uv, which may download;
+    neither runs under the offline guard, so the parser refuses the pair (#1704)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    log = _stand_ins(tmp_path, monkeypatch)
+    attempts = _block_sockets(monkeypatch)
+    entry = assess_core.main if "--opt-in-mutation" in argv else assess_fix.main
+
+    with pytest.raises(SystemExit) as caught:
+        entry([str(repo), *argv])
+
+    assert caught.value.code == 2
+    assert words in capsys.readouterr().err
+    assert not log.exists()
+    assert attempts == []
+    assert list(repo.iterdir()) == []

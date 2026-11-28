@@ -12,7 +12,7 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/assess_fix.py" "$REPO_ROOT" --starter --lang
 ```
 <!-- chat-skip:end -->
 
-The script never pushes on its own: it commits to a local branch and prints the exact command that pushes it and opens the pull request. `--pr` (opt-in) also pushes and opens the pull (merge) request. In an interactive run, offer to open one after the files are written and rerun with `--pr` only after the user says yes; a non-interactive run adds `--pr` only when its caller asked for a pull request. `--json` gives a machine-readable report.
+The script never pushes on its own: it commits to a local branch and prints the exact command that pushes it and opens the pull request. `--pr` (opt-in) also pushes and opens the pull (merge) request. In an interactive run, offer to open one after the files are written and rerun with `--pr` only after the user says yes; a non-interactive run adds `--pr` only when its caller asked for a pull request. On an `--offline` run, pass `--offline` and never `--pr`: the script refuses the pair, since `--pr` pushes and opens the request over the network. `--json` gives a machine-readable report.
 
 ## What it writes
 
