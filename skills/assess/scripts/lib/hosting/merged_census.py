@@ -30,9 +30,12 @@ page refused with HTTP 502 or 504, or the CLI timeout, is read again once at
 ``inconsistent``.
 
 GitLab. ``projects/<id>/merge_requests?state=merged&updated_after=<A>T00:00:00Z
-&order_by=created_at&sort=desc&per_page=GITLAB_PER_PAGE&page=<n>`` (100, read again once at
+&created_before=<B + 1 day>T00:00:00Z&order_by=created_at&sort=desc&per_page=GITLAB_PER_PAGE&page=<n>`` (100, read again once at
 50 on a 502, 504 or timeout) until a short page; a merge is never after its last update, so
-every merge in the period is listed. The pages are offsets, so they are ordered by
+every merge in the period is listed, and one merged in the period was created before its end,
+so ``created_before`` drops none while keeping a past period from paging through every later
+merge request. A listed merge request with no ``merged_at`` is ``glab_bad_json``, even one that
+may lie outside the period: its merge time cannot be placed. The pages are offsets, so they are ordered by
 ``created_at``, which never changes: a merge request updated mid-census keeps its place
 (ordered by ``updated_at`` it would jump to a page already read and be missed). A change
 merged mid-census can only push rows later, so a row is read twice, never skipped, and the
@@ -276,6 +279,8 @@ def _gitlab_census(project: GitlabProject, period: Period, budget: _Budget,
         try:
             page = _glab(project, f"projects/{enc}/merge_requests?state=merged"
                                   f"&updated_after={period.start.isoformat()}T00:00:00Z"
+                                  f"&created_before={(period.end + timedelta(days=1)).isoformat()}"
+                                  "T00:00:00Z"
                                   f"&order_by=created_at&sort=desc&per_page={size}"
                                   f"&page={len(listed) // size + 1}", budget)
         except GhUnavailable as e:

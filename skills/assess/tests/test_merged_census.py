@@ -299,6 +299,7 @@ def test_gitlab_census_reads_every_page_and_links_by_closes_issues(monkeypatch) 
     listed = [c for c in fake.calls if "merge_requests?state=merged" in c[-1]]
     assert len(listed) == -(-251 // mc.GITLAB_PER_PAGE) + (251 % mc.GITLAB_PER_PAGE == 0)
     assert all("updated_after=2026-07-01T00:00:00Z" in c[-1] for c in listed)
+    assert all("created_before=2026-10-01T00:00:00Z" in c[-1] for c in listed)
 
 
 def test_gitlab_a_merge_mid_census_repeats_a_row_and_skips_none(monkeypatch) -> None:
