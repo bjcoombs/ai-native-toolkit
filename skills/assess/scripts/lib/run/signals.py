@@ -233,10 +233,11 @@ FULL_RUN_ONLY_REASONS: frozenset[str] = frozenset(
 # ``github_secret_scanning``, so the pass rebuilds it from the read setting.
 # ``backlog_ready`` (lib/backlog_ready_outcomes.py, #1323) reads the private network spec
 # ``backlog_outcomes`` (lib/hosting/issue_outcomes.py) for its level 2 metrics.
+# ``deploy_controls`` (lib/hosting/deploy_controls.py, #1666) reads deployment environments.
 PLATFORM_SCANS: tuple[str, ...] = ("review_reality", "delivery", "review_evidence",
                                    "review_automation", "ci_checks", "org_security_policy",
                                    "github_secret_scanning", "secrets_guard", "backlog_ready",
-                                   "change_census")
+                                   "deploy_controls", "change_census")
 
 # The PLATFORM_SCANS blocks that exist only for an absolute ``--period`` (#1668): the census
 # (lib/hosting/merged_census.py). Without ``--period`` the document leaves them out and no census
