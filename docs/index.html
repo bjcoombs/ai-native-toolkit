@@ -85,7 +85,7 @@ body { margin: 0; }
 
   <section>
     <h2>The ladder</h2>
-    <p>Every repository sits on one of four Steps. Each Step is a level of trust you can give an agent. Between Steps is a gate: one concrete thing your repository must enforce before the next level of trust is safe.</p>
+    <p>Every repository sits on one of four Steps. Each Step is a level of trust you can give an agent. Between Steps are gates: the concrete things your repository must enforce before the next level of trust is safe. Each Step keeps every gate below it.</p>
     <div class="card ladder" role="img" aria-label="Four Steps of agent autonomy. Step 1 Assisted, gate: the instruction file names a check, and its claims hold. Step 2 Supervised agent changes, gates: CI runs tests, review evidence, linter, secrets guard. Step 3 Unattended agent changes, gates: coverage gate, wide review, agent permissions, boundary map. Step 4 Autonomous loops. Example marker on Step 2, next gates CI runs tests, review evidence, linter and secrets guard.">
       <svg viewBox="0 0 640 430" xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, system-ui, sans-serif">
         <style>
@@ -112,7 +112,8 @@ body { margin: 0; }
         <text class="desc" x="100" y="63">Agents run longer loops on their own.</text>
         <!-- gate 3 to 4 -->
         <path class="arrow" d="M120 120 v-30 m-6 8 l6 -8 l6 8"/>
-        <text class="gate" x="140" y="111">gates: coverage gate, wide review, agent permissions, boundary map</text>
+        <text class="gate" x="140" y="101">gates: coverage gate, wide review,</text>
+        <text class="gate" x="140" y="117">agent permissions, boundary map</text>
 
         <!-- Step 3 -->
         <rect class="rung" x="40" y="126" width="560" height="66" rx="8"/>
@@ -121,7 +122,8 @@ body { margin: 0; }
         <text class="desc" x="100" y="175">Agents make changes nobody has to watch.</text>
         <!-- gate 2 to 3, the next one -->
         <path class="arrow-next" d="M120 232 v-30 m-7 9 l7 -9 l7 9"/>
-        <text class="gate-next" x="140" y="223">next gates: CI runs tests, review evidence, linter, secrets guard</text>
+        <text class="gate-next" x="140" y="213">next gates: CI runs tests, review evidence,</text>
+        <text class="gate-next" x="140" y="229">linter, secrets guard</text>
 
         <!-- Step 2, you are here -->
         <rect class="here" x="40" y="238" width="560" height="66" rx="8"/>
@@ -132,7 +134,8 @@ body { margin: 0; }
         <text class="pin-t" x="538" y="273" text-anchor="middle">YOU ARE HERE</text>
         <!-- gate 1 to 2 -->
         <path class="arrow" d="M120 344 v-30 m-6 8 l6 -8 l6 8"/>
-        <text class="gate" x="140" y="335">gate: the instruction file names a check, and its claims hold</text>
+        <text class="gate" x="140" y="325">gate: the instruction file names a check,</text>
+        <text class="gate" x="140" y="341">and its claims hold</text>
 
         <!-- Step 1 -->
         <rect class="rung" x="40" y="350" width="560" height="66" rx="8"/>
