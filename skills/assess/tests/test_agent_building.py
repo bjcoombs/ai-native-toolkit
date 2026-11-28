@@ -325,6 +325,7 @@ def test_not_a_git_checkout_is_unavailable(tmp_path: Path) -> None:
     assert "git" in block["reason"]
 
 
+@pytest.mark.needs_symlink
 def test_symlinked_config_is_not_credited(tmp_path: Path) -> None:
     repo = _repo(tmp_path, "s", {"real.md": "# x\n"})
     (repo / "CLAUDE.md").symlink_to(repo / "real.md")

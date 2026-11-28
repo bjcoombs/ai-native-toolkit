@@ -185,13 +185,11 @@ def test_write_removes_a_stale_file_and_a_symlink(tmp_path: Path) -> None:
     assert not (tmp_path / ad.WAFFLE_FILE).exists() and not (tmp_path / ad.LADDER_FILE).exists()
 
 
+@pytest.mark.needs_symlink
 def test_write_never_writes_through_a_symlink(tmp_path: Path) -> None:
     target = tmp_path / "elsewhere.svg"
     target.write_text("keep", encoding="utf-8")
-    try:
-        (tmp_path / ad.WAFFLE_FILE).symlink_to(target)
-    except OSError:  # pragma: no cover - Windows without symlink rights
-        pytest.skip("symlinks unavailable")
+    (tmp_path / ad.WAFFLE_FILE).symlink_to(target)
     ad.write_diagrams(tmp_path, ad.build_diagrams({"level": LEVEL}, MODEL_ROWS))
     assert target.read_text(encoding="utf-8") == "keep"
     assert not (tmp_path / ad.WAFFLE_FILE).is_symlink()

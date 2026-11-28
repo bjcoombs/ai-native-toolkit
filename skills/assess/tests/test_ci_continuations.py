@@ -186,6 +186,7 @@ def test_script_indirection_is_one_level(tmp_path: Path) -> None:
     assert _reading(block) == (False, None, "check_target")   # a.sh is a script whose body is not a check
 
 
+@pytest.mark.needs_symlink
 def test_script_indirection_does_not_follow_outside_repo(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -193,10 +194,7 @@ def test_script_indirection_does_not_follow_outside_repo(tmp_path: Path) -> None
     repo = tmp_path / "repo"
     repo.mkdir()
     (repo / "etc").mkdir()
-    try:
-        (repo / "etc" / "go.sh").symlink_to(outside / "build.sh")
-    except OSError:
-        pytest.skip("symlinks are not available here")
+    (repo / "etc" / "go.sh").symlink_to(outside / "build.sh")
     _repo(repo, _gha("      - run: bash etc/go.sh\n"))
     assert _reading(scan_ci_checks(repo)) == (False, None, "check_target")   # never the body outside
     absolute = _repo(tmp_path / "abs", _gha(f"      - run: bash {outside / 'build.sh'}\n"))

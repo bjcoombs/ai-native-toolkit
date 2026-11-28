@@ -497,6 +497,7 @@ def test_run_mutmut3_reason_carries_no_scratch_directory(
     assert "assess-mutmut-" not in r["reason"]
 
 
+@pytest.mark.needs_symlink
 def test_no_records_reason_strips_the_longer_scratch_spelling_first(
         tmp_path: Path) -> None:
     """Behind a symlinked temp dir the unresolved scratch path is a substring of

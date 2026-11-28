@@ -181,6 +181,7 @@ def test_a_coverage_floor_without_a_readable_threshold_needs_a_floor_word(tmp_pa
     assert gate["threshold"] is None
 
 
+@pytest.mark.needs_symlink
 def test_an_aliased_instruction_file_is_read_once(tmp_path: Path) -> None:
     root = _write(tmp_path, {"CLAUDE.md": "nothing\n"})
     (root / "AGENTS.md").symlink_to("CLAUDE.md")

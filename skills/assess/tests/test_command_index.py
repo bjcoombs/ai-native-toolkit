@@ -5,6 +5,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 import lib.instructions.command_index as command_index
 from lib.instructions.command_index import TargetSet, build_index, repo_files
 
@@ -143,6 +145,7 @@ def test_paths_dirs_and_basenames(tmp_path: Path) -> None:
     assert index.has_basename("c.txt")
 
 
+@pytest.mark.needs_symlink
 def test_repo_files_in_git_lists_tracked_only(git_repo) -> None:
     repo, commit = git_repo
     _write(repo, {"tracked.txt": ""})

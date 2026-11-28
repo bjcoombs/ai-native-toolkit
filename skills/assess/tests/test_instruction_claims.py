@@ -209,6 +209,7 @@ def test_an_enforcement_verb_tied_to_ci_makes_a_claim(sentence: str) -> None:
     assert [(c.kind, c.path) for c in claims] == [("enforcement", "scripts/check.sh")]
 
 
+@pytest.mark.needs_symlink
 def test_duplicate_file_through_a_symlink_is_scanned_once(repo: Path) -> None:
     (repo / "CLAUDE.md").write_text(ENFORCED, encoding="utf-8")
     (repo / "AGENTS.md").symlink_to("CLAUDE.md")
@@ -321,6 +322,7 @@ def test_count_recursive_glob_counts_files_not_directories(tmp_path: Path) -> No
     assert (block["total"], block["verified"]) == (1, 1)
 
 
+@pytest.mark.needs_symlink
 def test_count_skips_git_metadata_and_matches_outside_the_repo(tmp_path: Path) -> None:
     repo, outside = tmp_path / "repo", tmp_path / "outside"
     _thirty_pages(repo)
@@ -335,6 +337,7 @@ def test_count_skips_git_metadata_and_matches_outside_the_repo(tmp_path: Path) -
     assert (block["total"], block["verified"]) == (1, 1)
 
 
+@pytest.mark.needs_symlink
 def test_count_does_not_count_a_symlinked_file_outside_the_repo(tmp_path: Path) -> None:
     repo, outside = tmp_path / "repo", tmp_path / "outside"
     _thirty_pages(repo)

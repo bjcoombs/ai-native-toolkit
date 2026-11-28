@@ -12,7 +12,7 @@ import pytest
 
 from lib.test_pressure.common import _iter_files
 from test_complexity_treemap import stubbed_treemap
-from assess_test_support import TOOLKIT_ROOT
+from assess_test_support import TOOLKIT_ROOT, skip_without_symlinks
 
 REPO = TOOLKIT_ROOT
 
@@ -29,6 +29,7 @@ def _linked_repo(root: Path) -> Path:
     (pkg / "scripts" / "lib" / "__init__.py").write_text("", encoding="utf-8")
     (pkg / "scripts" / "lib" / "a.py").write_text("def f():\n    return 1\n",
                                                   encoding="utf-8")
+    skip_without_symlinks()
     (pkg / "src").symlink_to("scripts")
     return pkg / "scripts" / "lib" / "a.py"
 
@@ -153,7 +154,7 @@ def test_scratch_copy_never_links_back_into_the_assessed_tree(tmp_path: Path) ->
     real = _linked_repo(repo)
     (repo / "abs_dir").symlink_to(outside / "data")
     (repo / "abs_file").symlink_to(outside / "note.txt")
-    (repo / "pkg" / "up_file").symlink_to("../../outside/note.txt")
+    (repo / "pkg" / "up_file").symlink_to(Path("..", "..", "outside", "note.txt"))  # native separators
     (repo / "pkg" / "in_file").symlink_to(real)  # absolute but inside the repo
     for cmd in (["init", "-q"], ["add", "-A"]):
         subprocess.run(["git", *cmd], cwd=repo, check=True, capture_output=True)

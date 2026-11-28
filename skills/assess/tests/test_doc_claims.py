@@ -8,7 +8,6 @@ lines.
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 
 import pytest
@@ -123,7 +122,7 @@ def test_a_doc_that_is_also_an_instruction_file_is_left_to_instruction_claims(tm
     assert scan_instruction_claims(tmp_path, ["docs/CLAUDE.md"])["failed"] == 1
 
 
-@pytest.mark.skipif(os.name == "nt", reason="symlinks")
+@pytest.mark.needs_symlink
 def test_a_symlinked_doc_is_one_file_not_a_contradiction(tmp_path: Path) -> None:
     _write(tmp_path, "CLAUDE.md", PIN_311 + "\nPython 3.12 is pinned in `.python-version`.\n")
     (tmp_path / "docs").mkdir()

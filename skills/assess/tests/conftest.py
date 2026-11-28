@@ -28,10 +28,12 @@ from assess_test_support import (
     TOOLKIT_ROOT,
     TOOLKIT_ROOT_PRESENT,
     WINDOWS_SKIP_MARKERS,
+    gate_symlink_tests,
     gate_toolkit_repo_tests,
     leaked_stand_ins,
     pin_fleet_run_date,
     stand_in_snapshot,
+    symlink_probe_error,
 )
 
 # Applied at import time so it is in effect before any module/session-scoped
@@ -50,9 +52,12 @@ os.environ["ASSESS_MANAGED_SETTINGS_DIR"] = os.path.join(_XDG_DATA_HOME, "no-man
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """Skip the toolkit_repo tests outside the toolkit root (#1649), and the POSIX-only marked tests on Windows."""
+    """Skip the toolkit_repo tests outside the toolkit root (#1649), the symlink tests where the
+    probe cannot make a link (#1650), and the POSIX-only marked tests on Windows."""
+    github_repository = os.environ.get("GITHUB_REPOSITORY")
     gate_toolkit_repo_tests(items, root=TOOLKIT_ROOT, present=TOOLKIT_ROOT_PRESENT,
-                            github_repository=os.environ.get("GITHUB_REPOSITORY"))
+                            github_repository=github_repository)
+    gate_symlink_tests(items, probe_error=symlink_probe_error(), github_repository=github_repository)
     if sys.platform != "win32":
         return
     for item in items:

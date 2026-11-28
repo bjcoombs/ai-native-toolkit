@@ -219,7 +219,7 @@ def test_a_pom_that_cannot_be_read_is_unknown_not_empty(tmp_path: Path) -> None:
     assert _one(_repo(tmp_path / "b", {"pom.xml": "<project>"}), "mvn verify").unknown == ("unparsed: pom.xml",)
 
 
-@pytest.mark.skipif(os.name == "nt", reason="symlinks need privileges on Windows")
+@pytest.mark.needs_symlink
 def test_a_symlink_out_of_the_repository_is_not_read(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()

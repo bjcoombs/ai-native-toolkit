@@ -153,6 +153,7 @@ def test_a_finding_names_the_file_and_kind_never_the_data(tmp_path: Path) -> Non
     assert _state(block) == ("unmet", None)
 
 
+@pytest.mark.needs_symlink
 def test_a_references_symlink_out_of_the_repository_is_not_followed(tmp_path: Path) -> None:
     outside = tmp_path / "outside"
     outside.mkdir()
@@ -187,6 +188,7 @@ def test_an_unreadable_file_leaves_a_clean_reading_not_measured(tmp_path: Path, 
     assert _state(block)[0] == "not_measured"
 
 
+@pytest.mark.needs_symlink
 def test_a_reference_outside_the_scope_or_excluded_is_not_read(tmp_path: Path) -> None:
     repo = _plugin(tmp_path, {"skills/a/SKILL.md": SKILL.format("a", "Clean text."),
                               "skills/b/SKILL.md": SKILL.format("b", "Clean text."),
