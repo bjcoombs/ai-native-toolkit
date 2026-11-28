@@ -113,7 +113,7 @@ def test_a_stub_is_told_to_fill_in_the_committed_file_not_to_commit_one() -> Non
     words = guidance("layer_grades.instruction_file_present", "eq", True)
     assert words is not None
     assert "fill it in" in words["change"] and "more than headings" in words["done_when"]
-    assert "names the agent's check command" in GATE_TASK["instructions"]  # a stub names none (#1641)
+    assert "names the agent's check" in GATE_TASK["instructions"]  # a stub names none (#1641)
     assert "at most 200 lines" in GATE_TASK["instructions"]  # the budget the gate reads (#1695)
     assert "is committed" not in GATE_GAP["instructions"]
 
