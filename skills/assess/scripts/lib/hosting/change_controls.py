@@ -45,10 +45,13 @@ Maintainer can delete it, and not by a push). ``required_status_checks`` and
 approval fields come from ``projects/<id>/approval_rules`` (the largest ``approvals_required``
 of the rules covering the branch, ``review_reality.rule_covers``; report-approver rules
 skipped; read ``PAGE`` a page, and a list still full after ``MAX_PAGES`` makes
-``required_approvals`` null with ``truncated``) and ``projects/<id>/approvals`` (``merge_requests_disable_committers_approval`` for
-last-push approval, ``reset_approvals_on_push`` for stale approvals). On GitLab Free approvals
+``required_approvals`` null with ``truncated``) and ``projects/<id>/approvals``
+(``reset_approvals_on_push`` for stale approvals). ``last_push_approval`` is null with
+``not_equivalent`` on GitLab (``tier_not_enforceable`` on Free): its nearest setting, ``merge_requests_disable_committers_approval``,
+bars commit authors and committers, but a person who pushes someone else's commits may still
+approve, so it is not last-push approval and is never read as one. On GitLab Free approvals
 cannot block a merge: when ``namespaces/<path>`` reports ``plan`` ``free`` the approval reads
-are skipped and the three fields are null with ``tier_not_enforceable``, which a profile reads
+are skipped and the three approval fields are null with ``tier_not_enforceable``, which a profile reads
 as not applicable (#1660 question 6). A plan the namespace read does not report, or a refused
 namespace read, reads the approval rules as usual.
 
@@ -97,6 +100,7 @@ NOT_SUPPORTED = "not_supported"
 PLAN_GATED = "plan_gated"
 MIXED_SOURCES = "mixed_sources"
 TRUNCATED = "truncated"
+NOT_EQUIVALENT = "not_equivalent"
 TIER_NOT_ENFORCEABLE = "tier_not_enforceable"
 _GRANTEES = ("user_id", "group_id", "deploy_key_id")
 PAGE = 100
@@ -467,7 +471,9 @@ def _gitlab(project: GitlabProject, configured: list[str]) -> ChangeControlsBloc
             "bypass_defined": (None, actors[1]) if actors[0] is None else (actors[0] > 0, ""),
             "required_status_checks": (None, NOT_SUPPORTED), "enforce_admins": (None, NOT_SUPPORTED),
             "required_approvals": _required_approvals(approval_rules, name, protected, prot_reason),
-            "last_push_approval": _setting(settings, "merge_requests_disable_committers_approval"),
+            # Barring commit authors and committers from approving is not last-push approval:
+            # a person who pushes someone else's commits may still approve (#1665 review).
+            "last_push_approval": tier if free else (None, NOT_EQUIVALENT),
             "dismiss_stale_reviews": _setting(settings, "reset_approvals_on_push")})
         entries.append(_entry(name, name == default, readings))
     return {"available": True, "provider": "gitlab", "configured": bool(configured),

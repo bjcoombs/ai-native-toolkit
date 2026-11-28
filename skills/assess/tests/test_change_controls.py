@@ -356,11 +356,22 @@ def test_gitlab_protected_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     [entry] = block["branches"]
     assert entry["name"] == "main" and entry["default"] is True
     assert _values(entry) == {
-        "pr_required": True, "required_approvals": 2, "last_push_approval": True,
+        "pr_required": True, "required_approvals": 2, "last_push_approval": None,
         "dismiss_stale_reviews": True, "required_status_checks": None, "force_push_blocked": True,
         "deletion_blocked": True, "enforce_admins": None, "bypass_defined": False,
         "bypass_actor_count": 0}
-    assert _reasons(entry) == {"required_status_checks": "not_supported", "enforce_admins": "not_supported"}
+    assert _reasons(entry) == {"required_status_checks": "not_supported", "enforce_admins": "not_supported",
+                               "last_push_approval": "not_equivalent"}
+
+
+@pytest.mark.parametrize("committers_barred", [True, False])
+def test_gitlab_never_reads_the_committer_setting_as_last_push_approval(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, committers_barred: bool) -> None:
+    settings = {"reset_approvals_on_push": True,
+                "merge_requests_disable_committers_approval": committers_barred}
+    _gitlab(monkeypatch, _gl_pages(**{GL_APPROVALS: settings}))
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["last_push_approval"] is None and entry["last_push_approval_reason"] == "not_equivalent"
 
 
 def test_gitlab_unprotected_branch(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -438,8 +449,9 @@ def test_gitlab_refused_approval_reads_are_null_with_reason(tmp_path: Path,
                                                             monkeypatch: pytest.MonkeyPatch) -> None:
     _gitlab(monkeypatch, _gl_pages(**{GL_RULES: REFUSED, GL_APPROVALS: REFUSED}))
     [entry] = cc.scan_change_controls(tmp_path)["branches"]
-    for field in ("required_approvals", "last_push_approval", "dismiss_stale_reviews"):
+    for field in ("required_approvals", "dismiss_stale_reviews"):
         assert entry[field] is None and entry[f"{field}_reason"] == "no_access", field
+    assert entry["last_push_approval_reason"] == "not_equivalent"
     assert entry["pr_required"] is True
 
 

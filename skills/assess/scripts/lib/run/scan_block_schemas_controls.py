@@ -21,8 +21,9 @@ _SETTINGS: tuple[tuple[str, JsonDict, str], ...] = (
      "Approvals a change needs: the larger of the ruleset and protection counts on GitHub, the "
      "largest covering approval rule on GitLab; null with tier_not_enforceable on GitLab Free."),
     ("last_push_approval", _BOOL_OR_NULL,
-     "The most recent pusher cannot approve (GitHub require_last_push_approval; GitLab "
-     "merge_requests_disable_committers_approval)."),
+     "The most recent pusher cannot approve (GitHub require_last_push_approval). Null with "
+     "not_equivalent on GitLab (tier_not_enforceable on Free), which has no such setting: barring committers from approving "
+     "still lets a person who pushed someone else's commits approve."),
     ("dismiss_stale_reviews", _BOOL_OR_NULL,
      "A new push dismisses earlier approvals (GitHub dismiss_stale_reviews; GitLab "
      "reset_approvals_on_push)."),

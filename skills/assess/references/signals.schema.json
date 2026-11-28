@@ -806,7 +806,7 @@
                       "boolean",
                       "null"
                     ],
-                    "description": "The most recent pusher cannot approve (GitHub require_last_push_approval; GitLab merge_requests_disable_committers_approval)."
+                    "description": "The most recent pusher cannot approve (GitHub require_last_push_approval). Null with not_equivalent on GitLab (tier_not_enforceable on Free), which has no such setting: barring committers from approving still lets a person who pushed someone else's commits approve."
                   },
                   "last_push_approval_reason": {
                     "type": "string",
