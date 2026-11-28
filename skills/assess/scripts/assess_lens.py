@@ -78,12 +78,13 @@ def write_lens(ctx: dict[str, Any], lens: Lens, choice: ModelChoice, out: Path, 
     write_headline_badge(out, headline, run_id=ctx.get("run_id"), scope=ctx.get("scope"))
     write_all(out, build_all(ctx, model_rows(choice)))
     write_prior_level(out, ctx["level"], baseline_record(ctx), pruning_record(ctx), ctx.get("packs"))
-    (out / "run-context.json").write_text(json.dumps(ctx, indent=2), encoding="utf-8")
-    (out / REPORT_FILE).write_text(render_report(ctx, repo_name, out, lens.sections), encoding="utf-8")
+    # LF on every platform, so the report is the same bytes everywhere (#754)
+    (out / "run-context.json").write_text(json.dumps(ctx, indent=2), encoding="utf-8", newline="\n")
+    (out / REPORT_FILE).write_text(render_report(ctx, repo_name, out, lens.sections), encoding="utf-8", newline="\n")
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file() and p.name != STAMP_FILE)
     manifest: LensManifest = {**lens_stamp(lens), "levels_version": str(ctx["level"].get("levels_version", "")),
                               "files": [*files, STAMP_FILE]}
-    (out / STAMP_FILE).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (out / STAMP_FILE).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
 
 
 def _refusal(ctx: dict[str, Any]) -> str | None:
