@@ -11,7 +11,8 @@ under its model, and the ``headline`` block with the lens's headline kind and di
 - ``deterministic-report.md``: ``assess_report.render_report`` over the lens's sections;
 - ``badge.json``, ``prior-level.json`` (the lens's own baseline, which the stamp never
   enters) and the diagrams;
-- ``lens.json``: the stamp, the model version scored and the files written.
+- ``lens.json``: the stamp, the model version scored and the files in the lens's directory
+  (a diagram an earlier run drew stays listed until it is removed).
 
 The run's own ``.assess/`` outputs stay as they were. Every lens is loaded and checked before
 any write, and a run whose context a scan plan narrowed (``--profile`` without

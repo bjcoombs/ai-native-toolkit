@@ -1,7 +1,7 @@
 """The run-context and file shapes a lens writes (``lib/lenses.py``, ``assess_lens.py``, #1698).
 
 ``LensStamp`` is the ``lens`` key of a lens's ``run-context.json``; ``LensManifest`` is its
-``lens.json``, the stamp with the model version and the files the lens wrote. Neither field
+``lens.json``, the stamp with the model version and the files in the lens's directory. Neither field
 enters the ``level`` block, ``prior-level.json`` or the fleet history keys.
 """
 from __future__ import annotations
@@ -18,4 +18,4 @@ class LensStamp(TypedDict):
 
 class LensManifest(LensStamp):
     levels_version: str  # the model version the lens scored, as the level block records it
-    files: list[str]  # the files the lens wrote, relative to its directory, sorted
+    files: list[str]  # the files in the lens's directory after the write, relative to it, sorted
