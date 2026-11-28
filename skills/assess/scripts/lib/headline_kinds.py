@@ -95,16 +95,16 @@ def disclosure_facts(kind: HeadlineKind) -> list[CardFact]:
 
 def disclosure_errors(block: object, report: Path) -> list[str]:
     """One error per disclosure the ``headline`` block's kind requires that ``report`` does not
-    carry byte for byte; one for an unknown kind or an absent report; ``[]`` for a block with no
-    ``kind`` or no card."""
-    if not isinstance(block, Mapping) or "kind" not in block or not block.get("summary_markdown"):
+    carry byte for byte; one for an unknown kind, card or not, or an absent report; ``[]`` for a
+    block with no ``kind`` or no card."""
+    if not isinstance(block, Mapping) or "kind" not in block:
         return []
     try:
         kind = require_kind(block["kind"])
     except HeadlineKindError as e:
         return [f"headline.kind in run-context.json: {e}"]
     required = KIND_DISCLOSURES[kind]
-    if not required:
+    if not required or not block.get("summary_markdown"):
         return []
     try:
         text = report.read_text(encoding="utf-8")

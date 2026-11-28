@@ -142,6 +142,10 @@ def test_level_headline_names_the_level_every_practice_holds() -> None:
     assert below[0] == "Below level 1 of 1 across 2 practices: level 1 not measured for 1."
     unmet = card_lines(_flat(tests1="unmet"), FLAT, KNOWN, kind="level")[0]  # type: ignore[arg-type]
     assert unmet == "Below level 1 of 1 across 2 practices: level 1 not held for 1."
+    level = _level(None, None, [_cond("docs.1"), _cond("docs.2"),
+                                {**_cond("tests.1", "not_measured"), "disposition": "excluded_by_owner"}])
+    excluded = card_lines(level, FLAT, KNOWN, kind="level")[0]  # type: ignore[arg-type]
+    assert excluded == "Below level 1 of 1 across 2 practices: level 1 excluded by the owner for 1."
     assert below[-3:] == [DISCLOSURES[d] for d in KIND_DISCLOSURES["level"]]
 
 
@@ -178,6 +182,7 @@ def test_a_step_run_and_a_context_before_kinds_need_no_disclosure(tmp_path: Path
 
 def test_an_unknown_kind_or_an_absent_report_is_named(tmp_path: Path) -> None:
     assert "'lens'" in disclosure_errors(_block("lens"), tmp_path / "assess-report.md")[0]
+    assert "'lens'" in disclosure_errors({**_block("lens"), "summary_markdown": ""}, tmp_path / "x.md")[0]
     absent = disclosure_errors(_block("level"), tmp_path / "assess-report.md")
     assert len(absent) == 1 and "not_attestation, unmeasured_not_met, model_scope" in absent[0]
 
