@@ -15,9 +15,11 @@ import pytest
 
 import lib.scoring.level_tally as lt
 from lib.counts_only.content_free import counts_only_scans
+from lib.run.run_scope import Scope
 from lib.run.signals import build_document
 from lib.secrets_guard import scan_secrets_guard
 from lib.testing.coverage_gate import detect_coverage_gate
+from lib.testing.coverage_root_config import ROOT_UNRESOLVED
 
 PROJECT_ONLY = "include:\n  - project: grp/templates\n    file: ci.yml\n"
 HOOK = "repos:\n  - repo: https://github.com/gitleaks/gitleaks\n    rev: v8.18.0\n    hooks:\n      - id: gitleaks\n"
@@ -128,3 +130,15 @@ def test_a_resolved_local_include_still_holds_the_reading(tmp_path: Path) -> Non
              ".gitlab/ci/test.yml": "test:\n  script:\n    - pytest --cov --cov-fail-under=80\n"}
     block = detect_coverage_gate(_repo(tmp_path, files))
     assert (block["enforced_meets_minimum"], block["enforced_basis"]) == (None, "ci_includes_unresolved")
+
+
+def test_a_scoped_run_keeps_the_root_floor_reason_beside_an_unread_include(tmp_path: Path) -> None:
+    """#1683: the root floor read but not resolved for the scope is the nearer cause of the null.
+    The reading stays null; the basis says a gate was read and its threshold not settled, never
+    that the gate may sit in the include."""
+    files = {".gitlab-ci.yml": PROJECT_ONLY, "pkg/src/a.py": "x = 1\n",
+             "pyproject.toml": "[tool.coverage.report]\nfail_under = 85\n"}
+    root = _repo(tmp_path, files)
+    block = detect_coverage_gate(root, Scope.of(root, Path("pkg")))
+    assert (block["threshold_meets_minimum"], block["unmeasured_reason"]) == (None, ROOT_UNRESOLVED)
+    assert (block["enforced_meets_minimum"], block["enforced_basis"]) == (None, "threshold_not_read")

@@ -81,3 +81,22 @@ def test_the_fleet_data_carries_the_counts_and_counts_only_keeps_them() -> None:
     assert ci["not_measured"] == 3 and ci["not_measured_reasons"][0] == {"reason": "included_jobs", "count": 2}
     section = opportunities_section(data, None)
     assert section is not None and "3 not measured" in section
+
+
+def test_with_no_repository_measured_the_line_names_only_the_not_measured() -> None:
+    """#1683: never "in 0 measured repositories"; the line says none was measured, split by reason."""
+    rows = [_row("grp/b", None, "included_jobs"), _row("grp/c", None, "included_jobs"),
+            _row("grp/d", None, available=False)]
+    opps = build_opportunities(model(), rows, Privacy().key)
+    assert opps is not None
+    ci = next(p for p in opps["in_place"] if p["row"] == "ci")
+    assert (ci["measured"], ci["not_measured"]) == (0, 3)
+    assert absence_line(ci, "CI") == ("- CI: not measured in any of the 3 repositories "
+                                      "(`included_jobs` 2, `needs_full_run` 1).")
+
+
+def test_with_one_repository_not_measured_the_line_reads_in_the_singular() -> None:
+    opps = build_opportunities(model(), [_row("grp/b", None, "included_jobs")], Privacy().key)
+    assert opps is not None
+    ci = next(p for p in opps["in_place"] if p["row"] == "ci")
+    assert absence_line(ci, "CI") == "- CI: not measured in the 1 repository (`included_jobs` 1)."

@@ -12,7 +12,9 @@ then code, so a split such as 21 of 27 reads as such.
 ``absence_line`` is the report sentence for such a practice: "not found at its top level in N
 measured repositories; M not measured (code count, ...)" when any repository reads unknown, and
 "not in place at its top level in any of the N measured repositories" only when none does. A
-repository may hold the practice at a lower level, so the line names the top level. For a row
+repository may hold the practice at a lower level, so the line names the top level. When no
+repository is measured on the row, the line reads "not measured in any of the M repositories
+(code count, ...)" ("in the 1 repository" for one), never "in 0 measured repositories" (#1683). For a row
 whose top level can be set outside the repository (``next_step_guidance_outside.ELSEWHERE_ROWS``,
 the secrets guard, #1662) the first form reads "not found in the repository at its top level in
 any of the N measured repositories", and both forms end with where else it can be set. ``report.md``'s "What's working
@@ -75,5 +77,9 @@ def absence_line(p: InPlace, title: str) -> str:
         found = NOT_FOUND if elsewhere else "not in place"
         return f"- {title}: {found} at its top level in {where}{tail}"
     split = ", ".join(f"`{r['reason']}` {r['count']}" for r in p["not_measured_reasons"])
+    if not p["measured"]:
+        n = p["not_measured"]
+        where = "the 1 repository" if n == 1 else f"any of the {n} repositories"
+        return f"- {title}: not measured in {where} ({split}){tail}"
     return (f"- {title}: not found at its top level in {_repos(p['measured'])}; {p['not_measured']} not measured "
             f"({split}){tail}")

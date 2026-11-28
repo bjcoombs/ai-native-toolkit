@@ -35,8 +35,8 @@
 #   lands in the history the team inherits (the secrets_guard gate).
 #
 # Changing a criterion changes results: bump "version" with every edit.
-
-version = "profile-handover-2026.11.28"
+# History: skills/assess/changes/history/profile_handover.md, newest entry first.
+version = "profile-handover-2026.11.23"
 
 [[rows]]
 id = "layer-0-instructions"
