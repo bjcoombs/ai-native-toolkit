@@ -157,7 +157,7 @@ def test_a_profile_may_hold_a_row_the_default_model_lacks(tmp_path: Path, monkey
 
 def test_a_profile_whose_steps_differ_from_the_default_is_refused(tmp_path: Path,
                                                                    monkeypatch: pytest.MonkeyPatch) -> None:
-    _profiles_dir(tmp_path, monkeypatch, _extra(steps_from='name = "Supervised agent PRs"',
+    _profiles_dir(tmp_path, monkeypatch, _extra(steps_from='name = "Supervised agent changes"',
                                                 steps_to='name = "Handover ready"'))
     with pytest.raises(ProfileError, match="profile extra: Step 2 is not the default model's Step 2"):
         resolve("extra", None)
