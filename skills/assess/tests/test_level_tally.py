@@ -280,9 +280,12 @@ def test_no_counted_manifest_reads_not_measured(pinning, state):
     assert _default_state(signals, "layer-5-ci.2") == state
 
 
-def _instructions(claims: int, failed: int, lines: int) -> dict[str, Any]:
+def _instructions(claims: int, failed: int, lines: int, unchecked: int | None = 0) -> dict[str, Any]:
+    block: dict[str, Any] = {"total": claims, "verified": claims - failed, "failed": failed}
+    if unchecked is not None:  # None: a block from before #1695, with no unchecked count
+        block["unchecked"] = unchecked
     return {"agent_environment": {"available": True, "check": {"named_total": 1}},
-            "instruction_claims": {"total": claims, "verified": claims - failed, "failed": failed},
+            "instruction_claims": block,
             "nested_instructions": {"available": True, "budget": {"claude_code": {"files": [], "lines": lines}}}}
 
 
@@ -292,14 +295,24 @@ def _instruction_criteria(signals: dict[str, Any]) -> dict[str, str | None]:
     return {u["signal"]: u["reason"] for u in unmet}
 
 
-def test_no_instruction_content_reads_not_measured():
-    """#827: no claim to check and no always-loaded line is not an instruction set that passed."""
+def test_no_loaded_instruction_line_reads_not_measured():
+    """#827: no always-loaded line is not an instruction set within its budget."""
     empty = _instructions(claims=0, failed=0, lines=0)
-    assert _instruction_criteria(empty) == {
-        "instruction_claims.failed": "no_instruction_claims",
-        "nested_instructions.budget.claude_code.lines": "no_loaded_instructions",
-    }
-    assert _default_state(empty, "layer-0-instructions.2") == ("not_measured", "no_instruction_claims")
+    assert _instruction_criteria(empty) == {"nested_instructions.budget.claude_code.lines": "no_loaded_instructions"}
+    assert _default_state(empty, "layer-0-instructions.2") == ("not_measured", "no_loaded_instructions")
+
+
+@pytest.mark.parametrize("unchecked, state", [
+    pytest.param(0, ("met", None), id="no-claim-made"),
+    pytest.param(2, ("not_measured", "unchecked_instruction_claims"), id="claims-not-checked"),
+    pytest.param(None, ("not_measured", "unchecked_instruction_claims"), id="pre-1695-block"),
+])
+def test_a_file_with_no_claim_has_none_failed(unchecked, state):
+    """#1695: a file that makes no checkable claim has no failed claim, so the criterion reads 0
+    and the condition counts; a claim the repository could not settle still reads not measured."""
+    signals = _instructions(claims=0, failed=0, lines=12, unchecked=unchecked)
+    signals["nested_instructions"]["budget"]["claude_code"]["files"] = ["CLAUDE.md"]
+    assert _default_state(signals, "layer-0-instructions.2") == state
 
 
 def test_checked_claims_with_no_failure_read_met():

@@ -663,9 +663,9 @@ _MEASURE_HINTS = {
                      "trigger, a condition or a job this reader cannot read could still run one on every change. "
                      "Agent evals are not measured (`eval_ci_unread`) when an eval suite holds a baseline, no "
                      "CI file read runs it, and a CI file or include was not read.",
-    "instruction_claims": "Not measured (`no_instruction_claims`) when the instruction files make no "
-                          "claim this check reads (a script run in CI, a pinned version, a file count): "
-                          "no false claim among none is not a claim that holds.",
+    "instruction_claims": "Not measured (`unchecked_instruction_claims`) when no claim was checked "
+                          "but a claim was found that the repository cannot settle, or a file could "
+                          "not be read. A file that makes no claim this check reads has no claim to correct.",
     "nested_instructions": "The always-loaded budget is not measured (`no_loaded_instructions`) when "
                            "Claude Code loads no instruction file at launch: there is no budget to keep.",
     "secrets_guard": SECRETS_GUARD_HINT,

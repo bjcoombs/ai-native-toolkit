@@ -95,7 +95,7 @@ def test_gate_words_come_from_gate_change_and_say_whether_they_hold(step: int) -
 
 
 @pytest.mark.parametrize("step, caption", [
-    (1, "Step 2, Supervised agent changes, opens when the instruction file names a check, and its claims hold."),
+    (1, "Step 2, Supervised agent changes, opens when instructions name a check in 200 lines, no claim untrue."),
     (2, "Step 3, Unattended agent changes, opens when CI turns red on a broken check."),
     (3, "Step 4, Autonomous loops, opens when a coverage gate is enforced."),
     (4, "This is the top Step; it holds while its gates hold."),

@@ -258,11 +258,11 @@
     },
     "core.instruction_claims": {
       "repos": {
-        "grpa/sub/deep/svc2": "690feb7ee00443be742b70c220b9b63671d7190ac447ab41772ca94d45b448ab",
-        "grpa/svc1": "690feb7ee00443be742b70c220b9b63671d7190ac447ab41772ca94d45b448ab",
-        "grpb/lib1": "690feb7ee00443be742b70c220b9b63671d7190ac447ab41772ca94d45b448ab"
+        "grpa/sub/deep/svc2": "a0f280a556a5e525c33ea28722fc981d64c6a9d98b0991632c40ceeea96a87e4",
+        "grpa/svc1": "a0f280a556a5e525c33ea28722fc981d64c6a9d98b0991632c40ceeea96a87e4",
+        "grpb/lib1": "a0f280a556a5e525c33ea28722fc981d64c6a9d98b0991632c40ceeea96a87e4"
       },
-      "revision": 1
+      "revision": 2
     },
     "core.instruction_placement": {
       "repos": {

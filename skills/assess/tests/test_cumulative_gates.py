@@ -221,6 +221,14 @@ def test_every_shipped_gate_has_its_words() -> None:
         assert gates <= set(table), sorted(gates - set(table))
 
 
+def test_the_instructions_gate_words_name_the_line_budget_and_ask_for_no_claim() -> None:
+    """#1695: the gate reads the 200-line budget, and a file with no claim has none failed, so
+    the words name the budget and never ask for a claim to be added."""
+    for table in (GATE_CHANGE, GATE_TASK, GATE_GAP):
+        assert "200 lines" in table["instructions"], table["instructions"]
+    assert "makes a claim" not in GATE_TASK["instructions"] + GATE_GAP["instructions"]
+
+
 def test_one_change_is_named_only_when_one_condition_is_left() -> None:
     """``lone_condition`` under the new gates: two open Step 3 gates are never one change."""
     signals = _step3_signals()

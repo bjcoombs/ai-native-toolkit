@@ -74,7 +74,7 @@ one in this process.
 ``unit_count_reason`` copied from ``units`` (a null count stays null, #1030), ``unit_blocks``
 (the model blocks a unit can read as its own), and per unit its ``path``, ``blocks`` (each
 own reading, projected to the model's signal paths plus the ``available`` and ``reason``
-along them and the ``EMPTY_DENOMINATORS`` counts, so ``lib.scoring.levels.resolve_signal`` and the
+along them and the ``EMPTY_DENOMINATORS`` and ``UNCHECKED_SETS`` counts (#1695), so ``lib.scoring.levels.resolve_signal`` and the
 tally's reason codes read it as they read the full block), its ``kind`` from the
 ``units`` entry (``package``, ``skill``, ``agents``, ``commands``, #1098) and ``conditions``: every model
 condition id with its ``origin``, ``unit`` when a criterion reads a block in the unit's
@@ -101,7 +101,7 @@ from lib.scoring.levels import MaturityModel, condition_id
 from lib.run_context_types import JsonDict
 from lib.run.run_scope import Scope
 from lib.run.scan_pool import fan_out
-from lib.scoring.signal_grades import EMPTY_DENOMINATORS
+from lib.scoring.signal_grades import EMPTY_DENOMINATORS, UNCHECKED_SETS
 from lib.unit_components import KINDS, Kind
 
 
@@ -390,7 +390,8 @@ def _paths(model: MaturityModel) -> dict[str, list[str]]:
                     if not signal:
                         continue
                     for path in (signal, *(EMPTY_DENOMINATORS[signal][:1]
-                                           if signal in EMPTY_DENOMINATORS else ())):
+                                           if signal in EMPTY_DENOMINATORS else ()),
+                                 *([UNCHECKED_SETS[signal]] if signal in UNCHECKED_SETS else [])):
                         block, _, rest = path.partition(".")
                         if rest and rest not in out.setdefault(block, []):
                             out[block].append(rest)

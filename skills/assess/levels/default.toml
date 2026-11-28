@@ -138,9 +138,11 @@
 #   file is for another tool, .cursorrules or Copilot) the budget criterion
 #   reads not measured (no_loaded_instructions, budget.claude_code.files
 #   empty), never met. instruction_claims.failed eq 0 reads not measured
-#   (no_instruction_claims) when no claim was checked (instruction_claims.total
-#   0): no false claim among none is not a claim that holds (#827,
-#   signal_grades.EMPTY_DENOMINATORS). Level 2
+#   (unchecked_instruction_claims) when no claim was checked (instruction_claims.total
+#   0) but one was found that the repository cannot settle, or a file could not
+#   be read (instruction_claims.unchecked above 0, #827). A file that makes no
+#   checkable claim has none failed, so the criterion reads 0 and holds (#1695,
+#   signal_grades.UNCHECKED_SETS). Level 2
 #   also needs a named check command that resolves
 #   (agent_environment.check.named_total): a Makefile target with no
 #   prerequisite whose recipe runs only true, :, exit 0 or echo lines (with

@@ -66,7 +66,9 @@ Semantics:
   kept for the unmeasured count, such as a headless ``stats_summary`` without
   lizard (``no_lizard``) or a full run whose treemap step wrote no
   ``complexity-stats.json`` (``no_complexity_stats``, ``lib.run.run_scope``, #959),
-  which must not read as a measured empty set.
+  which must not read as a measured empty set. A signal in ``signal_grades.UNCHECKED_SETS``
+  whose unchecked count also reads exactly 0 is measured (#1695): an instruction file that
+  makes no checkable claim has ``instruction_claims.failed`` 0, met.
 - ``actual`` in a criterion outcome is the resolved value only when it is a
   finite scalar; an object, a list or a non-finite number is reported as null
   (its kind is already explained by ``type_mismatch``), so a result never
@@ -128,7 +130,7 @@ from lib.scoring.levels_fields import HazardFields, ModelDemotions, ReviewFields
 from lib.scoring.levels_fields import check_hazard_gates
 from lib.scoring.levels_hints import UnknownSignalError as UnknownSignalError
 from lib.signal_aliases import dealias_model
-from lib.scoring.signal_grades import EMPTY_DENOMINATORS
+from lib.scoring.signal_grades import empty_set_code
 
 Scope = Literal["org", "team"]
 Scalar = str | int | float | bool
@@ -621,15 +623,9 @@ _COMPARE: dict[str, Callable[[Any, Any], bool]] = {
 
 
 def _empty_set(data: JsonDict | None, signal: str) -> str | None:
-    """The ``EMPTY_DENOMINATORS`` code when ``signal``'s set has a count of exactly 0."""
-    rule = EMPTY_DENOMINATORS.get(signal)
-    if rule is None:
-        return None
-    count = resolve_signal(data, rule[0])
-    count = len(count) if isinstance(count, list) else count  # a set given as its members (#827)
-    if isinstance(count, (int, float)) and not isinstance(count, bool) and count == 0:
-        return rule[1]
-    return None
+    """The ``EMPTY_DENOMINATORS`` code when ``signal``'s set has a count of exactly 0, unless
+    nothing in it went unchecked (``signal_grades.empty_set_code``, #1695)."""
+    return empty_set_code(signal, lambda path: resolve_signal(data, path))
 
 
 def unavailable_signal(criterion: Criterion, data: Any) -> str:
