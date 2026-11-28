@@ -550,6 +550,7 @@ Every change merged in an absolute --period: whether the read was complete, how 
   - `not_requested`: No --period was given, so no census was read. Pass --period YYYY-MM-DD..YYYY-MM-DD to /assess, or to assess_signals.py with --platform.
   - `network`: A headless run without --platform makes no GitHub or GitLab read. Run assess_signals.py with --platform and --period, or /assess --period, with gh or glab signed in.
   - `no_remote`: The repository has no GitHub or GitLab remote, so there are no merged changes to read. Nothing to change if the repository is local only.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `change_controls`: Branch change controls
 
@@ -566,6 +567,7 @@ Per branch, the review, status check, force-push and bypass settings, read throu
 - Not measured when:
   - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
   - `no_remote`: The repository has no GitHub or GitLab remote, so there are no branch settings to read. Nothing to change if the repository is local only.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `ci_checks`: CI runs a test or lint command
 
@@ -684,6 +686,7 @@ An agent that reads a committed ruleset or branch-protection export as the curre
 - Evidence: `unclassified`.
 - Not measured when:
   - `network`: It reads GitHub or GitLab, which only a full /assess run does. Run /assess on the repository with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `contributor_files`: Contributor files
 
@@ -764,6 +767,7 @@ Run plumbing: no row or finding reads this scan.
 - Evidence: `unclassified`.
 - Not measured when:
   - `platform_only`: The block exists only on the platform: without --platform it is left out. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `deploy_controls`: Production deployment reviewers
 
@@ -780,6 +784,7 @@ Production deployment environments, how many need no reviewer and how many let t
 - Not measured when:
   - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
   - `no_remote`: The repository has no GitHub or GitLab remote, so there are no deployment environments to read. Nothing to change if the repository is local only.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `derived_findings`: Keyhole blocks: derived_findings
 
@@ -893,6 +898,7 @@ Run plumbing: no row or finding reads this scan.
 - Evidence: `unclassified`.
 - Not measured when:
   - `network`: It reads GitHub or GitLab, which only a full /assess run does. Run /assess on the repository with gh or glab signed in.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `github_secret_scanning`: GitHub secret scanning
 
@@ -909,6 +915,7 @@ GitHub's own secret scanning and push protection settings, read through gh. They
 - Not measured when:
   - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
   - `settings_not_readable`: Only a repository admin, organization owner or security manager can read GitHub's secret scanning and push protection settings. Run /assess with gh signed in as a repository admin, organization owner or security manager, or add a secrets scan to CI.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `guardrails`: Guardrails stated
 
@@ -1024,6 +1031,7 @@ The SECURITY file in the owner's public .github repository, which GitHub shows o
 - Not measured when:
   - `network`: It reads GitHub or GitLab, and a run makes no network call without --platform. Run the fleet or assess_signals.py with --platform, with gh or glab signed in.
   - `no_remote`: The repository has no github.com remote, so there is no owner .github repository to read. Nothing to change: the shared-policy fallback is GitHub's; commit a SECURITY.md in the repository.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `owner_exclusions`: Owner exclusions
 
@@ -1107,6 +1115,7 @@ An AI review step committed in CI, or a reviewed merged change.
 - Not measured when:
   - `network`: No AI review step is committed in CI, and a headless run without --platform makes no GitHub or GitLab read. Run fleet or assess_signals.py with --platform, or /assess, with gh or glab signed in.
   - `no_remote`: No AI review step is committed in CI and the repository has no GitHub or GitLab remote, so there are no merged changes to read. Nothing to change if the repository is local only; with a GitHub or GitLab remote, /assess and fleet --platform read its merged changes.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 Why the signals named here matter:
 
@@ -1127,6 +1136,7 @@ Review and approval shares, and approval-integrity counts, over the sampled merg
 - Not measured when:
   - `network`: A headless run without --platform makes no GitHub or GitLab read. Run fleet or assess_signals.py with --platform, or /assess, with gh or glab signed in.
   - `no_remote`: The repository has no GitHub or GitLab remote, so there are no merged changes to read. Nothing to change if the repository is local only; with a GitHub or GitLab remote, /assess and fleet --platform read its merged changes.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 Why the signals named here matter:
 
@@ -1522,3 +1532,27 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `units` | Monorepo units | `repo_root`, `excludes` | `units` | no |
 | `untracked_instruction_files` | Untracked instruction files | `instruction_grading` | `untracked_instruction_files` | no |
 | `working_notes` | Working notes | `repo_root` | private input | no |
+
+## Network use
+
+The collectors below read GitHub or GitLab through `gh` or `glab`; every other scan reads the checkout alone. `/assess` makes these reads unless `assess_core.py` is given `--offline`, which makes no network call: `gh` and `glab` are never started, and each collector runs its offline form or reads not measured, never unmet. The headless runner (`assess_signals.py`, `/fleet`) is offline unless given `--platform`.
+
+| Collector | What it is | Writes | Under `--offline` |
+|---|---|---|---|
+| `agent_environment` | Agent working environment | `agent_environment` | runs its offline form, which starts no gh or glab |
+| `backlog_outcomes` | Issue tracker read (backlog-ready level 2) | private input | runs its offline form, which starts no gh or glab |
+| `change_census` | Merged changes in a period | `change_census` | runs its offline form, which starts no gh or glab |
+| `change_controls` | Branch change controls | `change_controls` | not measured (reason `offline`) |
+| `config_drift` | Configuration drift | `config_drift` | not measured (reason `offline`) |
+| `delivery` | Delivery figures | `delivery` | not measured (reason `offline`) |
+| `deploy_controls` | Production deployment reviewers | `deploy_controls` | not measured (reason `offline`) |
+| `external_ci` | External CI on merged pull requests | private input | runs its offline form, which starts no gh or glab |
+| `gate_cost_estimate` | Gate cost estimate | `gate_cost_estimate` | not measured (reason `offline`) |
+| `github_secret_scanning` | GitHub secret scanning | `github_secret_scanning` | not measured (reason `offline`) |
+| `gitlab_include_renames` | GitLab CI include projects looked up across a rename | private input | runs its offline form, which starts no gh or glab |
+| `gitlab_merged_ci` | GitLab merged CI configuration | private input | runs its offline form, which starts no gh or glab |
+| `gitlab_note_facts` | GitLab merge request notes | private input | not measured (reason `offline`) |
+| `merged_census` | Merged-change census | private input | runs its offline form, which starts no gh or glab |
+| `merged_sample` | Merged-change sample | private input | runs its offline form, which starts no gh or glab |
+| `org_security_policy` | Owner's shared security policy | `org_security_policy` | not measured (reason `offline`) |
+| `review_reality` | Review on merged changes | `review_reality` | runs its offline form, which starts no gh or glab |

@@ -24,6 +24,8 @@ Contract (every caller relies on it):
   ``fleet --platform`` turns it on. A read whose response holds review or
   comment bodies passes ``cache=False`` (``gh_json(..., cache=False)``), so no
   body is written to disk (#778).
+- While ``platform_cli.offline`` is entered (``assess_core --offline``, #1488), ``_run_gh``
+  raises ``GhUnavailable(OFFLINE_REASON)`` without starting ``gh``.
 
 Typical use::
 
@@ -61,7 +63,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from lib.hosting.platform_cli import rate_limited, run_cli
+from lib.hosting.platform_cli import OFFLINE_REASON, offline_requested, rate_limited, run_cli
 
 # Cap every gh call so a hung network read or credential prompt degrades the
 # signal to unavailable instead of stalling the assessment.
@@ -161,6 +163,8 @@ def resolve_github_remote(repo_root: Path) -> GithubRepo | None:
 def _run_gh(args: list[str], timeout: int = GH_TIMEOUT_SECONDS, cache: bool = True) -> str:
     """Run ``gh`` and return stdout, raising GhUnavailable with a mapped reason.
     ``cache=False`` keeps the response out of the ``--platform`` response cache."""
+    if offline_requested():
+        raise GhUnavailable(OFFLINE_REASON)
     cmd = ["gh", *args]
     shown = " ".join(cmd)
     try:
