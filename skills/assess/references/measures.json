@@ -7109,7 +7109,8 @@
         "fleet_config"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "offline_form"
     },
     {
       "name": "concurrency",

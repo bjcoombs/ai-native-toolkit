@@ -1544,6 +1544,7 @@ The collectors below read GitHub or GitLab through `gh` or `glab`; every other s
 | `backlog_outcomes` | Issue tracker read (backlog-ready level 2) | private input | runs its offline form, which starts no gh or glab |
 | `change_census` | Merged changes in a period | `change_census` | runs its offline form, which starts no gh or glab |
 | `change_controls` | Branch change controls | `change_controls` | not measured (reason `offline`) |
+| `commit_reconciliation` | Default-branch commits matched to changes | private input | runs its offline form, which starts no gh or glab |
 | `config_drift` | Configuration drift | `config_drift` | not measured (reason `offline`) |
 | `delivery` | Delivery figures | `delivery` | not measured (reason `offline`) |
 | `deploy_controls` | Production deployment reviewers | `deploy_controls` | not measured (reason `offline`) |
