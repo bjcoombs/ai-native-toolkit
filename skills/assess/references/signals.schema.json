@@ -724,7 +724,7 @@
                       "boolean",
                       "null"
                     ],
-                    "description": "The rules bind administrators too: classic protection's flag, or with no classic protection whether a ruleset applies (GitHub only; null with not_supported on GitLab)."
+                    "description": "The rules bind administrators too: classic protection's flag, or with no classic protection whether a ruleset applies; null with mixed_sources when classic protection exempts administrators and a ruleset also applies (GitHub only; null with not_supported on GitLab)."
                   },
                   "enforce_admins_reason": {
                     "type": "string",

@@ -33,7 +33,9 @@ _SETTINGS: tuple[tuple[str, JsonDict, str], ...] = (
     ("deletion_blocked", _BOOL_OR_NULL, "The branch cannot be deleted by a push."),
     ("enforce_admins", _BOOL_OR_NULL,
      "The rules bind administrators too: classic protection's flag, or with no classic "
-     "protection whether a ruleset applies (GitHub only; null with not_supported on GitLab)."),
+     "protection whether a ruleset applies; null with mixed_sources when classic protection "
+     "exempts administrators and a ruleset also applies (GitHub only; null with not_supported "
+     "on GitLab)."),
     ("bypass_defined", _BOOL_OR_NULL,
      "Some actor may bypass the rules: a listed bypass actor or allowance, or administrators "
      "when classic protection does not bind them; null when a ruleset's bypass list was not "

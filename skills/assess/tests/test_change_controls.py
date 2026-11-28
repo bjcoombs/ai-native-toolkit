@@ -168,6 +168,19 @@ def test_classic_protection_that_exempts_administrators_defines_a_bypass(
     assert entry["bypass_actor_count"] == 0  # administrators are a role, not a listed actor
 
 
+def test_classic_exemption_with_a_ruleset_reads_null(tmp_path: Path,
+                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+    prot = {**_protection(), "enforce_admins": {"enabled": False}}
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: _ruleset_rules(), PROTECTION: prot,
+                          f"{REPO}/rulesets/42": {"id": 42, "bypass_actors": []}})
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["enforce_admins"] is None and entry["enforce_admins_reason"] == "mixed_sources"
+    assert entry["bypass_defined"] is True  # the classic allowance names one user
+    prot["required_pull_request_reviews"] = {"required_approving_review_count": 1}
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["bypass_defined"] is None and entry["bypass_defined_reason"] == "mixed_sources"
+
+
 def test_every_rules_page_is_read_and_a_full_list_is_truncated(tmp_path: Path,
                                                                monkeypatch: pytest.MonkeyPatch) -> None:
     full = [{"type": "deletion", "ruleset_id": 1}] * cc.PAGE
@@ -397,6 +410,14 @@ def test_gitlab_refused_protection_is_null_with_reason(tmp_path: Path, monkeypat
     for field in ("pr_required", "force_push_blocked", "deletion_blocked", "bypass_defined",
                   "bypass_actor_count"):
         assert entry[field] is None and entry[f"{field}_reason"] == "not_found", field
+
+
+def test_gitlab_refused_protection_names_its_reason_for_approval_coverage(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rules = [{"rule_type": "regular", "approvals_required": 1, "applies_to_all_protected_branches": True}]
+    _gitlab(monkeypatch, _gl_pages(**{GL_PROTECTED: REFUSED, GL_RULES: rules}))
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["required_approvals"] is None and entry["required_approvals_reason"] == "no_access"
 
 
 def test_gitlab_refused_approval_reads_are_null_with_reason(tmp_path: Path,

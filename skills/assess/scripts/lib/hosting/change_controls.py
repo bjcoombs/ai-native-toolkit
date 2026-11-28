@@ -23,7 +23,9 @@ the two ``required_approving_review_count`` values (``review_reality.approval_co
 (100) a page until a short page, at most ``MAX_PAGES`` (10); a list still full after them is
 the ``truncated`` unavailable block. ``enforce_admins`` is classic protection's flag; with no
 classic protection it is true when a ruleset applies (a ruleset binds administrators unless
-they are bypass actors) and false when nothing does. ``bypass_actor_count`` adds each applying ruleset's
+they are bypass actors) and false when nothing does; classic protection that exempts
+administrators while a ruleset also applies reads null with ``mixed_sources``, since the ruleset
+still binds them. ``bypass_actor_count`` adds each applying ruleset's
 ``bypass_actors`` (``repos/<slug>/rulesets/<id>``, ``config_drift.read_ruleset``, read once per
 ruleset however many branches it covers) to classic protection's
 ``bypass_pull_request_allowances`` users, teams and apps. GitHub returns ``bypass_actors`` only
@@ -91,6 +93,7 @@ REFUSED = frozenset({"no_access", "not_found"})
 NOT_REPORTED = "not_reported"
 NOT_SUPPORTED = "not_supported"
 PLAN_GATED = "plan_gated"
+MIXED_SOURCES = "mixed_sources"
 TIER_NOT_ENFORCEABLE = "tier_not_enforceable"
 _GRANTEES = ("user_id", "group_id", "deploy_key_id")
 PAGE = 100
@@ -301,7 +304,7 @@ def _github_branch(slug: str, name: str, default: bool,
         "deletion_blocked": _any_of(both("deletion")),
         "enforce_admins": _enforce_admins(prot, prot_reason, rules, rules_reason),
         "bypass_defined": _any_of([*((None if v is None else v > 0, why) for v, why in bypass),
-                                   (bool(prot) and not p["admins"] if p else None, prot_reason)]),
+                                   _admins_exempt(prot, prot_reason, rules, rules_reason)]),
         "bypass_actor_count": count})
 
 
@@ -312,8 +315,22 @@ def _enforce_admins(prot: dict[str, Any] | None, prot_reason: str,
     if prot is None:
         return None, prot_reason
     if prot:
-        return _enabled(prot.get("enforce_admins")), ""
+        flag = _enabled(prot.get("enforce_admins"))
+        if flag:
+            return True, ""
+        # Classic protection exempts administrators; a ruleset may still bind them.
+        return (False, "") if rules == [] else (None, MIXED_SOURCES if rules else rules_reason)
     return (bool(rules), "") if rules is not None else (None, rules_reason)
+
+
+def _admins_exempt(prot: dict[str, Any] | None, prot_reason: str,
+                   rules: list[dict[str, Any]] | None, rules_reason: str) -> Reading:
+    """Whether administrators may skip the rules, as ``bypass_defined`` reads it: the
+    inverse of ``_enforce_admins`` where classic protection exists, else False."""
+    if prot == {}:
+        return False, ""
+    admins, reason = _enforce_admins(prot, prot_reason, rules, rules_reason)
+    return (None, reason) if admins is None else (not admins, "")
 
 
 def _github(repo_root: Path, configured: list[str]) -> ChangeControlsBlock:
@@ -356,7 +373,8 @@ def _glab_read(project: GitlabProject, path: str, kind: type, what: str) -> Read
     return got, ""
 
 
-def _required_approvals(rules: Reading, name: str, protected: bool | None) -> Reading:
+def _required_approvals(rules: Reading, name: str, protected: bool | None,
+                        prot_reason: str) -> Reading:
     listed, reason = rules
     if listed is None:
         return None, reason
@@ -369,7 +387,7 @@ def _required_approvals(rules: Reading, name: str, protected: bool | None) -> Re
             continue
         covers = rule_covers(rule, name, lambda: protected)
         if covers is None:
-            return None, NOT_REPORTED
+            return None, prot_reason if protected is None else NOT_REPORTED
         if covers:
             need = max(need, n)
     return need, ""
@@ -429,7 +447,7 @@ def _gitlab(project: GitlabProject, configured: list[str]) -> ChangeControlsBloc
         readings.update({
             "bypass_defined": (None, actors[1]) if actors[0] is None else (actors[0] > 0, ""),
             "required_status_checks": (None, NOT_SUPPORTED), "enforce_admins": (None, NOT_SUPPORTED),
-            "required_approvals": _required_approvals(approval_rules, name, protected),
+            "required_approvals": _required_approvals(approval_rules, name, protected, prot_reason),
             "last_push_approval": _setting(settings, "merge_requests_disable_committers_approval"),
             "dismiss_stale_reviews": _setting(settings, "reset_approvals_on_push")})
         entries.append(_entry(name, name == default, readings))
