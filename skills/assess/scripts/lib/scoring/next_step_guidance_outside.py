@@ -30,13 +30,14 @@ from collections.abc import Mapping
 
 NOT_FOUND = "not found in the repository"
 
+# Each is one sentence of at most 25 words (``lib/plain_english.py``): with the cumulative Steps
+# (#1641) both conditions are Step gates, so the top card's Blocks line prints them.
 AGENT_PERMISSIONS_ELSEWHERE = (
-    "agent permissions can also be set in Claude Code managed settings, on each machine or for the "
-    "whole organisation, which a run with `--managed-settings` reads on the machine running the check")
+    "agent permissions can also be set in Claude Code managed settings, for one machine or a whole "
+    "organisation, read with `--managed-settings`")
 SECRETS_GUARD_ELSEWHERE = (
-    "a secrets scan can also be set on the host: GitHub secret scanning with push protection in the "
-    "repository or organisation settings, GitLab secret push protection in the project settings, "
-    "or a pre-receive hook on the server")
+    "a secrets scan can also be set on the host: secret scanning with push protection on GitHub, "
+    "push protection on GitLab, or a pre-receive hook")
 
 ELSEWHERE_SIGNALS: Mapping[str, str] = {
     "agent_ops.summary.permissions_encoded": AGENT_PERMISSIONS_ELSEWHERE,
