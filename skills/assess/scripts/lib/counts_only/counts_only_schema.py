@@ -74,6 +74,7 @@ from lib.run_context_types_api_compat import ApiCompatBlock
 from lib.backlog_ready_outcomes import BacklogReadyOutcomesBlock
 from lib.contributor_files import ContributorFilesBlock
 from lib.hosting.org_security_policy import OrgSecurityPolicyBlock
+from lib.hosting.merged_census import ChangeCensusBlock
 from lib.hosting.deploy_controls import DeployControlsBlock
 from lib.hosting.change_controls import ChangeControlsBlock
 from lib.hosting.github_secret_scanning import GithubSecretScanningBlock
@@ -187,6 +188,7 @@ ROOTS: tuple[tuple[str, Any], ...] = (
     ("deploy_controls", DeployControlsBlock),
     ("change_controls", ChangeControlsBlock),
     ("delivery", DeliveryBlock),
+    ("change_census", ChangeCensusBlock),
     ("doc_claims", DocClaimsBlock),
     ("guardrails", GuardrailsBlock),
     ("test_pressure", TestPressureUnavailable),

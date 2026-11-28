@@ -3685,6 +3685,59 @@
       "why_source": ""
     },
     {
+      "name": "change_census",
+      "title": "Merged changes in a period",
+      "summary": "Every change merged in an absolute --period: whether the read was complete, how many closed no issue, and who approved them.",
+      "collector": "core.change_census",
+      "reads": [
+        "merged_census",
+        "fleet_config"
+      ],
+      "headless_reads": null,
+      "network": true,
+      "platform": true,
+      "headless": "period_only",
+      "privacy": {
+        "written": true,
+        "strings_kept": {
+          "change_census.incomplete_reason": "token",
+          "change_census.period_end": "token",
+          "change_census.period_start": "token",
+          "change_census.population": "token",
+          "change_census.provider": "token",
+          "change_census.reason": "reason"
+        }
+      },
+      "used_by": {
+        "rows": [],
+        "conditions": [],
+        "findings": []
+      },
+      "unknown_reasons": [
+        {
+          "code": "not_requested",
+          "means": "No --period was given, so no census was read.",
+          "next_step": "Pass --period YYYY-MM-DD..YYYY-MM-DD to /assess, or to assess_signals.py with --platform."
+        },
+        {
+          "code": "network",
+          "means": "A headless run without --platform makes no GitHub or GitLab read.",
+          "next_step": "Run assess_signals.py with --platform and --period, or /assess --period, with gh or glab signed in."
+        },
+        {
+          "code": "no_remote",
+          "means": "The repository has no GitHub or GitLab remote, so there are no merged changes to read.",
+          "next_step": "Nothing to change if the repository is local only."
+        }
+      ],
+      "evidence": [],
+      "grades": [
+        "unclassified"
+      ],
+      "why": "An auditor samples from the whole population of changes in a period; a census with a gap reads as complete, so any cap or refused read marks it incomplete and leaves every count unmeasured.",
+      "why_source": ""
+    },
+    {
       "name": "change_controls",
       "title": "Branch change controls",
       "summary": "Per branch, the review, status check, force-push and bypass settings, read through gh or glab.",
@@ -6748,6 +6801,19 @@
       "private": false
     },
     {
+      "name": "change_census",
+      "title": "Merged changes in a period",
+      "publishes": [
+        "change_census"
+      ],
+      "reads": [
+        "merged_census",
+        "fleet_config"
+      ],
+      "network": true,
+      "private": false
+    },
+    {
       "name": "change_controls",
       "title": "Branch change controls",
       "publishes": [
@@ -7442,6 +7508,17 @@
         "repo_root"
       ],
       "network": false,
+      "private": true
+    },
+    {
+      "name": "merged_census",
+      "title": "Merged-change census",
+      "publishes": [],
+      "reads": [
+        "repo_root",
+        "census_period"
+      ],
+      "network": true,
       "private": true
     },
     {
