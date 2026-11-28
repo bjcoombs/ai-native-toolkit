@@ -160,24 +160,20 @@ them from `measures.json` by id.
 
 ## Modules by subpackage
 
-Issue #917 moves `lib/` modules into subpackages, one group per pull request. A package
+Issue #917 moved `lib/` modules into subpackages, one group per pull request. A package
 `__init__.py` holds only its docstring, so importing a package imports none of its modules;
-`tests/test_self_architecture.py` enforces it. Three exceptions: `fleet/__init__.py` and
-`counts_only/__init__.py` also hold a lazy forward until 5.0.0 (to `fleet.runner` and
-`counts_only.content_free`), and `test_pressure/__init__.py`, which predates the rule, is a
-facade that re-exports its package's names. The shared core (`run_context_types`,
-`assess_config`, `artifact_schema`, `assess_method`, `tool_lookup`, `vocabulary`, `agent_identity` and
-`fleet_config`) stays at the root of `lib/`, and so does every module whose group has not
-moved yet. A moved module keeps its filename.
+`tests/test_self_architecture.py` enforces it. One exception: `test_pressure/__init__.py`,
+which predates the rule, is a facade that re-exports its package's names. The shared core
+(`run_context_types`, `assess_config`, `artifact_schema`, `assess_method`, `tool_lookup`,
+`vocabulary`, `agent_identity` and `fleet_config`) and the modules no group claimed stay at
+the root of `lib/`. A moved module keeps its filename.
 
-Each old path `lib/<stem>.py` is a shim until 5.0.0: it sets `sys.modules[__name__]` to the
-moved module, so the old and new dotted paths name one module object, and a module that runs
-as a script gets a `runpy` `__main__` branch. Run as `python scripts/lib/<stem>.py`, Python
-puts `lib/` first on `sys.path`, not `scripts/`, so such a shim first inserts `scripts/`
-(`Path(__file__).resolve().parents[1]`) and the old path keeps running. Running a shim as
-`__main__` imports the moved module before `runpy` runs it, so Python prints a
-`RuntimeWarning`; the moved file (`python scripts/lib/<pkg>/<stem>.py`) runs without it.
-New code imports the new path.
+5.0.0 removed the old-path shims #917 left at `lib/<stem>.py`, and the lazy forwards in
+`fleet/__init__.py` and `counts_only/__init__.py` (#1399). Import a module by its package
+path (`lib.ci.ci_includes`, `lib.fleet.runner`, `lib.counts_only.content_free`) and run a
+script by its file in the package (`python scripts/lib/<pkg>/<stem>.py`).
+`tests/test_self_architecture.py` fails if a shim, or an import or patch string that names a
+lib path that is not a module, comes back.
 
 - **`agents/`**: what a repository builds with agents and how an agent runs in it, the
   Layer 8 inputs. `agent_identity` is shared core and stays at the root; `agent_consistency`,
@@ -199,9 +195,7 @@ New code imports the new path.
 - **`counts_only/`**: the content-free copy of a run-context and its allow-list: the engine,
   the field rules and their schema, the reason codes it keeps and the typed block shapes a
   default criterion reads. `lib/counts_only.py` became `counts_only/content_free.py`, because
-  the package now holds that name; until 5.0.0 the package `__init__.py` forwards each old
-  name (`lib.counts_only.render_doc`) to `lib.counts_only.content_free` on first use, without
-  importing it eagerly. Files: `__init__.py`, `block_shapes.py`, `content_free.py`, `counts_only_rules.py`, `counts_only_schema.py`, `reason_codes.py`.
+  the package now holds that name. Files: `__init__.py`, `block_shapes.py`, `content_free.py`, `counts_only_rules.py`, `counts_only_schema.py`, `reason_codes.py`.
 - **`docs/`** ([README](docs/README.md)): the doc graph and the Layer 0 doc signals: links, claims, ownership,
   provenance, staleness and its generator directives, the doc-to-complexity join and the
   vault queries. `doc_graph` imports `ownership_parser` inside a function, because
@@ -210,8 +204,7 @@ New code imports the new path.
   Files: `__init__.py`, `doc_adoc.py`, `doc_claims.py`, `doc_complexity_join.py`, `doc_directives.py`, `doc_graph.py`, `doc_graph_layout.py`, `doc_graph_rows.py`, `doc_links.py`, `doc_ownership.py`, `doc_provenance.py`, `doc_rst.py`, `doc_staleness.py`, `doc_staleness_scale.py`, `ownership_parser.py`, `parallel_docs.py`, `vault_queries.py`.
 - **`fleet/`** ([README](fleet/README.md)): the `/fleet` runner, roll-ups, run history, published fleet schemas and
   diagrams. `lib/fleet.py` became `fleet/runner.py`, because the package now holds that
-  name; until 5.0.0 the package `__init__.py` forwards each runner name (`lib.fleet.FleetRow`)
-  to `lib.fleet.runner` on first use, without importing it eagerly. `fleet_config` and
+  name. `fleet_config` and
   `fleet_activity` keep their prefix but are not fleet modules: `fleet_config` is shared core,
   and `fleet_activity` moved with the `history` group. Files: `__init__.py`, `calibration_corpus.py`, `condition_demotion.py`, `condition_effect.py`, `fleet_achievements.py`, `fleet_achievements_runs.py`, `fleet_achievements_schema.py`, `fleet_agent_building.py`, `fleet_cleanup.py`, `fleet_cli_args.py`, `fleet_compare.py`, `fleet_coverage.py`, `fleet_credit.py`, `fleet_data.py`, `fleet_data_schema.py`, `fleet_data_steps.py`, `fleet_data_tags.py`, `fleet_data_units.py`, `fleet_diagrams.py`, `fleet_doc_freshness.py`, `fleet_front.py`, `fleet_group_schema.py`, `fleet_groups.py`, `fleet_hashed.py`, `fleet_heatmap.py`, `fleet_history.py`, `fleet_include_list.py`, `fleet_includes.py`, `fleet_labels.py`, `fleet_learn_from.py`, `fleet_legacy.py`, `fleet_level.py`, `fleet_level_schema.py`, `fleet_maturity.py`, `fleet_method.py`, `fleet_not_measured.py`, `fleet_next_steps.py`, `fleet_opportunities.py`, `fleet_opportunities_section.py`, `fleet_packs.py`, `fleet_page.py`, `fleet_page_assets.py`, `fleet_page_data.py`, `fleet_page_live.py`, `fleet_platform.py`, `fleet_publish.py`, `fleet_publish_session.py`, `fleet_publish_shards.py`, `fleet_radar.py`, `fleet_repo_facts.py`, `fleet_rescore.py`, `fleet_scanner_diff.py`, `fleet_shard.py`, `fleet_shard_index.py`, `fleet_schema.py`, `fleet_slope.py`, `fleet_stamp.py`, `fleet_step_funnel.py`, `fleet_step_lifts.py`, `fleet_step_movement.py`, `fleet_step_targets.py`, `fleet_svg.py`, `fleet_tag_heatmap.py`, `fleet_tag_profile.py`, `fleet_targets.py`, `fleet_targets_import.py`, `fleet_tooling_map.py`, `fleet_trends.py`, `fleet_units.py`, `fleet_view.py`, `fleet_why.py`, `runner.py`.
 - **`graph/`**: language import graphs and the static dependency structure built from

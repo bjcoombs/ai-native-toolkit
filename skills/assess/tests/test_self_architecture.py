@@ -14,45 +14,33 @@ module in `lib/` asserts none imports an orchestrator. The forbidden set is
 *derived* from disk - every `.py` directly under `scripts/` (not in `lib/`) - so
 a newly added orchestrator is forbidden automatically, with no edit here.
 
-Pure stdlib (`ast`, `pathlib`, `subprocess`); no import side effects. The #917 shim
-check also loads each script shim by its old file path in a child interpreter.
+Pure stdlib (`ast`, `pathlib`); no import side effects.
 """
 from __future__ import annotations
 
 import ast
 import re
-import subprocess
-import sys
 from pathlib import Path
 
 # tests/ -> assess/ ; the deterministic core and its orchestrators live under scripts/.
 SCRIPTS_DIR = Path(__file__).resolve().parents[1] / "scripts"
 LIB_DIR = SCRIPTS_DIR / "lib"
+ASSESS_DIR = SCRIPTS_DIR.parent
 
-# #917 moves lib modules into subpackages. Each old path keeps a ``sys.modules``
-# alias shim for one release. ``fleet.py`` and ``counts_only.py`` share a name with
-# their new package, so that package's ``__init__.py`` holds a lazy ``__getattr__``
-# forward instead (decision 1 on #917). Every other package ``__init__.py`` is empty:
-# an eager import there would turn the lazy cycles between lib modules into
+# #917 moved lib modules into subpackages; 5.0.0 removed the old-path alias shims and
+# the two package ``__init__.py`` forwards (#1399). Every package ``__init__.py`` is
+# empty: an eager import there would turn the lazy cycles between lib modules into
 # import-time ones.
-FORWARDS = {"fleet": "lib.fleet.runner", "counts_only": "lib.counts_only.content_free"}
-FORWARD_BODY = '''
-import importlib
-from typing import Any
-
-
-def __getattr__(name: str) -> Any:
-    return getattr(importlib.import_module("{target}"), name)
-'''
 # Packages that predate #917, whose ``__init__.py`` is a documented facade that
 # re-exports the package's names (and holds its module docstring, #981).
 FACADE_PACKAGES = {"test_pressure"}
-SHIM_DOC = re.compile(r"Moved to ``(lib(?:\.\w+)+)``")
-REMOVAL_RELEASE = "5.0.0"
-# A shim whose target runs as a script puts ``scripts/`` on ``sys.path`` before it
-# imports ``lib``, so ``python scripts/lib/<stem>.py`` (where Python puts ``lib/``
-# first instead) still runs until the shim goes in 5.0.0. Only that line is allowed.
-SHIM_BOOTSTRAP = "sys.path.insert(0, str(Path(__file__).resolve().parents[1]))"
+# The Python files that import the deterministic core as ``lib``: the orchestrators,
+# the core itself, its tests and the /fleet scripts. Test fixtures build throwaway
+# repositories with packages of their own, so they are not scanned.
+LIB_IMPORTERS = (SCRIPTS_DIR, ASSESS_DIR / "tests", ASSESS_DIR.parent / "fleet" / "scripts")
+# Calls whose first argument names a module path as a string: a patch target or a
+# dynamic import, which an old path would otherwise reach without an import statement.
+PATH_STRING_CALLS = {"setattr", "delattr", "patch", "import_module", "run_module"}
 
 
 def _orchestrator_modules() -> set[str]:
@@ -90,113 +78,18 @@ def _parse(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
-def _sets_sys_modules(node: ast.stmt) -> bool:
-    """``sys.modules[__name__] = ...``: the alias that makes a path a shim."""
+
+
+def _sets_sys_modules(node: ast.AST) -> bool:
+    """``sys.modules[__name__] = ...``: the alias an old-path shim was made of."""
     return isinstance(node, ast.Assign) and any(
         isinstance(t, ast.Subscript) and ast.unparse(t) == "sys.modules[__name__]"
         for t in node.targets
     )
 
 
-def _is_shim(tree: ast.Module) -> bool:
-    return any(_sets_sys_modules(node) for node in ast.walk(tree))
-
-
-def _module_file(dotted: str) -> Path:
-    return LIB_DIR.parent.joinpath(*dotted.split(".")).with_suffix(".py")
-
-
-def _is_main_guard(node: ast.stmt) -> bool:
-    return isinstance(node, ast.If) and ast.unparse(node.test) == "__name__ == '__main__'"
-
-
-def _import_binds(node: ast.stmt, target: str) -> set[str] | None:
-    """The names a top-level shim import binds to ``target``, or None when the
-    statement imports anything else. ``sys``, ``runpy`` and ``from __future__ import
-    annotations`` (a compiler directive, as in a package ``__init__.py``) bind no alias."""
-    if ast.unparse(node) in {"from __future__ import annotations", "from pathlib import Path"}:
-        return set()
-    if isinstance(node, ast.Import):
-        if all(a.name in {"sys", "runpy"} and a.asname is None for a in node.names):
-            return set()
-        if all(a.name == target for a in node.names):
-            return {a.asname or a.name for a in node.names}
-    elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-        if all(f"{node.module}.{a.name}" == target for a in node.names):
-            return {a.asname or a.name for a in node.names}
-    return None
-
-
-def _runpy_call(target: str) -> str:
-    """The only statement a shim's ``__main__`` branch may hold."""
-    return ast.dump(ast.parse(f"runpy.run_module({target!r}, run_name='__main__')").body[0])
-
-
-def _shim_problems(path: Path, tree: ast.Module) -> list[str]:
-    """A shim holds the documented form and nothing else: a docstring naming the
-    new dotted path and the removal release, imports of ``sys``, ``runpy``, the
-    new module and ``__future__`` annotations only, ``sys.modules[__name__]`` set
-    to that module at top level (the normal import path), and at most one
-    ``__main__`` branch whose whole body is
-    ``runpy.run_module(target, run_name="__main__")``. That branch is required
-    when the new module has a ``__main__`` block, and so is ``SHIM_BOOTSTRAP``
-    before the new module's import (with ``pathlib.Path`` imported), which no
-    other shim may hold."""
-    rel = path.relative_to(LIB_DIR.parent).as_posix()
-    doc = ast.get_docstring(tree) or ""
-    found = SHIM_DOC.search(doc)
-    if not found or REMOVAL_RELEASE not in doc:
-        return [f"{rel}: shim docstring must name the new path and {REMOVAL_RELEASE}"]
-    target = found.group(1)
-    new = _module_file(target)
-    if not new.is_file() or _is_shim(_parse(new)):
-        return [f"{rel}: shim target {target} is not a real module"]
-    problems = []
-    body = tree.body[1:]
-    imports = [n for n in body if isinstance(n, (ast.Import, ast.ImportFrom))]
-    aliases: set[str] = set()
-    for node in imports:
-        bound = _import_binds(node, target)
-        if bound is None:
-            problems.append(f"{rel}: a shim imports only sys, runpy and {target}, not `{ast.unparse(node)}`")
-        else:
-            aliases |= bound
-    top_alias = [n for n in body if _sets_sys_modules(n)]
-    guards = [n for n in body if _is_main_guard(n)]
-    bootstraps = [n for n in body if ast.unparse(n) == SHIM_BOOTSTRAP]
-    if (len(imports) + len(top_alias) + len(guards) + len(bootstraps) != len(body)
-            or len(guards) > 1 or len(bootstraps) > 1):
-        problems.append(f"{rel}: a shim holds no code beyond the alias and the __main__ branch")
-    # The alias reads sys and the branch calls runpy: each name is imported, and
-    # every import comes first, or the shim raises NameError instead of aliasing.
-    # The bootstrap, when present, sits among the imports, just before the new module's.
-    imported = {a.name for n in imports if isinstance(n, ast.Import) for a in n.names}
-    imported |= {a.name for n in imports if isinstance(n, ast.ImportFrom) for a in n.names}
-    needed = {"sys"} | ({"runpy"} if guards else set()) | ({"Path"} if bootstraps else set())
-    head = body[:len(imports) + len(bootstraps)]
-    if needed - imported or [n for n in head if n not in bootstraps] != imports:
-        problems.append(f"{rel}: a shim imports {', '.join(sorted(needed))} before it uses them")
-    for boot in bootstraps:
-        after = body[body.index(boot) + 1:]
-        if not any(_import_binds(n, target) for n in after if isinstance(n, (ast.Import, ast.ImportFrom))):
-            problems.append(f"{rel}: the sys.path bootstrap must come before the import of {target}")
-    nested_alias = [n for n in ast.walk(tree) if isinstance(n, ast.stmt) and _sets_sys_modules(n)
-                    and n not in top_alias]
-    if not top_alias or nested_alias or any(ast.unparse(n.value) not in aliases for n in top_alias):
-        problems.append(f"{rel}: sys.modules[__name__] is not set to the imported {target} at top level")
-    if any(guard.orelse or [ast.dump(s) for s in guard.body] != [_runpy_call(target)] for guard in guards):
-        problems.append(f"{rel}: the __main__ branch must be exactly runpy.run_module({target!r}, run_name=\"__main__\")")
-    runs_as_script = any(_is_main_guard(n) for n in _parse(new).body)
-    if runs_as_script and not guards:
-        problems.append(f"{rel}: {target} runs as a script, so its shim needs a runpy __main__ branch")
-    if runs_as_script != bool(bootstraps):
-        problems.append(f"{rel}: a shim holds `{SHIM_BOOTSTRAP}` exactly when {target} runs as a script")
-    return problems
-
-
 def _package_init_problems(init: Path) -> list[str]:
-    """A package ``__init__.py`` is empty apart from a docstring, or holds exactly
-    the lazy forward for a package in ``FORWARDS``."""
+    """A package ``__init__.py`` holds a docstring and nothing else."""
     package = init.parent.relative_to(LIB_DIR).as_posix()
     if package.split("/")[0] in FACADE_PACKAGES:
         return []
@@ -204,17 +97,64 @@ def _package_init_problems(init: Path) -> list[str]:
     doc = ast.get_docstring(tree)
     body = [n for n in tree.body[1 if doc is not None else 0:]
             if ast.unparse(n) != "from __future__ import annotations"]
-    target = FORWARDS.get(package)
     rel = init.relative_to(LIB_DIR.parent).as_posix()
-    if target is None:
-        return [f"{rel}: a package __init__.py holds no code"] if body else []
-    expected = ast.parse(FORWARD_BODY.format(target=target)).body
+    return [f"{rel}: a package __init__.py holds no code"] if body else []
+
+
+def _unresolved(dotted: str, names: tuple[str, ...] = ()) -> str | None:
+    """Why ``lib.<...>`` does not name a real module, or None when it does. Each
+    component walks into a package directory until one names a ``.py`` file; what
+    follows a file is an attribute. ``names`` are the names a ``from`` import takes
+    from ``dotted``: from a package (whose ``__init__.py`` is empty) each must be one
+    of its modules or packages."""
+    parts = dotted.split(".")
+    if parts[0] != "lib":
+        return None
+    here = LIB_DIR
+    for part in parts[1:]:
+        if (here / part).is_dir():
+            here = here / part
+        elif (here / f"{part}.py").is_file():
+            return None
+        else:
+            return f"{dotted}: no module {here.relative_to(LIB_DIR.parent).as_posix()}/{part}.py"
+    init = here / "__init__.py"
+    defined = {t.id for n in (_parse(init).body if init.is_file() else []) if isinstance(n, ast.Assign)
+               for t in n.targets if isinstance(t, ast.Name)}
+    missing = [n for n in names if n not in defined and not ((here / n).is_dir() or (here / f"{n}.py").is_file())]
+    if missing and here.name not in FACADE_PACKAGES:
+        return f"from {dotted} import {', '.join(missing)}: not a module of the package"
+    return None
+
+
+def _old_path_references(path: Path) -> list[str]:
+    """Each ``lib`` module path in ``path`` that names no real module: an absolute
+    import, or the string first argument of a patch or dynamic-import call."""
+    repo = ASSESS_DIR.parent.parent
+    rel = path.relative_to(repo).as_posix() if repo in path.parents else path.name
     problems = []
-    if ast.dump(ast.Module(body=body, type_ignores=[])) != ast.dump(ast.Module(body=expected, type_ignores=[])):
-        problems.append(f"{rel}: holds code beyond the lazy __getattr__ forward to {target}")
-    if not doc or target not in doc or REMOVAL_RELEASE not in doc:
-        problems.append(f"{rel}: docstring must name {target} and {REMOVAL_RELEASE}")
+    for node in ast.walk(_parse(path)):
+        why = None
+        if isinstance(node, ast.Import):
+            why = next((w for a in node.names if (w := _unresolved(a.name))), None)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            why = _unresolved(node.module, tuple(a.name for a in node.names))
+        elif isinstance(node, ast.Call) and node.args:
+            func = node.func
+            name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
+            first = node.args[0]
+            if (name in PATH_STRING_CALLS and isinstance(first, ast.Constant)
+                    and isinstance(first.value, str) and re.fullmatch(r"lib(\.\w+)+", first.value)):
+                why = _unresolved(first.value)
+        if why:
+            problems.append(f"{rel}:{getattr(node, 'lineno', 0)}: {why}")
     return problems
+
+
+def _importer_files() -> list[Path]:
+    fixtures = ASSESS_DIR / "tests" / "fixtures"
+    return sorted(p for d in LIB_IMPORTERS for p in d.rglob("*.py")
+                  if fixtures not in p.parents and ".venv" not in p.parts)
 
 
 def test_fixture_paths_resolve() -> None:
@@ -249,44 +189,46 @@ def test_core_does_not_import_orchestrators() -> None:
         + "\n  ".join(violations)
     )
 
-    # The #917 subpackage rules: every package __init__.py stays empty (or holds
-    # only its lazy forward), and every old path left behind is a shim of the
-    # documented form, so no import edge hides in either.
-    structure = [p for init in sorted(LIB_DIR.glob("*/**/__init__.py"))
-                 for p in _package_init_problems(init)]
-    structure += [p for module in _lib_modules()
-                  if _is_shim(tree := _parse(module)) for p in _shim_problems(module, tree)]
-    assert not structure, "lib subpackage rules (#917) broken:\n  " + "\n  ".join(structure)
 
-    # A script shim still loads by its old file path until 5.0.0: run as
-    # ``python scripts/lib/<stem>.py``, Python puts lib/ first on sys.path, not
-    # scripts/, and the bootstrap adds scripts/ back. Each shim is loaded by path
-    # from lib/ (not as __main__, because the fleet schema scripts rewrite the
-    # published schemas), and the two keyhole scripts also answer --help.
-    script_shims = sorted(m for m in LIB_DIR.glob("*.py") if _is_shim(tree := _parse(m))
-                          and any(ast.unparse(n) == SHIM_BOOTSTRAP for n in tree.body))
-    assert len(script_shims) >= 8, script_shims
-    for shim in script_shims:
-        load = subprocess.run([sys.executable, "-c", f"import runpy; runpy.run_path({shim.name!r})"],
-                              cwd=LIB_DIR, capture_output=True, encoding="utf-8", errors="replace", check=False)
-        assert load.returncode == 0, f"{shim.name} does not load by path: {load.stderr[-400:]}"
-    # Each package forward (decision 1) is lazy, and every public name of the moved
-    # module reads through it as the same object, so ``import lib.<pkg>`` keeps the
-    # old module's attributes until 5.0.0. A fresh interpreter, so no earlier import
-    # hides an eager one.
-    for package, target in FORWARDS.items():
-        code = (f"import importlib, sys; import lib.{package} as p; "
-                f"assert {target!r} not in sys.modules, 'imported eagerly'; "
-                f"t = importlib.import_module({target!r}); "
-                "bad = [n for n in dir(t) if not n.startswith('_') and getattr(p, n) is not getattr(t, n)]; "
-                "assert not bad, bad")
-        forward = subprocess.run([sys.executable, "-c", code], cwd=SCRIPTS_DIR, capture_output=True,
-                                 encoding="utf-8", errors="replace", check=False)
-        assert forward.returncode == 0, f"lib.{package} forward: {forward.stderr[-400:]}"
-    for stem in ("promissory_markers", "accretion_ratchet"):
-        run = subprocess.run([sys.executable, str(LIB_DIR / f"{stem}.py"), "--help"],
-                             capture_output=True, encoding="utf-8", errors="replace", check=False)
-        assert run.returncode == 0 and "usage" in run.stdout.lower(), f"{stem}.py --help: {run.stderr[-400:]}"
+
+def test_every_lib_package_init_is_empty() -> None:
+    """Every package ``__init__.py`` stays empty (#917), so no import edge, alias or
+    lazy forward hides in one."""
+    problems = [p for init in sorted(LIB_DIR.glob("*/**/__init__.py")) for p in _package_init_problems(init)]
+    assert not problems, "lib subpackage rules (#917) broken:\n  " + "\n  ".join(problems)
+
+
+def test_no_old_path_shim_or_import_comes_back() -> None:
+    """5.0.0 removed the #917 old-path shims (#1399). None comes back: no lib module
+    aliases itself through ``sys.modules``, no root module repeats the name of a
+    subpackage module (the shape every shim had), and no import or patch string
+    names a lib path that is not a real module."""
+    shims = [p.relative_to(LIB_DIR).as_posix() for p in _lib_modules()
+             if any(_sets_sys_modules(n) for n in ast.walk(_parse(p)))]
+    moved = {p.name for p in LIB_DIR.glob("*/*.py") if p.name != "__init__.py"}
+    twins = sorted(p.name for p in LIB_DIR.glob("*.py") if p.name in moved)
+    assert (shims, twins) == ([], [])
+    files = _importer_files()
+    assert len(files) > 300, "the scan must reach the core, its tests and the fleet scripts"
+    problems = [p for f in files for p in _old_path_references(f)]
+    assert not problems, "imports of lib paths that are not modules:\n  " + "\n  ".join(problems)
+
+
+def test_the_old_path_guard_catches_each_form(tmp_path: Path) -> None:
+    """The guard bites on every form an old path took: a plain import, a ``from``
+    import of the module or from its old package, and a patch target string."""
+    assert _unresolved("lib.ci.ci_includes") is None
+    assert _unresolved("lib.ci.ci_includes.merged_config") is None
+    assert _unresolved("lib.fleet", ("fleet_view",)) is None
+    assert _unresolved("lib.ci_includes") is not None
+    assert _unresolved("lib.fleet", ("FleetRow",)) is not None
+    assert _unresolved("lib.counts_only", ("render_doc",)) is not None
+    probe = tmp_path / "probe.py"
+    probe.write_text("import lib.review_reality\nfrom lib.fleet_view import x\nfrom lib import ci_lines\n"
+                     "monkeypatch.setattr('lib.gh_cli.run', None)\nfrom lib.hosting import review_reality\n",
+                     encoding="utf-8")
+    problems = _old_path_references(probe)
+    assert [p.split(":")[1] for p in problems] == ["1", "2", "3", "4"], problems
 
 
 # A summary line is one sentence: it ends a sentence (optionally followed by a
@@ -326,9 +268,9 @@ def test_every_lib_module_has_a_docstring() -> None:
     replacing the per-module index once kept in ``lib/README.md``, which every
     feature PR edited and so serialised merges). Every module at any depth needs a
     non-empty docstring whose first line is a one-sentence summary, followed by
-    the details. A #917 shim is exempt: ``_shim_problems`` owns its docstring. An agent that trusts the map finds a module's contract beside
+    the details. An agent that trusts the map finds a module's contract beside
     its code (issue #412 was two modules merged with no entry)."""
-    modules = [p for p in _lib_modules() if not _is_shim(_parse(p))]
+    modules = _lib_modules()
     assert any(len(p.relative_to(LIB_DIR).parts) > 1 for p in modules), "the scan must reach lib subpackages"
     problems = [f"{p.relative_to(LIB_DIR).as_posix()}: {why}" for p in modules
                 if (why := _docstring_problem(p)) is not None]

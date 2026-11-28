@@ -10,5 +10,5 @@ one-line `CLAUDE.md`, `acme/svc2`), using `--scans nested_instructions`, the
 
 It is a record of the old format and cannot be regenerated, because the current code
 writes the new names. Never edit it.
-`tests/test_fleet_legacy.py` reads it through `lib/fleet_legacy.py`, covering the
+`tests/test_fleet_legacy.py` reads it through `lib/fleet/fleet_legacy.py`, covering the
 `--compare` loader, the same-day and baseline history matching, and the trend history.

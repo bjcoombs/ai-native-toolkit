@@ -49,8 +49,8 @@ def test_no_packages_is_unavailable_not_an_empty_graph(tmp_path):
 
 
 @pytest.mark.parametrize("module, flag", [
-    pytest.param(igp, "_GRIMP_AVAILABLE", id="lib.import_graph_python-_GRIMP_AVAILABLE"),
-    pytest.param(sg, "_NETWORKX_AVAILABLE", id="lib.structure_graph-_NETWORKX_AVAILABLE")])
+    pytest.param(igp, "_GRIMP_AVAILABLE", id="lib.graph.import_graph_python-_GRIMP_AVAILABLE"),
+    pytest.param(sg, "_NETWORKX_AVAILABLE", id="lib.graph.structure_graph-_NETWORKX_AVAILABLE")])
 def test_an_unavailable_block_emits_null_modularity(monkeypatch, tmp_path, module, flag):
     monkeypatch.setattr(module, flag, False)
     (tmp_path / "pkg").mkdir()
