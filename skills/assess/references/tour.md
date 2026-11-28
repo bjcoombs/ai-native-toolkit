@@ -61,7 +61,7 @@ It commits only the workflow file: their edit if they made one (`"fix": "edited"
 uv run "${CLAUDE_SKILL_DIR}/scripts/assess_tour.py" run "<sample>"
 ```
 
-`step` is now 3 and `next_gates` is `["coverage_gate"]`. Show the new top card, whose since line names the gate now in place. Say what Step 3 means: an agent's pull request can go through without a person watching, because CI now fails when a test fails.
+`step` is now 3 and `next_gates` is `["coverage_gate", "wide_review", "agent_permissions", "boundaries"]`, the four gates Step 4 adds. Show the new top card, whose since line names the gate now in place. Say what Step 3 means: an agent's change can go through without a person watching, because CI now fails when a test fails, and review, a linter and a secrets scan were already in place.
 
 ## 5. Close
 
