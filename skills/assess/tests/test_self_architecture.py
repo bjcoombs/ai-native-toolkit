@@ -41,6 +41,11 @@ LIB_IMPORTERS = (SCRIPTS_DIR, ASSESS_DIR / "tests", ASSESS_DIR.parent / "fleet" 
 # Calls whose first argument names a module path as a string: a patch target or a
 # dynamic import, which an old path would otherwise reach without an import statement.
 PATH_STRING_CALLS = {"setattr", "delattr", "patch", "import_module", "run_module"}
+LIB_PATH = re.compile(r"lib(\.\w+)+")
+# A ``scripts/lib/<path>.py`` run line in a skill or reference doc names a real file.
+# The co-change experiment is a measured table of the paths at the commit it ran on.
+DOC_RUN_LINE = re.compile(r"scripts/lib/[\w/]+\.py")
+DATED_RECORDS = {"hotspot-cochange-experiment.md"}
 
 
 def _orchestrator_modules() -> set[str]:
@@ -144,8 +149,14 @@ def _old_path_references(path: Path) -> list[str]:
             name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
             first = node.args[0]
             if (name in PATH_STRING_CALLS and isinstance(first, ast.Constant)
-                    and isinstance(first.value, str) and re.fullmatch(r"lib(\.\w+)+", first.value)):
+                    and isinstance(first.value, str) and LIB_PATH.fullmatch(first.value)):
                 why = _unresolved(first.value)
+        elif isinstance(node, (ast.List, ast.Tuple)):
+            # ``[python, "-m", "lib.<path>"]``: a module run in a child interpreter.
+            values = [e.value if isinstance(e, ast.Constant) else None for e in node.elts]
+            why = next((w for flag, arg in zip(values, values[1:])
+                        if flag == "-m" and isinstance(arg, str) and LIB_PATH.fullmatch(arg)
+                        and (w := _unresolved(arg))), None)
         if why:
             problems.append(f"{rel}:{getattr(node, 'lineno', 0)}: {why}")
     return problems
@@ -190,7 +201,6 @@ def test_core_does_not_import_orchestrators() -> None:
     )
 
 
-
 def test_every_lib_package_init_is_empty() -> None:
     """Every package ``__init__.py`` stays empty (#917), so no import edge, alias or
     lazy forward hides in one."""
@@ -214,9 +224,23 @@ def test_no_old_path_shim_or_import_comes_back() -> None:
     assert not problems, "imports of lib paths that are not modules:\n  " + "\n  ".join(problems)
 
 
+def test_every_lib_run_line_in_a_skill_doc_names_a_real_file() -> None:
+    """An agent runs ``scripts/lib/<path>.py`` as a skill doc tells it, so a run line
+    left on a removed path fails only at run time. Each one names a file on disk."""
+    skills = ASSESS_DIR.parent
+    docs = sorted([*skills.glob("*/SKILL.md"), *skills.glob("*/references/*.md")])
+    lines = [(d, m) for d in docs if d.name not in DATED_RECORDS
+             for m in DOC_RUN_LINE.findall(d.read_text(encoding="utf-8"))]
+    assert lines, "expected a scripts/lib run line in a skill doc"
+    missing = sorted({f"{d.relative_to(skills).as_posix()}: {m}" for d, m in lines
+                      if not (d.parent.parent / m).is_file() and not (ASSESS_DIR / m).is_file()})
+    assert missing == []
+
+
 def test_the_old_path_guard_catches_each_form(tmp_path: Path) -> None:
     """The guard bites on every form an old path took: a plain import, a ``from``
-    import of the module or from its old package, and a patch target string."""
+    import of the module or from its old package, a patch target string and a
+    ``-m`` argument."""
     assert _unresolved("lib.ci.ci_includes") is None
     assert _unresolved("lib.ci.ci_includes.merged_config") is None
     assert _unresolved("lib.fleet", ("fleet_view",)) is None
@@ -225,10 +249,11 @@ def test_the_old_path_guard_catches_each_form(tmp_path: Path) -> None:
     assert _unresolved("lib.counts_only", ("render_doc",)) is not None
     probe = tmp_path / "probe.py"
     probe.write_text("import lib.review_reality\nfrom lib.fleet_view import x\nfrom lib import ci_lines\n"
-                     "monkeypatch.setattr('lib.gh_cli.run', None)\nfrom lib.hosting import review_reality\n",
+                     "monkeypatch.setattr('lib.gh_cli.run', None)\nrun([sys.executable, '-m', 'lib.fleet_schema'])\n"
+                     "from lib.hosting import review_reality\nrun([sys.executable, '-m', 'lib.fleet.fleet_schema'])\n",
                      encoding="utf-8")
     problems = _old_path_references(probe)
-    assert [p.split(":")[1] for p in problems] == ["1", "2", "3", "4"], problems
+    assert sorted(p.split(":")[1] for p in problems) == ["1", "2", "3", "4", "5"], problems
 
 
 # A summary line is one sentence: it ends a sentence (optionally followed by a
