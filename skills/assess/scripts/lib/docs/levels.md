@@ -33,6 +33,12 @@ parser, hidden from `--help`: any use of it exits 2 with one line naming `--leve
 Tests: `tests/test_levels.py` with fixtures under `tests/fixtures/levels/`; the renamed
 flag in `tests/test_fleet_legacy.py`.
 An `unknown` result or evaluation whose low bound is at least 1 carries `floor` (#697); `floor_of(entry)` reads it, tolerating its absence.
+A row and a Step may carry two text lines, `decides` (the decision the result supports) and
+`blind_to` (what the evidence cannot show, and which evidence class would show it) (#1643,
+`lib/scoring/decision_lines.py`). Each is optional here, so a caller's own model without them
+loads and scores as before; one that is empty or not a string fails the load. The shipped
+models carry both on every row and Step (`tests/test_decision_lines.py`). Neither changes a
+level, a condition, the tally or a Step.
 Two optional model keys feed `level_tally.py` and leave every row level unchanged (#744):
 `requires` on a level (condition ids, `<row id>.<level>` from `condition_id`, that must be
 met for this condition to count as met; an unknown id, a self-reference or a cycle fails

@@ -63,6 +63,16 @@ def test_criteria_classes_come_from_the_signals_in_class_order_each_once() -> No
     assert criteria_classes(crit) == ["static", "practice"]  # type: ignore[arg-type]
 
 
+def test_the_eq_signal_operand_adds_its_own_class() -> None:
+    """A criterion comparing two signals rests on both, so a custom model's mixed condition shows it."""
+    review = next(s for s, c in SIGNAL_INPUTS.items() if c == "platform")
+    text = next(s for s, c in SIGNAL_INPUTS.items() if c == "head_text")
+    crit = [{"signal": text, "op": "eq", "value": review, "eq_signal": review}]
+    assert criteria_classes(crit) == ["static", "practice"]  # type: ignore[arg-type]
+    unclassified = [{"signal": text, "op": "eq", "value": "pack.x", "eq_signal": "pack.x"}]
+    assert criteria_classes(unclassified) == ["static"]  # type: ignore[arg-type]
+
+
 def test_a_signal_with_no_input_class_gives_no_evidence_class() -> None:
     """A ``--pack`` check has no producer input class, so it adds no class (never a guess)."""
     assert criteria_classes([{"signal": "pack.team.owner", "op": "eq", "value": True}]) == []  # type: ignore[list-item]

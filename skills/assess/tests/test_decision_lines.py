@@ -1,0 +1,116 @@
+"""lib/scoring/decision_lines.py: the ``decides`` and ``blind_to`` lines on rows and Steps (#1643).
+
+Every row and Step of a shipped model (``levels/default.toml`` and both profiles) carries both
+lines; a caller's own ``--levels`` model may carry neither and still loads and scores as before.
+"""
+from __future__ import annotations
+
+import copy
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from lib.plain_english import critical_words, lint
+from lib.scoring.decision_lines import LINE_KEYS
+from lib.scoring.level_tally import DEFAULT_LEVELS
+from lib.scoring.levels import LevelsError, MaturityModel, evaluate, load_levels, parse_levels
+
+SHIPPED = (DEFAULT_LEVELS, *sorted((DEFAULT_LEVELS.parent / "profiles").glob("*.toml")))
+CLASS_PHRASES = ("static evidence", "runtime evidence", "practice evidence")
+
+CUSTOM: dict[str, Any] = {
+    "version": "invented-1",
+    "rows": [{"id": "owner-file", "title": "Owner file", "scope": "team", "aggregation": "min",
+              "levels": [{"level": 1, "truth": ["docs"],
+                          "criteria": [{"signal": "owner.present", "op": "eq", "value": True}]}]}],
+    "steps": [{"step": 1, "name": "Start"},
+              {"step": 2, "name": "Owned", "gates": [{"id": "owner", "row": "owner-file", "level": 1}]}],
+}
+
+
+def _lines(model: MaturityModel) -> list[tuple[str, str, Any]]:
+    """Each (where, key, value) of a row's or Step's line, ``None`` when it is absent."""
+    out: list[tuple[str, str, Any]] = []
+    for row in model["rows"]:
+        out += [(f"row {row['id']}", key, row.get(key)) for key in LINE_KEYS]
+    for step in model.get("steps", []):
+        out += [(f"step {step['step']}", key, step.get(key)) for key in LINE_KEYS]
+    return out
+
+
+def test_the_line_keys_are_decides_and_blind_to() -> None:
+    assert LINE_KEYS == ("decides", "blind_to")
+
+
+def test_the_shipped_models_are_the_default_and_both_profiles() -> None:
+    assert [p.name for p in SHIPPED] == ["default.toml", "citizen.toml", "handover.toml"]
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
+def test_every_shipped_row_and_step_carries_both_lines(path: Path) -> None:
+    model = load_levels(path)
+    assert model.get("steps"), path.name
+    missing = [(where, key) for where, key, value in _lines(model)
+               if not isinstance(value, str) or not value.strip()]
+    assert missing == [], (path.name, missing)
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
+def test_every_shipped_line_is_plain_english_with_no_critical_word(path: Path) -> None:
+    for where, key, value in _lines(load_levels(path)):
+        assert lint(value) == [], (path.name, where, key)
+        assert critical_words(value) == [], (path.name, where, key)
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
+def test_every_shipped_blind_to_names_the_evidence_class_that_would_show_it(path: Path) -> None:
+    for where, key, value in _lines(load_levels(path)):
+        if key == "blind_to":
+            assert any(phrase in value.lower() for phrase in CLASS_PHRASES), (path.name, where)
+
+
+@pytest.mark.parametrize("path", SHIPPED[1:], ids=lambda p: p.name)
+def test_a_profile_row_keeps_the_default_rows_lines(path: Path) -> None:
+    default = {row["id"]: row for row in load_levels(DEFAULT_LEVELS)["rows"]}
+    for row in load_levels(path)["rows"]:
+        if row["id"] in default:
+            assert [row.get(k) for k in LINE_KEYS] == [default[row["id"]].get(k) for k in LINE_KEYS], row["id"]
+
+
+def test_step_3_says_a_ci_check_existing_is_not_a_check_that_catches_a_change() -> None:
+    """The fleet-review comment on #1344: configuration-only and test-only repositories reach Step 3."""
+    step = next(s for s in load_levels(DEFAULT_LEVELS)["steps"] if s["step"] == 3)
+    assert "CI check exists" in step["blind_to"]
+    assert "configuration-only" in step["blind_to"] and "test-only" in step["blind_to"]
+    assert "review evidence" in step["blind_to"]
+
+
+def test_a_custom_model_without_the_lines_loads_and_scores_as_before() -> None:
+    model = parse_levels(CUSTOM)
+    assert all(value is None for _, _, value in _lines(model))
+    group = {"name": "g", "settings": None, "repos": {"svc": {"owner": {"present": True}}}}
+    with_lines = copy.deepcopy(CUSTOM)
+    with_lines["rows"][0].update(decides="Who to ask about a change.", blind_to="Whether the owner answers.")
+    with_lines["steps"][1].update(decides="An owner is named.", blind_to="Whether the owner reads changes.")
+    assert evaluate(model, group) == evaluate(parse_levels(with_lines), group)  # type: ignore[arg-type]
+
+
+def test_the_lines_load_onto_the_row_and_the_step() -> None:
+    data = copy.deepcopy(CUSTOM)
+    data["rows"][0].update(decides="Who to ask.", blind_to="Whether they answer.")
+    data["steps"][0].update(decides="Nothing is asked.", blind_to="Everything.")
+    model = parse_levels(data)
+    assert (model["rows"][0]["decides"], model["rows"][0]["blind_to"]) == ("Who to ask.", "Whether they answer.")
+    assert (model["steps"][0]["decides"], model["steps"][0]["blind_to"]) == ("Nothing is asked.", "Everything.")
+    assert "decides" not in model["steps"][1]
+
+
+@pytest.mark.parametrize("key", LINE_KEYS)
+@pytest.mark.parametrize("value", ["", "   ", 3, ["a line"]])
+@pytest.mark.parametrize("where", ["rows", "steps"])
+def test_an_empty_or_non_text_line_is_refused(key: str, value: Any, where: str) -> None:
+    data = copy.deepcopy(CUSTOM)
+    data[where][0][key] = value
+    with pytest.raises(LevelsError, match=f"'{key}' must be a non-empty string"):
+        parse_levels(data)
