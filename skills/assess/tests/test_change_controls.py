@@ -23,7 +23,7 @@ from lib.hosting.gh_cli import GhUnavailable, GithubRepo
 from lib.hosting.gitlab_cli import GitlabProject
 
 REPO = "repos/acme/widget"
-RULES = f"{REPO}/rules/branches/main"
+RULES = f"{REPO}/rules/branches/main?per_page=100&page=1"
 PROTECTION = f"{REPO}/branches/main/protection"
 NOT_PROTECTED = GhUnavailable(f"not_found: `gh api {PROTECTION}` (gh: Branch not protected (HTTP 404))")
 REFUSED = GhUnavailable("no_access: `gh api ...` was refused (gh: Resource not accessible (HTTP 403))")
@@ -151,6 +151,38 @@ def test_an_unprotected_branch_reads_false(tmp_path: Path, monkeypatch: pytest.M
         "bypass_actor_count": 0}
 
 
+def test_a_ruleset_alone_binds_administrators(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: _ruleset_rules(),
+                          PROTECTION: NOT_PROTECTED, f"{REPO}/rulesets/42": {"id": 42, "bypass_actors": []}})
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["enforce_admins"] is True and entry["bypass_defined"] is False
+
+
+def test_classic_protection_that_exempts_administrators_defines_a_bypass(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    prot = {**_protection(), "enforce_admins": {"enabled": False}}
+    prot["required_pull_request_reviews"] = {"required_approving_review_count": 1}
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: [], PROTECTION: prot})
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["enforce_admins"] is False and entry["bypass_defined"] is True
+    assert entry["bypass_actor_count"] == 0  # administrators are a role, not a listed actor
+
+
+def test_every_rules_page_is_read_and_a_full_list_is_truncated(tmp_path: Path,
+                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+    full = [{"type": "deletion", "ruleset_id": 1}] * cc.PAGE
+    page2 = RULES.replace("&page=1", "&page=2")
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: full, page2: _ruleset_rules(),
+                          PROTECTION: NOT_PROTECTED, f"{REPO}/rulesets/1": {"bypass_actors": []},
+                          f"{REPO}/rulesets/42": {"bypass_actors": []}})
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["required_status_checks"] == 2 and entry["pr_required"] is True
+    pages = {RULES.replace("&page=1", f"&page={n}"): full for n in range(1, cc.MAX_PAGES + 1)}
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, **pages, PROTECTION: NOT_PROTECTED})
+    block = cc.scan_change_controls(tmp_path)
+    assert block["available"] is False and block["reason"].startswith("truncated:")
+
+
 def test_a_refused_read_is_null_with_a_reason_never_false(tmp_path: Path,
                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: REFUSED, PROTECTION: REFUSED})
@@ -222,7 +254,7 @@ def test_a_known_bypass_actor_decides_bypass_defined(tmp_path: Path, monkeypatch
 
 
 def test_configured_branches_follow_the_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    release = f"{REPO}/rules/branches/release%2F1.x"
+    release = f"{REPO}/rules/branches/release%2F1.x?per_page=100&page=1"
     calls = _github(monkeypatch, {
         REPO: {"default_branch": "main"}, RULES: _ruleset_rules(), PROTECTION: NOT_PROTECTED,
         release: _ruleset_rules(), f"{REPO}/branches/release%2F1.x/protection": NOT_PROTECTED,
@@ -276,10 +308,12 @@ def test_malformed_rules_are_unavailable(tmp_path: Path, monkeypatch: pytest.Mon
 
 
 def test_review_reality_still_reads_the_shared_rules(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The rules read is shared, and review_reality keeps reading a refusal as unknown."""
-    _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: REFUSED, PROTECTION: NOT_PROTECTED})
+    """The rules read is shared, and review_reality keeps its unpaged read and reads a refusal
+    as unknown."""
+    unpaged = f"{REPO}/rules/branches/main"
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, unpaged: REFUSED, PROTECTION: NOT_PROTECTED})
     assert review_reality.branch_rules("acme/widget") == (None, None)
-    _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: _ruleset_rules(),
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, unpaged: _ruleset_rules(),
                           PROTECTION: NOT_PROTECTED})
     assert review_reality.branch_rules("acme/widget") == (True, False)
 

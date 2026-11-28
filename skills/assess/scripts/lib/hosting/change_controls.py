@@ -19,15 +19,18 @@ unprotected, ``config_drift.not_protected``). GitHub enforces both, so a flag is
 either source sets it, false when both were read and neither does, and null when neither says
 true and one was refused. A count needs both sources: ``required_approvals`` is the larger of
 the two ``required_approving_review_count`` values (``review_reality.approval_count``) and
-``required_status_checks`` the distinct check contexts of both. ``enforce_admins`` is classic
-protection's flag (false with no classic protection; rulesets have no such flag, their
-exemptions are bypass actors). ``bypass_actor_count`` adds each applying ruleset's
+``required_status_checks`` the distinct check contexts of both. The rules are read ``PAGE``
+(100) a page until a short page, at most ``MAX_PAGES`` (10); a list still full after them is
+the ``truncated`` unavailable block. ``enforce_admins`` is classic protection's flag; with no
+classic protection it is true when a ruleset applies (a ruleset binds administrators unless
+they are bypass actors) and false when nothing does. ``bypass_actor_count`` adds each applying ruleset's
 ``bypass_actors`` (``repos/<slug>/rulesets/<id>``, ``config_drift.read_ruleset``, read once per
 ruleset however many branches it covers) to classic protection's
 ``bypass_pull_request_allowances`` users, teams and apps. GitHub returns ``bypass_actors`` only
 to a caller with write access to the ruleset, so a ruleset without the field makes the count
-null (``not_reported``); ``bypass_defined`` is true when any read source names an actor, else
-null when one was not read, else false.
+null (``not_reported``); ``bypass_defined`` is true when any read source names an actor, or
+classic protection exempts administrators (``enforce_admins`` off), else null when one was not
+read, else false.
 
 GitLab. ``projects/<id>`` gives the default branch and namespace. Per branch, the merged
 protected-branch rules (``gitlab_cli.branch_protection`` over one ``protected_branches`` read):
@@ -90,6 +93,8 @@ NOT_SUPPORTED = "not_supported"
 PLAN_GATED = "plan_gated"
 TIER_NOT_ENFORCEABLE = "tier_not_enforceable"
 _GRANTEES = ("user_id", "group_id", "deploy_key_id")
+PAGE = 100
+MAX_PAGES = 10
 
 # A setting as read: (value, "") or (None, reason code).
 Reading = tuple[Any, str]
@@ -229,6 +234,21 @@ def _from_protection(prot: dict[str, Any]) -> dict[str, Any]:
                       if isinstance(v := allow.get(k), list))}
 
 
+def _all_rules(slug: str, ref: str) -> list[dict[str, Any]]:
+    """Every effective rule of a branch, ``PAGE`` a page until a short page; ``truncated``
+    when still full after ``MAX_PAGES``, never a partial count."""
+    out: list[dict[str, Any]] = []
+    for page in range(1, MAX_PAGES + 1):
+        got = read_branch_rules(slug, ref, f"?per_page={PAGE}&page={page}")
+        if not all(isinstance(r, dict) for r in got):
+            raise GhUnavailable("gh_bad_json: a branch rule was not an object")
+        out += got
+        if len(got) < PAGE:
+            return out
+    raise GhUnavailable(f"truncated: the branch rules are still full after {len(out)} rules "
+                        f"({MAX_PAGES} pages)")
+
+
 def _ruleset_bypass(slug: str, ruleset_id: int, cache: dict[int, Reading]) -> Reading:
     if ruleset_id not in cache:
         try:
@@ -246,10 +266,7 @@ def _github_branch(slug: str, name: str, default: bool,
     rules: list[dict[str, Any]] | None = None
     rules_reason = ""
     try:
-        got = read_branch_rules(slug, ref)
-        if not all(isinstance(r, dict) for r in got):
-            raise GhUnavailable("gh_bad_json: a branch rule was not an object")
-        rules = got
+        rules = _all_rules(slug, ref)
     except GhUnavailable as e:
         rules_reason = _refusal(e)
     prot: dict[str, Any] | None = None
@@ -282,9 +299,21 @@ def _github_branch(slug: str, name: str, default: bool,
         "required_status_checks": _known(both("checks"), lambda v: len(set().union(*v))),
         "force_push_blocked": _any_of(both("force")),
         "deletion_blocked": _any_of(both("deletion")),
-        "enforce_admins": (p["admins"], "") if p else (None, prot_reason),
-        "bypass_defined": _any_of((None if v is None else v > 0, why) for v, why in bypass),
+        "enforce_admins": _enforce_admins(prot, prot_reason, rules, rules_reason),
+        "bypass_defined": _any_of([*((None if v is None else v > 0, why) for v, why in bypass),
+                                   (bool(prot) and not p["admins"] if p else None, prot_reason)]),
         "bypass_actor_count": count})
+
+
+def _enforce_admins(prot: dict[str, Any] | None, prot_reason: str,
+                    rules: list[dict[str, Any]] | None, rules_reason: str) -> Reading:
+    """Classic protection's flag; with no classic protection, whether a ruleset applies (a
+    ruleset binds administrators unless they are bypass actors, which ``bypass_*`` count)."""
+    if prot is None:
+        return None, prot_reason
+    if prot:
+        return _enabled(prot.get("enforce_admins")), ""
+    return (bool(rules), "") if rules is not None else (None, rules_reason)
 
 
 def _github(repo_root: Path, configured: list[str]) -> ChangeControlsBlock:

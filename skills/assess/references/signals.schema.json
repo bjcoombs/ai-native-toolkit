@@ -724,7 +724,7 @@
                       "boolean",
                       "null"
                     ],
-                    "description": "Classic protection applies to administrators too (GitHub only; null with not_supported on GitLab)."
+                    "description": "The rules bind administrators too: classic protection's flag, or with no classic protection whether a ruleset applies (GitHub only; null with not_supported on GitLab)."
                   },
                   "enforce_admins_reason": {
                     "type": "string",
@@ -735,7 +735,7 @@
                       "boolean",
                       "null"
                     ],
-                    "description": "Some actor may bypass the rules; null when a ruleset's bypass list was not returned (it needs write access to the ruleset)."
+                    "description": "Some actor may bypass the rules: a listed bypass actor or allowance, or administrators when classic protection does not bind them; null when a ruleset's bypass list was not returned (it needs write access to the ruleset)."
                   },
                   "bypass_defined_reason": {
                     "type": "string",

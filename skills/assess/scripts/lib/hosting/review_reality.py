@@ -263,11 +263,11 @@ def approval_count(params: Any) -> int:
 _approvals = approval_count
 
 
-def read_branch_rules(slug: str, ref: str) -> list[Any]:
-    """A branch's effective rules (rulesets, inherited ones included); ``ref`` is URL-quoted.
-    Raises GhUnavailable, ``gh_bad_json`` when the answer is not a list (shared with
-    ``change_controls``)."""
-    rules = gh_api(f"repos/{slug}/rules/branches/{ref}")
+def read_branch_rules(slug: str, ref: str, query: str = "") -> list[Any]:
+    """A branch's effective rules (rulesets, inherited ones included); ``ref`` is URL-quoted
+    and ``query`` (``?per_page=...&page=...``) selects a page. Raises GhUnavailable,
+    ``gh_bad_json`` when the answer is not a list (shared with ``change_controls``, which pages)."""
+    rules = gh_api(f"repos/{slug}/rules/branches/{ref}{query}")
     if not isinstance(rules, list):
         raise GhUnavailable("gh_bad_json: the branch rules were not a list")
     return rules
