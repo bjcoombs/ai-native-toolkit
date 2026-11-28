@@ -53,7 +53,7 @@ BLOCK: JsonDict = {"available": True, "merged_count": 3}
 def test_platform_scans_is_the_explicit_list_narrowed_by_scans():
     assert PLATFORM_SCANS == ("review_reality", "delivery", "review_evidence", "review_automation",
                               "ci_checks", "org_security_policy", "github_secret_scanning", "secrets_guard",
-                              "backlog_ready", "deploy_controls", "change_census")
+                              "backlog_ready", "deploy_controls", "change_census", "change_controls")
     # The census needs --period, which a fleet never passes (#1668): never asked for.
     assert platform_scans(None) == [n for n in PLATFORM_SCANS if n != "change_census"]
     assert platform_scans(["change_census"]) == []

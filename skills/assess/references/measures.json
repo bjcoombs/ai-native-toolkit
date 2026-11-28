@@ -3738,6 +3738,60 @@
       "why_source": ""
     },
     {
+      "name": "change_controls",
+      "title": "Branch change controls",
+      "summary": "Per branch, the review, status check, force-push and bypass settings, read through gh or glab.",
+      "collector": "core.change_controls",
+      "reads": [
+        "repo_root"
+      ],
+      "headless_reads": null,
+      "network": true,
+      "platform": true,
+      "headless": "registered",
+      "privacy": {
+        "written": true,
+        "strings_kept": {
+          "change_controls.branches.bypass_actor_count_reason": "token",
+          "change_controls.branches.bypass_defined_reason": "token",
+          "change_controls.branches.deletion_blocked_reason": "token",
+          "change_controls.branches.dismiss_stale_reviews_reason": "token",
+          "change_controls.branches.enforce_admins_reason": "token",
+          "change_controls.branches.force_push_blocked_reason": "token",
+          "change_controls.branches.last_push_approval_reason": "token",
+          "change_controls.branches.name": "drop",
+          "change_controls.branches.pr_required_reason": "token",
+          "change_controls.branches.required_approvals_reason": "token",
+          "change_controls.branches.required_status_checks_reason": "token",
+          "change_controls.provider": "token",
+          "change_controls.reason": "reason"
+        }
+      },
+      "used_by": {
+        "rows": [],
+        "conditions": [],
+        "findings": []
+      },
+      "unknown_reasons": [
+        {
+          "code": "network",
+          "means": "It reads GitHub or GitLab, and a run makes no network call without --platform.",
+          "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
+        },
+        {
+          "code": "no_remote",
+          "means": "The repository has no GitHub or GitLab remote, so there are no branch settings to read.",
+          "next_step": "Nothing to change if the repository is local only."
+        }
+      ],
+      "evidence": [],
+      "grades": [
+        "unclassified"
+      ],
+      "why": "A review rule a merge can skip, or a branch anyone may force-push to, makes every reviewed change unprovable; this reads the settings that make review the only way in.",
+      "why_source": ""
+    },
+    {
       "name": "ci_checks",
       "title": "CI runs a test or lint command",
       "summary": "Whether a GitHub Actions or GitLab CI line runs a test or lint command. Whether such a line can fail its job on ordinary changes: not masked, and not outside the ordinary triggers. Whether such a line runs a linter. The value is null when no check is found but a CI file pulls its jobs from elsewhere. It is also null when no check is found and the tree tracks a CI file the scan does not parse. It is null under --platform when most sampled merged pull requests carry an external CI check. It is null when a root Prow OWNERS_ALIASES is the only CI evidence.",
@@ -6755,6 +6809,18 @@
       "reads": [
         "merged_census",
         "fleet_config"
+      ],
+      "network": true,
+      "private": false
+    },
+    {
+      "name": "change_controls",
+      "title": "Branch change controls",
+      "publishes": [
+        "change_controls"
+      ],
+      "reads": [
+        "repo_root"
       ],
       "network": true,
       "private": false

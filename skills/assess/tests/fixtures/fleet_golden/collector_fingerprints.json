@@ -112,6 +112,14 @@
       },
       "revision": 1
     },
+    "core.change_controls": {
+      "repos": {
+        "grpa/sub/deep/svc2": "8307e45097664a8a44937929cc197dc056202d2a991f242b837e5af185cac001",
+        "grpa/svc1": "8307e45097664a8a44937929cc197dc056202d2a991f242b837e5af185cac001",
+        "grpb/lib1": "8307e45097664a8a44937929cc197dc056202d2a991f242b837e5af185cac001"
+      },
+      "revision": 1
+    },
     "core.ci_checks": {
       "repos": {
         "grpa/sub/deep/svc2": "c52536f0c0954fa12d353751fe88c57c0c20c399b942c95be5ca709d434913e7",

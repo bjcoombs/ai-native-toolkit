@@ -61,9 +61,12 @@ mode = "propose"
 
 # Production deployment environments (issue #1666), read by `lib/hosting/deploy_controls.py`,
 # not here: names (matched without regard to case) replacing the default `production` and
-# `prod`. An empty, blank or malformed list keeps the default.
+# `prod`. An empty, blank or malformed list keeps the default. `branches` (issue #1665), read
+# by `lib/hosting/change_controls.py`: exact branch names whose settings are read after the
+# default branch's. An empty, blank or malformed list reads the default branch only.
 [change_controls]
 environments = ["live"]
+branches = ["release/1.x"]
 
 # Central guardrails (issue #1153): read this machine's Claude Code managed settings
 # for the agent permissions practice, as `assess_core.py --managed-settings` does. A
