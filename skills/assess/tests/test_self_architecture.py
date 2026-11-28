@@ -83,8 +83,6 @@ def _parse(path: Path) -> ast.Module:
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
-
-
 def _sets_sys_modules(node: ast.AST) -> bool:
     """``sys.modules[__name__] = ...``: the alias an old-path shim was made of."""
     return isinstance(node, ast.Assign) and any(
@@ -232,8 +230,12 @@ def test_every_lib_run_line_in_a_skill_doc_names_a_real_file() -> None:
     lines = [(d, m) for d in docs if d.name not in DATED_RECORDS
              for m in DOC_RUN_LINE.findall(d.read_text(encoding="utf-8"))]
     assert lines, "expected a scripts/lib run line in a skill doc"
+    # A SKILL.md sits in its skill dir and a reference one level below; /assess's
+    # tree is the fallback for a doc that runs an /assess script.
+    def skill_dir(doc: Path) -> Path:
+        return doc.parent if doc.name == "SKILL.md" else doc.parent.parent
     missing = sorted({f"{d.relative_to(skills).as_posix()}: {m}" for d, m in lines
-                      if not (d.parent.parent / m).is_file() and not (ASSESS_DIR / m).is_file()})
+                      if not (skill_dir(d) / m).is_file() and not (ASSESS_DIR / m).is_file()})
     assert missing == []
 
 
