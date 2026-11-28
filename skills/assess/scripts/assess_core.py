@@ -133,7 +133,8 @@ def build_run_context(
     ``offline`` (``--offline``, #1488) makes no network call: each ``network`` collector runs
     its offline form or reads not measured with the ``offline`` reason
     (``lib.run.offline.offline_table``), and ``gh`` and ``glab`` refuse to start
-    (``lib.hosting.platform_cli.offline``).
+    (``lib.hosting.platform_cli.offline``). ``main`` refuses ``--offline`` with
+    ``--opt-in-mutation``, whose uv run may download dependencies (#1704).
     """
     return _scan(repo_root, run_date, non_interactive, scope, model, managed_settings, plan, packs, jobs,
                  period, offline)[0]
@@ -408,13 +409,16 @@ def main(argv: list[str] | None = None) -> int:
         help=(
             "Make no network call: each collector that reads GitHub or GitLab runs its offline "
             "form or reads not measured (reason offline), and gh and glab are never started. "
-            "docs/what-we-measure.md (Network use) lists them."
+            "docs/what-we-measure.md (Network use) lists them. Refused with --opt-in-mutation."
         ),
     )
     add_jobs_argument(parser)
     add_counts_only_arguments(parser)
     parsed = parser.parse_args(argv)
     validate_counts_only_args(parser, parsed)
+    if parsed.offline and parsed.opt_in_mutation:  # the mutation pass runs uv outside the guard (#1704)
+        parser.error("--offline and --opt-in-mutation cannot run together: the mutation pass runs uv, "
+                     "which may download dependencies. Drop --offline to run the mutation pass.")
     repo_root = Path(parsed.repo_root).resolve()
     try:
         packs = load_packs(parsed.pack)
