@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from assess_test_support import skip_without_symlinks
 
 import assess_core
 import lib.run.scan_registry as reg
@@ -198,11 +199,9 @@ def repo(tmp_path: Path) -> Path:
                   ".assess/hotspots/old.py": f"o = {NEEDLE}0)\n"})
     outside = tmp_path / "outside" / "secret.py"
     _write(outside.parent, {"secret.py": f"s = {NEEDLE}7)\n"})
-    try:
-        (root / "linked.py").symlink_to(outside)
-        (root / "src" / "linked_dir").symlink_to(outside.parent, target_is_directory=True)
-    except (OSError, NotImplementedError):
-        pytest.skip("symlinks are not available here")
+    skip_without_symlinks()
+    (root / "linked.py").symlink_to(outside)
+    (root / "src" / "linked_dir").symlink_to(outside.parent, target_is_directory=True)
     subprocess.run(["git", "init", "-q", str(root)], check=True, capture_output=True,
                    encoding="utf-8", errors="replace")
     return root
@@ -255,6 +254,7 @@ def test_dependency_and_cache_folders_are_not_walked(repo: Path, pack_file: Path
     assert collect(repo, _excludes(repo), [load_pack(pack_file)]) == before
 
 
+@pytest.mark.needs_symlink
 def test_a_symlink_inside_the_root_is_read(repo: Path, tmp_path: Path) -> None:
     (repo / "docs" / "alias.md").symlink_to(repo / "docs" / "glossary.md")
     path = tmp_path / "in.pack.toml"

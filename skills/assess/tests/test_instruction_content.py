@@ -125,6 +125,7 @@ def _git(repo: Path, *args: str) -> None:
     subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True)
 
 
+@pytest.mark.needs_symlink
 def test_git_repo_symbols_and_gitignored_paths(git_repo) -> None:
     repo, commit = git_repo
     _write(repo, {

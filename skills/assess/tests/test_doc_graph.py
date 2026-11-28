@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 
 import lib.docs.doc_graph as doc_graph
 from lib.docs.doc_graph import build_doc_graph
@@ -271,6 +273,7 @@ def test_graph_object_exposed_for_renderer(tmp_path: Path) -> None:
     assert "graph" not in r.as_dict()
 
 
+@pytest.mark.needs_symlink
 def test_is_repo_file_rejects_symlink_escape(tmp_path: Path) -> None:
     import os
     from lib.docs.doc_graph import is_repo_file

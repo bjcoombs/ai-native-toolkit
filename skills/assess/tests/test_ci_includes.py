@@ -206,6 +206,7 @@ def test_a_cycle_reads_each_file_once_and_depth_is_bounded(tmp_path: Path, monke
     assert deep["test_or_lint_configured"] is None
 
 
+@pytest.mark.needs_symlink
 def test_a_symlinked_clone_outside_the_root_is_not_read(tmp_path: Path) -> None:
     outside = tmp_path / "elsewhere"
     _commit(outside, {"templates/test.yml": TEST_TPL})
@@ -388,6 +389,7 @@ def test_an_untracked_local_fragment_is_not_read(tmp_path: Path) -> None:
     assert block["test_or_lint_configured"] is None and block["includes"][0]["status"] == "file_missing"
 
 
+@pytest.mark.needs_symlink
 def test_a_symlinked_gitlab_ci_file_is_never_fully_read(tmp_path: Path) -> None:
     app = tmp_path / "app"
     _commit(app, {"real.yml": "include:\n  - local: /none.yml\nbuild:\n  script:\n    - make\n"})
@@ -460,6 +462,7 @@ def test_a_key_after_a_file_list_ends_it(text: str) -> None:
     assert (items[0].files, dropped) == (("/x.yml",), 0)
 
 
+@pytest.mark.needs_symlink
 @pytest.mark.parametrize("file", ["/ci", "/link.yml"])
 def test_a_directory_or_symlink_in_a_template_is_not_read(tmp_path: Path, file: str) -> None:
     ci = f"include:\n  - project: grp/ci-templates\n    file: {file}\n"

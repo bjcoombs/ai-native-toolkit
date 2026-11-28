@@ -48,8 +48,10 @@ markers = [
     # tests/conftest.py skips these in a pytest-xdist worker; the serial
     # `-p no:xdist -m cpu_budget --no-cov` pass runs them (#930).
     "cpu_budget: asserts an absolute CPU-time budget, so it runs outside the xdist pool",
+    # Capability probe (#1650): tests/conftest.py skips these where os.symlink fails,
+    # on any platform, and fails the session when this repository's CI cannot make a link.
+    "needs_symlink: creates a symlink; skipped where this account cannot make one",
     # Windows skip markers (#713); tests/conftest.py skips them on Windows.
-    "needs_symlink: creates a symlink; skipped on Windows",
     "needs_posix_perms: relies on chmod/getuid permission semantics; skipped on Windows",
     "needs_posix_shell: runs a #!/bin/sh stub or sh -c; skipped on Windows",
     # Root probe (#1649): tests/conftest.py skips these outside the toolkit repository

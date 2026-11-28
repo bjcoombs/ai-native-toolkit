@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from assess_test_support import skip_without_posix_shell
+from assess_test_support import skip_without_posix_shell, skip_without_symlinks
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -131,6 +131,7 @@ class World:
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     skip_without_posix_shell()
+    skip_without_symlinks()
     repo, data, bindir = tmp_path / "repo", tmp_path / "glab", tmp_path / "bin"
     for d in (repo, data, bindir):
         d.mkdir()

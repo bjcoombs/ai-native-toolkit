@@ -5,6 +5,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from lib.run.scan_registry import SCANS
 from lib.ci.shared_tooling import (
     distinct_ids,
@@ -271,6 +273,7 @@ def test_reusable_workflow_only_at_job_level_and_on_next_line() -> None:
     assert [(e["source"], e["line"]) for e in entries] == [("org/shared", 8)]
 
 
+@pytest.mark.needs_symlink
 def test_symlinks_and_paths_outside_the_repo_are_not_read(tmp_path: Path) -> None:
     outside = tmp_path / "sibling"
     _write(outside, "settings.json", {"extraKnownMarketplaces": {"x": {}}})

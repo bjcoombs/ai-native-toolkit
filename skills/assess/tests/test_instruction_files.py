@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from assess_core import build_and_publish_run
 from assess_core_helpers import _minimal_repo, _seed_assess
 
@@ -31,6 +33,7 @@ def test_untracked_instruction_file_flagged_not_graded(git_repo, fixtures_dir: P
     assert "CLAUDE.md" in ctx["untracked_instruction_files"]    # but flagged
 
 
+@pytest.mark.needs_symlink
 def test_dangling_symlink_instruction_is_broken_ref(git_repo) -> None:
     """Issue #34 Gap 2: a committed instruction file that is a dangling symlink
     is an advertised-but-broken reference."""
@@ -100,6 +103,7 @@ def test_sensitive_content_surfaced_for_untracked_file(git_repo, fixtures_dir: P
                for f in ctx["sensitive_instruction_content"]["CLAUDE.md"])
 
 
+@pytest.mark.needs_symlink
 def test_agents_md_symlink_alias_inherits_claude_grade(git_repo, fixtures_dir: Path) -> None:
     """Issue #57: AGENTS.md as a symlink to CLAUDE.md is the single-source-of-
     truth shape - it inherits CLAUDE.md's grade, not a standalone score."""

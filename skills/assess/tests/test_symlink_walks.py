@@ -12,7 +12,7 @@ import pytest
 
 from lib.test_pressure.common import _iter_files
 from test_complexity_treemap import stubbed_treemap
-from assess_test_support import TOOLKIT_ROOT
+from assess_test_support import TOOLKIT_ROOT, skip_without_symlinks
 
 REPO = TOOLKIT_ROOT
 
@@ -29,6 +29,7 @@ def _linked_repo(root: Path) -> Path:
     (pkg / "scripts" / "lib" / "__init__.py").write_text("", encoding="utf-8")
     (pkg / "scripts" / "lib" / "a.py").write_text("def f():\n    return 1\n",
                                                   encoding="utf-8")
+    skip_without_symlinks()
     (pkg / "src").symlink_to("scripts")
     return pkg / "scripts" / "lib" / "a.py"
 
