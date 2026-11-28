@@ -3855,6 +3855,11 @@
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no merged changes to read.",
           "next_step": "Nothing to change if the repository is local only."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -3909,6 +3914,11 @@
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no branch settings to read.",
           "next_step": "Nothing to change if the repository is local only."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -4346,6 +4356,11 @@
           "code": "network",
           "means": "It reads GitHub or GitLab, which only a full /assess run does.",
           "next_step": "Run /assess on the repository with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -4626,6 +4641,11 @@
           "code": "platform_only",
           "means": "The block exists only on the platform: without --platform it is left out.",
           "next_step": "Run the fleet or assess_signals.py with --platform, with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -4671,6 +4691,11 @@
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no deployment environments to read.",
           "next_step": "Nothing to change if the repository is local only."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -5081,6 +5106,11 @@
           "code": "network",
           "means": "It reads GitHub or GitLab, which only a full /assess run does.",
           "next_step": "Run /assess on the repository with gh or glab signed in."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -5123,6 +5153,11 @@
           "code": "settings_not_readable",
           "means": "Only a repository admin, organization owner or security manager can read GitHub's secret scanning and push protection settings.",
           "next_step": "Run /assess with gh signed in as a repository admin, organization owner or security manager, or add a secrets scan to CI."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -5460,6 +5495,11 @@
           "code": "no_remote",
           "means": "The repository has no github.com remote, so there is no owner .github repository to read.",
           "next_step": "Nothing to change: the shared-policy fallback is GitHub's; commit a SECURITY.md in the repository."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],
@@ -5724,6 +5764,11 @@
           "code": "no_remote",
           "means": "No AI review step is committed in CI and the repository has no GitHub or GitLab remote, so there are no merged changes to read.",
           "next_step": "Nothing to change if the repository is local only; with a GitHub or GitLab remote, /assess and fleet --platform read its merged changes."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [
@@ -5783,6 +5828,11 @@
           "code": "no_remote",
           "means": "The repository has no GitHub or GitLab remote, so there are no merged changes to read.",
           "next_step": "Nothing to change if the repository is local only; with a GitHub or GitLab remote, /assess and fleet --platform read its merged changes."
+        },
+        {
+          "code": "offline",
+          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
+          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [
@@ -6685,7 +6735,8 @@
         "accretion_scan"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "accretion_ratchet",
@@ -6698,7 +6749,8 @@
         "current"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "accretion_scan",
@@ -6708,7 +6760,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "agent_building",
@@ -6720,7 +6773,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "agent_consistency",
@@ -6733,7 +6787,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "agent_environment",
@@ -6748,7 +6803,8 @@
         "excludes"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "offline_form"
     },
     {
       "name": "agent_harness",
@@ -6762,7 +6818,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "agent_ops",
@@ -6775,7 +6832,8 @@
         "managed_settings"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "agent_outcome",
@@ -6790,7 +6848,8 @@
         "fleet_config"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "ai_governance",
@@ -6802,7 +6861,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "ai_usage",
@@ -6817,7 +6877,8 @@
         "fleet_config"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "ancestor_instruction_files",
@@ -6829,7 +6890,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "anomalies",
@@ -6841,7 +6903,8 @@
         "run_header"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "api_compat",
@@ -6854,7 +6917,8 @@
         "ci_checks"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "archetype",
@@ -6866,7 +6930,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "assess_dir",
@@ -6877,7 +6942,8 @@
         "run_scope"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "backlog_outcomes",
@@ -6887,7 +6953,8 @@
         "repo_root"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "offline_form"
     },
     {
       "name": "backlog_ready",
@@ -6900,7 +6967,8 @@
         "backlog_outcomes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "behaviour_pins",
@@ -6912,7 +6980,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "broken_instruction_refs",
@@ -6925,7 +6994,8 @@
         "instruction_grading"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "change_census",
@@ -6938,7 +7008,8 @@
         "fleet_config"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "offline_form"
     },
     {
       "name": "change_controls",
@@ -6950,7 +7021,8 @@
         "repo_root"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "not_measured"
     },
     {
       "name": "churn_degenerate",
@@ -6962,7 +7034,8 @@
         "doc_staleness"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "ci_checks",
@@ -6978,7 +7051,8 @@
         "gitlab_include_renames"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "ci_hazards",
@@ -6990,7 +7064,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "ci_model_jobs",
@@ -7003,7 +7078,8 @@
         "ghsync_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "claude_config",
@@ -7017,7 +7093,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "concurrency",
@@ -7031,7 +7108,8 @@
         "history_window"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "config_drift",
@@ -7043,7 +7121,8 @@
         "repo_root"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "not_measured"
     },
     {
       "name": "contributor_files",
@@ -7057,7 +7136,8 @@
         "org_security_policy"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "coverage_data",
@@ -7067,7 +7147,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "coverage_gate",
@@ -7081,7 +7162,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "coverage_report",
@@ -7094,7 +7176,8 @@
         "coverage_data"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "current",
@@ -7104,7 +7187,8 @@
         "assess_dir"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "decline",
@@ -7119,7 +7203,8 @@
         "plugin_version"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "delivery",
@@ -7134,7 +7219,8 @@
         "gitlab_note_facts"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "not_measured"
     },
     {
       "name": "deploy_controls",
@@ -7146,7 +7232,8 @@
         "repo_root"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "not_measured"
     },
     {
       "name": "diff",
@@ -7158,7 +7245,8 @@
         "excluded_as_generated"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "doc_claims",
@@ -7173,7 +7261,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "doc_graph",
@@ -7188,7 +7277,8 @@
         "working_notes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "doc_join",
@@ -7200,7 +7290,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "doc_staleness",
@@ -7215,7 +7306,8 @@
         "scope"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "excluded_as_generated",
@@ -7225,7 +7317,8 @@
         "current"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "excluded_generated",
@@ -7237,7 +7330,8 @@
         "current"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "excludes",
@@ -7247,7 +7341,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "exclusion_disclosures",
@@ -7262,7 +7357,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "external_ci",
@@ -7272,7 +7368,8 @@
         "merged_sample"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "offline_form"
     },
     {
       "name": "first_flagged",
@@ -7283,7 +7380,8 @@
         "rename_map"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "fleet_config",
@@ -7293,7 +7391,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "gap_actions",
@@ -7311,7 +7410,8 @@
         "instruction_placement"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "gate_cost_estimate",
@@ -7323,7 +7423,8 @@
         "repo_root"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "not_measured"
     },
     {
       "name": "ghsync_root",
@@ -7333,7 +7434,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "github_secret_scanning",
@@ -7345,7 +7447,8 @@
         "repo_root"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "not_measured"
     },
     {
       "name": "gitlab_include_renames",
@@ -7356,7 +7459,8 @@
         "ghsync_root"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "offline_form"
     },
     {
       "name": "gitlab_merged_ci",
@@ -7367,7 +7471,8 @@
         "ghsync_root"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "offline_form"
     },
     {
       "name": "gitlab_note_facts",
@@ -7378,7 +7483,8 @@
         "fleet_config"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "not_measured"
     },
     {
       "name": "guardrails",
@@ -7394,7 +7500,8 @@
         "scope"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "headline",
@@ -7412,7 +7519,8 @@
         "owner_exclusions"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "history_window",
@@ -7422,7 +7530,8 @@
         "current"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "hot_test_index",
@@ -7433,7 +7542,8 @@
         "current"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "instruction_claims",
@@ -7446,7 +7556,8 @@
         "instruction_files"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "instruction_file_size",
@@ -7458,7 +7569,8 @@
         "instruction_files"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "instruction_files",
@@ -7468,7 +7580,8 @@
         "instruction_grading"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "instruction_grading",
@@ -7478,7 +7591,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "instruction_placement",
@@ -7494,7 +7608,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "keyhole",
@@ -7516,7 +7631,8 @@
         "doc_join"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "keyhole_blocks",
@@ -7539,7 +7655,8 @@
         "run_scope"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "layer_grades",
@@ -7552,7 +7669,8 @@
         "nested_instructions"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "level",
@@ -7598,7 +7716,8 @@
         "pack"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "liveness",
@@ -7610,7 +7729,8 @@
         "scope"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "liveness_blocks",
@@ -7625,7 +7745,8 @@
         "liveness"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "measured_commit",
@@ -7635,7 +7756,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "merged_census",
@@ -7646,7 +7768,8 @@
         "census_period"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "offline_form"
     },
     {
       "name": "merged_sample",
@@ -7658,7 +7781,8 @@
         "run_date"
       ],
       "network": true,
-      "private": true
+      "private": true,
+      "offline": "offline_form"
     },
     {
       "name": "mutation_not_run_cap",
@@ -7670,7 +7794,8 @@
         "test_pressure"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "nested_instructions",
@@ -7683,7 +7808,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "offers_block",
@@ -7696,7 +7822,8 @@
         "non_interactive"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "org_security_policy",
@@ -7708,7 +7835,8 @@
         "repo_root"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "not_measured"
     },
     {
       "name": "owner_exclusions",
@@ -7720,7 +7848,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "pack_checks",
@@ -7735,7 +7864,8 @@
         "packs"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "plugin_version",
@@ -7745,7 +7875,8 @@
       ],
       "reads": [],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "prior",
@@ -7755,7 +7886,8 @@
         "assess_dir"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "promissory",
@@ -7767,7 +7899,8 @@
         "scope"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "promissory_markers",
@@ -7779,7 +7912,8 @@
         "promissory"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "rename_map",
@@ -7789,7 +7923,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "repo_guards",
@@ -7801,7 +7936,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "review_automation",
@@ -7816,7 +7952,8 @@
         "gitlab_merged_ci"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "review_evidence",
@@ -7829,7 +7966,8 @@
         "review_reality"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "review_reality",
@@ -7844,7 +7982,8 @@
         "fleet_config"
       ],
       "network": true,
-      "private": false
+      "private": false,
+      "offline": "offline_form"
     },
     {
       "name": "review_rules",
@@ -7856,7 +7995,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "run_header",
@@ -7903,7 +8043,8 @@
         "unfinalized"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "run_id",
@@ -7911,7 +8052,8 @@
       "publishes": [],
       "reads": [],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "run_scope",
@@ -7922,7 +8064,8 @@
         "requested_scope"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "scan_plan_stamp",
@@ -7934,7 +8077,8 @@
         "plan"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "scope",
@@ -7944,7 +8088,8 @@
         "run_scope"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "secrets_guard",
@@ -7959,7 +8104,8 @@
         "github_secret_scanning"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "sensitive_instruction_content",
@@ -7971,7 +8117,8 @@
         "instruction_grading"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "shared_tooling",
@@ -7983,7 +8130,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "since_last_run",
@@ -8000,7 +8148,8 @@
         "packs"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "skill_disclosure",
@@ -8014,7 +8163,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "skill_library",
@@ -8028,7 +8178,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "skill_personal_data",
@@ -8042,7 +8193,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "skill_script_tests",
@@ -8056,7 +8208,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "skills",
@@ -8070,7 +8223,8 @@
         "instruction_grading"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "stale_hubs",
@@ -8083,7 +8237,8 @@
         "doc_staleness"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "structure_drift_block",
@@ -8096,7 +8251,8 @@
         "keyhole"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "structure_scan",
@@ -8108,7 +8264,8 @@
         "scope"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "superseded",
@@ -8120,7 +8277,8 @@
         "measured_commit"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "test_focus",
@@ -8136,7 +8294,8 @@
         "hot_test_index"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "test_pressure",
@@ -8148,7 +8307,8 @@
         "test_pressure_scan"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "test_pressure_scan",
@@ -8160,7 +8320,8 @@
         "coverage_data"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "unfinalized",
@@ -8175,7 +8336,8 @@
         "excludes"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     },
     {
       "name": "uninstall_instructions_path",
@@ -8185,7 +8347,8 @@
       ],
       "reads": [],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "unit_levels",
@@ -8230,7 +8393,8 @@
         "owner_exclusions"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "unit_readings",
@@ -8255,7 +8419,8 @@
         "working_notes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "unit_rollup",
@@ -8269,7 +8434,8 @@
         "maturity_model"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "units",
@@ -8282,7 +8448,8 @@
         "excludes"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "untracked_instruction_files",
@@ -8294,7 +8461,8 @@
         "instruction_grading"
       ],
       "network": false,
-      "private": false
+      "private": false,
+      "offline": "unchanged"
     },
     {
       "name": "working_notes",
@@ -8304,7 +8472,8 @@
         "repo_root"
       ],
       "network": false,
-      "private": true
+      "private": true,
+      "offline": "unchanged"
     }
   ],
   "signals": [

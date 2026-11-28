@@ -9,8 +9,8 @@ its marker. Kept apart from `scan_registry.py` so the modules the table imports
 A spec sets `network=True` when it reads GitHub through `gh` (`config_drift`,
 `review_reality`, `gate_cost_estimate`, `agent_environment`), and may name an
 `offline_fn` - the same scan with its probe off, taking the same reads
-(`agent_environment` with `probe_ci=False`). `assess_core` ignores both; the headless
-runner in `signals.py` reads them. `validate` rejects an `offline_fn` on a scan that is
+(`agent_environment` with `probe_ci=False`). The headless runner in `signals.py` reads
+both, and so does `assess_core --offline` (`lib/run/offline.py`, #1488). `validate` rejects an `offline_fn` on a scan that is
 not `network`, or one that cannot take the spec's reads.
 """
 from __future__ import annotations

@@ -161,8 +161,9 @@ def test_the_core_runs_the_whole_table_in_one_call():
         and node.func.id == "run_scans"
     ]
     assert len(calls) == 1
-    # only the pool size may be passed besides the context and inputs (#1381)
-    assert len(calls[0].args) == 2 and [k.arg for k in calls[0].keywords] == ["jobs"]
+    # only the pool size (#1381) and the --offline table (#1488) may be passed besides the
+    # context and inputs: never a stage
+    assert len(calls[0].args) == 2 and [k.arg for k in calls[0].keywords] == ["specs", "jobs"]
 
 
 def test_a_stageless_run_runs_every_stage_in_stage_order():

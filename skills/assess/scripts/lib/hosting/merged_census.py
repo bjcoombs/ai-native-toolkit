@@ -23,7 +23,8 @@ comes back full is split into two date spans and each is listed again; a single 
 full is ``truncated``. Then the heavy read, as the sample pages it (#995): the merge times,
 newest first, are cut into pages of ``PAGE_SIZE`` (20), never splitting one second across
 two pages, and each page is one ``gh pr list`` over its ``merged:<oldest>..<newest>`` span
-reading ``CENSUS_FIELDS`` (the sample's ``PR_FIELDS`` plus ``closingIssuesReferences``). A
+reading ``CENSUS_FIELDS`` (the sample's ``PR_FIELDS`` plus ``closingIssuesReferences`` and
+``mergeCommit``, the commit the evidence export names, ``lib/hosting/evidence_export.py``). A
 page refused with HTTP 502 or 504, or the CLI timeout, is read again once at
 ``PAGE_SIZE // 2`` and the rest of the census uses that size; a second refusal is
 ``truncated``. A page that returns a different number of changes than its span listed is
@@ -110,7 +111,7 @@ CENSUS_CALL_CEILING = 1000
 # Merge requests per GitLab list page; read again once at half on a 502, 504 or timeout.
 GITLAB_PER_PAGE = 100
 
-CENSUS_FIELDS = PR_FIELDS + ",closingIssuesReferences"
+CENSUS_FIELDS = PR_FIELDS + ",closingIssuesReferences,mergeCommit"
 
 NOT_REQUESTED_REASON = "not_requested: no --period was given, so no census was read"
 NETWORK_REASON = "network: the census reads GitHub or GitLab; run with --platform"
