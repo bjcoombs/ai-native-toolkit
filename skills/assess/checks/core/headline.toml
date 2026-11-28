@@ -25,4 +25,5 @@ revision = 5
   "headline.call_to_action" = "drop"
   "headline.summary_markdown" = "drop"
   "headline.reason" = "token"
+  "headline.kind" = "token"
   "headline.tags.tag" = "token"

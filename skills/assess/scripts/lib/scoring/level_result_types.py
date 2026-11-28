@@ -10,7 +10,10 @@ import cycle. Tests: `tests/test_level_tally.py`.
 """
 from __future__ import annotations
 
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
+
+# The headline kinds of the top card, a closed set (lib/headline_kinds.py, #1697).
+HeadlineKind = Literal["step", "readiness", "rollup", "level"]
 
 
 class ConditionResult(TypedDict):
@@ -231,3 +234,4 @@ class Headline(TypedDict):
     call_to_action: str  # the first blocking gate as a linked task; "" at the top Step or not filled
     summary_markdown: str  # the summary lines and the call to action, pasted at the top of the report
     reason: NotRequired[str]  # why the headline is unavailable
+    kind: NotRequired[HeadlineKind]  # the card's headline kind (#1697); absent before #1697 or unfilled

@@ -423,7 +423,9 @@ def test_the_step_line_keeps_its_glossary_link_under_a_profile() -> None:
     level = core_scans.level(*(_blocks().get(k) for k in LEVEL_READS), choice)
     paragraphs = core_scans.headline(level, None, choice)["summary_markdown"].split("\n\n")
     assert paragraphs[0] == f"Maturity model: [profile handover]({PROFILES_URL}/handover.toml), not the default."
-    assert paragraphs[2].startswith("**Holding [Step](") and "#step) 4 of 4" in paragraphs[2]
+    # #1697: the readiness verdict is the bold headline; the Step line keeps its link, not bold
+    assert paragraphs[1] == f"**Ready for handover ([profile: handover]({PROFILES_URL}/handover.toml)).**"
+    assert paragraphs[2].startswith("Holding [Step](") and "#step) 4 of 4" in paragraphs[2]
 
 
 def test_a_custom_model_may_not_take_a_shipped_version(tmp_path: Path) -> None:
@@ -435,7 +437,7 @@ def test_a_custom_model_may_not_take_a_shipped_version(tmp_path: Path) -> None:
 
 
 def test_an_unmeasured_hazard_is_missing() -> None:
-    from lib.profiles import _holds
+    from lib.card_facts import holds as _holds
 
     hazard: Any = {"id": "x.1", "row": "x", "level": 1, "grade": None, "counted": False,
                    "state": "not_measured", "polarity": "hazard"}
