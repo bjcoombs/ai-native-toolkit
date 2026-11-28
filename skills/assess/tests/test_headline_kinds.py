@@ -135,9 +135,13 @@ def test_rollup_reads_a_hazard_present_as_not_held() -> None:
 
 
 def test_level_headline_names_the_level_every_practice_holds() -> None:
-    assert card_lines(_flat(), FLAT, KNOWN, kind="level")[0] == "Level 1 of 2: every practice holds level 1."  # type: ignore[arg-type]
+    # out of the fewest levels a practice defines (Tests has one), so the level named exists in each
+    assert card_lines(_flat(), FLAT, KNOWN, kind="level")[0] == "Level 1 of 1: every practice holds level 1."  # type: ignore[arg-type]
     below = card_lines(_flat(tests1="not_measured"), FLAT, KNOWN, kind="level")  # type: ignore[arg-type]
-    assert below[0] == "Below level 1 of 2: level 1 not held by 1 of 2 practices."
+    # an unread practice is not measured, never a gap (#1640)
+    assert below[0] == "Below level 1 of 1 across 2 practices: level 1 not measured for 1."
+    unmet = card_lines(_flat(tests1="unmet"), FLAT, KNOWN, kind="level")[0]  # type: ignore[arg-type]
+    assert unmet == "Below level 1 of 1 across 2 practices: level 1 not held for 1."
     assert below[-3:] == [DISCLOSURES[d] for d in KIND_DISCLOSURES["level"]]
 
 

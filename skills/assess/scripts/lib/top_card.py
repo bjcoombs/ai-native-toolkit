@@ -26,8 +26,10 @@ precedes every gate line.
      the kind's headline instead: ``Roll-up of 15 conditions: held 9, not held 3, not measured
      2, excluded by the owner 1.`` (every condition of the level result, each in one of the
      four states, ``card_facts.holds``) or ``Level 1 of 2: every practice holds level 1.``
-     (the highest level every row holds from level 1 up; ``Below level 1 of 2: level 1 not
-     held by 1 of 3 practices.`` when one holds none), and the card has no Holding or Blocks
+     (the highest level every row holds from level 1 up, out of the fewest levels a row
+     defines; ``Below level 1 of 2 across 3 practices: level 1 not held for 1, not measured for
+     1.`` when one holds none, each such practice under why: not held, not measured or excluded
+     by the owner, never an unknown read as a gap), and the card has no Holding or Blocks
      line, which are Step facts;
 
 1a. the In place line (#1334), when a practice is fully in place: ``In place: 5 practices at their
@@ -260,20 +262,33 @@ def _rollup(level: Mapping[str, Any]) -> str:
             f"not measured {unread}, excluded by the owner {len(excluded)}.")
 
 
+def _first_gap(condition: Mapping[str, Any] | None) -> str:
+    """Why a practice stands below level 1: never an unknown read as a gap (#1640)."""
+    if condition is not None and condition.get("disposition") == "excluded_by_owner":
+        return "excluded by the owner"
+    if condition is None or condition.get("state") == "not_measured":
+        return "not measured"
+    return "not held"
+
+
 def _level_line(level: Mapping[str, Any], model: MaturityModel) -> str:
-    """The ``level`` headline (#1697): the highest level every practice holds from level 1 up."""
-    held = {str(c.get("id")) for c in _conditions(level) if holds(c)}
+    """The ``level`` headline (#1697): the highest level every practice holds from level 1 up,
+    out of the fewest levels any practice defines, so the level named exists in each."""
+    by_id = {str(c.get("id")): c for c in _conditions(level)}
     reached = []
     for row in model["rows"]:
         n = 0
-        while f"{row['id']}.{n + 1}" in held:
+        while (c := by_id.get(f"{row['id']}.{n + 1}")) is not None and holds(c):
             n += 1
         reached.append(n)
-    top = max((len(row["levels"]) for row in model["rows"]), default=0)
+    top = min((len(row["levels"]) for row in model["rows"]), default=0)
     least = min(reached, default=0)
     if least:
         return f"Level {least} of {top}: every practice holds level {least}."
-    return f"Below level 1 of {top}: level 1 not held by {reached.count(0)} of {len(reached)} practices."
+    gaps = [_first_gap(by_id.get(f"{row['id']}.1")) for row, n in zip(model["rows"], reached) if n == 0]
+    parts = [f"{word} for {gaps.count(word)}" for word in ("not held", "not measured", "excluded by the owner")
+             if word in gaps]
+    return f"Below level 1 of {top} across {len(reached)} practices: level 1 {', '.join(parts)}."
 
 
 def _title(row_id: str, model: MaturityModel) -> str:

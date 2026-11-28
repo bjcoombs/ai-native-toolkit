@@ -84,7 +84,7 @@ def summarised(block: Headline, level: Any, since: Any, model: MaturityModel,
     named = sum(1 for f in facts if f["fact_id"].startswith("model"))
     ids = [f["fact_id"] for f in facts]
     lead = ids.index("model_holds") if headline_kind == "readiness" else named
-    step_at = ids.index("lead") if "lead" in ids else lead
+    step_at = ids.index("lead") if "lead" in ids else -1  # no Step line: no Step link
     return {**block, "summary_lines": lines, "call_to_action": start, "kind": headline_kind,
             "summary_markdown": card_markdown(lines, lead_at=lead, named=named, step_at=step_at)}
 
