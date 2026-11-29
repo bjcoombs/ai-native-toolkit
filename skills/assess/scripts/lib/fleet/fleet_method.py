@@ -13,7 +13,7 @@ profile included. Keys that only name things are left out (``UNHASHED_KEYS``): `
 (stamped on its own as ``levels_version``), a row's ``title`` and a Step's ``name``, and the
 ``decides`` and ``blind_to`` text lines of both (``lib.scoring.decision_lines``, #1643), so a
 reworded line moves no hash, and the model's ``lead_decisions`` (``lib.scoring.lead_decisions``,
-#1645), which picks the decisions the report leads with and scores nothing.
+#1645), which picks the decisions the capability section opens with and scores nothing.
 ``demoted`` is left out too, though it changes scoring: the exit rule (#1086) decides it per
 run from the run history after the stamp is written, and ``demotions.json`` records it. Every
 other key is hashed, a new one too. The hash is conservative: reordering rows or gates, or

@@ -1,7 +1,7 @@
-"""Which ``decides`` lines lead the report: a model's optional ``lead_decisions`` field (#1645, part of #1344).
+"""Which ``decides`` lines lead the capability section: a model's optional ``lead_decisions`` field (#1645, part of #1344).
 
 A maturity model, in practice a shipped profile, may name the rows and Steps whose ``decides``
-lines (``lib.scoring.decision_lines``) lead the report for its reader, in order:
+lines (``lib.scoring.decision_lines``) lead for its reader, in order:
 
 ```toml
 lead_decisions = [{ row = "layer-5-ci" }, { step = 3 }]
@@ -11,13 +11,16 @@ lead_decisions = [{ row = "layer-5-ci" }, { step = 3 }]
 ``LevelsError`` naming the fault: an empty or non-array field, an entry that is not one
 ``row`` (a row id) or ``step`` (a Step number) key, an unknown row or Step (named), a
 duplicate, or a named row or Step with no ``decides`` line. ``lead_order(model)`` is the
-order the report reads: the named entries, then every other row and Step that carries a
-``decides`` line, in model order (rows, then Steps). A model without the field, the default
-model among them, leads in model order. ``lead_decisions(model)`` gives the same order with
-each entry's kind, id, name (a row's title or a Step's name), ``decides`` line and whether the
-profile named it, for the renderer (#1644). Pass the run's own model (``ModelChoice.model``),
-so the rows of each ``--pack`` follow in their layered place; the shipped model a ``level`` block
-names (``profiles.model_for_level``) holds no pack row.
+whole order: the named entries, then every other row and Step that carries a ``decides`` line,
+in model order (rows, then Steps). ``lead_decisions(model)`` gives the same order with each
+entry's kind, id, name (a row's title or a Step's name), ``decides`` line and whether the model
+named it.
+
+Two renderers read the named entries (#1815): the deterministic report's capability section
+(``lib/report/capability_section.py``) and the fleet page's (``lib/fleet/fleet_page_data.py``).
+Each draws them first, under "Decisions that lead", and keeps its own order for the rest
+(Steps, then practices). A model without the field, the default model among them, has no such
+heading. A ``--pack`` row is never named, so it reads among the rest.
 
 The field selects decisions only. It never changes a level, a condition, the tally or a Step,
 and ``lib.fleet.fleet_method`` leaves it out of the rules hash. Where report sections go is

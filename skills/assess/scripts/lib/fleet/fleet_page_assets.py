@@ -21,7 +21,8 @@ words what it finds. Its parts:
   reads not measured (#1640), moves, one change away, gates
   ranked by the repositories each would move, team units by name, each a button that opens it in
   the ownership view), then Practice packs (a ``--pack`` run's per-pack counts, #1276), then
-  Since last run, Where this unit stands, Capability by Step and practice (#1644: each Step and
+  Since last run, Where this unit stands, Capability by Step and practice (#1644, and #1815: the bundle's ``lead`` entries come
+  first under "Decisions that lead" and are not repeated; each Step and
   team practice in model order, each with its ``decides`` line, then its evidence classes and
   what the bundle says of the unit, then its ``blind_to`` line; a line the model lacks is left
   out), Your target, Drill-down, Practice shape (#1368: one
@@ -225,19 +226,31 @@ SCRIPT = r"""
     var out = "<h2>Capability by Step and practice</h2><p class=\"muted\">Each Step and practice opens with the "
       + "decision it supports, then the evidence class and what this run read, then what that evidence cannot show.</p>";
     var low = u.lowest_step, nxt = u.next ? u.next.step : null;
-    out += "<h3>Steps</h3><ul>" + bundle.steps.map(function (s) {
+    function stepEntry(s) {
       var line = low === null || low === undefined ? "no repository below this unit has a measured Step"
         : s.step <= low ? "held by every measured repository below this unit (" + u.measured + " of " + repos(u.repos) + ")"
         : s.step === nxt ? "the next Step for this unit" : "above the next Step for this unit";
       return capEntry(stepName(bundle, s.step), s, line + ".");
-    }).join("") + "</ul>";
-    return out + "<h3>Practices</h3><ul>" + bundle.rows.map(function (r, i) {
+    }
+    function rowEntry(r, i) {
       var p = (u.practice || []).filter(function (x) { return x.row === i; })[0];
       var line = r.hazard ? "a harm, not a practice: the drill-down shows which repositories are free of it"
         : share(p) === null ? "not measured below this unit"
         : p.met + " of " + p.measured + " measured repositories at the top level";
       return capEntry(r.title, r, line + ".");
-    }).join("") + "</ul>";
+    }
+    function list(heading, entries) { return entries.length ? heading + "<ul>" + entries.join("") + "</ul>" : ""; }
+    var lead = bundle.lead || [];
+    function leads(key, value) { return lead.some(function (x) { return x[key] === value; }); }
+    out += list("<h3>Decisions that lead</h3><p class=\"muted\">The maturity model names these decisions for its "
+      + "reader. They read first, in its order, and are not repeated below.</p>", lead.map(function (x) {
+      return x.step === undefined ? rowEntry(bundle.rows[x.row], x.row)
+        : stepEntry(bundle.steps.filter(function (s) { return s.step === x.step; })[0]);
+    }));
+    out += list("<h3>Steps</h3>", bundle.steps.filter(function (s) { return !leads("step", s.step); }).map(stepEntry));
+    return out + list("<h3>Practices</h3>", bundle.rows.map(function (r, i) {
+      return leads("row", i) ? "" : rowEntry(r, i);
+    }).filter(Boolean));
   }
   function target(bundle, state, targets, canSet) {
     var mine = (targets || []).filter(function (x) { return x.view === state.view && x.unit === state.unit; });

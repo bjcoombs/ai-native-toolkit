@@ -97,7 +97,7 @@ Two optional additions feed the verified tally and the Steps (``lib/scoring/leve
 Six condition fields come from ``lib/scoring/levels_fields.py`` (#843), which documents them:
 ``truth`` (required tags, with the legacy layer alias for a model that carries none) and the
 additive ``polarity`` (with a hazard's ``blocks``, #828), ``guarded_by``, ``eq_signal``, ``predicted`` and ``review`` (#1086). Rows and Steps may carry the text lines ``decides`` and
-``blind_to`` (``lib/scoring/decision_lines.py``, #1643): optional here, required in the shipped models; a root ``lead_decisions`` names those that lead the report (#1645).
+``blind_to`` (``lib/scoring/decision_lines.py``, #1643): optional here, required in the shipped models; a root ``lead_decisions`` names those that open the capability section (#1645, #1815).
 
 Loading raises ``LevelsError`` before any evaluation on a malformed maturity model: a
 missing version, an unset or invalid scope, a gap or duplicate in level
