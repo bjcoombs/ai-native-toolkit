@@ -8,7 +8,9 @@ so its Start here and Done when read the ``actions.json`` the previous run left.
 1. reads ``<assess_dir>/actions.json`` (``top_card.read_first_action``: the first open entry
    by rank) and the run context's ``level`` block;
 2. rewords the card's two lines with ``top_card.start_lines``, the same function the core
-   uses, so the wording cannot drift; every other card line stays as the core wrote it;
+   uses, so the wording cannot drift; every other card line stays as the core wrote it. When a
+   hazard or a declined condition blocks the first measured gate, that blocker's two lines
+   stay over any action (#1757);
 3. writes the three card fields of the run context's ``headline`` block back
    (``summary_lines``, ``call_to_action``, ``summary_markdown``; ``refreshed``);
 4. replaces the card in ``<assess_dir>/assess-report.md`` (``refreshed_report``): the whole
