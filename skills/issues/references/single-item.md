@@ -9,11 +9,13 @@ The worktree layout is the GitHub Work-Source Adapter's: branch `issue-<N>--<slu
 The mode comes from the issue's pull requests, read by a script rather than by eye:
 
 ```bash
+ORG=$(gh repo view --json owner | jq -r .owner.login)   # run from the repository checkout
+REPO=$(gh repo view --json name | jq -r .name)
 : "${CLAUDE_PLUGIN_ROOT:=.}"   # unset outside an installed plugin: fall back to the current checkout
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/issues/scripts/single_item.py" --repo "$ORG/$REPO" "$ARGUMENTS"
 ```
 
-It reads only, and prints one JSON object with `mode`, `pr`, `branch`, `worktree` and `reason`. Exit 2 is a usage error (the argument is not an issue number) and exit 3 a failed `gh` read: report it and stop. A PR belongs to the issue when its head branch starts `issue-<N>--` or the issue's closing references name it, so a combined group's branch named after a lower issue number is found too. The branch lookup is a `head:issue-<N>--` search, not a window of recent PRs, and a closing reference from another repository is skipped. A closed, unmerged PR never counts.
+It reads only, and prints one JSON object with `mode`, `pr`, `branch`, `worktree` and `reason`. `worktree` is `null` when the PR's branch is outside the `issue-` convention (a hand-named or fork branch). Every `gh` call below passes `--repo "$ORG/$REPO"`, because the container directory it runs from is not a checkout. Exit 2 is a usage error (the argument is not an issue number) and exit 3 a failed `gh` read: report it and stop. A PR belongs to the issue when its head branch starts `issue-<N>--` or the issue's closing references name it, so a combined group's branch named after a lower issue number is found too. The branch lookup is a `head:issue-<N>--` search, not a window of recent PRs, and a closing reference from another repository is skipped. A closed, unmerged PR never counts.
 
 | `mode` | Condition | Section |
 |--------|-----------|---------|
@@ -26,19 +28,19 @@ Run the section the script names. Never start a second issue from this mode: a n
 
 ## Cleanup (PR merged)
 
-1. Confirm the issue closed: `gh issue view <N> --json state | jq -r .state` reads `CLOSED`. If it still reads `OPEN`, the PR body lacked `Closes #<N>`: report it and leave the issue for the human to close, because closing it is a statement that the work is complete.
-2. Remove the `in-progress` label: `gh issue edit <N> --remove-label "in-progress"`.
-3. From the container directory, not from inside the worktree, remove the worktree and the local branch the script named: `git -C <repo>-main worktree remove ../<worktree>` then `git -C <repo>-main branch -D <branch>`. A worktree with uncommitted changes is not removed: report it and stop.
+1. Confirm the issue closed: `gh issue view <N> --repo "$ORG/$REPO" --json state` piped to `jq -r .state` reads `CLOSED`. If it still reads `OPEN`, the PR body lacked `Closes #<N>`: report it and leave the issue for the human to close, because closing it is a statement that the work is complete.
+2. Remove the `in-progress` label: `gh issue edit <N> --repo "$ORG/$REPO" --remove-label "in-progress"`.
+3. When `worktree` is `null`, skip this step: the branch is not one this mode created, so no local worktree or branch of that name is removed. Otherwise, and only when the worktree directory exists, run from the container directory, not from inside the worktree: `git -C <repo>-main worktree remove ../<worktree>`, then `git -C <repo>-main branch -D <branch>` only if the removal succeeded. A worktree with uncommitted changes is not removed: report it and stop.
 4. Report the issue, the merged PR and what was removed, then stop.
 
 ## Review (PR open)
 
-Use the pr-review-merge skill to drive the PR the script named to merge-ready across its six criteria, working in the worktree the script named (create it from the PR's head branch with `git worktree add` when it is missing). It merges under the repository's merge rule; when the rule leaves the merge to a human, stop at ready and say so.
+Use the pr-review-merge skill to drive the PR the script named to merge-ready across its six criteria, working in the worktree the script named (create it from the PR's head branch with `git worktree add` when it is missing; when `worktree` is `null`, use `worktree/issues/<N>--review`). It merges under the repository's merge rule; when the rule leaves the merge to a human, stop at ready and say so.
 
 ## Implement (no PR)
 
-1. **Read the contract.** `gh issue view <N> --comments`: the body and every comment whose first line is `<!-- triage:clarified-scope -->` or `<!-- triage:decision -->`. Clarified scope overrides the body. An issue that is not `agent-ready` gets one line in the report saying so before work starts, because no triage pass has checked it against the definition of ready.
-2. **Set up.** From the container directory, fetch `$BASE_BRANCH` and cut the branch and worktree the script proposed: `git -C <repo>-main fetch origin $BASE_BRANCH` then `git -C <repo>-main worktree add ../<worktree> -b <branch> origin/$BASE_BRANCH`. Mark it: `gh issue edit <N> --add-label "in-progress"`.
+1. **Read the contract.** `gh issue view <N> --repo "$ORG/$REPO" --comments`: the body and every comment whose first line is `<!-- triage:clarified-scope -->` or `<!-- triage:decision -->`. Clarified scope overrides the body. An issue that is not `agent-ready` gets one line in the report saying so before work starts, because no triage pass has checked it against the definition of ready.
+2. **Set up.** From the container directory, fetch `$BASE_BRANCH` and cut the branch and worktree the script proposed: `git -C <repo>-main fetch origin $BASE_BRANCH` then `git -C <repo>-main worktree add ../<worktree> -b <branch> origin/$BASE_BRANCH`. Mark it: `gh issue edit <N> --repo "$ORG/$REPO" --add-label "in-progress"`.
 3. **Delegate.** Spawn one implementing subagent (the `Agent` tool, `general-purpose`) with the worktree path, the issue body and clarified scope, and these instructions: write the failing tests first, implement, run the repository's lint and touched tests, push, and open a PR whose body says `Closes #<N>`. A decomposed child's PR says `Part of #<parent>` beside it, never `Closes #<parent>`.
 4. **Review.** When the PR exists, continue in [Review](#review-pr-open).
 

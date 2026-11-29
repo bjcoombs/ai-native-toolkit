@@ -17,7 +17,9 @@ group's branch named after a lower issue number. The branch lookup is a
 `head:issue-<N>--` search, so it finds an old PR as readily as a new one; the
 search's prefix match is checked again locally. A closing reference from
 another repository is skipped. A closed, unmerged PR never counts. The worktree path is `worktree/issues/<branch minus "issue-">`,
-relative to the repository's container directory.
+relative to the repository's container directory, and `null` for a branch
+outside the `issue-` convention (a hand-named or fork branch), so cleanup
+never removes a worktree or local branch the adapter did not create.
 
 Every `gh` call reads; the runner is injectable so the tests replay invented
 output. Exit 0 on a result, 2 on a usage error, 3 on a failed `gh` call.
@@ -38,8 +40,18 @@ Json = Dict[str, Any]
 
 PR_FIELDS = "number,state,headRefName,mergedAt"
 ISSUE_FIELDS = "number,title,state,subIssuesSummary,closedByPullRequestsReferences"
-PR_LIST_LIMIT = "100"
+# The search API returns at most 1000 results.
+PR_LIST_LIMIT = "1000"
 SLUG_MAX = 40
+
+
+class PrRow(TypedDict):
+    """One `gh pr list` / `gh pr view` row, as `PR_FIELDS` requests it."""
+
+    number: int
+    state: str
+    headRefName: str
+    mergedAt: Optional[str]
 
 
 class Resolution(TypedDict):
@@ -80,8 +92,10 @@ def slug(title: str) -> str:
     return words[:SLUG_MAX].rstrip("-") or "work"
 
 
-def _worktree(branch: str) -> str:
-    return "worktree/issues/" + (branch[len("issue-"):] if branch.startswith("issue-") else branch)
+def _worktree(branch: str) -> Optional[str]:
+    if not branch.startswith("issue-"):
+        return None
+    return "worktree/issues/" + branch[len("issue-"):]
 
 
 def _same_repo(ref: Json, repo: str) -> bool:
@@ -93,7 +107,14 @@ def _same_repo(ref: Json, repo: str) -> bool:
     return f"{owner}/{where.get('name', '')}".lower() == repo.lower()
 
 
-def _issue_prs(repo: str, number: int, issue: Json, runner: Runner) -> List[Json]:
+def _row(raw: Json) -> PrRow:
+    return PrRow(
+        number=int(raw["number"]), state=str(raw.get("state", "")),
+        headRefName=str(raw.get("headRefName", "")), mergedAt=raw.get("mergedAt"),
+    )
+
+
+def _issue_prs(repo: str, number: int, issue: Json, runner: Runner) -> List[PrRow]:
     prefix = f"issue-{number}--"
     listed = _json(
         runner,
@@ -102,27 +123,29 @@ def _issue_prs(repo: str, number: int, issue: Json, runner: Runner) -> List[Json
             "--limit", PR_LIST_LIMIT, "--json", PR_FIELDS,
         ],
     )
-    prs: Dict[int, Json] = {
-        int(p["number"]): p for p in listed if str(p.get("headRefName", "")).startswith(prefix)
+    prs: Dict[int, PrRow] = {
+        row["number"]: row for row in map(_row, listed) if row["headRefName"].startswith(prefix)
     }
     for ref in issue.get("closedByPullRequestsReferences") or []:
         if not _same_repo(ref, repo):
             continue
         ref_no = int(ref["number"])
         if ref_no not in prs:
-            prs[ref_no] = _json(runner, ["pr", "view", str(ref_no), "--repo", repo, "--json", PR_FIELDS])
+            prs[ref_no] = _row(
+                _json(runner, ["pr", "view", str(ref_no), "--repo", repo, "--json", PR_FIELDS])
+            )
     return list(prs.values())
 
 
-def _newest(prs: List[Json], state: str) -> Optional[Json]:
-    match = [p for p in prs if p.get("state") == state]
-    return max(match, key=lambda p: int(p["number"])) if match else None
+def _newest(prs: List[PrRow], state: str) -> Optional[PrRow]:
+    match = [p for p in prs if p["state"] == state]
+    return max(match, key=lambda p: p["number"]) if match else None
 
 
-def _from_pr(number: int, mode: str, pr: Json, reason: str) -> Resolution:
-    branch = str(pr["headRefName"])
+def _from_pr(number: int, mode: str, pr: PrRow, reason: str) -> Resolution:
+    branch = pr["headRefName"]
     return Resolution(
-        issue=number, mode=mode, pr=int(pr["number"]), branch=branch,
+        issue=number, mode=mode, pr=pr["number"], branch=branch,
         worktree=_worktree(branch), reason=reason,
     )
 
@@ -167,8 +190,8 @@ def main(argv: Optional[Sequence[str]] = None, runner: Runner = run_gh) -> int:
     parser.add_argument("issue", type=_positive_int, help="the issue number")
     try:
         args = parser.parse_args(argv)
-    except SystemExit:
-        return 2
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 2
     try:
         result = resolve(args.repo, args.issue, runner)
     except GhError as exc:

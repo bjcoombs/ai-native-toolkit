@@ -210,3 +210,39 @@ def test_a_closing_pr_from_another_repository_is_ignored() -> None:
     gh = FakeGh(foreign=[_ref(5, owner="other", name="fork")])
     assert _resolve(gh)["mode"] == "implement"
     assert not [c for c in gh.calls if c[:2] == ["pr", "view"]]
+
+
+def test_a_hand_named_branch_gets_no_worktree_so_cleanup_touches_no_local_branch() -> None:
+    gh = FakeGh(closed_by=[81], linked={81: _pr(81, "MERGED", "main")}, state="CLOSED")
+    out = _resolve(gh)
+    assert out["mode"] == "cleanup"
+    assert out["branch"] == "main"
+    assert out["worktree"] is None
+
+
+def test_the_branch_search_reads_up_to_the_search_cap() -> None:
+    gh = FakeGh()
+    _resolve(gh)
+    listing = [c for c in gh.calls if c[:2] == ["pr", "list"]][0]
+    assert listing[listing.index("--limit") + 1] == "1000"
+
+
+def test_help_exits_zero(capsys: pytest.CaptureFixture[str]) -> None:
+    assert si.main(["--help"], runner=FakeGh()) == 0
+
+
+def test_every_gh_call_in_the_reference_names_the_repository() -> None:
+    calls = re.findall(r"`(gh [^`]+)`", _reference())
+    assert calls
+    for call in calls:
+        assert '--repo "$ORG/$REPO"' in call, call
+
+
+def test_the_reference_sets_the_repository_in_the_same_block_as_the_script() -> None:
+    block = _reference().split("```bash", 1)[1].split("```", 1)[0]
+    assert "ORG=" in block and "REPO=" in block
+
+
+def test_cleanup_removes_a_branch_only_when_the_script_named_a_worktree() -> None:
+    cleanup = _reference().split("## Cleanup", 1)[1].split("\n## ", 1)[0]
+    assert "`worktree` is `null`" in cleanup

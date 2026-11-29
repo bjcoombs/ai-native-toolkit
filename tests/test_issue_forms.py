@@ -171,3 +171,5 @@ def test_definition_carries_the_template_sections_and_the_closed_work_rule() -> 
     sized = text.split("### `sized`", 1)[1].split("\n### ", 1)[0]
     assert "Never add sub-issues to a closed issue" in sized
     assert "new peer issue" in sized
+    # The parent-verification recovery path in skills/issues/SKILL.md stays open.
+    assert "failed criterion" in sized

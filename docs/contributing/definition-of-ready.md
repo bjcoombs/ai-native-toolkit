@@ -80,7 +80,7 @@ The size comes from one of two producers, and the newer one wins:
 - **A sizing comment.** `/issues` triage and the refiner record each sizing judgement as an issue comment whose first line is `<!-- refine:size N -->` (`size_marker`), followed by a one-line reason. To resize, post a new comment; the newest one counts.
 - **A body line.** `Size: <n> points` (`size_pattern`) in the issue body, as an author writes it. The body is dated by the issue's creation, because the API reports no time for a body edit, so any sizing comment is newer than the body line.
 
-Decompose only open work. Never add sub-issues to a closed issue, or to a parent whose children have all merged: each new child would be a phantom that exists only to be closed. Work found after the merge is a new peer issue that links the closed one.
+Decompose only open work. Never add sub-issues to a closed issue: each new child would be a phantom that exists only to be closed. An open parent whose children have all merged gets a new child only for a failed criterion of its verification pass (`skills/issues/SKILL.md`, Size by Judgment); any other work found after the merge is a new peer issue that links the closed one.
 
 **Check: script.** The refinement script (`skills/refine/scripts/refine.py`) reads both producers and the issue's sub-issues. A size above `max_points` with no sub-issues fails. An issue with no size from either producer and no sub-issues reads `unsized`: it needs sizing, which is a judgement for `/issues` triage or the refiner, never a not-ready verdict of its own.
 
