@@ -73,7 +73,7 @@ The report's lettered sub-actions (`2a. <change> - Done when: <criterion>`, writ
 
 ## Condition marker on filed items (#810)
 
-`assess-pr` Step 6 files each action, and each sub-item, as a tracker item. An item whose action names a `condition` ends with one hidden marker line, so a later run finds the item by the condition it moves, not by its title:
+`assess-followup` Step 6 files each action, and each sub-item, as a tracker item. An item whose action names a `condition` ends with one hidden marker line, so a later run finds the item by the condition it moves, not by its title:
 
 ```text
 <!-- assess:condition=layer-5-ci@1 model=default-2026.11.24 -->
@@ -84,7 +84,7 @@ The report's lettered sub-actions (`2a. <change> - Done when: <criterion>`, writ
 |-------|---------|
 | `condition=<row id>@<level>` | The action's condition id (`layer-5-ci.1`), its last `.` written as `@`. |
 | `sub=<letters>` | A sub-item only: the letters of its label (`a` for `2a`). The rank is left out because it moves between runs. |
-| `part=<n>` | An item split from one action (`assess-pr` "One concern per item"): its 1-based place in the split, so the parts of one action keep separate keys. |
+| `part=<n>` | An item split from one action (`assess-followup` "One concern per item"): its 1-based place in the split, so the parts of one action keep separate keys. |
 | `model=<levels_version>` | The maturity model the run scored against, `run-context.json` `level.levels_version`; `unknown` when the run has none. |
 
 The fields are written in that order, one space apart; a character outside `A-Z a-z 0-9 . _ : / + -` in a value is written `_`. A reader takes every `<key>=<value>` token after `assess:` and ignores keys it does not know, so a later field does not break an older reader. The match key is the row id, the level, `sub` and `part`; `model` is not part of it, so a model release does not file the condition again (a reconcile pass reads it to tell a rules change from a code change). An action without a `condition` gets no marker and is matched by label plus title.
@@ -108,7 +108,7 @@ Outside that case a marked item is never matched by title. Each existing item is
 | `decision` | Meaning |
 |------------|---------|
 | `open` | The step reuses an item that is already open: no new slot. |
-| `file` | Create the item within the limit. For a step that names a closed item, propose reopening it (`assess-pr` 6c flags a closed match to the user and never reopens it silently). |
+| `file` | Create the item within the limit. For a step that names a closed item, propose reopening it (`assess-followup` 6c flags a closed match to the user and never reopens it silently). |
 | `next_up` | The limit is reached: not filed. `next-up --existing <file>` lists it for the report. |
 
 An action filed split takes `--parts <rank or label>=<n>`, `n` its parts that need a slot: its `filing` step is ignored, each part takes a slot in the item's tier, and its `wip` step adds `parts`, one `file` or `next_up` per such part (#1542). Items that need a slot are taken by `tier`, the next-unlock ranking: `next_unlock` (the item's condition is in `level.next_step.blockers[].condition`), then `recovery` (the step matches a closed item), then `gain`. The Top 3 order stands within a tier. `plan` takes each tracker item once per run (#811), so two actions naming one condition each take their own slot. The rules live in `scripts/lib/report/backlog_wip.py`.

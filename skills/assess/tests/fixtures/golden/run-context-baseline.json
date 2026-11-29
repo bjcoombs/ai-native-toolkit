@@ -2641,7 +2641,7 @@
           "owners": []
         },
         {
-          "pattern": "./assess-pr/SKILL.md",
+          "pattern": "./assess-followup/SKILL.md",
           "declared_in": "skills/README.md::Assessment helpers",
           "owners": []
         },
@@ -3591,7 +3591,7 @@
           "owners": []
         },
         {
-          "pattern": "assess-pr/SKILL.md",
+          "pattern": "assess-followup/SKILL.md",
           "declared_in": "skills/README.md::Assessment helpers",
           "owners": []
         },

@@ -106,7 +106,7 @@ def test_findings_and_pr_subskills_exist():
     assert "`level.conditions[]`" in why and "`gap_actions[]`" in why
     assert "the assess skill's `references/measures.json`" in why
     assert "framing after the quote" in why and "do not invent another reason" in why
-    for name in ("assess-findings", "assess-pr"):
+    for name in ("assess-findings", "assess-followup"):
         skill = REPO_ROOT / "skills" / name / "SKILL.md"
         assert skill.is_file(), f"missing decomposed sub-skill: {name}"
         assert "TRIGGER" in skill.read_text(encoding="utf-8"), f"{name}: needs TRIGGER clause"
@@ -116,7 +116,7 @@ def test_orchestrator_delegates_to_each_unit():
     body = ASSESS_SKILL.read_text(encoding="utf-8")
     assert "assess-layer-scorer" in body, "orchestrator must delegate layer scoring"
     assert "assess-findings" in body, "orchestrator must delegate report writing"
-    assert "assess-pr" in body, "orchestrator must delegate end-of-run offers"
+    assert "assess-followup" in body, "orchestrator must delegate end-of-run offers"
 
 
 THIN_BODY_LIMIT = 500

@@ -1,6 +1,6 @@
 """Propose-only reconcile of filed backlog items against this run (#811).
 
-``assess-pr`` Step 6 files each Top 3 action as a tracker item, and an item whose action names
+``assess-followup`` Step 6 files each Top 3 action as a tracker item, and an item whose action names
 a condition carries the condition marker (``lib/report/backlog_items.py``, #810). On an
 interactive run this pass reads the tracker's items again (``gh issue list --state all --json
 number,title,body,state,labels,stateReason,closedAt``) beside this run's ``run-context.json`` and proposes, per

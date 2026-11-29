@@ -1,6 +1,6 @@
 # Tracking the Top 3 Actions (Steps 6a to 6g)
 
-Steps 6a to 6g of the assess-pr skill, run when the user selects the issue-tracking or upstream-issues offer.
+Steps 6a to 6g of the assess-followup skill, run when the user selects the issue-tracking or upstream-issues offer.
 
 ## Contents
 

@@ -1,5 +1,5 @@
 ---
-name: assess-pr
+name: assess-followup
 description: The /assess end-of-run offers - open a PR with the report, track the Top 3 Actions in the user's issue tracker, freeze the assessment into a CI gate, and file tool feedback. TRIGGER when the /assess orchestrator reaches the end-of-run offers; not a standalone user command.
 ---
 

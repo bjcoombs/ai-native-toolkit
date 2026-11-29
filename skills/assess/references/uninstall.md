@@ -1,6 +1,6 @@
 # Uninstall `/assess` from a repo
 
-Everything `/assess` leaves in a **target** repo, and how to remove it cleanly. Offered at the end of a run (see the assess-pr end-of-run offers); also runnable on demand. `/assess` writes only inside the target repo - it installs no global state - so removal is a bounded set of files plus a few in-file edits. Nothing here touches the `ai-native-toolkit` plugin itself; this removes the *artifacts a run produced*, not the tool.
+Everything `/assess` leaves in a **target** repo, and how to remove it cleanly. Offered at the end of a run (see the assess-followup end-of-run offers); also runnable on demand. `/assess` writes only inside the target repo - it installs no global state - so removal is a bounded set of files plus a few in-file edits. Nothing here touches the `ai-native-toolkit` plugin itself; this removes the *artifacts a run produced*, not the tool.
 
 Work from the target repo root (`$REPO_ROOT`). Do each step only if that artifact exists - a repo that never opted into the CI gate has no workflow to delete, and so on. None of these is destructive beyond the assessment: no source file, test, or history is touched.
 
@@ -38,7 +38,7 @@ If the freeze-into-CI offer was accepted, a gating workflow was written:
 rm -f "$REPO_ROOT/.github/workflows/assess-gate.yml"
 ```
 
-That is the only workflow the end-of-run offers emit (`--fix` and `--starter` can also write `tests.yml` and `coverage.yml`; see `fix.md`). Removing it stops the gate from running on future PRs. No other CI file is touched. A repository that copied the scheduled backlog reconcile by hand (`assess-pr` 6g) has a caller of `reusable-backlog-reconcile.yml` too; delete it the same way, or set the repository variable `BACKLOG_RECONCILE_ENABLED` to `false`.
+That is the only workflow the end-of-run offers emit (`--fix` and `--starter` can also write `tests.yml` and `coverage.yml`; see `fix.md`). Removing it stops the gate from running on future PRs. No other CI file is touched. A repository that copied the scheduled backlog reconcile by hand (`assess-followup` 6g) has a caller of `reusable-backlog-reconcile.yml` too; delete it the same way, or set the repository variable `BACKLOG_RECONCILE_ENABLED` to `false`.
 
 ## 4. Remove decline markers
 
