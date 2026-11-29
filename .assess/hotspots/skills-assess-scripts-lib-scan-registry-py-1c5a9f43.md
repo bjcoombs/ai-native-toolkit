@@ -1,7 +1,8 @@
 <!-- assess:run_id=20261124070603-7fa74e4a artifact_schema_version=1.43.0 -->
 # Hotspot: `skills/assess/scripts/lib/scan_registry.py`
 
-_First flagged: 2026-11-20. Last seen: 2026-11-24. Status: regressed._
+_First flagged: 2026-11-20. Last seen: 2026-11-24. Status: retired - file deleted._
+> **Retired:** the source file was absent from disk at the latest run (deleted, moved, or renamed). This page is preserved for history and no longer describes a live file.
 
 ## Current metrics
 

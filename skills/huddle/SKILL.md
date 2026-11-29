@@ -63,7 +63,7 @@ Without the flag, `/huddle` still runs multi-perspective deliberations via phase
 
 **Why enable team mode anyway:** persistent professional-lens agents talking to each other across phases produce noticeably deeper synthesis - disagreements get rebutted in real time, edge cases surface from cross-talk, and the verdict feels like real deliberation rather than serially-summarised opinions. Worth it for decisions where being wrong costs 100× more than the analysis: architecture choices, irreversible migrations, hiring calls, contractual commitments.
 
-**One team per session.** This build allows exactly one implicit team per Claude Code session, and the main session is its permanent lead. A team-mode huddle claims that single team - so do not start a second team-mode skill (another huddle, a `/tm` marathon) in the *same* session: its teammates would land in the same team, sharing one task list and one mailbox with the huddle's hats. To run two team-mode workstreams at once (e.g. a huddle defining the next PRD while a marathon implements the current one), use a *separate* session - a second terminal, ideally its own worktree. Each session gets its own isolated team (`session-<id>`-named), lead, task list, and mailbox.
+**One team per session.** This build allows exactly one implicit team per Claude Code session, and the main session is its permanent lead. A team-mode huddle claims that single team - so do not start a second team-mode skill (another huddle, an `/issues` marathon) in the *same* session: its teammates would land in the same team, sharing one task list and one mailbox with the huddle's hats. To run two team-mode workstreams at once (e.g. a huddle defining the next PRD while a marathon implements the current one), use a *separate* session - a second terminal, ideally its own worktree. Each session gets its own isolated team (`session-<id>`-named), lead, task list, and mailbox.
 <!-- chat-skip:end -->
 
 <!-- chat-replace:capability-detection -->
@@ -123,7 +123,7 @@ Announce your team composition, sequence, **and the Topic line** to the user bef
 
 Stating the frame is a statement, not a blocking gate.
 <!-- chat-skip:start -->
-In autonomous/headless runs (`/tm`, `/issues`, marathon) state the Topic line and proceed without waiting for confirmation; it is logged in the verdict for later inspection, never a stall.
+In autonomous/headless runs (`/issues`, marathon) state the Topic line and proceed without waiting for confirmation; it is logged in the verdict for later inspection, never a stall.
 <!-- chat-skip:end -->
 
 ### Branch by capability
@@ -305,7 +305,7 @@ Return as structured JSON:
 - **Team:** send one critic-phase announcement to a designated critic member (or Blue Hat voices it directly) and process the structured response.
 <!-- chat-skip:end -->
 
-In autonomous/headless runs (`/tm`, `/issues`, marathon) the critic pass still runs; gaps are recorded in the verdict's Coverage line for later inspection rather than gated on user confirmation.
+In autonomous/headless runs (`/issues`, marathon) the critic pass still runs; gaps are recorded in the verdict's Coverage line for later inspection rather than gated on user confirmation.
 
 ### Step 5: Deliver the Verdict
 

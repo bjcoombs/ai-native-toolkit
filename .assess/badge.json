@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "label": "AI-readiness",
-  "message": "Step 4 · all gates held",
-  "color": "brightgreen",
-  "run_id": "20261124070603-7fa74e4a",
+  "message": "Step 2 · 5 practices fully in place · next: secrets guard",
+  "color": "blue",
+  "run_id": "20261129115739-cca11864",
   "link": "./assess-report.md"
 }

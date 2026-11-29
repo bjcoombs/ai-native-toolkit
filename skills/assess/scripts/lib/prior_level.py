@@ -26,7 +26,8 @@ The strip draws the earlier run only when its ``levels_version`` equals this run
 (``same_model``); otherwise it says why in one line.
 
 Version 2 (#1122) adds ``baseline``: ``{run_id, head_sha, held_gates}``, the run's id, the
-commit it measured and the Step gates it held (``since_last_run.baseline_record``). The file is
+commit it measured and the Step gates it held (``since_last_run.baseline_record``), and since
+#1773 the Step it held, which another model's gates cannot be read back into. The file is
 committed while ``run-context.json`` is gitignored, so this is the baseline "since last run"
 reads first: a fresh clone or a CI checkout has it. ``load_baseline`` returns it, or None when
 the file has none (a version-1 file, which this reader still accepts, a run with no commit,
@@ -92,6 +93,8 @@ class Baseline(TypedDict):
     run_id: str | None
     head_sha: str  # the commit this run measured
     held_gates: list[str]  # the Step gate ids this run held, in Step order
+    # the Step this run held, 0 below Step 1 (#1773); absent before #1773 or with no Step to read
+    step: NotRequired[int]
 
 
 class PruningEntry(TypedDict):

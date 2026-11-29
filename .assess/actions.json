@@ -1,59 +1,62 @@
 {
   "schema": 2,
-  "run_id": "20261124070603-7fa74e4a",
+  "run_id": "20261129115739-cca11864",
   "actions": [
     {
       "rank": 1,
-      "action": "Give the four # noqa: E402 suppressions in skills/assess/scripts/assess_report.py a recorded reason (inline, or a per-file ignore for the script entry points)",
-      "layer": 3,
-      "condition": "layer-3-linters.2",
+      "action": "Add a secrets hook to .pre-commit-config.yaml (gitleaks or detect-secrets), or a secrets scan step to CI.",
+      "condition": "secrets-guard.1",
       "effort": "small",
       "files": [
-        "skills/assess/scripts/assess_report.py"
+        ".github/workflows/tests.yml"
       ],
-      "first_step": "rg -n \"noqa: E402\" skills/assess/scripts/assess_report.py",
-      "done_when": "cd skills/assess && uv run --locked ruff check . passes and every E402 suppression in the file carries a reason",
-      "scope_fence": "Suppression comments or ruff config only; no import reordering and no other edits to assess_report.py",
-      "finding": "unactioned_intent",
+      "first_step": "Add a SHA-pinned gitleaks/gitleaks-action step in `.github/workflows/tests.yml`",
+      "done_when": "a secrets guard is configured; the next `/assess` run reads `secrets-guard.1` met, so the secrets guard gate holds",
+      "scope_fence": "No edit to the floor core (FLOOR.md, floor.yml, scripts/floor_check.py, scripts/floor_anchor.py)",
+      "sub_items": [
+        {
+          "label": "a",
+          "action": "Turn on GitHub secret scanning and push protection for the repository",
+          "done_when": "`gh api repos/bjcoombs/ai-native-toolkit` shows `secret_scanning_push_protection` as `enabled`"
+        }
+      ],
       "status": "pending",
       "claimed_by": null,
       "completed_sha": null,
-      "mode": "verify_then_retire"
+      "mode": "characterize_first"
     },
     {
       "rank": 2,
-      "action": "Give the 32 # noqa: E402 suppressions in skills/fleet/scripts/fleet.py a recorded reason, or replace them with one per-file ignore",
-      "layer": 3,
-      "condition": "layer-3-linters.2",
+      "action": "In scripts/tests, check why these files change together: start with scripts/standalone_skill_config.py and scripts/tests/test_integration.py, then record the reason",
+      "layer": 2,
+      "finding": "hidden_coupling",
       "effort": "small",
       "files": [
-        "skills/fleet/scripts/fleet.py"
+        "scripts/tests"
       ],
-      "first_step": "rg -n \"noqa: E402\" skills/fleet/scripts/fleet.py",
-      "done_when": "uv run --locked ruff check ../fleet/scripts (from skills/assess) reports no E402 and each suppression carries a reason or is covered by a per-file ignore",
-      "scope_fence": "Suppression comments or ruff config only; bringing skills/fleet/scripts under the CI lint job is a separate change",
-      "finding": "unactioned_intent",
+      "first_step": "git log --format=%s -- scripts/standalone_skill_config.py scripts/tests/test_integration.py",
+      "done_when": "`scripts/tests/README.md` names `scripts/standalone_skill_config.py` and why the two change together",
+      "scope_fence": "scripts/tests/README.md only; no change to what the build ships",
       "status": "pending",
       "claimed_by": null,
       "completed_sha": null,
-      "mode": "verify_then_retire"
+      "mode": "characterize_first"
     },
     {
       "rank": 3,
-      "action": "Split skills/ghreport/scripts/ghreport.sh along its seams into sourced helper files (GitHub queries, GitLab queries, the settings section, rendering)",
-      "layer": 3,
-      "effort": "medium",
+      "action": "Make the weekly mutation run collect its stats again (missing mutants/checks/core.toml)",
+      "layer": 6,
+      "effort": "small",
       "files": [
-        "skills/ghreport/scripts/ghreport.sh"
+        "skills/assess/pyproject.toml"
       ],
-      "first_step": "rg -n \"^[a-z_]+\\(\\)\" skills/ghreport/scripts/ghreport.sh and group the 26 functions by seam",
-      "done_when": "tests/test_ghreport.py, tests/test_ghreport_gitlab.py and tests/test_gitbash.py pass unchanged, the Windows Git Bash job is green, and no resulting file is over 800 lines",
-      "scope_fence": "Move functions only, no behaviour change; the standalone ZIP build must still ship every sourced file",
-      "finding": "accretion_ratchet",
+      "first_step": "Add also_copy for the checks directory under [tool.mutmut]",
+      "done_when": "`gh run list --workflow mutation.yml --limit 1` reports `success` and that run's summary table shows at least 1 killed or survived mutant",
+      "scope_fence": "[tool.mutmut] only; no change to the mutated modules or the coverage floors",
       "status": "pending",
       "claimed_by": null,
       "completed_sha": null,
-      "mode": "refactor_safe"
+      "mode": "characterize_first"
     }
   ],
   "completed": [

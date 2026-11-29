@@ -1,65 +1,53 @@
 {
-  "artifact_schema_version": "1.43.0",
-  "run_id": "20261124070559-0668fc8f",
-  "plugin_version": "3.0.0",
-  "schema_version": 8,
+  "artifact_schema_version": "1.44.0",
+  "run_id": "20261129115735-f388e2da",
+  "plugin_version": "4.1.0",
+  "schema_version": 9,
   "lizard_version": "1.23.0",
-  "scc_version": "4.1.0",
-  "files_scored": 1324,
+  "scc_version": "3.7.0",
+  "files_scored": 1065,
   "excluded_generated": [
     {
-      "path": "docs/huddle-explainer/visualization.html",
-      "reason": "long-lines"
-    },
-    {
-      "path": "docs/what-we-measure.md",
+      "path": "skills/assess/tests/fixtures/file_length/Messages.g.kt",
       "reason": "generated-header"
     },
     {
-      "path": "skills/assess/tests/fixtures/fleet_data/counts-only.json",
-      "reason": "long-lines"
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_data/full.json",
-      "reason": "long-lines"
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_data/hashed.json",
-      "reason": "long-lines"
+      "path": "skills/assess/tests/fixtures/file_length/com_example_NativeBridge.h",
+      "reason": "generated-header"
     }
   ],
   "scoring_coverage": {
-    "lizard": 823,
-    "scc": 501
+    "lizard": 1054,
+    "scc": 11
   },
   "churn_window": "commits (last 12mo)",
   "churn_degenerate": false,
   "loc": {
-    "p50": 71.0,
-    "p95": 426.24999999999955,
-    "max": 6124.0,
-    "max_code": 1644.0,
-    "max_data": 6124.0,
-    "total": 178512
+    "p50": 147.0,
+    "p95": 469.79999999999995,
+    "max": 998.0,
+    "max_code": 998.0,
+    "max_data": 99.0,
+    "total": 189585
   },
   "loc_by_class": {
     "source": {
-      "files_scored": 785,
-      "p50": 52.0,
-      "p95": 438.99999999999955,
-      "max": 6124.0
+      "files_scored": 487,
+      "p50": 133.0,
+      "p95": 490.5999999999999,
+      "max": 828.0
     },
     "test": {
-      "files_scored": 383,
-      "p50": 162.0,
-      "p95": 450.1999999999996,
+      "files_scored": 522,
+      "p50": 174.5,
+      "p95": 455.4999999999999,
       "max": 998.0
     },
     "fixture": {
-      "files_scored": 156,
-      "p50": 5.0,
-      "p95": 80.0,
-      "max": 4080.0
+      "files_scored": 56,
+      "p50": 2.0,
+      "p95": 25.75,
+      "max": 333.0
     },
     "example": {
       "files_scored": 0,
@@ -81,36 +69,32 @@
     }
   },
   "est_tokens": {
-    "p50": 1440.0,
-    "p95": 8183.549999999999,
-    "max": 50044.0,
-    "max_code": 23492.0,
-    "max_data": 50044.0,
-    "total": 3200604,
+    "p50": 2727.0,
+    "p95": 8544.199999999999,
+    "max": 17777.0,
+    "max_code": 17777.0,
+    "max_data": 1926.0,
+    "total": 3481278,
     "budget": {
-      "total": 3200604,
+      "total": 3481278,
       "budget": 200000,
       "budget_basis": "estimate (~4 chars/token, documented default)",
       "chars_per_token": 4,
       "files_over_budget": 0,
-      "subtrees_over_budget": 2,
+      "subtrees_over_budget": 1,
       "over_budget_subtrees": [
         {
           "path": "skills",
-          "est_tokens": 2660931
-        },
-        {
-          "path": "docs",
-          "est_tokens": 236767
+          "est_tokens": 3129827
         }
       ]
     }
   },
   "ccn": {
     "basis": "file-aggregate",
-    "p50": 1.5,
-    "p95": 117.0,
-    "max": 300.0
+    "p50": 41.0,
+    "p95": 155.79999999999995,
+    "max": 382.0
   },
   "fn_ccn": {
     "basis": "per-function",
@@ -121,338 +105,248 @@
       }
     ],
     "backend_by_language": {
-      "JSX": "lizard",
-      "Java": "lizard",
-      "JavaScript": "lizard",
       "Makefile": null,
-      "Python": null,
-      "Shell": null,
-      "TypeScript": "lizard",
-      "TypeScript Typings": "lizard"
+      "TOML": null
     },
-    "function_count": 11715,
+    "file_level_by_language": {
+      "Makefile": 1,
+      "TOML": 1
+    },
+    "function_count": 17919,
     "p50": 2.0,
     "p95": 10.0,
-    "max": 64.0
+    "max": 73.0
   },
   "churn": {
-    "p50": 2.0,
-    "p95": 16.0,
-    "max": 282.0
+    "p50": 3.0,
+    "p95": 14.0,
+    "max": 106.0
   },
   "top_hotspots": [
     {
-      "path": "skills/reposync/scripts/reposync.sh",
-      "loc": 1134,
-      "est_tokens": 16221,
-      "ccn": 224.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 12,
-      "source": "scc"
-    },
-    {
       "path": "skills/assess/scripts/complexity-treemap.py",
-      "loc": 808,
-      "est_tokens": 17550,
-      "ccn": 203.0,
+      "loc": 799,
+      "est_tokens": 17628,
+      "ccn": 206.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 15.0,
+      "max_fn_ccn": 16.0,
       "max_fn_name": "write_stats",
-      "commits": 81,
+      "commits": 89,
       "source": "lizard"
     },
     {
       "path": "skills/fleet/scripts/fleet.py",
-      "loc": 648,
-      "est_tokens": 11781,
-      "ccn": 164.0,
+      "loc": 542,
+      "est_tokens": 10554,
+      "ccn": 163.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 54.0,
+      "max_fn_ccn": 31.0,
       "max_fn_name": "main",
-      "commits": 39,
+      "commits": 59,
       "source": "lizard"
     },
     {
-      "path": "skills/assess/scripts/lib/ci_checks.py",
-      "loc": 239,
-      "est_tokens": 11301,
-      "ccn": 96.0,
+      "path": "skills/assess/scripts/assess_core.py",
+      "loc": 298,
+      "est_tokens": 6272,
+      "ccn": 46.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 64.0,
-      "max_fn_name": "scan_ci_checks",
-      "commits": 28,
+      "max_fn_ccn": 15.0,
+      "max_fn_name": "main",
+      "commits": 106,
       "source": "lizard"
-    },
-    {
-      "path": "skills/assess/scripts/lib/scan_registry.py",
-      "loc": 322,
-      "est_tokens": 10419,
-      "ccn": 62.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 28.0,
-      "max_fn_name": "validate",
-      "commits": 60,
-      "source": "lizard"
-    },
-    {
-      "path": "skills/ghreport/scripts/ghreport.sh",
-      "loc": 721,
-      "est_tokens": 11878,
-      "ccn": 102.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 12,
-      "source": "scc"
     },
     {
       "path": "skills/assess/scripts/assess_report.py",
-      "loc": 454,
-      "est_tokens": 8194,
-      "ccn": 143.0,
+      "loc": 392,
+      "est_tokens": 7882,
+      "ccn": 139.0,
       "ccn_basis": "file-aggregate",
       "max_fn_ccn": 19.0,
       "max_fn_name": "render_exclusion_disclosure",
-      "commits": 36,
+      "commits": 49,
       "source": "lizard"
     },
     {
-      "path": "skills/assess/scripts/lib/git_churn.py",
-      "loc": 445,
-      "est_tokens": 9455,
-      "ccn": 135.0,
+      "path": "skills/assess/tests/test_level_signals.py",
+      "loc": 613,
+      "est_tokens": 10895,
+      "ccn": 118.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 28.0,
-      "max_fn_name": "content_commit_clock",
-      "commits": 22,
-      "source": "lizard"
-    },
-    {
-      "path": "skills/assess/scripts/lib/check_command.py",
-      "loc": 498,
-      "est_tokens": 9724,
-      "ccn": 300.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 28.0,
-      "max_fn_name": "_check_verdict",
-      "commits": 16,
+      "max_fn_ccn": 9.0,
+      "max_fn_name": "test_every_default_signal_is_emitted_by_some_real_output",
+      "commits": 56,
       "source": "lizard"
     },
     {
       "path": "skills/assess/tests/test_assess_core.py",
-      "loc": 544,
-      "est_tokens": 8184,
+      "loc": 546,
+      "est_tokens": 8195,
       "ccn": 69.0,
       "ccn_basis": "file-aggregate",
       "max_fn_ccn": 6.0,
       "max_fn_name": "_gap_repo",
-      "commits": 91,
+      "commits": 94,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/runner.py",
+      "loc": 424,
+      "est_tokens": 9273,
+      "ccn": 178.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 14.0,
+      "max_fn_name": "signals_command",
+      "commits": 29,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/secrets_guard.py",
+      "loc": 359,
+      "est_tokens": 9791,
+      "ccn": 181.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 44.0,
+      "max_fn_name": "_ci_scan",
+      "commits": 11,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/assess_finalize.py",
+      "loc": 414,
+      "est_tokens": 9261,
+      "ccn": 140.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 13.0,
+      "max_fn_name": "finalize_run",
+      "commits": 31,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/assess_config.py",
+      "loc": 305,
+      "est_tokens": 7962,
+      "ccn": 127.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 16.0,
+      "max_fn_name": "_describes_entry",
+      "commits": 31,
       "source": "lizard"
     }
   ],
   "top_complex": [
     {
-      "path": "skills/assess/scripts/lib/check_command.py",
-      "loc": 498,
-      "est_tokens": 9724,
-      "ccn": 300.0,
+      "path": "skills/assess/scripts/lib/ci/disclosure_script.py",
+      "loc": 485,
+      "est_tokens": 6951,
+      "ccn": 382.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 28.0,
-      "max_fn_name": "_check_verdict",
-      "commits": 16,
+      "max_fn_ccn": 25.0,
+      "max_fn_name": "js_binds",
+      "commits": 2,
       "source": "lizard"
     },
     {
-      "path": "skills/assess/scripts/lib/command_resolver.py",
-      "loc": 549,
-      "est_tokens": 8598,
-      "ccn": 268.0,
+      "path": "skills/assess/scripts/lib/ci/api_compat.py",
+      "loc": 516,
+      "est_tokens": 10935,
+      "ccn": 369.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 15.0,
-      "max_fn_name": "_pnpm_like",
-      "commits": 7,
-      "source": "lizard"
-    },
-    {
-      "path": "skills/assess/scripts/lib/keyhole/keyhole_signals.py",
-      "loc": 825,
-      "est_tokens": 17713,
-      "ccn": 251.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 11.0,
-      "max_fn_name": "render_findings_markdown",
+      "max_fn_ccn": 30.0,
+      "max_fn_name": "scan_api_compat",
       "commits": 4,
       "source": "lizard"
     },
     {
-      "path": "skills/assess/scripts/lib/manifest/check_manifest.py",
-      "loc": 566,
-      "est_tokens": 9564,
-      "ccn": 242.0,
+      "path": "skills/assess/scripts/lib/ci/ci_model_jobs.py",
+      "loc": 520,
+      "est_tokens": 10087,
+      "ccn": 315.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 26.0,
+      "max_fn_name": "signs_in",
+      "commits": 7,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_build_follower.py",
+      "loc": 519,
+      "est_tokens": 8692,
+      "ccn": 306.0,
       "ccn_basis": "file-aggregate",
       "max_fn_ccn": 28.0,
-      "max_fn_name": "_owners",
+      "max_fn_name": "follow_gradle",
+      "commits": 2,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/check_command.py",
+      "loc": 503,
+      "est_tokens": 9928,
+      "ccn": 303.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 28.0,
+      "max_fn_name": "_check_verdict",
+      "commits": 3,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_includes.py",
+      "loc": 571,
+      "est_tokens": 9623,
+      "ccn": 274.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 23.0,
+      "max_fn_name": "one",
       "commits": 6,
       "source": "lizard"
     },
     {
-      "path": "skills/assess/scripts/lib/unit_discovery.py",
-      "loc": 441,
-      "est_tokens": 8585,
-      "ccn": 228.0,
+      "path": "skills/assess/scripts/lib/ci/disclosure_shell.py",
+      "loc": 483,
+      "est_tokens": 6128,
+      "ccn": 271.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 22.0,
-      "max_fn_name": "discover_units",
-      "commits": 5,
+      "max_fn_ccn": 23.0,
+      "max_fn_name": "_simple",
+      "commits": 1,
       "source": "lizard"
     },
     {
-      "path": "skills/reposync/scripts/reposync.sh",
-      "loc": 1134,
-      "est_tokens": 16221,
-      "ccn": 224.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 12,
-      "source": "scc"
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_masking.py",
-      "loc": 463,
-      "est_tokens": 10697,
-      "ccn": 221.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 28.0,
-      "max_fn_name": "mask_lines",
-      "commits": 7,
-      "source": "lizard"
-    },
-    {
-      "path": "skills/assess/scripts/lib/levels.py",
-      "loc": 516,
-      "est_tokens": 8611,
-      "ccn": 220.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 22.0,
-      "max_fn_name": "_parse_levels",
-      "commits": 15,
-      "source": "lizard"
-    },
-    {
-      "path": "skills/assess/scripts/lib/test_pressure/mutmut3.py",
-      "loc": 451,
-      "est_tokens": 9195,
-      "ccn": 219.0,
+      "path": "skills/assess/scripts/lib/instructions/command_resolver.py",
+      "loc": 551,
+      "est_tokens": 8662,
+      "ccn": 271.0,
       "ccn_basis": "file-aggregate",
       "max_fn_ccn": 15.0,
-      "max_fn_name": "_run_group",
-      "commits": 7,
+      "max_fn_name": "_pnpm_like",
+      "commits": 1,
       "source": "lizard"
     },
     {
-      "path": "skills/assess/scripts/lib/ci_triggers.py",
-      "loc": 322,
-      "est_tokens": 6089,
-      "ccn": 213.0,
+      "path": "skills/refine/scripts/refine_write.py",
+      "loc": 553,
+      "est_tokens": 9628,
+      "ccn": 262.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": 24.0,
-      "max_fn_name": "_only_outcomes",
-      "commits": 7,
+      "max_fn_ccn": 19.0,
+      "max_fn_name": "ready_blocker",
+      "commits": 6,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/keyhole/keyhole_signals.py",
+      "loc": 828,
+      "est_tokens": 17777,
+      "ccn": 252.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 11.0,
+      "max_fn_name": "render_findings_markdown",
+      "commits": 10,
       "source": "lizard"
     }
   ],
   "top_large": [
-    {
-      "path": "skills/assess/references/measures.json",
-      "loc": 6124,
-      "est_tokens": 50044,
-      "ccn": 0.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 52,
-      "source": "scc"
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden/run-context-baseline.json",
-      "loc": 4080,
-      "est_tokens": 31207,
-      "ccn": 0.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 5,
-      "source": "scc"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-22-assess-deterministic-wiki.md",
-      "loc": 1644,
-      "est_tokens": 19033,
-      "ccn": 0.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 1,
-      "source": "scc"
-    },
-    {
-      "path": "skills/fleet/references/repos.schema.json",
-      "loc": 1532,
-      "est_tokens": 17556,
-      "ccn": 0.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 48,
-      "source": "scc"
-    },
-    {
-      "path": "skills/assess/references/signals.schema.json",
-      "loc": 1446,
-      "est_tokens": 15669,
-      "ccn": 0.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 53,
-      "source": "scc"
-    },
-    {
-      "path": "skills/fleet/references/fleet-data.schema.json",
-      "loc": 1171,
-      "est_tokens": 8181,
-      "ccn": 0.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 15,
-      "source": "scc"
-    },
-    {
-      "path": "skills/reposync/scripts/reposync.sh",
-      "loc": 1134,
-      "est_tokens": 16221,
-      "ccn": 224.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 12,
-      "source": "scc"
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-23-standalone-skill-pipeline.md",
-      "loc": 1008,
-      "est_tokens": 11548,
-      "ccn": 0.0,
-      "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 1,
-      "source": "scc"
-    },
     {
       "path": "scripts/tests/test_floor_check.py",
       "loc": 998,
@@ -465,80 +359,161 @@
       "source": "lizard"
     },
     {
-      "path": "docs/superpowers/plans/2026-05-22-assess-v1.5-real-use-fixes.md",
-      "loc": 957,
-      "est_tokens": 11748,
-      "ccn": 0.0,
+      "path": "skills/assess/tests/test_assess_finalize.py",
+      "loc": 893,
+      "est_tokens": 11700,
+      "ccn": 73.0,
       "ccn_basis": "file-aggregate",
-      "max_fn_ccn": null,
-      "max_fn_name": null,
-      "commits": 1,
-      "source": "scc"
+      "max_fn_ccn": 5.0,
+      "max_fn_name": "_seed_run_context",
+      "commits": 19,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/keyhole/keyhole_signals.py",
+      "loc": 828,
+      "est_tokens": 17777,
+      "ccn": 252.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 11.0,
+      "max_fn_name": "render_findings_markdown",
+      "commits": 10,
+      "source": "lizard"
+    },
+    {
+      "path": "scripts/tests/test_floor_anchor.py",
+      "loc": 821,
+      "est_tokens": 11509,
+      "ccn": 93.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 5.0,
+      "max_fn_name": "_stub_get_full._get",
+      "commits": 9,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/complexity-treemap.py",
+      "loc": 799,
+      "est_tokens": 17628,
+      "ccn": 206.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 16.0,
+      "max_fn_name": "write_stats",
+      "commits": 89,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_block_schemas.py",
+      "loc": 732,
+      "est_tokens": 13586,
+      "ccn": 4.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 1.0,
+      "max_fn_name": "_field",
+      "commits": 16,
+      "source": "lizard"
+    },
+    {
+      "path": "scripts/floor_anchor.py",
+      "loc": 691,
+      "est_tokens": 13389,
+      "ccn": 200.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 15.0,
+      "max_fn_name": "_workflow_job_names",
+      "commits": 10,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/tests/test_doc_graph.py",
+      "loc": 686,
+      "est_tokens": 11583,
+      "ccn": 149.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 5.0,
+      "max_fn_name": "_notes_and_wiki",
+      "commits": 20,
+      "source": "lizard"
+    },
+    {
+      "path": "scripts/floor_check.py",
+      "loc": 666,
+      "est_tokens": 11933,
+      "ccn": 212.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 22.0,
+      "max_fn_name": "cmd_markers",
+      "commits": 9,
+      "source": "lizard"
+    },
+    {
+      "path": "skills/assess/scripts/lib/docs/doc_graph.py",
+      "loc": 646,
+      "est_tokens": 11303,
+      "ccn": 183.0,
+      "ccn_basis": "file-aggregate",
+      "max_fn_ccn": 15.0,
+      "max_fn_name": "_pick_entry_points",
+      "commits": 8,
+      "source": "lizard"
     }
   ],
+  "code_band": {
+    "population": 1054,
+    "paths": [
+      "scripts/floor_anchor.py",
+      "scripts/floor_check.py",
+      "scripts/tests/test_floor_anchor.py",
+      "scripts/tests/test_floor_check.py",
+      "skills/assess/scripts/assess_core.py",
+      "skills/assess/scripts/assess_finalize.py",
+      "skills/assess/scripts/assess_report.py",
+      "skills/assess/scripts/complexity-treemap.py",
+      "skills/assess/scripts/lib/assess_config.py",
+      "skills/assess/scripts/lib/ci/api_compat.py",
+      "skills/assess/scripts/lib/ci/check_command.py",
+      "skills/assess/scripts/lib/ci/ci_build_follower.py",
+      "skills/assess/scripts/lib/ci/ci_includes.py",
+      "skills/assess/scripts/lib/ci/ci_model_jobs.py",
+      "skills/assess/scripts/lib/ci/disclosure_script.py",
+      "skills/assess/scripts/lib/ci/disclosure_shell.py",
+      "skills/assess/scripts/lib/docs/doc_graph.py",
+      "skills/assess/scripts/lib/fleet/runner.py",
+      "skills/assess/scripts/lib/instructions/command_resolver.py",
+      "skills/assess/scripts/lib/keyhole/keyhole_signals.py",
+      "skills/assess/scripts/lib/run/scan_block_schemas.py",
+      "skills/assess/scripts/lib/secrets_guard.py",
+      "skills/assess/tests/test_assess_core.py",
+      "skills/assess/tests/test_assess_finalize.py",
+      "skills/assess/tests/test_doc_graph.py",
+      "skills/assess/tests/test_level_signals.py",
+      "skills/fleet/scripts/fleet.py",
+      "skills/refine/scripts/refine_write.py"
+    ]
+  },
   "files": [
     {
-      "path": ".claude-plugin/marketplace.json",
-      "ccn": 0.0
-    },
-    {
-      "path": ".claude-plugin/plugin.json",
-      "ccn": 0.0
-    },
-    {
       "path": ".file-size-ratchet.toml",
+      "ccn": 3.0
+    },
+    {
+      "path": "AGENTS.md",
       "ccn": 0.0
     },
     {
-      "path": ".github/claude-review-instructions.md",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/dependabot.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/release.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/assess-gate.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/build-standalone-skills.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/claude-review.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/codeql.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/floor.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/mutation.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/pr-lint.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/tests.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": ".github/workflows/windows.yml",
+      "path": "CHANGELOG.md",
       "ccn": 0.0
     },
     {
       "path": "CLAUDE.md",
+      "ccn": 0.0
+    },
+    {
+      "path": "CODE_OF_CONDUCT.md",
+      "ccn": 0.0
+    },
+    {
+      "path": "CONTRIBUTING.md",
       "ccn": 0.0
     },
     {
@@ -551,335 +526,15 @@
     },
     {
       "path": "Makefile",
-      "ccn": 42.0
+      "ccn": 48.0
+    },
+    {
+      "path": "SECURITY.md",
+      "ccn": 0.0
     },
     {
       "path": "action.yml",
       "ccn": 0.0
-    },
-    {
-      "path": "agents/assess-layer-scorer.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/black-hat.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/blue-hat.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/doc-contradictions-comparer.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/green-hat.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/red-hat.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/scribe.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/white-hat.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "agents/yellow-hat.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/contributing/assess-architecture.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/contributing/ci.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/contributing/goal.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/contributing/marathon.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/contributing/release.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/contributing/standalone-skills.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/behaviour/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/disclosure/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/distribution/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/evals/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/floor/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/frontmatter/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/guardrails/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/intent.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/knowledge/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/layout/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/naming/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/probes.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/design/2026-09-modernization/sunset/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/floor-anchor-proof.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/glossary.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/huddle-explainer/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/huddle-explainer/narration-script.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/index.html",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/index.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-22-assess-deterministic-wiki.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-22-assess-v1.5-real-use-fixes.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-23-standalone-skill-pipeline.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-27-assess-truth-pressure-signals.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-27-huddle-broadcast-per-recipient.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-27-huddle-cli-team-mode-regression.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-28-assess-dismiss-false-positives.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-29-assess-keyhole-readiness.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-29-assess-write-side-truth-pressure.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-29-issues-marathon-shared-skills.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-31-assess-dogfooded-analysis.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-05-31-assess-dogfooded.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/plans/2026-06-02-skill-forge.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-05-29-issues-marathon-shared-skills-design.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-06-02-skill-forge-design.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-06-03-instruction-optimizer-directive-clarity-design.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-06-03-semantic-compress-distillation-design.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-06-03-skill-forge-extraction-verification.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-06-03-skill-forge-hardening-and-ab-extraction-design.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-06-04-assess-feedback-seams-and-archtest-design.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/superpowers/specs/2026-06-24-ghreport-org-state-design.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/testing-a-branch-locally.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "docs/windows.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-clean-set-no-findings/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-clean-set-no-findings/case.yaml",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-clean-set-no-findings/graders/criteria.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-clean-set-no-findings/prompt.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-clean-set-no-findings/scaffold.sh",
-      "ccn": 1.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-excluded-historical-record/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-excluded-historical-record/case.yaml",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-excluded-historical-record/graders/criteria.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-excluded-historical-record/prompt.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/edge-excluded-historical-record/scaffold.sh",
-      "ccn": 1.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-code-default/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-code-default/case.yaml",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-code-default/graders/criteria.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-code-default/prompt.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-code-default/scaffold.sh",
-      "ccn": 1.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-doc-setting/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-doc-setting/case.yaml",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-doc-setting/graders/criteria.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-doc-setting/prompt.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "evals/doc-contradictions/happy-doc-vs-doc-setting/scaffold.sh",
-      "ccn": 1.0
-    },
-    {
-      "path": "scripts/build-standalone-skills.sh",
-      "ccn": 15.0
     },
     {
       "path": "scripts/canaries/drive_interactive.mjs",
@@ -894,20 +549,20 @@
       "ccn": 4.0
     },
     {
-      "path": "scripts/contract/completion.schema.json",
-      "ccn": 0.0
-    },
-    {
       "path": "scripts/contract/contract_location.py",
       "ccn": 7.0
     },
     {
-      "path": "scripts/contract/freeze.py",
-      "ccn": 87.0
+      "path": "scripts/contract/draft.py",
+      "ccn": 108.0
     },
     {
-      "path": "scripts/contract/readiness_check_prompt.md",
-      "ccn": 0.0
+      "path": "scripts/contract/draft_approval.py",
+      "ccn": 24.0
+    },
+    {
+      "path": "scripts/contract/freeze.py",
+      "ccn": 90.0
     },
     {
       "path": "scripts/contract/record_readiness.py",
@@ -919,7 +574,7 @@
     },
     {
       "path": "scripts/contract/start_gate.py",
-      "ccn": 10.0
+      "ccn": 12.0
     },
     {
       "path": "scripts/contract/tiers.py",
@@ -943,98 +598,46 @@
     },
     {
       "path": "scripts/fold_changes.py",
-      "ccn": 61.0
-    },
-    {
-      "path": "scripts/pyproject.toml",
-      "ccn": 0.0
+      "ccn": 80.0
     },
     {
       "path": "scripts/standalone_skill_config.py",
-      "ccn": 1.0
+      "ccn": 6.0
     },
     {
       "path": "scripts/tests/conftest.py",
       "ccn": 1.0
     },
     {
-      "path": "scripts/tests/fixtures/floor_roles_regex.txt",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/floor_roles_tree.txt",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/after/skills/assess/levels/default.toml",
-      "ccn": 0.0
-    },
-    {
       "path": "scripts/tests/fixtures/fold_changes/after/skills/assess/scripts/lib/artifact_schema.py",
       "ccn": 1.0
     },
     {
-      "path": "scripts/tests/fixtures/fold_changes/after/skills/assess/scripts/lib/level_tally.py",
+      "path": "scripts/tests/fixtures/fold_changes/after/skills/assess/scripts/lib/assess_method.py",
       "ccn": 1.0
     },
     {
-      "path": "scripts/tests/fixtures/fold_changes/after/skills/assess/scripts/lib/signals.py",
+      "path": "scripts/tests/fixtures/fold_changes/after/skills/assess/scripts/lib/run/signals.py",
       "ccn": 1.0
     },
     {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/821.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/821.levels_default.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/821.signals_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/843.level_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/843.levels_default.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/910.level_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/928.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/936.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/960.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/changes/995.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/levels/default.toml",
-      "ccn": 0.0
+      "path": "scripts/tests/fixtures/fold_changes/after/skills/assess/scripts/lib/scoring/level_tally.py",
+      "ccn": 1.0
     },
     {
       "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/scripts/lib/artifact_schema.py",
       "ccn": 1.0
     },
     {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/scripts/lib/level_tally.py",
+      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/scripts/lib/assess_method.py",
       "ccn": 1.0
     },
     {
-      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/scripts/lib/signals.py",
+      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/scripts/lib/run/signals.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "scripts/tests/fixtures/fold_changes/before/skills/assess/scripts/lib/scoring/level_tally.py",
       "ccn": 1.0
     },
     {
@@ -1071,11 +674,15 @@
     },
     {
       "path": "scripts/tests/test_fold_changes.py",
-      "ccn": 44.0
+      "ccn": 79.0
     },
     {
       "path": "scripts/tests/test_integration.py",
-      "ccn": 93.0
+      "ccn": 95.0
+    },
+    {
+      "path": "scripts/tests/test_sub_skill_references.py",
+      "ccn": 7.0
     },
     {
       "path": "scripts/tests/test_transform.py",
@@ -1086,911 +693,79 @@
       "ccn": 52.0
     },
     {
-      "path": "skills/6hats/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/ab-equivalence/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/ab-equivalence/references/ab-equivalence.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/ab-equivalence/references/equivalence-judge-prompt.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/ab-equivalence/references/runner-prompt.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess-findings/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess-followup/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1008.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1008.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1032.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1045.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1045.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1045.levels_default.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1045.signals_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1046.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1061.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1073.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1083.achievements.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1083.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1083.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1083.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1083.level_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1083.levels_default.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1084.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1084.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1085.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1086.level_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1098.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1098.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1098.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1098.signals_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1099.levels_default.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1102.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1102.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1122.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1124.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1128.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1152.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1152.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1152.signals_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1153.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1153.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1153.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1153.signals_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1155.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1155.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1155.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1158.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1162.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1164.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1168.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1168.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1174.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/1186.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/799.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/799.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/816.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/816.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/817.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/817.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/820.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/820.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/820.levels_default.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/823.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/823.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/823.signals_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/824.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/824.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/859.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/860.achievements.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/865.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/865.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/866.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/866.signals_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/882.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/882.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/883.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/883.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/893.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/923.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/934.levels_default.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/940.artifact_schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/940.fleet_data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/940.level_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/955.assess_method.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/changes/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/accretion_by_file.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/accretion_ratchet.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/accretion_scan.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/agent_building.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/agent_consistency.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/agent_environment.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/agent_harness.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/agent_ops.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/agent_outcome.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/ai_usage.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/ancestor_instruction_files.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/anomalies.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/archetype.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/assess_dir.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/broken_instruction_refs.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/churn_degenerate.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/ci_checks.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/claude_config.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/config_drift.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/contributor_files.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/coverage_data.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/coverage_gate.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/coverage_report.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/current.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/decline.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/delivery.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/diff.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/doc_claims.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/doc_graph.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/doc_join.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/doc_staleness.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/excluded_as_generated.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/excluded_generated.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/excludes.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/exclusion_disclosures.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/external_ci.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/first_flagged.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/fleet_config.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/gap_actions.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/gate_cost_estimate.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/reposync_root.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/gitlab_merged_ci.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/gitlab_note_facts.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/guardrails.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/headline.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/history_window.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/hot_test_index.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/instruction_claims.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/instruction_file_size.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/instruction_files.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/instruction_grading.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/instruction_placement.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/keyhole.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/keyhole_blocks.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/layer_grades.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/level.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/liveness.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/liveness_blocks.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/measured_commit.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/merged_sample.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/mutation_not_run_cap.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/nested_instructions.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/offers_block.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/org_security_policy.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/owner_exclusions.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/plugin_version.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/prior.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/promissory.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/promissory_markers.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/rename_map.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/review_automation.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/review_evidence.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/review_reality.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/run_header.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/run_id.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/run_scope.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/scope.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/sensitive_instruction_content.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/shared_tooling.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/since_last_run.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/skill_disclosure.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/skill_script_tests.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/skills.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/stale_hubs.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/structure_drift_block.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/structure_scan.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/superseded.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/test_focus.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/test_pressure.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/test_pressure_scan.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/unfinalized.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/uninstall_instructions_path.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/unit_levels.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/unit_readings.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/unit_rollup.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/units.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/untracked_instruction_files.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/checks/core/working_notes.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/levels/default.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/pyproject.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/actions-schema.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/check-manifest.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/consent-lifecycle.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/counts-only.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/fix.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/hotspot-cochange-experiment.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/identities.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/measures.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/monorepo-scoping.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/scoring-model.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/signals.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/tour.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/uninstall.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/references/windows.md",
-      "ccn": 0.0
+      "path": "skills/assess/scripts/assess_actions_render.py",
+      "ccn": 211.0
     },
     {
       "path": "skills/assess/scripts/assess_core.py",
-      "ccn": 16.0
+      "ccn": 46.0
     },
     {
       "path": "skills/assess/scripts/assess_emit_workflow.py",
       "ccn": 70.0
     },
     {
+      "path": "skills/assess/scripts/assess_evidence.py",
+      "ccn": 19.0
+    },
+    {
       "path": "skills/assess/scripts/assess_finalize.py",
-      "ccn": 131.0
+      "ccn": 140.0
     },
     {
       "path": "skills/assess/scripts/assess_fix.py",
-      "ccn": 86.0
+      "ccn": 88.0
     },
     {
       "path": "skills/assess/scripts/assess_gate.py",
-      "ccn": 115.0
-    },
-    {
-      "path": "skills/assess/scripts/assess_report.py",
       "ccn": 143.0
     },
     {
+      "path": "skills/assess/scripts/assess_lens.py",
+      "ccn": 33.0
+    },
+    {
+      "path": "skills/assess/scripts/assess_report.py",
+      "ccn": 139.0
+    },
+    {
       "path": "skills/assess/scripts/assess_signals.py",
-      "ccn": 29.0
+      "ccn": 38.0
     },
     {
       "path": "skills/assess/scripts/assess_tour.py",
       "ccn": 56.0
     },
     {
-      "path": "skills/assess/scripts/base_baseline.sh",
-      "ccn": 10.0
+      "path": "skills/assess/scripts/backlog_reconcile_apply.py",
+      "ccn": 60.0
+    },
+    {
+      "path": "skills/assess/scripts/calibration_corpus.py",
+      "ccn": 37.0
     },
     {
       "path": "skills/assess/scripts/complexity-treemap.py",
-      "ccn": 203.0
+      "ccn": 206.0
     },
     {
       "path": "skills/assess/scripts/doc-graph-svg.py",
-      "ccn": 119.0
+      "ccn": 126.0
     },
     {
       "path": "skills/assess/scripts/gen_catalog.py",
-      "ccn": 10.0
-    },
-    {
-      "path": "skills/assess/scripts/gitlab_gate.sh",
-      "ccn": 26.0
+      "ccn": 11.0
     },
     {
       "path": "skills/assess/scripts/identity_candidates.py",
       "ccn": 60.0
     },
     {
-      "path": "skills/assess/scripts/lib/README.md",
-      "ccn": 0.0
+      "path": "skills/assess/scripts/levels_new.py",
+      "ccn": 2.0
     },
     {
       "path": "skills/assess/scripts/lib/__init__.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/account_discovery.py",
-      "ccn": 19.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/accretion_ratchet.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/action_conditions.py",
-      "ccn": 17.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_building.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_building_vocab.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_consistency.py",
-      "ccn": 97.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_environment.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_harness.py",
       "ccn": 1.0
     },
     {
@@ -1998,24 +773,8 @@
       "ccn": 74.0
     },
     {
-      "path": "skills/assess/scripts/lib/agent_instructions_grader.py",
-      "ccn": 76.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_manifests.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_ops.py",
-      "ccn": 1.0
-    },
-    {
       "path": "skills/assess/scripts/lib/agent_outcome.py",
-      "ccn": 71.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/agent_systems.py",
-      "ccn": 54.0
+      "ccn": 72.0
     },
     {
       "path": "skills/assess/scripts/lib/agents/agent_building.py",
@@ -2031,7 +790,15 @@
     },
     {
       "path": "skills/assess/scripts/lib/agents/agent_harness.py",
-      "ccn": 180.0
+      "ccn": 196.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/agents/agent_instruction_rewrite.py",
+      "ccn": 78.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/agents/agent_job_scope.py",
+      "ccn": 94.0
     },
     {
       "path": "skills/assess/scripts/lib/agents/agent_manifests.py",
@@ -2039,23 +806,23 @@
     },
     {
       "path": "skills/assess/scripts/lib/agents/agent_ops.py",
-      "ccn": 31.0
+      "ccn": 78.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/agents/gh_aw_imports.py",
+      "ccn": 111.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/agents/harness_settings.py",
+      "ccn": 123.0
     },
     {
       "path": "skills/assess/scripts/lib/agents/managed_settings.py",
       "ccn": 46.0
     },
     {
-      "path": "skills/assess/scripts/lib/ai_usage.py",
-      "ccn": 30.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/anomaly_detector.py",
-      "ccn": 20.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/archetype.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/ai_governance.py",
+      "ccn": 88.0
     },
     {
       "path": "skills/assess/scripts/lib/artifact_schema.py",
@@ -2063,15 +830,15 @@
     },
     {
       "path": "skills/assess/scripts/lib/assess_config.py",
-      "ccn": 92.0
+      "ccn": 127.0
     },
     {
       "path": "skills/assess/scripts/lib/assess_diagrams.py",
-      "ccn": 90.0
+      "ccn": 98.0
     },
     {
       "path": "skills/assess/scripts/lib/assess_diagrams_ladder.py",
-      "ccn": 47.0
+      "ccn": 58.0
     },
     {
       "path": "skills/assess/scripts/lib/assess_diagrams_packages.py",
@@ -2079,151 +846,235 @@
     },
     {
       "path": "skills/assess/scripts/lib/assess_diagrams_review.py",
-      "ccn": 90.0
+      "ccn": 91.0
     },
     {
       "path": "skills/assess/scripts/lib/assess_diagrams_tags.py",
-      "ccn": 61.0
+      "ccn": 69.0
     },
     {
-      "path": "skills/assess/scripts/lib/badge.py",
-      "ccn": 11.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/block_shapes.py",
+      "path": "skills/assess/scripts/lib/assess_method.py",
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/scripts/lib/catalog.py",
-      "ccn": 98.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/catalog_md.py",
-      "ccn": 123.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/catalog_tags.py",
-      "ccn": 40.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/change_coupling.py",
-      "ccn": 103.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/check_command.py",
-      "ccn": 300.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/check_manifest.py",
+      "path": "skills/assess/scripts/lib/backlog_issue_read.py",
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/scripts/lib/check_validation.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/backlog_ready.py",
+      "ccn": 186.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_action_inputs.py",
+      "path": "skills/assess/scripts/lib/backlog_ready_gitlab.py",
+      "ccn": 148.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/backlog_ready_outcomes.py",
+      "ccn": 62.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/card_facts.py",
       "ccn": 37.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_check_state.py",
-      "ccn": 35.0
+      "path": "skills/assess/scripts/lib/card_lint.py",
+      "ccn": 15.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_checks.py",
-      "ccn": 96.0
+      "path": "skills/assess/scripts/lib/card_refresh.py",
+      "ccn": 60.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_composite.py",
-      "ccn": 80.0
+      "path": "skills/assess/scripts/lib/ci/agent_evals.py",
+      "ccn": 205.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_compound.py",
-      "ccn": 23.0
+      "path": "skills/assess/scripts/lib/ci/api_compat.py",
+      "ccn": 369.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_continuations.py",
+      "path": "skills/assess/scripts/lib/ci/apidiff_reraise.py",
       "ccn": 45.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_exempt.py",
-      "ccn": 51.0
+      "path": "skills/assess/scripts/lib/ci/check_command.py",
+      "ccn": 303.0
     },
     {
-      "path": "skills/assess/scripts/lib/ci_expressions.py",
-      "ccn": 41.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_includes.py",
-      "ccn": 176.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_lines.py",
-      "ccn": 76.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_lint_gates.py",
-      "ccn": 87.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_lint_inputs.py",
-      "ccn": 120.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_masking.py",
-      "ccn": 221.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_matrix.py",
-      "ccn": 138.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_scripts.py",
-      "ccn": 67.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_statements.py",
-      "ccn": 72.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_triggers.py",
-      "ccn": 213.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_unsure.py",
-      "ccn": 180.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/ci_workflow.py",
+      "path": "skills/assess/scripts/lib/ci/ci_action_inputs.py",
       "ccn": 37.0
     },
     {
-      "path": "skills/assess/scripts/lib/class_sizes.py",
-      "ccn": 7.0
+      "path": "skills/assess/scripts/lib/ci/ci_build_follower.py",
+      "ccn": 306.0
     },
     {
-      "path": "skills/assess/scripts/lib/claude_config.py",
-      "ccn": 155.0
+      "path": "skills/assess/scripts/lib/ci/ci_check_state.py",
+      "ccn": 35.0
     },
     {
-      "path": "skills/assess/scripts/lib/claude_config_fields.py",
+      "path": "skills/assess/scripts/lib/ci/ci_checks.py",
+      "ccn": 101.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_composite.py",
+      "ccn": 101.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_compound.py",
+      "ccn": 23.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_continuations.py",
+      "ccn": 45.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_exempt.py",
+      "ccn": 51.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_expressions.py",
+      "ccn": 40.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_hazards.py",
+      "ccn": 94.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_include_inputs.py",
+      "ccn": 50.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_include_items.py",
+      "ccn": 101.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_includes.py",
+      "ccn": 274.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_job_commands.py",
+      "ccn": 26.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_kept_types.py",
       "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_lines.py",
+      "ccn": 79.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_lint_gates.py",
+      "ccn": 87.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_lint_inputs.py",
+      "ccn": 120.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_masking.py",
+      "ccn": 219.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_matrix.py",
+      "ccn": 138.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_merged_view.py",
+      "ccn": 78.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_model_jobs.py",
+      "ccn": 315.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_path_filters.py",
+      "ccn": 53.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_scripts.py",
+      "ccn": 43.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_shell_text.py",
+      "ccn": 29.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_statements.py",
+      "ccn": 83.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_step_follower.py",
+      "ccn": 85.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_step_paths.py",
+      "ccn": 38.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_triggers.py",
+      "ccn": 213.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/ci_unsure.py",
+      "ccn": 180.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/disclosure_reader.py",
+      "ccn": 59.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/disclosure_script.py",
+      "ccn": 382.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/disclosure_shell.py",
+      "ccn": 271.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/disclosure_terms.py",
+      "ccn": 9.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/docs_kept_true.py",
+      "ccn": 113.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/lint_vocabulary.py",
+      "ccn": 74.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/merged_ci.py",
+      "ccn": 4.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/repo_guards.py",
+      "ccn": 228.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/review_automation.py",
+      "ccn": 100.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/review_rules.py",
+      "ccn": 168.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/shared_tooling.py",
+      "ccn": 179.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/ci/yaml_tree.py",
+      "ccn": 91.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/class_sizes.py",
+      "ccn": 18.0
     },
     {
       "path": "skills/assess/scripts/lib/command_flags.py",
       "ccn": 52.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/command_index.py",
-      "ccn": 130.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/command_resolver.py",
-      "ccn": 268.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/commit_anchor.py",
-      "ccn": 7.0
     },
     {
       "path": "skills/assess/scripts/lib/complexity/dart_complexity.py",
@@ -2235,15 +1086,15 @@
     },
     {
       "path": "skills/assess/scripts/lib/complexity/generated_files.py",
-      "ccn": 22.0
+      "ccn": 32.0
     },
     {
       "path": "skills/assess/scripts/lib/complexity/raw_source.py",
-      "ccn": 86.0
+      "ccn": 97.0
     },
     {
       "path": "skills/assess/scripts/lib/complexity/scc_coverage.py",
-      "ccn": 25.0
+      "ccn": 31.0
     },
     {
       "path": "skills/assess/scripts/lib/complexity/stats_diff.py",
@@ -2251,35 +1102,15 @@
     },
     {
       "path": "skills/assess/scripts/lib/complexity/stats_rows.py",
-      "ccn": 7.0
+      "ccn": 18.0
     },
     {
       "path": "skills/assess/scripts/lib/complexity/treemap_render.py",
-      "ccn": 60.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/config_drift.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/content_paths.py",
-      "ccn": 16.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/context_blocks.py",
-      "ccn": 62.0
+      "ccn": 73.0
     },
     {
       "path": "skills/assess/scripts/lib/contributor_files.py",
       "ccn": 46.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/core_scans.py",
-      "ccn": 51.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/counts_only/__init__.py",
-      "ccn": 1.0
     },
     {
       "path": "skills/assess/scripts/lib/counts_only/block_shapes.py",
@@ -2287,7 +1118,7 @@
     },
     {
       "path": "skills/assess/scripts/lib/counts_only/content_free.py",
-      "ccn": 107.0
+      "ccn": 112.0
     },
     {
       "path": "skills/assess/scripts/lib/counts_only/counts_only_rules.py",
@@ -2299,139 +1130,43 @@
     },
     {
       "path": "skills/assess/scripts/lib/counts_only/reason_codes.py",
-      "ccn": 9.0
+      "ccn": 12.0
     },
     {
-      "path": "skills/assess/scripts/lib/counts_only_rules.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/counts_only_schema.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/coupling_analysis.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/coverage_activation.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/coverage_ci.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/coverage_gate.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/coverage_report.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/coverage_root_config.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/dart_capabilities.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/dart_complexity.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/decline_markers.py",
-      "ccn": 37.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/degrade.py",
+      "path": "skills/assess/scripts/lib/diagram_tooltip.py",
       "ccn": 3.0
     },
     {
-      "path": "skills/assess/scripts/lib/delivery.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/diff_reliability.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_claims.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_complexity_join.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_directives.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_graph.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_graph_layout.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_links.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_ownership.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_provenance.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/doc_staleness.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/docs/check_command.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/docs/check_manifest.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/docs/coverage_gate.md",
-      "ccn": 0.0
+      "path": "skills/assess/scripts/lib/docs/doc_adoc.py",
+      "ccn": 96.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/doc_claims.py",
-      "ccn": 72.0
+      "ccn": 73.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/doc_complexity_join.py",
-      "ccn": 43.0
+      "ccn": 46.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/doc_directives.py",
-      "ccn": 31.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/docs/doc_graph.md",
-      "ccn": 0.0
+      "ccn": 44.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/doc_graph.py",
-      "ccn": 209.0
+      "ccn": 183.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/doc_graph_layout.py",
       "ccn": 29.0
     },
     {
+      "path": "skills/assess/scripts/lib/docs/doc_graph_rows.py",
+      "ccn": 17.0
+    },
+    {
       "path": "skills/assess/scripts/lib/docs/doc_links.py",
-      "ccn": 71.0
+      "ccn": 90.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/doc_ownership.py",
@@ -2442,68 +1177,48 @@
       "ccn": 57.0
     },
     {
+      "path": "skills/assess/scripts/lib/docs/doc_rst.py",
+      "ccn": 108.0
+    },
+    {
       "path": "skills/assess/scripts/lib/docs/doc_staleness.py",
-      "ccn": 96.0
+      "ccn": 100.0
     },
     {
-      "path": "skills/assess/scripts/lib/docs/keyhole_signals.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/docs/levels.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/docs/liveness_scan.md",
-      "ccn": 0.0
+      "path": "skills/assess/scripts/lib/docs/doc_staleness_scale.py",
+      "ccn": 33.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/ownership_parser.py",
-      "ccn": 96.0
+      "ccn": 127.0
     },
     {
       "path": "skills/assess/scripts/lib/docs/parallel_docs.py",
       "ccn": 30.0
     },
     {
-      "path": "skills/assess/scripts/lib/docs/promissory_markers.md",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/assess/scripts/lib/docs/vault_queries.py",
       "ccn": 49.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/docs/wiki_writer.md",
-      "ccn": 0.0
     },
     {
       "path": "skills/assess/scripts/lib/dot_source.py",
       "ccn": 5.0
     },
     {
-      "path": "skills/assess/scripts/lib/evidence_check.py",
-      "ccn": 94.0
-    },
-    {
       "path": "skills/assess/scripts/lib/exec_summary.py",
-      "ccn": 43.0
+      "ccn": 26.0
     },
     {
       "path": "skills/assess/scripts/lib/external_ci.py",
-      "ccn": 21.0
+      "ccn": 23.0
     },
     {
       "path": "skills/assess/scripts/lib/external_ci_rules.py",
       "ccn": 12.0
     },
     {
-      "path": "skills/assess/scripts/lib/findings_snapshot.py",
-      "ccn": 69.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet/__init__.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/fleet/calibration_corpus.py",
+      "ccn": 74.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/condition_demotion.py",
@@ -2519,7 +1234,7 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_achievements_runs.py",
-      "ccn": 51.0
+      "ccn": 52.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_achievements_schema.py",
@@ -2534,8 +1249,12 @@
       "ccn": 46.0
     },
     {
+      "path": "skills/assess/scripts/lib/fleet/fleet_cli_args.py",
+      "ccn": 36.0
+    },
+    {
       "path": "skills/assess/scripts/lib/fleet/fleet_compare.py",
-      "ccn": 182.0
+      "ccn": 208.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_coverage.py",
@@ -2543,11 +1262,11 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_credit.py",
-      "ccn": 49.0
+      "ccn": 45.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_data.py",
-      "ccn": 110.0
+      "ccn": 117.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_data_schema.py",
@@ -2555,7 +1274,7 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_data_steps.py",
-      "ccn": 33.0
+      "ccn": 34.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_data_tags.py",
@@ -2567,11 +1286,15 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_diagrams.py",
-      "ccn": 62.0
+      "ccn": 88.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_doc_freshness.py",
       "ccn": 86.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_front.py",
+      "ccn": 50.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_group_schema.py",
@@ -2587,11 +1310,19 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_heatmap.py",
-      "ccn": 87.0
+      "ccn": 91.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_history.py",
-      "ccn": 85.0
+      "ccn": 88.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_include_list.py",
+      "ccn": 87.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_includes.py",
+      "ccn": 31.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_labels.py",
@@ -2607,7 +1338,7 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_level.py",
-      "ccn": 9.0
+      "ccn": 10.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_level_schema.py",
@@ -2615,31 +1346,67 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_maturity.py",
-      "ccn": 15.0
+      "ccn": 11.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_method.py",
+      "ccn": 48.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_next_steps.py",
-      "ccn": 177.0
+      "ccn": 211.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_not_measured.py",
+      "ccn": 18.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_opportunities.py",
-      "ccn": 67.0
+      "ccn": 77.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_opportunities_section.py",
-      "ccn": 45.0
+      "ccn": 66.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_packs.py",
+      "ccn": 37.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_page.py",
+      "ccn": 13.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_page_assets.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_page_data.py",
+      "ccn": 147.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_page_live.py",
+      "ccn": 41.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_platform.py",
-      "ccn": 34.0
+      "ccn": 35.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_publish.py",
       "ccn": 91.0
     },
     {
-      "path": "skills/assess/scripts/lib/fleet/fleet_quadrant.py",
+      "path": "skills/assess/scripts/lib/fleet/fleet_publish_session.py",
       "ccn": 57.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_publish_shards.py",
+      "ccn": 43.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_radar.py",
+      "ccn": 92.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_repo_facts.py",
@@ -2658,12 +1425,32 @@
       "ccn": 14.0
     },
     {
+      "path": "skills/assess/scripts/lib/fleet/fleet_shard.py",
+      "ccn": 105.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_shard_index.py",
+      "ccn": 12.0
+    },
+    {
       "path": "skills/assess/scripts/lib/fleet/fleet_slope.py",
-      "ccn": 84.0
+      "ccn": 63.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_stamp.py",
-      "ccn": 12.0
+      "ccn": 14.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_step_funnel.py",
+      "ccn": 60.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_step_lifts.py",
+      "ccn": 41.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/fleet/fleet_step_movement.py",
+      "ccn": 79.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_step_targets.py",
@@ -2671,11 +1458,11 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_svg.py",
-      "ccn": 53.0
+      "ccn": 45.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_tag_heatmap.py",
-      "ccn": 36.0
+      "ccn": 74.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_tag_profile.py",
@@ -2691,11 +1478,11 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_tooling_map.py",
-      "ccn": 79.0
+      "ccn": 80.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_trends.py",
-      "ccn": 126.0
+      "ccn": 102.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet/fleet_units.py",
@@ -2711,227 +1498,23 @@
     },
     {
       "path": "skills/assess/scripts/lib/fleet/runner.py",
-      "ccn": 170.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_achievements.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_achievements_runs.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_achievements_schema.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_activity.py",
-      "ccn": 9.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_agent_building.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_cleanup.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_compare.py",
-      "ccn": 1.0
+      "ccn": 178.0
     },
     {
       "path": "skills/assess/scripts/lib/fleet_config.py",
       "ccn": 78.0
     },
     {
-      "path": "skills/assess/scripts/lib/fleet_coverage.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_credit.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_data.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_data_schema.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_data_steps.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_diagrams.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_doc_freshness.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_group_schema.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_groups.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_hashed.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_heatmap.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_history.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_labels.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_legacy.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_level.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_level_schema.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_maturity.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_next_steps.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_opportunities.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_opportunities_section.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_platform.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_publish.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_quadrant.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_repo_facts.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_rescore.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_scanner_diff.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_schema.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_slope.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_stamp.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_step_targets.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_svg.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_targets.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_tooling_map.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_trends.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_units.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/fleet_view.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/gap_actions.py",
-      "ccn": 49.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/gate_cost.py",
-      "ccn": 17.0
-    },
-    {
       "path": "skills/assess/scripts/lib/gate_loss.py",
-      "ccn": 41.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/generated_files.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/gh_cli.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/git_churn.py",
-      "ccn": 135.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/gitlab_ci_lint.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/gitlab_cli.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/gitlab_notes.py",
-      "ccn": 1.0
+      "ccn": 63.0
     },
     {
       "path": "skills/assess/scripts/lib/gitlab_rules.py",
-      "ccn": 131.0
+      "ccn": 135.0
     },
     {
       "path": "skills/assess/scripts/lib/graph/import_graph.py",
-      "ccn": 52.0
+      "ccn": 65.0
     },
     {
       "path": "skills/assess/scripts/lib/graph/import_graph_go.py",
@@ -2950,36 +1533,84 @@
       "ccn": 69.0
     },
     {
-      "path": "skills/assess/scripts/lib/guardrails.py",
-      "ccn": 141.0
+      "path": "skills/assess/scripts/lib/headline_kinds.py",
+      "ccn": 19.0
     },
     {
-      "path": "skills/assess/scripts/lib/headless_layers.py",
-      "ccn": 42.0
+      "path": "skills/assess/scripts/lib/history/account_discovery.py",
+      "ccn": 19.0
     },
     {
-      "path": "skills/assess/scripts/lib/headless_static.py",
-      "ccn": 18.0
+      "path": "skills/assess/scripts/lib/history/ai_usage.py",
+      "ccn": 31.0
     },
     {
-      "path": "skills/assess/scripts/lib/headline.py",
-      "ccn": 74.0
+      "path": "skills/assess/scripts/lib/history/change_coupling.py",
+      "ccn": 104.0
     },
     {
-      "path": "skills/assess/scripts/lib/history_window.py",
+      "path": "skills/assess/scripts/lib/history/commit_anchor.py",
+      "ccn": 7.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/history/concurrency.py",
+      "ccn": 57.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/history/content_paths.py",
+      "ccn": 16.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/history/fleet_activity.py",
       "ccn": 9.0
     },
     {
+      "path": "skills/assess/scripts/lib/history/git_churn.py",
+      "ccn": 137.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/history/history_window.py",
+      "ccn": 9.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/approval_integrity.py",
+      "ccn": 127.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/change_controls.py",
+      "ccn": 156.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/commit_reconcile.py",
+      "ccn": 90.0
+    },
+    {
       "path": "skills/assess/scripts/lib/hosting/config_drift.py",
-      "ccn": 161.0
+      "ccn": 129.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/config_snapshots.py",
+      "ccn": 34.0
     },
     {
       "path": "skills/assess/scripts/lib/hosting/delivery.py",
       "ccn": 109.0
     },
     {
+      "path": "skills/assess/scripts/lib/hosting/deploy_controls.py",
+      "ccn": 83.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/evidence_export.py",
+      "ccn": 90.0
+    },
+    {
       "path": "skills/assess/scripts/lib/hosting/gh_cli.py",
-      "ccn": 36.0
+      "ccn": 37.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/github_secret_scanning.py",
+      "ccn": 6.0
     },
     {
       "path": "skills/assess/scripts/lib/hosting/gitlab_ci_lint.py",
@@ -2987,11 +1618,27 @@
     },
     {
       "path": "skills/assess/scripts/lib/hosting/gitlab_cli.py",
-      "ccn": 89.0
+      "ccn": 90.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/gitlab_include_renames.py",
+      "ccn": 29.0
     },
     {
       "path": "skills/assess/scripts/lib/hosting/gitlab_notes.py",
       "ccn": 69.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/issue_outcomes.py",
+      "ccn": 69.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/issue_outcomes_gitlab.py",
+      "ccn": 65.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/hosting/merged_census.py",
+      "ccn": 84.0
     },
     {
       "path": "skills/assess/scripts/lib/hosting/merged_sample.py",
@@ -3003,75 +1650,79 @@
     },
     {
       "path": "skills/assess/scripts/lib/hosting/platform_cli.py",
-      "ccn": 22.0
+      "ccn": 26.0
     },
     {
       "path": "skills/assess/scripts/lib/hosting/review_reality.py",
-      "ccn": 145.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/import_credit.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/import_graph.py",
-      "ccn": 1.0
+      "ccn": 146.0
     },
     {
       "path": "skills/assess/scripts/lib/import_graph_builders.py",
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/scripts/lib/import_graph_go.py",
+      "path": "skills/assess/scripts/lib/instructions/agent_consistency.py",
+      "ccn": 119.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/instructions/agent_instructions_grader.py",
+      "ccn": 76.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/instructions/agent_systems.py",
+      "ccn": 54.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/instructions/claude_config.py",
+      "ccn": 185.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/instructions/claude_config_fields.py",
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/scripts/lib/import_graph_python.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/instructions/command_index.py",
+      "ccn": 158.0
     },
     {
-      "path": "skills/assess/scripts/lib/import_graph_typescript.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/instructions/command_resolver.py",
+      "ccn": 271.0
     },
     {
-      "path": "skills/assess/scripts/lib/instruction_budget.py",
+      "path": "skills/assess/scripts/lib/instructions/guardrails.py",
+      "ccn": 147.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/instructions/instruction_budget.py",
       "ccn": 40.0
     },
     {
-      "path": "skills/assess/scripts/lib/instruction_claims.py",
-      "ccn": 101.0
+      "path": "skills/assess/scripts/lib/instructions/instruction_claims.py",
+      "ccn": 102.0
     },
     {
-      "path": "skills/assess/scripts/lib/instruction_content.py",
+      "path": "skills/assess/scripts/lib/instructions/instruction_content.py",
       "ccn": 92.0
     },
     {
-      "path": "skills/assess/scripts/lib/instruction_discovery.py",
-      "ccn": 170.0
+      "path": "skills/assess/scripts/lib/instructions/instruction_discovery.py",
+      "ccn": 195.0
     },
     {
-      "path": "skills/assess/scripts/lib/instruction_files.py",
-      "ccn": 33.0
+      "path": "skills/assess/scripts/lib/instructions/instruction_files.py",
+      "ccn": 40.0
     },
     {
-      "path": "skills/assess/scripts/lib/instruction_globs.py",
+      "path": "skills/assess/scripts/lib/instructions/instruction_globs.py",
       "ccn": 61.0
     },
     {
-      "path": "skills/assess/scripts/lib/instruction_placement.py",
-      "ccn": 153.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/interactivity.py",
-      "ccn": 9.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/jvm_capabilities.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/instructions/instruction_placement.py",
+      "ccn": 154.0
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/accretion_ratchet.py",
-      "ccn": 39.0
+      "ccn": 44.0
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/archetype.py",
@@ -3087,7 +1738,7 @@
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/instrumentation_scan.py",
-      "ccn": 34.0
+      "ccn": 40.0
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/jvm_capabilities.py",
@@ -3095,15 +1746,15 @@
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/keyhole_signals.py",
-      "ccn": 251.0
+      "ccn": 252.0
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/liveness_scan.py",
-      "ccn": 121.0
+      "ccn": 125.0
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/promissory_markers.py",
-      "ccn": 138.0
+      "ccn": 142.0
     },
     {
       "path": "skills/assess/scripts/lib/keyhole/python_regions.py",
@@ -3118,44 +1769,8 @@
       "ccn": 34.0
     },
     {
-      "path": "skills/assess/scripts/lib/keyhole_signals.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/layer_grades.py",
-      "ccn": 24.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/level_result_types.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/level_signals.py",
-      "ccn": 37.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/level_tags.py",
-      "ccn": 29.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/level_tally.py",
-      "ccn": 131.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/levels.py",
-      "ccn": 220.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/levels_fields.py",
-      "ccn": 41.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/lint_vocabulary.py",
-      "ccn": 74.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/liveness_scan.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/lenses.py",
+      "ccn": 48.0
     },
     {
       "path": "skills/assess/scripts/lib/manifest/check_manifest.py",
@@ -3167,47 +1782,35 @@
     },
     {
       "path": "skills/assess/scripts/lib/manifest/manifest_whys.py",
-      "ccn": 101.0
+      "ccn": 106.0
     },
     {
-      "path": "skills/assess/scripts/lib/manifest_whys.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/measured_appendix.py",
-      "ccn": 41.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/merged_ci.py",
-      "ccn": 4.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/merged_sample.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/mutation_cap.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/mutation_refresh.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/model_change.py",
+      "ccn": 72.0
     },
     {
       "path": "skills/assess/scripts/lib/named_check.py",
       "ccn": 36.0
     },
     {
-      "path": "skills/assess/scripts/lib/next_step_guidance.py",
-      "ccn": 133.0
-    },
-    {
       "path": "skills/assess/scripts/lib/owner_exclusions.py",
-      "ccn": 34.0
+      "ccn": 40.0
     },
     {
-      "path": "skills/assess/scripts/lib/ownership_parser.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/pack_checks.py",
+      "ccn": 55.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/pack_layering.py",
+      "ccn": 32.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/pack_yaml.py",
+      "ccn": 106.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/packs.py",
+      "ccn": 94.0
     },
     {
       "path": "skills/assess/scripts/lib/path_classes.py",
@@ -3219,11 +1822,15 @@
     },
     {
       "path": "skills/assess/scripts/lib/plain_english.py",
-      "ccn": 48.0
+      "ccn": 64.0
     },
     {
-      "path": "skills/assess/scripts/lib/platform_cli.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/plain_language.py",
+      "ccn": 71.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/plain_language_pages.py",
+      "ccn": 35.0
     },
     {
       "path": "skills/assess/scripts/lib/plugin_version.py",
@@ -3231,42 +1838,226 @@
     },
     {
       "path": "skills/assess/scripts/lib/prior_level.py",
-      "ccn": 79.0
+      "ccn": 157.0
     },
     {
-      "path": "skills/assess/scripts/lib/promissory_markers.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/profiles.py",
+      "ccn": 83.0
     },
     {
       "path": "skills/assess/scripts/lib/pruning_ledger.py",
       "ccn": 94.0
     },
     {
-      "path": "skills/assess/scripts/lib/python_regions.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/report/anomaly_detector.py",
+      "ccn": 20.0
     },
     {
-      "path": "skills/assess/scripts/lib/raw_source.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/report/backlog_items.py",
+      "ccn": 107.0
     },
     {
-      "path": "skills/assess/scripts/lib/reason_codes.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/report/backlog_reconcile.py",
+      "ccn": 116.0
     },
     {
-      "path": "skills/assess/scripts/lib/review_automation.py",
-      "ccn": 95.0
+      "path": "skills/assess/scripts/lib/report/backlog_schedule.py",
+      "ccn": 96.0
     },
     {
-      "path": "skills/assess/scripts/lib/review_reality.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/report/backlog_wip.py",
+      "ccn": 70.0
     },
     {
-      "path": "skills/assess/scripts/lib/reviewed_findings.py",
+      "path": "skills/assess/scripts/lib/report/badge.py",
+      "ccn": 14.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/blocker_actions.py",
+      "ccn": 78.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/capability_section.py",
+      "ccn": 101.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/catalog.py",
+      "ccn": 120.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/catalog_configure.py",
+      "ccn": 5.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/catalog_html.py",
+      "ccn": 66.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/catalog_md.py",
+      "ccn": 122.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/catalog_tags.py",
+      "ccn": 40.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/ci_workflow.py",
+      "ccn": 37.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/evidence_check.py",
+      "ccn": 94.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/evidence_header.py",
+      "ccn": 13.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/findings_snapshot.py",
+      "ccn": 70.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/gap_actions.py",
+      "ccn": 50.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/gate_cost.py",
+      "ccn": 17.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/measured_appendix.py",
+      "ccn": 69.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/reviewed_findings.py",
       "ccn": 62.0
     },
     {
+      "path": "skills/assess/scripts/lib/report/run_wiki.py",
+      "ccn": 33.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/structure_drift_report.py",
+      "ccn": 20.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/wiki_state.py",
+      "ccn": 46.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/report/wiki_writer.py",
+      "ccn": 171.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/context_blocks.py",
+      "ccn": 70.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/core_scans.py",
+      "ccn": 55.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/decline_markers.py",
+      "ccn": 141.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/degrade.py",
+      "ccn": 3.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/headless_layers.py",
+      "ccn": 43.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/headless_static.py",
+      "ccn": 18.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/interactivity.py",
+      "ccn": 9.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/offline.py",
+      "ccn": 18.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/run_publish.py",
+      "ccn": 12.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/run_scope.py",
+      "ccn": 41.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/run_setup.py",
+      "ccn": 35.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_binding.py",
+      "ccn": 11.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_block_schemas.py",
+      "ccn": 4.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_block_schemas_controls.py",
+      "ccn": 2.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_block_schemas_tracker.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_plan.py",
+      "ccn": 41.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_pool.py",
+      "ccn": 48.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_registry.py",
+      "ccn": 44.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_spec.py",
+      "ccn": 34.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/scan_timings.py",
+      "ccn": 10.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/signals.py",
+      "ccn": 106.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/signals_schema.py",
+      "ccn": 25.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run/unit_pass.py",
+      "ccn": 3.0
+    },
+    {
       "path": "skills/assess/scripts/lib/run_context_types.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run_context_types_api_compat.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run_context_types_behaviour_pins.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run_context_types_blocker.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run_context_types_concurrency.py",
       "ccn": 1.0
     },
     {
@@ -3282,6 +2073,14 @@
       "ccn": 1.0
     },
     {
+      "path": "skills/assess/scripts/lib/run_context_types_lens.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/run_context_types_review_rules.py",
+      "ccn": 1.0
+    },
+    {
       "path": "skills/assess/scripts/lib/run_context_types_since.py",
       "ccn": 1.0
     },
@@ -3290,76 +2089,172 @@
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/scripts/lib/run_publish.py",
-      "ccn": 6.0
+      "path": "skills/assess/scripts/lib/run_context_types_timings.py",
+      "ccn": 1.0
     },
     {
-      "path": "skills/assess/scripts/lib/run_scope.py",
-      "ccn": 9.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/run_setup.py",
-      "ccn": 33.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/run_wiki.py",
-      "ccn": 32.0
+      "path": "skills/assess/scripts/lib/run_context_types_tracker.py",
+      "ccn": 1.0
     },
     {
       "path": "skills/assess/scripts/lib/runner_args.py",
       "ccn": 154.0
     },
     {
-      "path": "skills/assess/scripts/lib/scan_block_schemas.py",
-      "ccn": 3.0
+      "path": "skills/assess/scripts/lib/runner_envs.py",
+      "ccn": 127.0
     },
     {
-      "path": "skills/assess/scripts/lib/scan_registry.py",
-      "ccn": 62.0
+      "path": "skills/assess/scripts/lib/scoring/action_conditions.py",
+      "ccn": 17.0
     },
     {
-      "path": "skills/assess/scripts/lib/scc_coverage.py",
+      "path": "skills/assess/scripts/lib/scoring/condition_evidence.py",
+      "ccn": 17.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/decision_lines.py",
+      "ccn": 5.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/evidence_classes.py",
+      "ccn": 17.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/gate_words.py",
       "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/headline.py",
+      "ccn": 112.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/layer_grades.py",
+      "ccn": 37.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/lead_decisions.py",
+      "ccn": 30.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/level_result_types.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/level_signals.py",
+      "ccn": 61.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/level_tags.py",
+      "ccn": 29.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/level_tally.py",
+      "ccn": 192.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/levels.py",
+      "ccn": 217.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/levels_fields.py",
+      "ccn": 56.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/levels_hints.py",
+      "ccn": 22.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/levels_starter.py",
+      "ccn": 18.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance.py",
+      "ccn": 133.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance_backlog.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance_contracts.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance_guards.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance_hooks.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance_includes.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance_measure.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/next_step_guidance_outside.py",
+      "ccn": 1.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/signal_grades.py",
+      "ccn": 9.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/scoring/step_reading.py",
+      "ccn": 24.0
     },
     {
       "path": "skills/assess/scripts/lib/script_body.py",
       "ccn": 74.0
     },
     {
-      "path": "skills/assess/scripts/lib/shared_tooling.py",
-      "ccn": 178.0
+      "path": "skills/assess/scripts/lib/secrets_guard.py",
+      "ccn": 181.0
     },
     {
-      "path": "skills/assess/scripts/lib/sibling_tests.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/secrets_guard_gitlab.py",
+      "ccn": 72.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/secrets_guard_hooks.py",
+      "ccn": 67.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/secrets_guard_lines.py",
+      "ccn": 43.0
     },
     {
       "path": "skills/assess/scripts/lib/signal_aliases.py",
       "ccn": 36.0
     },
     {
-      "path": "skills/assess/scripts/lib/signal_grades.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/signals.py",
-      "ccn": 97.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/signals_schema.py",
-      "ccn": 24.0
+      "path": "skills/assess/scripts/lib/signal_meaning.py",
+      "ccn": 25.0
     },
     {
       "path": "skills/assess/scripts/lib/since_last_run.py",
-      "ccn": 140.0
+      "ccn": 156.0
     },
     {
       "path": "skills/assess/scripts/lib/skill_disclosure.py",
-      "ccn": 83.0
+      "ccn": 70.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/skill_library.py",
+      "ccn": 122.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/skill_personal_data.py",
+      "ccn": 144.0
     },
     {
       "path": "skills/assess/scripts/lib/skill_script_tests.py",
-      "ccn": 52.0
+      "ccn": 66.0
     },
     {
       "path": "skills/assess/scripts/lib/starter_delivery.py",
@@ -3374,24 +2269,12 @@
       "ccn": 62.0
     },
     {
-      "path": "skills/assess/scripts/lib/stats_diff.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/svg_inline.py",
+      "ccn": 141.0
     },
     {
-      "path": "skills/assess/scripts/lib/stats_rows.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/structure_drift.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/structure_graph.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/test_focus.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/svg_scope.py",
+      "ccn": 25.0
     },
     {
       "path": "skills/assess/scripts/lib/test_pressure/__init__.py",
@@ -3422,6 +2305,14 @@
       "ccn": 13.0
     },
     {
+      "path": "skills/assess/scripts/lib/testing/behaviour_pins.py",
+      "ccn": 70.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/testing/behaviour_pins_manifests.py",
+      "ccn": 99.0
+    },
+    {
       "path": "skills/assess/scripts/lib/testing/ci_workdir.py",
       "ccn": 112.0
     },
@@ -3439,7 +2330,11 @@
     },
     {
       "path": "skills/assess/scripts/lib/testing/coverage_gate.py",
-      "ccn": 210.0
+      "ccn": 217.0
+    },
+    {
+      "path": "skills/assess/scripts/lib/testing/coverage_includes.py",
+      "ccn": 8.0
     },
     {
       "path": "skills/assess/scripts/lib/testing/coverage_report.py",
@@ -3459,11 +2354,11 @@
     },
     {
       "path": "skills/assess/scripts/lib/testing/mutation_refresh.py",
-      "ccn": 33.0
+      "ccn": 34.0
     },
     {
       "path": "skills/assess/scripts/lib/testing/sibling_tests.py",
-      "ccn": 96.0
+      "ccn": 97.0
     },
     {
       "path": "skills/assess/scripts/lib/testing/test_focus.py",
@@ -3478,12 +2373,12 @@
       "ccn": 33.0
     },
     {
-      "path": "skills/assess/scripts/lib/treemap_render.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/top_card.py",
+      "ccn": 171.0
     },
     {
-      "path": "skills/assess/scripts/lib/understanding_analysis.py",
-      "ccn": 1.0
+      "path": "skills/assess/scripts/lib/tracker_evidence.py",
+      "ccn": 94.0
     },
     {
       "path": "skills/assess/scripts/lib/unit_components.py",
@@ -3499,7 +2394,7 @@
     },
     {
       "path": "skills/assess/scripts/lib/unit_readings.py",
-      "ccn": 212.0
+      "ccn": 230.0
     },
     {
       "path": "skills/assess/scripts/lib/unit_rollup.py",
@@ -3510,28 +2405,12 @@
       "ccn": 9.0
     },
     {
-      "path": "skills/assess/scripts/lib/untrusted_hotspot.py",
-      "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/vault_queries.py",
-      "ccn": 1.0
-    },
-    {
       "path": "skills/assess/scripts/lib/vocabulary.py",
-      "ccn": 16.0
+      "ccn": 21.0
     },
     {
-      "path": "skills/assess/scripts/lib/wiki_state.py",
-      "ccn": 46.0
-    },
-    {
-      "path": "skills/assess/scripts/lib/wiki_writer.py",
-      "ccn": 171.0
-    },
-    {
-      "path": "skills/assess/tests/README.md",
-      "ccn": 0.0
+      "path": "skills/assess/templates/diagram-tooltip.js",
+      "ccn": 100.0
     },
     {
       "path": "skills/assess/tests/assess_core_helpers.py",
@@ -3555,215 +2434,39 @@
     },
     {
       "path": "skills/assess/tests/assess_test_support.py",
-      "ccn": 21.0
+      "ccn": 60.0
+    },
+    {
+      "path": "skills/assess/tests/collector_fingerprints.py",
+      "ccn": 33.0
     },
     {
       "path": "skills/assess/tests/conftest.py",
       "ccn": 33.0
     },
     {
-      "path": "skills/assess/tests/fixtures/assess_diagrams/README.md",
-      "ccn": 0.0
+      "path": "skills/assess/tests/cumulative_gates_fixture.py",
+      "ccn": 1.0
     },
     {
-      "path": "skills/assess/tests/fixtures/assess_diagrams/expected-package-section.md",
-      "ccn": 0.0
+      "path": "skills/assess/tests/fixtures/browser_extension/content.js",
+      "ccn": 105.0
     },
     {
-      "path": "skills/assess/tests/fixtures/assess_diagrams/expected-review-section.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/assess_diagrams/expected-section.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/assess_diagrams/expected-tag-section.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/bad_instructions.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/claude_config_plugin/.claude-plugin/plugin.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/claude_config_plugin/agents/not-loaded.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/claude_config_plugin/bots/helper.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/claude_config_plugin/cmds/deploy.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/claude_config_plugin/commands/not-loaded.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/claude_config_plugin/extra-skills/typo/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/claude_config_plugin/skills/clean/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/coverage.xml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/current_stats.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_data/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_diagrams/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_diagrams/expected-report.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_diagrams/levels.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_heatmap/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_heatmap/levels.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_legacy/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_legacy/acme/2026-11-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_next_steps/expected/teams.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_next_steps/expected/teams/grpa.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_next_steps/expected/teams/grpb.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_next_steps/expected/teams/grpc/sub.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_next_steps/levels.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/expected-report.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/history/acme/2026-04-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/history/acme/2026-05-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/history/acme/2026-06-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/history/acme/2026-07-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/history/acme/2026-08-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/history/acme/2026-09-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/fleet_trends/history/acme/2026-10-20/run.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden-doc-repo/FIXTURE.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden-doc-repo/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden-doc-repo/guide.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden-doc-repo/old.md",
-      "ccn": 0.0
+      "path": "skills/assess/tests/fixtures/browser_extension/popup.js",
+      "ccn": 3.0
     },
     {
       "path": "skills/assess/tests/fixtures/golden-doc-repo/src/app.py",
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/tests/fixtures/golden-svg-repo/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden-svg-repo/complex_stable.py",
-      "ccn": 20.0
-    },
-    {
       "path": "skills/assess/tests/fixtures/golden-svg-repo/hot.py",
       "ccn": 21.0
     },
     {
-      "path": "skills/assess/tests/fixtures/golden-svg-repo/simple_active.py",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/assess/tests/fixtures/golden-svg-repo/simple_stable.py",
       "ccn": 2.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden/assess-report-baseline.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden/decomposition-parity-report.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/golden/run-context-baseline.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/good_instructions.md",
-      "ccn": 0.0
     },
     {
       "path": "skills/assess/tests/fixtures/hollow_test_repo/src/processor.py",
@@ -3774,28 +2477,8 @@
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/tests/fixtures/honest_test_repo/src/processor.py",
-      "ccn": 1.0
-    },
-    {
       "path": "skills/assess/tests/fixtures/honest_test_repo/tests/test_processor.py",
       "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/instruction_grading/directive_monolith.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/instruction_grading/repo/Makefile",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/instruction_grading/repo/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/instruction_grading/repo/package.json",
-      "ccn": 0.0
     },
     {
       "path": "skills/assess/tests/fixtures/instruction_grading/repo/src/app.ts",
@@ -3810,68 +2493,8 @@
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/tests/fixtures/instruction_grading/verified_commands.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/lean_with_skills/CLAUDE.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/levels/levels.toml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/levels/repos/alpha.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/levels/repos/beta.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/levels/repos/gamma.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/levels/settings.json",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/assess/tests/fixtures/maven_project/Sample.java",
       "ccn": 2.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/maven_project/dependency-analyze-output.txt",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/maven_project/pom.xml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/monolithic_instructions.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/mutmut-junitxml.xml",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/platform/github_merged_prs.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/prior_stats.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/structure_drift/ARCHITECTURE_modules.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/structure_golden/expected.json",
-      "ccn": 0.0
     },
     {
       "path": "skills/assess/tests/fixtures/structure_golden/repo/alpha/__init__.py",
@@ -3926,10 +2549,6 @@
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/tests/fixtures/structure_golden/repo/my-pkg/__init__.py",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/assess/tests/fixtures/structure_golden/repo/one/lib/__init__.py",
       "ccn": 1.0
     },
@@ -3948,14 +2567,6 @@
     {
       "path": "skills/assess/tests/fixtures/structure_golden/repo/two/lib/m.py",
       "ccn": 1.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/ts_workspace/package.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/ts_workspace/packages/app/package.json",
-      "ccn": 0.0
     },
     {
       "path": "skills/assess/tests/fixtures/ts_workspace/packages/app/src/config.ts",
@@ -3982,10 +2593,6 @@
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/tests/fixtures/ts_workspace/packages/core/package.json",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/assess/tests/fixtures/ts_workspace/packages/core/src/index.ts",
       "ccn": 1.0
     },
@@ -4006,28 +2613,32 @@
       "ccn": 1.0
     },
     {
-      "path": "skills/assess/tests/fixtures/ts_workspace/tsconfig.base.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/assess/tests/fixtures/ts_workspace/tsconfig.json",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/assess/tests/fleet_data_fixture.py",
       "ccn": 10.0
     },
     {
       "path": "skills/assess/tests/fleet_diagrams_fixture.py",
-      "ccn": 15.0
+      "ccn": 22.0
+    },
+    {
+      "path": "skills/assess/tests/fleet_front_fixture.py",
+      "ccn": 5.0
     },
     {
       "path": "skills/assess/tests/fleet_heatmap_fixture.py",
       "ccn": 9.0
     },
     {
+      "path": "skills/assess/tests/fleet_page_fixture.py",
+      "ccn": 14.0
+    },
+    {
+      "path": "skills/assess/tests/fleet_step_diagrams_fixture.py",
+      "ccn": 17.0
+    },
+    {
       "path": "skills/assess/tests/fleet_tag_heatmap_fixture.py",
-      "ccn": 4.0
+      "ccn": 9.0
     },
     {
       "path": "skills/assess/tests/fleet_tag_profile_fixture.py",
@@ -4035,7 +2646,7 @@
     },
     {
       "path": "skills/assess/tests/fleet_trends_fixture.py",
-      "ccn": 12.0
+      "ccn": 14.0
     },
     {
       "path": "skills/assess/tests/golden.py",
@@ -4046,12 +2657,24 @@
       "ccn": 5.0
     },
     {
+      "path": "skills/assess/tests/skill_text.py",
+      "ccn": 3.0
+    },
+    {
       "path": "skills/assess/tests/svg_cascade.py",
       "ccn": 17.0
     },
     {
+      "path": "skills/assess/tests/svg_data_attrs.py",
+      "ccn": 29.0
+    },
+    {
       "path": "skills/assess/tests/test_accretion_ratchet.py",
       "ccn": 70.0
+    },
+    {
+      "path": "skills/assess/tests/test_accretion_ratchet_git_failures.py",
+      "ccn": 11.0
     },
     {
       "path": "skills/assess/tests/test_accretion_ratchet_threshold.py",
@@ -4067,11 +2690,15 @@
     },
     {
       "path": "skills/assess/tests/test_agent_consistency.py",
-      "ccn": 51.0
+      "ccn": 102.0
     },
     {
       "path": "skills/assess/tests/test_agent_environment.py",
-      "ccn": 68.0
+      "ccn": 70.0
+    },
+    {
+      "path": "skills/assess/tests/test_agent_evals_condition.py",
+      "ccn": 40.0
     },
     {
       "path": "skills/assess/tests/test_agent_harness.py",
@@ -4082,16 +2709,28 @@
       "ccn": 39.0
     },
     {
+      "path": "skills/assess/tests/test_agent_instruction_rewrite.py",
+      "ccn": 46.0
+    },
+    {
       "path": "skills/assess/tests/test_agent_instructions_grader.py",
       "ccn": 51.0
     },
     {
       "path": "skills/assess/tests/test_agent_ops.py",
-      "ccn": 20.0
+      "ccn": 22.0
     },
     {
       "path": "skills/assess/tests/test_agent_outcome.py",
       "ccn": 54.0
+    },
+    {
+      "path": "skills/assess/tests/test_agent_workflows.py",
+      "ccn": 91.0
+    },
+    {
+      "path": "skills/assess/tests/test_ai_governance_condition.py",
+      "ccn": 48.0
     },
     {
       "path": "skills/assess/tests/test_ai_usage.py",
@@ -4106,12 +2745,28 @@
       "ccn": 39.0
     },
     {
+      "path": "skills/assess/tests/test_api_compat_condition.py",
+      "ccn": 97.0
+    },
+    {
+      "path": "skills/assess/tests/test_apidiff_reraise.py",
+      "ccn": 12.0
+    },
+    {
+      "path": "skills/assess/tests/test_approval_integrity.py",
+      "ccn": 63.0
+    },
+    {
       "path": "skills/assess/tests/test_archetype.py",
       "ccn": 27.0
     },
     {
+      "path": "skills/assess/tests/test_assess_actions_render.py",
+      "ccn": 55.0
+    },
+    {
       "path": "skills/assess/tests/test_assess_config.py",
-      "ccn": 23.0
+      "ccn": 28.0
     },
     {
       "path": "skills/assess/tests/test_assess_core.py",
@@ -4123,11 +2778,11 @@
     },
     {
       "path": "skills/assess/tests/test_assess_diagrams.py",
-      "ccn": 71.0
+      "ccn": 73.0
     },
     {
       "path": "skills/assess/tests/test_assess_diagrams_ladder.py",
-      "ccn": 51.0
+      "ccn": 62.0
     },
     {
       "path": "skills/assess/tests/test_assess_diagrams_packages.py",
@@ -4135,11 +2790,15 @@
     },
     {
       "path": "skills/assess/tests/test_assess_diagrams_review.py",
-      "ccn": 113.0
+      "ccn": 115.0
     },
     {
       "path": "skills/assess/tests/test_assess_diagrams_tags.py",
-      "ccn": 70.0
+      "ccn": 75.0
+    },
+    {
+      "path": "skills/assess/tests/test_assess_evidence.py",
+      "ccn": 139.0
     },
     {
       "path": "skills/assess/tests/test_assess_finalize.py",
@@ -4147,35 +2806,119 @@
     },
     {
       "path": "skills/assess/tests/test_assess_fix.py",
-      "ccn": 77.0
+      "ccn": 87.0
     },
     {
       "path": "skills/assess/tests/test_assess_gate.py",
-      "ccn": 80.0
+      "ccn": 93.0
+    },
+    {
+      "path": "skills/assess/tests/test_assess_method.py",
+      "ccn": 2.0
     },
     {
       "path": "skills/assess/tests/test_assess_report.py",
-      "ccn": 80.0
+      "ccn": 90.0
     },
     {
       "path": "skills/assess/tests/test_assess_tour.py",
       "ccn": 25.0
     },
     {
+      "path": "skills/assess/tests/test_backlog_items.py",
+      "ccn": 86.0
+    },
+    {
+      "path": "skills/assess/tests/test_backlog_offer_declines.py",
+      "ccn": 41.0
+    },
+    {
+      "path": "skills/assess/tests/test_backlog_ready.py",
+      "ccn": 106.0
+    },
+    {
+      "path": "skills/assess/tests/test_backlog_ready_platform.py",
+      "ccn": 155.0
+    },
+    {
+      "path": "skills/assess/tests/test_backlog_reconcile.py",
+      "ccn": 149.0
+    },
+    {
+      "path": "skills/assess/tests/test_backlog_reconcile_apply.py",
+      "ccn": 32.0
+    },
+    {
+      "path": "skills/assess/tests/test_backlog_schedule.py",
+      "ccn": 55.0
+    },
+    {
       "path": "skills/assess/tests/test_badge.py",
-      "ccn": 11.0
+      "ccn": 12.0
+    },
+    {
+      "path": "skills/assess/tests/test_behaviour_pins_evidence.py",
+      "ccn": 35.0
     },
     {
       "path": "skills/assess/tests/test_block_shapes.py",
       "ccn": 78.0
     },
     {
+      "path": "skills/assess/tests/test_blocker_actions.py",
+      "ccn": 45.0
+    },
+    {
+      "path": "skills/assess/tests/test_build_your_own_practice.py",
+      "ccn": 36.0
+    },
+    {
+      "path": "skills/assess/tests/test_calibration_corpus.py",
+      "ccn": 68.0
+    },
+    {
+      "path": "skills/assess/tests/test_capability_headings.py",
+      "ccn": 20.0
+    },
+    {
+      "path": "skills/assess/tests/test_capability_section.py",
+      "ccn": 32.0
+    },
+    {
+      "path": "skills/assess/tests/test_card_construction.py",
+      "ccn": 48.0
+    },
+    {
+      "path": "skills/assess/tests/test_card_lint.py",
+      "ccn": 21.0
+    },
+    {
+      "path": "skills/assess/tests/test_card_refresh.py",
+      "ccn": 26.0
+    },
+    {
       "path": "skills/assess/tests/test_catalog.py",
-      "ccn": 168.0
+      "ccn": 222.0
+    },
+    {
+      "path": "skills/assess/tests/test_catalog_html.py",
+      "ccn": 71.0
+    },
+    {
+      "path": "skills/assess/tests/test_catalog_merge.py",
+      "ccn": 23.0
+    },
+    {
+      "path": "skills/assess/tests/test_change_controls.py",
+      "ccn": 113.0
     },
     {
       "path": "skills/assess/tests/test_change_coupling.py",
-      "ccn": 60.0
+      "ccn": 62.0
+    },
+    {
+      "path": "skills/assess/tests/test_change_evidence_e2e.py",
+      "ccn": 96.0
     },
     {
       "path": "skills/assess/tests/test_check_command.py",
@@ -4183,7 +2926,7 @@
     },
     {
       "path": "skills/assess/tests/test_check_manifest.py",
-      "ccn": 163.0
+      "ccn": 166.0
     },
     {
       "path": "skills/assess/tests/test_check_manifest_fragments.py",
@@ -4195,7 +2938,7 @@
     },
     {
       "path": "skills/assess/tests/test_check_runners.py",
-      "ccn": 22.0
+      "ccn": 23.0
     },
     {
       "path": "skills/assess/tests/test_ci_action_inputs.py",
@@ -4203,7 +2946,11 @@
     },
     {
       "path": "skills/assess/tests/test_ci_checks.py",
-      "ccn": 54.0
+      "ccn": 55.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_composite_lint.py",
+      "ccn": 30.0
     },
     {
       "path": "skills/assess/tests/test_ci_composite_matrix.py",
@@ -4211,7 +2958,11 @@
     },
     {
       "path": "skills/assess/tests/test_ci_continuations.py",
-      "ccn": 30.0
+      "ccn": 29.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_exit_unreachable.py",
+      "ccn": 12.0
     },
     {
       "path": "skills/assess/tests/test_ci_expressions.py",
@@ -4222,8 +2973,24 @@
       "ccn": 35.0
     },
     {
+      "path": "skills/assess/tests/test_ci_gate_include.py",
+      "ccn": 22.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_hazards.py",
+      "ccn": 38.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_include_inputs.py",
+      "ccn": 31.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_include_renames.py",
+      "ccn": 27.0
+    },
+    {
       "path": "skills/assess/tests/test_ci_includes.py",
-      "ccn": 71.0
+      "ccn": 85.0
     },
     {
       "path": "skills/assess/tests/test_ci_line_reader.py",
@@ -4246,6 +3013,26 @@
       "ccn": 37.0
     },
     {
+      "path": "skills/assess/tests/test_ci_merged_config.py",
+      "ccn": 46.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_model_jobs.py",
+      "ccn": 79.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_model_jobs_followups.py",
+      "ccn": 44.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_model_jobs_plugin_eval.py",
+      "ccn": 19.0
+    },
+    {
+      "path": "skills/assess/tests/test_ci_step_follower.py",
+      "ccn": 52.0
+    },
+    {
       "path": "skills/assess/tests/test_ci_subshell_noop.py",
       "ccn": 6.0
     },
@@ -4263,27 +3050,35 @@
     },
     {
       "path": "skills/assess/tests/test_class_sizes.py",
-      "ccn": 24.0
+      "ccn": 35.0
     },
     {
       "path": "skills/assess/tests/test_claude_config.py",
-      "ccn": 76.0
+      "ccn": 85.0
     },
     {
       "path": "skills/assess/tests/test_cold_reader.py",
-      "ccn": 37.0
+      "ccn": 41.0
+    },
+    {
+      "path": "skills/assess/tests/test_collector_fingerprints.py",
+      "ccn": 19.0
     },
     {
       "path": "skills/assess/tests/test_command_index.py",
-      "ccn": 20.0
+      "ccn": 27.0
     },
     {
       "path": "skills/assess/tests/test_command_resolver.py",
-      "ccn": 56.0
+      "ccn": 59.0
     },
     {
       "path": "skills/assess/tests/test_commit_anchor.py",
       "ccn": 15.0
+    },
+    {
+      "path": "skills/assess/tests/test_commit_reconcile.py",
+      "ccn": 115.0
     },
     {
       "path": "skills/assess/tests/test_complexity_treemap.py",
@@ -4292,6 +3087,10 @@
     {
       "path": "skills/assess/tests/test_complexity_treemap_backends.py",
       "ccn": 15.0
+    },
+    {
+      "path": "skills/assess/tests/test_complexity_treemap_dominance.py",
+      "ccn": 7.0
     },
     {
       "path": "skills/assess/tests/test_complexity_treemap_exclusions.py",
@@ -4303,7 +3102,7 @@
     },
     {
       "path": "skills/assess/tests/test_complexity_treemap_render.py",
-      "ccn": 17.0
+      "ccn": 35.0
     },
     {
       "path": "skills/assess/tests/test_complexity_treemap_schema_versions.py",
@@ -4311,7 +3110,11 @@
     },
     {
       "path": "skills/assess/tests/test_complexity_treemap_stats.py",
-      "ccn": 28.0
+      "ccn": 34.0
+    },
+    {
+      "path": "skills/assess/tests/test_concurrency.py",
+      "ccn": 66.0
     },
     {
       "path": "skills/assess/tests/test_condition_demotion.py",
@@ -4331,7 +3134,7 @@
     },
     {
       "path": "skills/assess/tests/test_context_blocks.py",
-      "ccn": 73.0
+      "ccn": 76.0
     },
     {
       "path": "skills/assess/tests/test_contributor_files.py",
@@ -4378,6 +3181,10 @@
       "ccn": 1.0
     },
     {
+      "path": "skills/assess/tests/test_cumulative_gates.py",
+      "ccn": 61.0
+    },
+    {
       "path": "skills/assess/tests/test_dart_capabilities.py",
       "ccn": 29.0
     },
@@ -4386,20 +3193,40 @@
       "ccn": 26.0
     },
     {
+      "path": "skills/assess/tests/test_decision_lines.py",
+      "ccn": 58.0
+    },
+    {
       "path": "skills/assess/tests/test_decline_markers.py",
-      "ccn": 17.0
+      "ccn": 41.0
     },
     {
       "path": "skills/assess/tests/test_decomposition_parity.py",
-      "ccn": 20.0
+      "ccn": 26.0
     },
     {
       "path": "skills/assess/tests/test_delivery.py",
       "ccn": 67.0
     },
     {
-      "path": "skills/assess/tests/test_diff_reliability.py",
+      "path": "skills/assess/tests/test_deploy_controls.py",
+      "ccn": 77.0
+    },
+    {
+      "path": "skills/assess/tests/test_diagram_data_attrs.py",
       "ccn": 11.0
+    },
+    {
+      "path": "skills/assess/tests/test_diagram_scoping.py",
+      "ccn": 38.0
+    },
+    {
+      "path": "skills/assess/tests/test_diff_reliability.py",
+      "ccn": 14.0
+    },
+    {
+      "path": "skills/assess/tests/test_disclosure_readers.py",
+      "ccn": 54.0
     },
     {
       "path": "skills/assess/tests/test_doc_claims.py",
@@ -4411,19 +3238,35 @@
     },
     {
       "path": "skills/assess/tests/test_doc_directives.py",
-      "ccn": 20.0
+      "ccn": 24.0
     },
     {
       "path": "skills/assess/tests/test_doc_graph.py",
       "ccn": 149.0
     },
     {
+      "path": "skills/assess/tests/test_doc_graph_adoc.py",
+      "ccn": 22.0
+    },
+    {
+      "path": "skills/assess/tests/test_doc_graph_false_positives.py",
+      "ccn": 25.0
+    },
+    {
       "path": "skills/assess/tests/test_doc_graph_layout.py",
       "ccn": 13.0
     },
     {
+      "path": "skills/assess/tests/test_doc_graph_posix_paths.py",
+      "ccn": 8.0
+    },
+    {
+      "path": "skills/assess/tests/test_doc_graph_rst.py",
+      "ccn": 17.0
+    },
+    {
       "path": "skills/assess/tests/test_doc_graph_svg.py",
-      "ccn": 62.0
+      "ccn": 76.0
     },
     {
       "path": "skills/assess/tests/test_doc_links.py",
@@ -4443,7 +3286,15 @@
     },
     {
       "path": "skills/assess/tests/test_doc_staleness.py",
-      "ccn": 142.0
+      "ccn": 124.0
+    },
+    {
+      "path": "skills/assess/tests/test_doc_staleness_bulk.py",
+      "ccn": 49.0
+    },
+    {
+      "path": "skills/assess/tests/test_docs_kept_true.py",
+      "ccn": 54.0
     },
     {
       "path": "skills/assess/tests/test_dot_source.py",
@@ -4458,12 +3309,16 @@
       "ccn": 41.0
     },
     {
+      "path": "skills/assess/tests/test_evidence_classes.py",
+      "ccn": 55.0
+    },
+    {
       "path": "skills/assess/tests/test_exec_summary.py",
-      "ccn": 32.0
+      "ccn": 14.0
     },
     {
       "path": "skills/assess/tests/test_external_ci.py",
-      "ccn": 51.0
+      "ccn": 55.0
     },
     {
       "path": "skills/assess/tests/test_findings_snapshot.py",
@@ -4475,11 +3330,11 @@
     },
     {
       "path": "skills/assess/tests/test_fleet.py",
-      "ccn": 94.0
+      "ccn": 97.0
     },
     {
       "path": "skills/assess/tests/test_fleet_achievements.py",
-      "ccn": 94.0
+      "ccn": 106.0
     },
     {
       "path": "skills/assess/tests/test_fleet_achievements_cli.py",
@@ -4495,11 +3350,15 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_cli.py",
-      "ccn": 77.0
+      "ccn": 78.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_cli_args.py",
+      "ccn": 3.0
     },
     {
       "path": "skills/assess/tests/test_fleet_compare.py",
-      "ccn": 65.0
+      "ccn": 81.0
     },
     {
       "path": "skills/assess/tests/test_fleet_condition_why.py",
@@ -4515,7 +3374,7 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_data.py",
-      "ccn": 88.0
+      "ccn": 90.0
     },
     {
       "path": "skills/assess/tests/test_fleet_data_cli.py",
@@ -4527,7 +3386,7 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_data_steps_cli.py",
-      "ccn": 27.0
+      "ccn": 28.0
     },
     {
       "path": "skills/assess/tests/test_fleet_data_tags.py",
@@ -4535,11 +3394,11 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_data_units.py",
-      "ccn": 45.0
+      "ccn": 53.0
     },
     {
       "path": "skills/assess/tests/test_fleet_diagrams.py",
-      "ccn": 105.0
+      "ccn": 73.0
     },
     {
       "path": "skills/assess/tests/test_fleet_dirty_degrade.py",
@@ -4547,15 +3406,19 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_doc_freshness.py",
-      "ccn": 82.0
+      "ccn": 84.0
     },
     {
       "path": "skills/assess/tests/test_fleet_floor.py",
-      "ccn": 67.0
+      "ccn": 51.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_front.py",
+      "ccn": 35.0
     },
     {
       "path": "skills/assess/tests/test_fleet_golden.py",
-      "ccn": 22.0
+      "ccn": 25.0
     },
     {
       "path": "skills/assess/tests/test_fleet_groups.py",
@@ -4571,7 +3434,15 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_history.py",
-      "ccn": 95.0
+      "ccn": 99.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_include_list.py",
+      "ccn": 71.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_includes.py",
+      "ccn": 23.0
     },
     {
       "path": "skills/assess/tests/test_fleet_labels.py",
@@ -4583,27 +3454,75 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_maturity.py",
-      "ccn": 4.0
+      "ccn": 8.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_method.py",
+      "ccn": 77.0
     },
     {
       "path": "skills/assess/tests/test_fleet_next_steps.py",
-      "ccn": 110.0
+      "ccn": 120.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_no_tracker_writes.py",
+      "ccn": 73.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_not_measured.py",
+      "ccn": 29.0
     },
     {
       "path": "skills/assess/tests/test_fleet_opportunities.py",
-      "ccn": 57.0
+      "ccn": 81.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_packs.py",
+      "ccn": 49.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_page.py",
+      "ccn": 207.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_page_capability.py",
+      "ccn": 31.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_page_shape.py",
+      "ccn": 75.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_page_shard.py",
+      "ccn": 77.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_page_text.py",
+      "ccn": 25.0
     },
     {
       "path": "skills/assess/tests/test_fleet_platform.py",
-      "ccn": 67.0
+      "ccn": 70.0
     },
     {
       "path": "skills/assess/tests/test_fleet_publish.py",
-      "ccn": 106.0
+      "ccn": 158.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_publish_session.py",
+      "ccn": 110.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_publish_shards.py",
+      "ccn": 38.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_radar.py",
+      "ccn": 86.0
     },
     {
       "path": "skills/assess/tests/test_fleet_rescore.py",
-      "ccn": 108.0
+      "ccn": 117.0
     },
     {
       "path": "skills/assess/tests/test_fleet_run_stamp.py",
@@ -4615,7 +3534,11 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_slope_bars.py",
-      "ccn": 54.0
+      "ccn": 50.0
+    },
+    {
+      "path": "skills/assess/tests/test_fleet_step_diagrams.py",
+      "ccn": 123.0
     },
     {
       "path": "skills/assess/tests/test_fleet_step_targets.py",
@@ -4623,11 +3546,11 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_tag_heatmap.py",
-      "ccn": 38.0
+      "ccn": 57.0
     },
     {
       "path": "skills/assess/tests/test_fleet_tag_profile.py",
-      "ccn": 49.0
+      "ccn": 54.0
     },
     {
       "path": "skills/assess/tests/test_fleet_targets_import.py",
@@ -4635,7 +3558,7 @@
     },
     {
       "path": "skills/assess/tests/test_fleet_trends.py",
-      "ccn": 74.0
+      "ccn": 80.0
     },
     {
       "path": "skills/assess/tests/test_fleet_units.py",
@@ -4643,7 +3566,7 @@
     },
     {
       "path": "skills/assess/tests/test_gap_actions.py",
-      "ccn": 37.0
+      "ccn": 40.0
     },
     {
       "path": "skills/assess/tests/test_gate_cost.py",
@@ -4651,11 +3574,15 @@
     },
     {
       "path": "skills/assess/tests/test_gate_loss.py",
-      "ccn": 13.0
+      "ccn": 14.0
     },
     {
       "path": "skills/assess/tests/test_generated_files.py",
-      "ccn": 22.0
+      "ccn": 32.0
+    },
+    {
+      "path": "skills/assess/tests/test_gh_aw_imports.py",
+      "ccn": 4.0
     },
     {
       "path": "skills/assess/tests/test_git_churn.py",
@@ -4663,6 +3590,10 @@
     },
     {
       "path": "skills/assess/tests/test_git_commit_info.py",
+      "ccn": 13.0
+    },
+    {
+      "path": "skills/assess/tests/test_github_secret_scanning.py",
       "ccn": 13.0
     },
     {
@@ -4687,7 +3618,7 @@
     },
     {
       "path": "skills/assess/tests/test_gitlab_rules.py",
-      "ccn": 15.0
+      "ccn": 16.0
     },
     {
       "path": "skills/assess/tests/test_glossary.py",
@@ -4695,11 +3626,11 @@
     },
     {
       "path": "skills/assess/tests/test_golden_baseline.py",
-      "ccn": 37.0
+      "ccn": 50.0
     },
     {
       "path": "skills/assess/tests/test_golden_svg_render.py",
-      "ccn": 30.0
+      "ccn": 34.0
     },
     {
       "path": "skills/assess/tests/test_gradle_tasks.py",
@@ -4711,7 +3642,11 @@
     },
     {
       "path": "skills/assess/tests/test_guardrails.py",
-      "ccn": 72.0
+      "ccn": 78.0
+    },
+    {
+      "path": "skills/assess/tests/test_harness_settings.py",
+      "ccn": 62.0
     },
     {
       "path": "skills/assess/tests/test_headless_layers.py",
@@ -4723,7 +3658,11 @@
     },
     {
       "path": "skills/assess/tests/test_headline.py",
-      "ccn": 89.0
+      "ccn": 105.0
+    },
+    {
+      "path": "skills/assess/tests/test_headline_kinds.py",
+      "ccn": 37.0
     },
     {
       "path": "skills/assess/tests/test_history_window.py",
@@ -4747,7 +3686,7 @@
     },
     {
       "path": "skills/assess/tests/test_import_graph.py",
-      "ccn": 109.0
+      "ccn": 125.0
     },
     {
       "path": "skills/assess/tests/test_import_graph_contract.py",
@@ -4771,7 +3710,7 @@
     },
     {
       "path": "skills/assess/tests/test_instruction_claims.py",
-      "ccn": 80.0
+      "ccn": 85.0
     },
     {
       "path": "skills/assess/tests/test_instruction_content.py",
@@ -4783,7 +3722,7 @@
     },
     {
       "path": "skills/assess/tests/test_instruction_files.py",
-      "ccn": 21.0
+      "ccn": 25.0
     },
     {
       "path": "skills/assess/tests/test_instruction_globs.py",
@@ -4794,12 +3733,16 @@
       "ccn": 36.0
     },
     {
+      "path": "skills/assess/tests/test_instruction_paths_hazard.py",
+      "ccn": 29.0
+    },
+    {
       "path": "skills/assess/tests/test_instruction_placement.py",
       "ccn": 95.0
     },
     {
       "path": "skills/assess/tests/test_instrumentation_scan.py",
-      "ccn": 30.0
+      "ccn": 36.0
     },
     {
       "path": "skills/assess/tests/test_interactivity.py",
@@ -4831,7 +3774,7 @@
     },
     {
       "path": "skills/assess/tests/test_keyhole_render.py",
-      "ccn": 60.0
+      "ccn": 67.0
     },
     {
       "path": "skills/assess/tests/test_keyhole_suppression.py",
@@ -4843,11 +3786,23 @@
     },
     {
       "path": "skills/assess/tests/test_layer_grades.py",
-      "ccn": 16.0
+      "ccn": 19.0
+    },
+    {
+      "path": "skills/assess/tests/test_lead_decisions.py",
+      "ccn": 21.0
     },
     {
       "path": "skills/assess/tests/test_learn_from.py",
       "ccn": 51.0
+    },
+    {
+      "path": "skills/assess/tests/test_lenses.py",
+      "ccn": 43.0
+    },
+    {
+      "path": "skills/assess/tests/test_level_declines_hazards.py",
+      "ccn": 61.0
     },
     {
       "path": "skills/assess/tests/test_level_parity.py",
@@ -4855,7 +3810,11 @@
     },
     {
       "path": "skills/assess/tests/test_level_signals.py",
-      "ccn": 111.0
+      "ccn": 118.0
+    },
+    {
+      "path": "skills/assess/tests/test_level_signals_counts_only.py",
+      "ccn": 3.0
     },
     {
       "path": "skills/assess/tests/test_level_tags.py",
@@ -4863,7 +3822,11 @@
     },
     {
       "path": "skills/assess/tests/test_level_tally.py",
-      "ccn": 106.0
+      "ccn": 152.0
+    },
+    {
+      "path": "skills/assess/tests/test_level_tally_not_applicable.py",
+      "ccn": 26.0
     },
     {
       "path": "skills/assess/tests/test_levels.py",
@@ -4874,8 +3837,16 @@
       "ccn": 76.0
     },
     {
+      "path": "skills/assess/tests/test_levels_hints.py",
+      "ccn": 11.0
+    },
+    {
       "path": "skills/assess/tests/test_levels_review.py",
       "ccn": 16.0
+    },
+    {
+      "path": "skills/assess/tests/test_levels_starter.py",
+      "ccn": 22.0
     },
     {
       "path": "skills/assess/tests/test_lint_vocabulary.py",
@@ -4883,7 +3854,7 @@
     },
     {
       "path": "skills/assess/tests/test_liveness_scan.py",
-      "ccn": 81.0
+      "ccn": 85.0
     },
     {
       "path": "skills/assess/tests/test_log_supersede.py",
@@ -4891,7 +3862,7 @@
     },
     {
       "path": "skills/assess/tests/test_managed_settings.py",
-      "ccn": 18.0
+      "ccn": 20.0
     },
     {
       "path": "skills/assess/tests/test_manifest_tables.py",
@@ -4903,11 +3874,19 @@
     },
     {
       "path": "skills/assess/tests/test_measured_appendix.py",
-      "ccn": 6.0
+      "ccn": 16.0
+    },
+    {
+      "path": "skills/assess/tests/test_merged_census.py",
+      "ccn": 117.0
     },
     {
       "path": "skills/assess/tests/test_merged_sample_paging.py",
       "ccn": 86.0
+    },
+    {
+      "path": "skills/assess/tests/test_model_change.py",
+      "ccn": 53.0
     },
     {
       "path": "skills/assess/tests/test_mutation_cap.py",
@@ -4919,7 +3898,7 @@
     },
     {
       "path": "skills/assess/tests/test_mutation_refresh.py",
-      "ccn": 63.0
+      "ccn": 69.0
     },
     {
       "path": "skills/assess/tests/test_mutmut3.py",
@@ -4946,16 +3925,36 @@
       "ccn": 63.0
     },
     {
+      "path": "skills/assess/tests/test_not_found_outside.py",
+      "ccn": 21.0
+    },
+    {
+      "path": "skills/assess/tests/test_offline.py",
+      "ccn": 53.0
+    },
+    {
       "path": "skills/assess/tests/test_on_reader_parity.py",
       "ccn": 11.0
     },
     {
       "path": "skills/assess/tests/test_owner_exclusions.py",
-      "ccn": 42.0
+      "ccn": 44.0
     },
     {
       "path": "skills/assess/tests/test_ownership_parser.py",
-      "ccn": 34.0
+      "ccn": 45.0
+    },
+    {
+      "path": "skills/assess/tests/test_pack_collector.py",
+      "ccn": 62.0
+    },
+    {
+      "path": "skills/assess/tests/test_pack_layering.py",
+      "ccn": 51.0
+    },
+    {
+      "path": "skills/assess/tests/test_packs.py",
+      "ccn": 46.0
     },
     {
       "path": "skills/assess/tests/test_parallel_docs.py",
@@ -4967,11 +3966,15 @@
     },
     {
       "path": "skills/assess/tests/test_plain_english.py",
-      "ccn": 20.0
+      "ccn": 34.0
+    },
+    {
+      "path": "skills/assess/tests/test_plain_language.py",
+      "ccn": 24.0
     },
     {
       "path": "skills/assess/tests/test_platform_argv_contract.py",
-      "ccn": 35.0
+      "ccn": 37.0
     },
     {
       "path": "skills/assess/tests/test_platform_cli.py",
@@ -4983,7 +3986,11 @@
     },
     {
       "path": "skills/assess/tests/test_prior_level.py",
-      "ccn": 28.0
+      "ccn": 62.0
+    },
+    {
+      "path": "skills/assess/tests/test_profiles.py",
+      "ccn": 96.0
     },
     {
       "path": "skills/assess/tests/test_promissory_markers.py",
@@ -5007,27 +4014,43 @@
     },
     {
       "path": "skills/assess/tests/test_removal_actions.py",
-      "ccn": 26.0
+      "ccn": 27.0
     },
     {
       "path": "skills/assess/tests/test_rename_churn.py",
       "ccn": 49.0
     },
     {
-      "path": "skills/assess/tests/test_review_automation.py",
-      "ccn": 54.0
-    },
-    {
-      "path": "skills/assess/tests/test_review_reality.py",
+      "path": "skills/assess/tests/test_repo_guards.py",
       "ccn": 60.0
     },
     {
+      "path": "skills/assess/tests/test_report_sections.py",
+      "ccn": 5.0
+    },
+    {
+      "path": "skills/assess/tests/test_review_automation.py",
+      "ccn": 58.0
+    },
+    {
+      "path": "skills/assess/tests/test_review_reality.py",
+      "ccn": 77.0
+    },
+    {
       "path": "skills/assess/tests/test_review_reality_gitlab.py",
-      "ccn": 117.0
+      "ccn": 118.0
+    },
+    {
+      "path": "skills/assess/tests/test_review_rules.py",
+      "ccn": 48.0
     },
     {
       "path": "skills/assess/tests/test_reviewed_findings.py",
       "ccn": 39.0
+    },
+    {
+      "path": "skills/assess/tests/test_run_scope.py",
+      "ccn": 46.0
     },
     {
       "path": "skills/assess/tests/test_run_setup.py",
@@ -5042,24 +4065,48 @@
       "ccn": 40.0
     },
     {
+      "path": "skills/assess/tests/test_runner_envs.py",
+      "ccn": 12.0
+    },
+    {
+      "path": "skills/assess/tests/test_scan_binding.py",
+      "ccn": 18.0
+    },
+    {
       "path": "skills/assess/tests/test_scan_block_schemas.py",
-      "ccn": 28.0
+      "ccn": 33.0
+    },
+    {
+      "path": "skills/assess/tests/test_scan_plan.py",
+      "ccn": 56.0
+    },
+    {
+      "path": "skills/assess/tests/test_scan_pool.py",
+      "ccn": 43.0
     },
     {
       "path": "skills/assess/tests/test_scan_registry.py",
-      "ccn": 94.0
+      "ccn": 116.0
     },
     {
       "path": "skills/assess/tests/test_scan_registry_degrade.py",
       "ccn": 22.0
     },
     {
+      "path": "skills/assess/tests/test_scan_timings.py",
+      "ccn": 5.0
+    },
+    {
       "path": "skills/assess/tests/test_scc_coverage.py",
       "ccn": 41.0
     },
     {
+      "path": "skills/assess/tests/test_scc_side_effects.py",
+      "ccn": 24.0
+    },
+    {
       "path": "skills/assess/tests/test_scope.py",
-      "ccn": 34.0
+      "ccn": 41.0
     },
     {
       "path": "skills/assess/tests/test_scorer_evidence.py",
@@ -5070,8 +4117,16 @@
       "ccn": 46.0
     },
     {
+      "path": "skills/assess/tests/test_secrets_guard.py",
+      "ccn": 94.0
+    },
+    {
+      "path": "skills/assess/tests/test_secrets_guard_resolved.py",
+      "ccn": 63.0
+    },
+    {
       "path": "skills/assess/tests/test_self_architecture.py",
-      "ccn": 150.0
+      "ccn": 138.0
     },
     {
       "path": "skills/assess/tests/test_self_dogfood.py",
@@ -5095,7 +4150,11 @@
     },
     {
       "path": "skills/assess/tests/test_signal_inputs.py",
-      "ccn": 14.0
+      "ccn": 16.0
+    },
+    {
+      "path": "skills/assess/tests/test_signal_meaning.py",
+      "ccn": 8.0
     },
     {
       "path": "skills/assess/tests/test_signals.py",
@@ -5111,19 +4170,31 @@
     },
     {
       "path": "skills/assess/tests/test_since_last_run.py",
-      "ccn": 56.0
+      "ccn": 77.0
+    },
+    {
+      "path": "skills/assess/tests/test_skill_credentials.py",
+      "ccn": 35.0
     },
     {
       "path": "skills/assess/tests/test_skill_disclosure.py",
-      "ccn": 42.0
+      "ccn": 43.0
     },
     {
       "path": "skills/assess/tests/test_skill_disclosure_condition.py",
       "ccn": 28.0
     },
     {
+      "path": "skills/assess/tests/test_skill_library_condition.py",
+      "ccn": 42.0
+    },
+    {
+      "path": "skills/assess/tests/test_skill_personal_data.py",
+      "ccn": 38.0
+    },
+    {
       "path": "skills/assess/tests/test_skill_script_tests.py",
-      "ccn": 39.0
+      "ccn": 42.0
     },
     {
       "path": "skills/assess/tests/test_smoke.py",
@@ -5142,20 +4213,36 @@
       "ccn": 23.0
     },
     {
+      "path": "skills/assess/tests/test_step_reading.py",
+      "ccn": 35.0
+    },
+    {
       "path": "skills/assess/tests/test_structure_drift.py",
-      "ccn": 66.0
+      "ccn": 24.0
     },
     {
       "path": "skills/assess/tests/test_structure_drift_boundaries.py",
-      "ccn": 7.0
+      "ccn": 8.0
+    },
+    {
+      "path": "skills/assess/tests/test_structure_drift_tier1.py",
+      "ccn": 54.0
     },
     {
       "path": "skills/assess/tests/test_structure_graph.py",
-      "ccn": 63.0
+      "ccn": 71.0
     },
     {
       "path": "skills/assess/tests/test_svg_cascade.py",
       "ccn": 4.0
+    },
+    {
+      "path": "skills/assess/tests/test_svg_inline.py",
+      "ccn": 60.0
+    },
+    {
+      "path": "skills/assess/tests/test_symlink_capability.py",
+      "ccn": 64.0
     },
     {
       "path": "skills/assess/tests/test_symlink_walks.py",
@@ -5163,7 +4250,7 @@
     },
     {
       "path": "skills/assess/tests/test_test_focus.py",
-      "ccn": 88.0
+      "ccn": 89.0
     },
     {
       "path": "skills/assess/tests/test_test_pressure.py",
@@ -5175,11 +4262,27 @@
     },
     {
       "path": "skills/assess/tests/test_tool_lookup.py",
-      "ccn": 34.0
+      "ccn": 37.0
+    },
+    {
+      "path": "skills/assess/tests/test_toolkit_root.py",
+      "ccn": 64.0
+    },
+    {
+      "path": "skills/assess/tests/test_tooltip_helper.py",
+      "ccn": 30.0
+    },
+    {
+      "path": "skills/assess/tests/test_top_card.py",
+      "ccn": 66.0
     },
     {
       "path": "skills/assess/tests/test_tour_sample_ship.py",
       "ccn": 37.0
+    },
+    {
+      "path": "skills/assess/tests/test_tracker_evidence.py",
+      "ccn": 59.0
     },
     {
       "path": "skills/assess/tests/test_understanding_analysis.py",
@@ -5203,11 +4306,15 @@
     },
     {
       "path": "skills/assess/tests/test_unit_readings.py",
-      "ccn": 97.0
+      "ccn": 100.0
     },
     {
       "path": "skills/assess/tests/test_unit_rollup.py",
-      "ccn": 62.0
+      "ccn": 63.0
+    },
+    {
+      "path": "skills/assess/tests/test_unresolved_includes.py",
+      "ccn": 22.0
     },
     {
       "path": "skills/assess/tests/test_vault_queries.py",
@@ -5215,7 +4322,7 @@
     },
     {
       "path": "skills/assess/tests/test_vocabulary_guard.py",
-      "ccn": 62.0
+      "ccn": 78.0
     },
     {
       "path": "skills/assess/tests/test_wiki_state.py",
@@ -5227,191 +4334,47 @@
     },
     {
       "path": "skills/assess/tests/test_windows_portability.py",
-      "ccn": 191.0
+      "ccn": 196.0
     },
     {
-      "path": "skills/assess/tour/fix.patch",
-      "ccn": 0.0
+      "path": "skills/doc-contradictions/scripts/doc_clusters.py",
+      "ccn": 125.0
     },
     {
-      "path": "skills/assess/tour/sample.toml",
-      "ccn": 0.0
+      "path": "skills/doc-contradictions/scripts/doc_sync_findings.py",
+      "ccn": 58.0
     },
     {
-      "path": "skills/deslop/SKILL.md",
-      "ccn": 0.0
+      "path": "skills/doc-contradictions/scripts/doc_sync_post.py",
+      "ccn": 58.0
     },
     {
-      "path": "skills/deslop/references/full-checklist.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/clean-set/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/clean-set/docs/limits.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/clean-set/docs/operations.md",
-      "ccn": 0.0
+      "path": "skills/doc-contradictions/scripts/doc_sync_types.py",
+      "ccn": 1.0
     },
     {
       "path": "skills/doc-contradictions/tests/fixtures/clean-set/src/limits.py",
       "ccn": 1.0
     },
     {
-      "path": "skills/doc-contradictions/tests/fixtures/doc-vs-code-default/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/doc-vs-code-default/docs/caching.md",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/doc-contradictions/tests/fixtures/doc-vs-code-default/src/cache.py",
       "ccn": 6.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/doc-vs-doc-setting/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/doc-vs-doc-setting/docs/configuration.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/doc-vs-doc-setting/docs/troubleshooting.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/excluded-historical/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/excluded-historical/docs/batching.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/doc-contradictions/tests/fixtures/excluded-historical/docs/design/2024-03-batching.md",
-      "ccn": 0.0
     },
     {
       "path": "skills/doc-contradictions/tests/fixtures/excluded-historical/src/consumer.py",
       "ccn": 3.0
     },
     {
-      "path": "skills/fix-develop/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fix-pr/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/achievements.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/achievements.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/agent-clusters.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/condition-effect.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/doc-freshness.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/doc_freshness.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/fleet-config.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/fleet-data.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/fleet-data.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/groups.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/groups.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/history.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/labels.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/level.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/level.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/platform.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/publish.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/report-and-diagrams.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/repos.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/repos.schema.json",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/run.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/fleet/references/run.schema.json",
-      "ccn": 0.0
-    },
-    {
       "path": "skills/fleet/scripts/fleet.py",
-      "ccn": 164.0
+      "ccn": 163.0
     },
     {
       "path": "skills/fleet/scripts/fleet_compare.py",
       "ccn": 11.0
+    },
+    {
+      "path": "skills/fleet/scripts/fleet_include_list.py",
+      "ccn": 7.0
     },
     {
       "path": "skills/fleet/scripts/fleet_labels.py",
@@ -5422,224 +4385,96 @@
       "ccn": 4.0
     },
     {
+      "path": "skills/fleet/scripts/fleet_publish_plan.py",
+      "ccn": 51.0
+    },
+    {
       "path": "skills/fleet/scripts/fleet_targets_import.py",
-      "ccn": 15.0
+      "ccn": 17.0
     },
     {
       "path": "skills/fleet/scripts/heatmap.py",
       "ccn": 12.0
     },
     {
-      "path": "skills/ghreport/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/ghreport/scripts/ghreport.sh",
-      "ccn": 102.0
-    },
-    {
-      "path": "skills/reposync/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/reposync/scripts/reposync.sh",
-      "ccn": 224.0
-    },
-    {
-      "path": "skills/huddle/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/issues/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/marathon/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/marathon/forge/corpus.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/marathon/forge/forge-report.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/marathon/references/flow-control.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/marathon/references/flow-metrics.md",
-      "ccn": 0.0
+      "path": "skills/issues/scripts/single_item.py",
+      "ccn": 40.0
     },
     {
       "path": "skills/marathon/scripts/flow_metrics.py",
-      "ccn": 122.0
+      "ccn": 168.0
     },
     {
-      "path": "skills/pr-review-merge/SKILL.md",
-      "ccn": 0.0
+      "path": "skills/marathon/scripts/merge_gate.py",
+      "ccn": 131.0
     },
     {
-      "path": "skills/semantic-compress/SKILL.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine.py",
+      "ccn": 59.0
     },
     {
-      "path": "skills/semantic-compress/references/battle-scar-classifier.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_apply.py",
+      "ccn": 133.0
     },
     {
-      "path": "skills/semantic-compress/references/cognitive-ergonomics.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_checks.py",
+      "ccn": 97.0
     },
     {
-      "path": "skills/semantic-compress/references/directive-clarity-patterns.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_definition.py",
+      "ccn": 83.0
     },
     {
-      "path": "skills/semantic-compress/references/directive-clarity-rewrites.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_duplicates.py",
+      "ccn": 27.0
     },
     {
-      "path": "skills/semantic-compress/references/distill-loop.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_gitlab_read.py",
+      "ccn": 86.0
     },
     {
-      "path": "skills/semantic-compress/references/distillation-report-template.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_graph.py",
+      "ccn": 36.0
     },
     {
-      "path": "skills/semantic-compress/references/transfer-set-design.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_platform.py",
+      "ccn": 62.0
     },
     {
-      "path": "skills/skill-forge/SKILL.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_platform_gitlab.py",
+      "ccn": 89.0
     },
     {
-      "path": "skills/skill-forge/references/forge-report-template.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_project.py",
+      "ccn": 84.0
     },
     {
-      "path": "skills/skill-forge/references/gate-hierarchy.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_queue.py",
+      "ccn": 9.0
     },
     {
-      "path": "skills/skill-forge/references/judge-lenses.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_settings.py",
+      "ccn": 22.0
     },
     {
-      "path": "skills/skill-forge/references/panel-ledger.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_types.py",
+      "ccn": 1.0
     },
     {
-      "path": "skills/skill-forge/references/test-taxonomy.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_write.py",
+      "ccn": 262.0
     },
     {
-      "path": "skills/skill-forge/tests/fixtures/flawed-instruction-file/CLAUDE.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/skill-forge/tests/fixtures/flawed-instruction-file/DEFECTS.md",
-      "ccn": 0.0
+      "path": "skills/refine/scripts/refine_write_gitlab.py",
+      "ccn": 68.0
     },
     {
       "path": "skills/skill-forge/tests/fixtures/flawed-instruction-file/check_counts.py",
       "ccn": 4.0
     },
     {
-      "path": "skills/skill-forge/tests/fixtures/flawed-sample-skill/DEFECTS.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/skill-forge/tests/fixtures/flawed-sample-skill/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/tm-marathon-config-example/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/tm/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "skills/understand/SKILL.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "templates/assess-gate.yml",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/README.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/jet-fighters/contract.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/jet-fighters/expected_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/jet-fighters/null_artifact/index.html",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/jet-fighters/prd.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/known-good-interactive/contract.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/known-good-interactive/expected_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/known-good-interactive/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/known-good/contract.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/known-good/expected_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/known-good/expected_stdout.txt",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/known-good/input.txt",
-      "ccn": 0.0
-    },
-    {
       "path": "tests/canaries/known-good/reference_implementation/porcelain.py",
       "ccn": 13.0
-    },
-    {
-      "path": "tests/canaries/known-good/spec.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/vacuous-contract/contract.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/vacuous-contract/expected_result.md",
-      "ccn": 0.0
-    },
-    {
-      "path": "tests/canaries/vacuous-contract/spec.md",
-      "ccn": 0.0
     },
     {
       "path": "tests/conftest.py",
@@ -5647,7 +4482,7 @@
     },
     {
       "path": "tests/contract/test_canary_harness.py",
-      "ccn": 34.0
+      "ccn": 41.0
     },
     {
       "path": "tests/contract/test_complete_gate.py",
@@ -5656,6 +4491,10 @@
     {
       "path": "tests/contract/test_completion_record.py",
       "ccn": 38.0
+    },
+    {
+      "path": "tests/contract/test_contract_draft.py",
+      "ccn": 65.0
     },
     {
       "path": "tests/contract/test_contract_location.py",
@@ -5694,20 +4533,68 @@
       "ccn": 3.0
     },
     {
-      "path": "tests/fixtures/windows_smoke/contract/smoke.completion.json",
-      "ccn": 0.0
+      "path": "tests/fixtures/windows_smoke/longpath.py",
+      "ccn": 72.0
     },
     {
-      "path": "tests/fixtures/windows_smoke/contract/smoke.provenance.json",
-      "ccn": 0.0
+      "path": "tests/ghreport_gitlab_env.py",
+      "ccn": 41.0
     },
     {
       "path": "tests/gitbash.py",
       "ccn": 8.0
     },
     {
+      "path": "tests/pytest_shard.py",
+      "ccn": 33.0
+    },
+    {
+      "path": "tests/refine_env.py",
+      "ccn": 7.0
+    },
+    {
+      "path": "tests/refine_gitlab_env.py",
+      "ccn": 16.0
+    },
+    {
+      "path": "tests/refine_workflow_expr.py",
+      "ccn": 2.0
+    },
+    {
+      "path": "tests/refine_write_env.py",
+      "ccn": 24.0
+    },
+    {
+      "path": "tests/reposync_gitlab_env.py",
+      "ccn": 49.0
+    },
+    {
+      "path": "tests/test_backlog_reconcile_workflow.py",
+      "ccn": 47.0
+    },
+    {
+      "path": "tests/test_bash32_portability.py",
+      "ccn": 33.0
+    },
+    {
+      "path": "tests/test_deslop_plain_rules.py",
+      "ccn": 101.0
+    },
+    {
+      "path": "tests/test_doc_sync_post.py",
+      "ccn": 74.0
+    },
+    {
+      "path": "tests/test_doc_sync_retry.py",
+      "ccn": 22.0
+    },
+    {
+      "path": "tests/test_doc_sync_scope.py",
+      "ccn": 58.0
+    },
+    {
       "path": "tests/test_file_size_ratchet.py",
-      "ccn": 30.0
+      "ccn": 32.0
     },
     {
       "path": "tests/test_ghreport.py",
@@ -5715,27 +4602,31 @@
     },
     {
       "path": "tests/test_ghreport_gitlab.py",
-      "ccn": 133.0
+      "ccn": 65.0
     },
     {
-      "path": "tests/test_reposync_activity.py",
-      "ccn": 61.0
-    },
-    {
-      "path": "tests/test_reposync_clone.py",
-      "ccn": 50.0
-    },
-    {
-      "path": "tests/test_reposync_gitlab.py",
-      "ccn": 117.0
-    },
-    {
-      "path": "tests/test_reposync_porcelain.py",
-      "ccn": 5.0
+      "path": "tests/test_ghreport_gitlab_settings.py",
+      "ccn": 29.0
     },
     {
       "path": "tests/test_gitbash.py",
       "ccn": 4.0
+    },
+    {
+      "path": "tests/test_issue_forms.py",
+      "ccn": 44.0
+    },
+    {
+      "path": "tests/test_issues_definition_of_ready.py",
+      "ccn": 17.0
+    },
+    {
+      "path": "tests/test_issues_single_item.py",
+      "ccn": 54.0
+    },
+    {
+      "path": "tests/test_jq_cr_strip.py",
+      "ccn": 53.0
     },
     {
       "path": "tests/test_landing_page.py",
@@ -5747,7 +4638,11 @@
     },
     {
       "path": "tests/test_marathon_flow_metrics.py",
-      "ccn": 14.0
+      "ccn": 31.0
+    },
+    {
+      "path": "tests/test_marathon_merge_gate.py",
+      "ccn": 111.0
     },
     {
       "path": "tests/test_merge_queue_workflows.py",
@@ -5756,6 +4651,86 @@
     {
       "path": "tests/test_plugin_contract.py",
       "ccn": 115.0
+    },
+    {
+      "path": "tests/test_pytest_shard.py",
+      "ccn": 27.0
+    },
+    {
+      "path": "tests/test_refine.py",
+      "ccn": 80.0
+    },
+    {
+      "path": "tests/test_refine_adoption_docs.py",
+      "ccn": 50.0
+    },
+    {
+      "path": "tests/test_refine_apply.py",
+      "ccn": 51.0
+    },
+    {
+      "path": "tests/test_refine_contract_workflow.py",
+      "ccn": 55.0
+    },
+    {
+      "path": "tests/test_refine_gitlab.py",
+      "ccn": 53.0
+    },
+    {
+      "path": "tests/test_refine_gitlab_template.py",
+      "ccn": 71.0
+    },
+    {
+      "path": "tests/test_refine_max_points.py",
+      "ccn": 21.0
+    },
+    {
+      "path": "tests/test_refine_platform.py",
+      "ccn": 21.0
+    },
+    {
+      "path": "tests/test_refine_project.py",
+      "ccn": 53.0
+    },
+    {
+      "path": "tests/test_refine_should_fix.py",
+      "ccn": 27.0
+    },
+    {
+      "path": "tests/test_refine_workflows.py",
+      "ccn": 188.0
+    },
+    {
+      "path": "tests/test_refine_write.py",
+      "ccn": 77.0
+    },
+    {
+      "path": "tests/test_refine_write_gitlab.py",
+      "ccn": 38.0
+    },
+    {
+      "path": "tests/test_reposync_activity.py",
+      "ccn": 65.0
+    },
+    {
+      "path": "tests/test_reposync_clone.py",
+      "ccn": 60.0
+    },
+    {
+      "path": "tests/test_reposync_gitlab.py",
+      "ccn": 70.0
+    },
+    {
+      "path": "tests/test_reposync_gitlab_from_list.py",
+      "ccn": 13.0
+    },
+    {
+      "path": "tests/test_reposync_gitlab_sync.py",
+      "ccn": 19.0
+    },
+    {
+      "path": "tests/test_reposync_porcelain.py",
+      "ccn": 5.0
     },
     {
       "path": "tests/test_skill_forge_instruction_files.py",
@@ -5770,8 +4745,12 @@
       "ccn": 5.0
     },
     {
+      "path": "tests/test_windows_smoke_longpath.py",
+      "ccn": 20.0
+    },
+    {
       "path": "tests/test_windows_workflow.py",
-      "ccn": 34.0
+      "ccn": 69.0
     }
   ],
   "complexity_unreliable": []

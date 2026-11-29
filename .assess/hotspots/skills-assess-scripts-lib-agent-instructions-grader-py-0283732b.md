@@ -1,6 +1,7 @@
 # Hotspot: `skills/assess/scripts/lib/agent_instructions_grader.py`
 
-_First flagged: 2026-05-31. Last seen: 2026-06-04. Status: new._
+_First flagged: 2026-05-31. Last seen: 2026-06-04. Status: retired - file deleted._
+> **Retired:** the source file was absent from disk at the latest run (deleted, moved, or renamed). This page is preserved for history and no longer describes a live file.
 
 ## Current metrics
 

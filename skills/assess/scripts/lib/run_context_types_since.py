@@ -35,6 +35,9 @@ class SinceLastRun(TypedDict):
     next_blocker: str | None  # the first gate blocking the next Step; None at the top Step
     pruned: list[PruningEntry]  # removals the pruning ledger credited this run (#1084)
     pruning: list[PruningEntry]  # every removal the ledger tracks, stored in prior-level.json
+    previous_levels_version: str | None  # the model version of the run compared with (#1773)
+    previous_step: int | None  # its Step, 0 below Step 1; None: not known
+    step: int | None  # this run's Step, 0 below Step 1; None: the level states none
     lines: list[str]  # the section's lines, for the report and the log.md entry
     markdown: str  # the lines as Markdown bullets
     reason: NotRequired[str]  # why the block is unavailable

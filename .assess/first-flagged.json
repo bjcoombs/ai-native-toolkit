@@ -25,5 +25,9 @@
   "skills/fleet/scripts/fleet.py": "2026-11-24",
   "skills/assess/scripts/lib/ci_checks.py": "2026-11-24",
   "skills/ghreport/scripts/ghreport.sh": "2026-11-24",
-  "skills/assess/scripts/lib/check_command.py": "2026-11-24"
+  "skills/assess/scripts/lib/check_command.py": "2026-11-24",
+  "skills/assess/tests/test_level_signals.py": "2026-11-29",
+  "skills/assess/scripts/lib/fleet/runner.py": "2026-11-29",
+  "skills/assess/scripts/lib/secrets_guard.py": "2026-11-29",
+  "skills/assess/scripts/lib/assess_config.py": "2026-11-29"
 }

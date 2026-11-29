@@ -96,6 +96,7 @@ rather than moved. The paths below are the retired files, one
 repository-relative path per line:
 
 ```floor-retired
+skills/tm/SKILL.md
 ```
 
 A marked file deleted between the base and the head passes removal detection

@@ -1,26 +1,29 @@
 {
   "baseline": {
-    "head_sha": "600cca4ec653552f2e82d19d4dfd54fcab703ca4",
+    "head_sha": "a95de4184ca2bf6d35a4a11ac6e360eaa21d38d8",
     "held_gates": [
       "instructions",
       "ci_runs_tests",
-      "coverage_gate"
+      "review",
+      "linters",
+      "coverage_gate",
+      "boundaries"
     ],
-    "run_id": "20261124070603-7fa74e4a"
+    "run_id": "20261129115739-cca11864"
   },
-  "levels_version": "default-2026.11.23",
-  "prior_level_version": 2,
+  "levels_version": "default-2026.11.24",
+  "prior_level_version": 3,
   "tags": [
     {
-      "conditions": 4,
-      "countable": 4,
+      "conditions": 7,
+      "countable": 5,
       "countable_not_measured": [
         {
           "id": "layer-6-coverage.2",
           "reason": "needs_full_run"
         }
       ],
-      "measured": 3,
+      "measured": 4,
       "met": 2,
       "not_measured": [
         {
@@ -32,80 +35,100 @@
       "tag": "behaviour"
     },
     {
-      "conditions": 0,
-      "countable": 0,
+      "conditions": 2,
+      "countable": 2,
       "countable_not_measured": [],
-      "measured": 0,
+      "measured": 2,
       "met": 0,
       "not_measured": [],
       "set_aside": 0,
       "tag": "contracts"
     },
     {
-      "conditions": 4,
-      "countable": 3,
+      "conditions": 5,
+      "countable": 4,
       "countable_not_measured": [],
-      "measured": 3,
+      "measured": 4,
       "met": 2,
       "not_measured": [],
       "set_aside": 0,
       "tag": "docs"
     },
     {
-      "conditions": 6,
-      "countable": 5,
-      "countable_not_measured": [],
-      "measured": 5,
+      "conditions": 9,
+      "countable": 8,
+      "countable_not_measured": [
+        {
+          "id": "repo-guards.1",
+          "reason": "ci_not_read"
+        },
+        {
+          "id": "repo-guard-tested.1",
+          "reason": "ci_not_read"
+        }
+      ],
+      "measured": 6,
       "met": 3,
-      "not_measured": [],
+      "not_measured": [
+        {
+          "id": "repo-guards.1",
+          "reason": "ci_not_read"
+        },
+        {
+          "id": "repo-guard-tested.1",
+          "reason": "ci_not_read"
+        }
+      ],
       "set_aside": 0,
       "tag": "structure"
     },
     {
-      "conditions": 7,
-      "countable": 5,
+      "conditions": 12,
+      "countable": 7,
       "countable_not_measured": [
         {
-          "id": "agent-consistency.1",
-          "reason": "no_value"
-        },
-        {
-          "id": "agent-consistency.2",
-          "reason": "no_value"
+          "id": "backlog-ready.2",
+          "reason": "window_truncated"
         }
       ],
-      "measured": 3,
-      "met": 2,
+      "measured": 6,
+      "met": 5,
       "not_measured": [
         {
-          "id": "agent-consistency.1",
-          "reason": "no_value"
-        },
-        {
-          "id": "agent-consistency.2",
-          "reason": "no_value"
+          "id": "backlog-ready.2",
+          "reason": "window_truncated"
         }
       ],
       "set_aside": 0,
       "tag": "agent_context"
     },
     {
-      "conditions": 4,
-      "countable": 0,
+      "conditions": 8,
+      "countable": 2,
       "countable_not_measured": [],
-      "measured": 0,
+      "measured": 2,
       "met": 0,
       "not_measured": [],
       "set_aside": 0,
       "tag": "agent_runtime"
     },
     {
-      "conditions": 3,
-      "countable": 1,
-      "countable_not_measured": [],
-      "measured": 1,
-      "met": 0,
-      "not_measured": [],
+      "conditions": 14,
+      "countable": 7,
+      "countable_not_measured": [
+        {
+          "id": "backlog-ready.2",
+          "reason": "window_truncated"
+        }
+      ],
+      "measured": 6,
+      "met": 1,
+      "not_measured": [
+        {
+          "id": "backlog-ready.2",
+          "reason": "window_truncated"
+        }
+      ],
       "set_aside": 0,
       "tag": "governance"
     },

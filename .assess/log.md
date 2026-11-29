@@ -215,3 +215,19 @@
 
 ---
 <!-- chain:5d6efc5403769315 -->
+<!-- assess:run_id=20261129115739-cca11864 artifact_schema_version=1.44.0 -->
+## 2026-11-29 (v4.1.0, run cca11864)
+
+- Closed since last run: 0
+- Gates gained: review evidence, linter in CI, boundary map
+- Gates lost: none
+- **Files scored:** 1065
+- **Readiness:** Step 2 · 5 practices fully in place · next: secrets guard
+- **Instructions grade:** A
+- **Hotspot transitions:** 6 graduated, 1 regressed, 0 restructured, 6 new, 3 persistent
+- **Top action:** Add a secrets hook to .pre-commit-config.yaml (gitleaks or detect-secrets), or a secrets scan step to CI.
+
+[Full report](./assess-report.md)
+
+---
+<!-- chain:fac7bc8956e72efa -->

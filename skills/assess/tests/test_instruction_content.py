@@ -114,6 +114,66 @@ def test_check_paths_in_a_walked_tree(tmp_path: Path) -> None:
     assert check_symbols("`gone_symbol`", ctx, "CLAUDE.md") == []
 
 
+def test_stale_path_skips_tree_cells_property_names_and_version_branches(tmp_path: Path) -> None:
+    text = (
+        "| Tree | Holds |\n"
+        "|------|-------|\n"
+        "| `\u251c\u2500handlers/` | request handlers |\n"
+        "| `\u2514\u2500util/` | helpers |\n"
+        "\n"
+        "Read the `.slug` property.\n"
+        "Cut fixes from `release/2.x`.\n"
+        "Copy `.env.sample` first.\n"
+        "Edit `src/gone.py` next.\n"
+    )
+    root = _write(tmp_path, {"AGENTS.md": text, "src/app.py": ""})
+    _, stale = check_paths(text, build_repo_context(root), "AGENTS.md")
+    assert [s["reference"] for s in stale] == [".env.sample", "src/gone.py"]
+
+
+@pytest.mark.parametrize(("span", "is_stale"), [
+    (".gitignore", True),          # known dotfile name
+    (".nvmrc", True),
+    (".github", True),
+    (".agents", True),
+    (".aider", True),
+    (".amazonq", True),
+    (".cargo", True),
+    (".changeset", True),
+    (".codex", True),
+    (".continue", True),
+    (".dvc", True),
+    (".gemini", True),
+    (".gitlab", True),
+    (".kiro", True),
+    (".roo", True),
+    (".storybook", True),
+    (".windsurf", True),
+    (".yarn", True),
+    (".env", True),
+    (".env.local", True),          # variant of .env
+    (".eslintrc.json", True),      # known extension
+    (".hidden.yml", True),
+    (".slug", False),              # property name
+    (".metadata.name", False),
+    (".md", False),                # an extension, not a file
+    ("release/2.X", False),
+    ("stable/v1.4.x", False),
+    ("src/2.x", True),             # the first segment is in the repo
+    ("vendor-api/gen.x", True),    # no version number before .x
+])
+def test_which_missing_references_are_stale(tmp_path: Path, span: str, is_stale: bool) -> None:
+    ctx = build_repo_context(_write(tmp_path, {"src/app.py": ""}))
+    _, stale = check_paths(f"`{span}`", ctx, "CLAUDE.md")
+    assert [s["reference"] for s in stale] == ([span] if is_stale else [])
+
+
+def test_existing_leading_dot_file_earns_credit(tmp_path: Path) -> None:
+    ctx = build_repo_context(_write(tmp_path, {".slug": "", "cfg/.custom": ""}))
+    existing, stale = check_paths("`.slug` `.custom`", ctx, "CLAUDE.md")
+    assert [r.text for r in existing] == [".slug", ".custom"] and stale == []
+
+
 def test_relative_to_the_instruction_file(tmp_path: Path) -> None:
     root = _write(tmp_path, {"docs/CLAUDE.md": "", "docs/sub/page.md": ""})
     ctx = build_repo_context(root)

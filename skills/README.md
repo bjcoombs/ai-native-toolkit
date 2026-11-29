@@ -40,14 +40,13 @@ Workflow (personal setup, opt-in - see [Adapting for your workflow](../README.md
 
 | Skill | Base doc | Description |
 |-------|----------|-------------|
-| `/tm` | [`tm/SKILL.md`](./tm/SKILL.md) | Task Master orchestration - starts, reviews, or cleans up tasks based on current state |
 | `/issues` | [`issues/SKILL.md`](./issues/SKILL.md) | GitHub-issue marathon - triage open issues, then run agent-ready ones to merge with Agent Teams |
 | `/refine` | [`refine/SKILL.md`](./refine/SKILL.md) | Backlog refinement on demand - the refiner workflows' checks and guarded writes from the command line, read-only until you confirm each write. Bundled: `scripts/refine.py` (the verdict), `scripts/refine_apply.py` and the write scripts, `scripts/refine_project.py` (the project sync) and the workflow prompts under `commands/` |
 | `/fix-pr` | [`fix-pr/SKILL.md`](./fix-pr/SKILL.md) | Autonomous PR fixing loop - iterates on CI failures and review comments until green |
 | `/fix-develop` | [`fix-develop/SKILL.md`](./fix-develop/SKILL.md) | Autonomous fix loop for failing CI on the repo's default branch |
-| `/marathon-config-example` | [`marathon-config-example/SKILL.md`](./marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
+| `/marathon-config-example` | [`marathon-config-example/SKILL.md`](./marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/issues` |
 
-`/tm`, `/issues`, `/fix-pr`, and `/fix-develop` share the [`marathon`](./marathon/SKILL.md) and [`pr-review-merge`](./pr-review-merge/SKILL.md) library skills as their single source of truth. Each workflow supplies a thin work-source adapter; the library skills own the execution.
+`/issues` runs its queue through the [`marathon`](./marathon/SKILL.md) library skill; `/issues`, `/fix-pr`, and `/fix-develop` share the [`pr-review-merge`](./pr-review-merge/SKILL.md) library skill as their single source of truth. A workflow says where its work comes from; the library skills own the execution.
 
 ## Assessment helpers
 
@@ -60,7 +59,7 @@ Workflow (personal setup, opt-in - see [Adapting for your workflow](../README.md
 
 ## Team-orchestration library skills
 
-Invoked by the workflow skills ([`/tm`](./tm/SKILL.md), [`/issues`](./issues/SKILL.md), [`/fix-pr`](./fix-pr/SKILL.md), [`/fix-develop`](./fix-develop/SKILL.md)), never standalone. Excluded from the standalone-ZIP build.
+Invoked by the workflow skills ([`/issues`](./issues/SKILL.md), [`/fix-pr`](./fix-pr/SKILL.md), [`/fix-develop`](./fix-develop/SKILL.md)), never standalone. Excluded from the standalone-ZIP build.
 
 | Skill | Base doc | Description |
 |-------|----------|-------------|
@@ -74,12 +73,12 @@ Marathon certifies *process* (tasks closed, CI green, PRs merged); none of that 
 
 ### When a contract is required
 
-Every marathon run started by [`/tm`](./tm/SKILL.md) or [`/issues`](./issues/SKILL.md), source-agnostic. There are exactly **two doors** and no third:
+Every marathon run, started by [`/issues`](./issues/SKILL.md) or any other caller: the rule is source-agnostic. There are exactly **two doors** and no third:
 
 - **Frozen contract** - a contract authored, kill-tested, and frozen before decomposition. The only path that can certify `PASS`.
 - **Operator-signed skip** - `operator_signoff` recorded before the run starts. Loud, human-authorized, and permanently capped at `UNVERIFIED`; it can never green. Skip is an amendment door too, so it is capped, not free.
 
-`scripts/contract/start_gate.py <run-id>` fails closed (non-zero) unless one of the two exists; each workflow skill invokes it before decomposing. The run identifier is a Task Master tag for `/tm`, an issue-queue slug for `/issues`.
+`scripts/contract/start_gate.py <run-id>` fails closed (non-zero) unless one of the two exists; the calling workflow skill invokes it before decomposing. The run identifier is an issue-queue slug for `/issues`.
 
 ### Authoring a contract
 
@@ -105,7 +104,7 @@ Run-complete is redefined and gated in code. A fresh non-implementing agent exec
 
 ### Relationship to marathon and pr-review-merge
 
-The executable spine is `start_gate.py` -> chokepoint -> `validate_completion.py` -> `complete_gate.py`, each fail-closed. `marathon` invokes the start gate before decomposition and the chokepoint + complete gate at run-complete; `pr-review-merge` carries only a note that a green, merged PR is a process signal that never substitutes for these gates. All four marked files - [`marathon/SKILL.md`](./marathon/SKILL.md), [`pr-review-merge/SKILL.md`](./pr-review-merge/SKILL.md), [`tm/SKILL.md`](./tm/SKILL.md), [`issues/SKILL.md`](./issues/SKILL.md) - carry the literal `floor:cold-verify-completion` marker plus the gate invocation strings; `.github/workflows/floor.yml` (a required check) fails any PR that removes a marker or invocation from a file that previously carried it. The **retro boundary** excludes `FLOOR.md`, the markers, `floor.yml`, `scripts/contract/`, `scripts/canaries/`, and `tests/canaries/` from self-rewrite - the retro may propose changes to them, never self-apply.
+The executable spine is `start_gate.py` -> chokepoint -> `validate_completion.py` -> `complete_gate.py`, each fail-closed. `marathon` invokes the start gate before decomposition and the chokepoint + complete gate at run-complete; `pr-review-merge` carries only a note that a green, merged PR is a process signal that never substitutes for these gates. All three marked files - [`marathon/SKILL.md`](./marathon/SKILL.md), [`pr-review-merge/SKILL.md`](./pr-review-merge/SKILL.md), [`issues/SKILL.md`](./issues/SKILL.md) - carry the literal `floor:cold-verify-completion` marker plus the gate invocation strings; `.github/workflows/floor.yml` (a required check) fails any PR that removes a marker or invocation from a file that previously carried it. The **retro boundary** excludes `FLOOR.md`, the markers, `floor.yml`, `scripts/contract/`, `scripts/canaries/`, and `tests/canaries/` from self-rewrite - the retro may propose changes to them, never self-apply.
 
 ### Honest narrowness
 
