@@ -68,3 +68,17 @@ def test_nothing_pops_up_by_itself_and_the_closing_words_stay_on_the_page() -> N
     note = page.split('<p class="note">', 1)[1].split("</p>", 1)[0]
     assert "Speed is only as safe as what checks it." in note
     assert "A gate shows that a check exists, not that it is good." in note
+
+
+def test_an_addition_raises_the_speed_and_a_removal_is_flagged() -> None:
+    page = _page()
+    assert "s.speed = Math.max(s.speed, sustainable(s));" in page
+    assert "You kept the pace but removed " in page
+    assert "Put it back, or turn the speed down." in page
+
+
+def test_early_overload_is_observed_without_a_statistic() -> None:
+    page = _page()
+    line = re.search(r"const MANY = '([^']*)';", page)
+    assert line and line.group(1).startswith("Many teams are here now:")
+    assert not re.search(r"\d|%|\bmost\b|research|stud(y|ies)", line.group(1), re.IGNORECASE)

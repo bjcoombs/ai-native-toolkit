@@ -58,6 +58,8 @@ h1 span{font-weight:600;font-size:12.5px;color:var(--soft)}
 .tally.esc b{color:var(--bad)}
 #coach{margin:0;min-height:34px;font-size:14px;line-height:1.2;display:flex;align-items:center}
 #coach.slip{color:var(--bad);font-weight:700;font-size:13px}
+#coach.flag{color:var(--bad);font-weight:700;font-size:11px;line-height:1.15}
+#coach.many{font-size:12px;line-height:1.15}
 #stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
 #belt{position:absolute;left:0;top:0;width:76px;height:100%;touch-action:manipulation}
 .in{margin-left:80px}
@@ -127,7 +129,7 @@ svg.ico{width:13px;height:13px;flex:none}
 #speedbox{display:grid;grid-template-columns:auto 1fr 70px;gap:10px;align-items:center}
 #speedbox label{font-family:var(--display);font-weight:800}
 #speed{width:100%;height:28px;margin:0;accent-color:var(--gate)}
-#speedname{font-size:12.5px;text-align:right}
+#speedname{font-size:12.5px;text-align:right;transform-origin:right center}
 .note{margin:0;font-size:9.5px;line-height:1.2;color:var(--soft);text-align:center}
 .note a{color:var(--gate)}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:492px;margin:0 auto;max-height:56%;overflow:auto;background:var(--panel);
@@ -185,6 +187,8 @@ svg.ico{width:13px;height:13px;flex:none}
   #app{gap:3px}
   #stage{row-gap:4px}
 }
+/* smallest phones: a duty keeps its name and lock, and its "needs ..." line stays in the accessible name */
+@media (max-width:899px) and (max-height:660px){.duty small{display:none}.duty{min-height:20px}.duty>svg{grid-row:auto}.duty b{font-size:10px}#coach.many,#coach.flag{font-size:11px}#face{height:34px}#judge{padding-block:0}.note{font-size:8.5px;line-height:1.15}}
 </style>
 </head>
 <body>
@@ -250,21 +254,32 @@ const Line = (() => {
   // fixed mix of requests: 'ok' builds cleanly, a code kind goes wrong in the code, a request kind is messy before any code
   const DECK = ['ok','tests','dup','secret','lint','ok','read','instr','big','ok','tests','ok','done','lint','asked','ok','vague','ok','ok','ok'];
   const fresh = () => ({speed:1, gates:{}, revealed:false, shipped:0, caught:0, escaped:0, wrongPast:0, tidied:0, doubt:0, doubtB:0, owed:0,
-    dealt:0, seen:{}, loops:{ai:0, gate:0, you:0, cust:0}});
-  // the one way a check leaves the person is a gate going in
+    dealt:0, seen:{}, loops:{ai:0, gate:0, you:0, cust:0}, removed:[]});
+  // s.removed: tools taken out that left the speed past what the person can check, latest last
+  const settle = s => { if (load(s).total <= 1) s.removed = []; };
+  const lost = s => s.removed[s.removed.length-1] || null;
+  // the one way a check leaves the person is a gate going in, and the speed comes up with it
   function install(s,k){
     if (!DUTIES.includes(k) || s.gates[k] || (LATER.includes(k) && !s.revealed)) return false;
     s.gates[k] = true;
     if (FIRST.every(j => s.gates[j])) s.revealed = true;
+    s.speed = Math.max(s.speed, sustainable(s));     // never a further step for putting one back
+    s.removed = s.removed.filter(j => j !== k);
+    settle(s);
     return true;
   }
+  // taking a gate out leaves the speed where it is
   function remove(s,k){
     if (!s.gates[k]) return false;
-    delete s.gates[k]; return true;
+    const kept = load(s).total <= 1 || s.removed.length;
+    delete s.gates[k];
+    if (kept) s.removed.push(k);
+    settle(s);
+    return true;
   }
   const owner = (s,k) => s.gates[k] ? 'gate' : 'you';
   const held = s => DUTIES.filter(k => !s.gates[k]);
-  const setSpeed = (s,v) => (s.speed = Math.min(RATE.length, Math.max(1, Math.round(v) || 1)));
+  const setSpeed = (s,v) => { s.speed = Math.min(RATE.length, Math.max(1, Math.round(v) || 1)); settle(s); return s.speed; };
   const share = kind => DECK.filter(d => d === kind).length / DECK.length;
   // share of changes the person has to send back: anything no gate covers, plus the wrong change
   const sendBack = s => held(s).reduce((n,k) => n + share(k), .05);   // .05: wrong work found at review
@@ -374,7 +389,7 @@ const Line = (() => {
     for (const k in l) l[k] = Math.round(l[k]);
     return {shipped: Math.round(n - escaped - dropped), caught: Math.round(caught), escaped: Math.round(escaped), wrongPast: Math.round(wrongPast), tidied: Math.round(tidied), loops: l};
   }
-  return {speedo, flow, sustainable, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
+  return {speedo, flow, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
 })();
 if (typeof module !== 'undefined') module.exports = Line;
 </script>
@@ -384,39 +399,39 @@ if (typeof module !== 'undefined') module.exports = Line;
 const $ = id => document.getElementById(id);
 const TRUST = 'You can only rely on it if it actually fails when it should.';
 const INFO = {
-  refine:{short:'AI helper', gate:'AI backlog refinement', card:'Backlog: AI refinement', duty:'Sort the backlog', takes:'sorting', bad:'Messy request', from:'building work that is duplicated, too big, already done or vague',
+  refine:{the:'AI backlog refinement', short:'AI helper', gate:'AI backlog refinement', card:'Backlog: AI refinement', duty:'Sort the backlog', takes:'sorting', bad:'Messy request', from:'building work that is duplicated, too big, already done or vague',
     why:'Wrong work that gets built passes every code gate, because tests cannot tell it was the wrong thing. It is only caught at your review or by customers, the longest way back.',
     how:'/assess does not check this. Its "Backlog kept agent-ready" practice reads issue forms, triage labels, response times and close rates and holds no Step. It does not check merging duplicates, splitting big work or dropping finished work.',
     miss:'The AI sorts and proposes, and it can get a request wrong. Whether it is the right change stays with you.',
     trust:'You can only rely on it if you have seen it get one wrong and could say no.',
     slip:'The AI refinement let a messy request through. It will be built.'},
-  instr:{short:'instructions', gate:'Written instructions', card:'Written instructions', duty:'Tell AI how to check', bad:'Skips its check', from:'changes the AI never checked',
+  instr:{the:'written instructions', short:'instructions', gate:'Written instructions', card:'Written instructions', duty:'Tell AI how to check', bad:'Skips its check', from:'changes the AI never checked',
     why:'Without them the AI starts each task guessing how to check its own work.',
     how:'A committed instruction file names a check command, the claims in it that can be tested hold, and what Claude Code always loads fits in 200 lines.',
     miss:'Instructions guide the AI. They do not force it, so it can still skip a step.',
     trust:'You can only rely on them if the check they name actually fails when it should.',
     slip:'Slipped past the instructions: the AI does not always follow them.'},
-  tests:{short:'tests', gate:'Automatic tests', card:'Automatic tests', duty:'Run the tests', bad:'Breaks things', from:'changes that break things',
+  tests:{the:'automatic tests', short:'tests', gate:'Automatic tests', card:'Automatic tests', duty:'Run the tests', bad:'Breaks things', from:'changes that break things',
     why:'A change that breaks a test or a code rule turns red where everyone can see it, instead of resting on the AI saying it works.',
     how:'An automatic step runs a test or a code checker on ordinary changes, and an error fails that step. A code checker alone meets this, so it does not show that any tests exist, or how good they are.',
     miss:'Tests catch only what someone wrote a test for. Stopping the change also needs the project to require a pass.',
     trust:TRUST, slip:'Slipped past the tests: nobody had written a test for that.'},
-  lint:{short:'checker', gate:'Code checker', card:'Code checker', duty:'Check code rules', bad:'Sloppy code', from:'sloppy code',
+  lint:{the:'the code checker', short:'checker', gate:'Code checker', card:'Code checker', duty:'Check code rules', bad:'Sloppy code', from:'sloppy code',
     why:'It catches mechanical mistakes before a person spends attention on them.',
     how:'An automatic step runs a code checker (a linter or type checker) on ordinary changes, and an error fails that step.',
     miss:'It knows only the rules it was given, and a rule can be silenced line by line.',
     trust:TRUST, slip:'Slipped past the code checker: it had no rule for that.'},
-  secret:{short:'guard', gate:'Secrets guard', card:'Secrets guard', duty:'Look for secrets', bad:'Holds a password', from:'passwords and keys left in the code',
+  secret:{the:'the secrets guard', short:'guard', gate:'Secrets guard', card:'Secrets guard', duty:'Look for secrets', bad:'Holds a password', from:'passwords and keys left in the code',
     why:'A password or access key that gets into shared code has to be treated as leaked.',
     how:'A password scan set up before code is saved or among the automatic checks, or switched on at the code host, meets this. It does not show that the scan can stop a change.',
     miss:'A scan on one machine can be skipped, and a password that looks like ordinary text can pass.',
     trust:TRUST, slip:'Slipped past the secrets guard: that password looked like ordinary text.'},
-  read:{short:'AI review', gate:'AI code review', card:'AI code review', duty:'Read the code', bad:'Flaw in the code', from:'flaws you would find by reading the code',
+  read:{the:'AI code review', short:'AI review', gate:'AI code review', card:'AI code review', duty:'Read the code', bad:'Flaw in the code', from:'flaws you would find by reading the code',
     why:'A second reader can catch what you would miss, so less rests on you reading each line.',
     how:'An AI review step set up among the automatic checks meets this. So does a review on at least one recently merged change. Neither shows that every change is reviewed.',
     miss:'An AI reviewer can miss a flaw or pass what it should not. It takes on the reading, never the judgement.',
     trust:TRUST, slip:'Slipped past the AI review: it read the flaw and let it through.'},
-  asked:{short:'acceptance', gate:'Automated acceptance tests', card:'Acceptance tests', duty:'Check it does the ask', bad:'Misses the ask', from:'changes that do not do what was asked',
+  asked:{the:'acceptance tests', short:'acceptance', gate:'Automated acceptance tests', card:'Acceptance tests', duty:'Check it does the ask', bad:'Misses the ask', from:'changes that do not do what was asked',
     why:'They walk through what was asked for and fail when the change does not do it.',
     takes:'the ask', how:'/assess does not require these tests or check for them. They are good practice this toy includes.',
     miss:'They test only what someone wrote down. Whether that was the right thing to ask for stays with you.',
@@ -532,10 +547,17 @@ function judgeRow(past){
   const word = miss === 0 ? 'full' : miss <= .25 ? 'fading' : miss <= .6 ? 'thin' : 'scant';
   $('judge').innerHTML = `${icon('wrong')}<span><b>Is it the right change?</b><small>Never moves. Attention: <strong>${word}</strong>. Past you: <span id="past">${past}</span></small></span><em id="pips" aria-hidden="true">${'●'.repeat(pips)}${'○'.repeat(5-pips)}</em>`;
 }
+// said only while it is true here: the pace is up, review is by hand and the checks have yet to go in
+const MANY = 'Many teams are here now: code arrives faster, the checks are not in place yet, and review by hand is becoming exhausting. Add a gate.';
 function coach(){
   const L = Line.load(S).total, n = Line.held(S).length;
   const code = Line.KINDS.filter(k => !S.gates[k]).length;
-  const text = slipT > 0 ? slipMsg
+  // a removal that leaves the person behind the pace stays on screen until it is put back or the speed comes down
+  const gone = Line.lost(S);
+  const many = !gone && !S.revealed && L > 1 && !(slipT > 0 && note);
+  const text = gone ? `You kept the pace but removed ${INFO[gone].the}. You are now faster than you can check. Put it back, or turn the speed down.`
+    : many ? MANY
+    : slipT > 0 ? slipMsg
     : L > 1 ? (S.escaped ? 'Overloaded: bad work is being waved through to customers. Add a gate.' : 'Overloaded. Bad work will be waved through. Add a gate.')
     : n === 7 ? 'Sustainable: you catch it all, and work waits for you. Add a gate to go faster.'
     : !S.revealed ? 'Add another gate: a shorter queue, and one more speed you can keep.'
@@ -544,7 +566,9 @@ function coach(){
     : S.speed < Line.RATE.length ? 'Only judgement is left with you. Turn the speed right up.'
     : 'Some wait remains: is it the right change? Only you decide.';
   if ($('coach').textContent !== text) $('coach').textContent = text;
-  $('coach').classList.toggle('slip', slipT > 0 && !note);
+  $('coach').classList.toggle('slip', !gone && !many && slipT > 0 && !note);
+  $('coach').classList.toggle('many', many);
+  $('coach').classList.toggle('flag', !!gone);
 }
 function face(now){
   // posture: upright, leaning in, head down with a hand to the brow
@@ -577,13 +601,18 @@ function travel(k, toGate){
 }
 function say(text){ note = true; slipMsg = text; slipT = 4; coach(); }
 function addGate(k){
-  const before = S.revealed, was = Line.flow(S).checkTime;
+  const before = S.revealed, was = Line.flow(S).checkTime, speedWas = S.speed;
   if (!Line.install(S,k)) return false;
   shorten(was);
   $('sheet').hidden = true;
   changed(); travel(k, true);
+  const up = S.speed > speedWas, moved = `"${INFO[k].duty}" moved to ${INFO[k].card.toLowerCase().replace('ai ','AI ')}.`;
+  // the control is seen to step up
+  if (up && !still.matches) $('speedname').animate([{transform:'scale(1.3)', color:colours.gate}, {transform:'scale(1)'}], {duration:900});
   say(S.revealed && !before ? 'Four moved off your desk. Two new gates are ready to add.'
-    : `"${INFO[k].duty}" moved to ${INFO[k].card.toLowerCase().replace('ai ','AI ')}. Your load fell. Tap the gate to see why.`);
+    : up ? `${moved} Speed is up: you can keep this pace now.`
+    : Line.load(S).total > 1 ? `${moved} Still too fast: add a gate or turn the speed down.`
+    : `${moved} Your load fell. Tap the gate to see why.`);
   return true;
 }
 // the new gate or helper takes its share of what is waiting
