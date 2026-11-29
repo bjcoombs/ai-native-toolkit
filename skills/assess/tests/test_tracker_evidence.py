@@ -198,6 +198,15 @@ def test_outside_a_git_checkout_the_block_is_unavailable(tmp_path: Path) -> None
     assert block["history"]["changes_read"] is None and block["history"]["reason"] == "not_a_repo"
 
 
+def test_a_repository_with_no_commits_reads_no_commits(tmp_path: Path) -> None:
+    repo = tmp_path / "empty"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    block = _scan(repo)
+    assert block["available"] is True
+    assert block["history"]["changes_read"] is None and block["history"]["reason"] == "no_commits"
+
+
 def test_a_shallow_clone_reads_history_as_not_measured(jira_repo: Path, tmp_path: Path) -> None:
     shallow = tmp_path / "shallow"
     subprocess.run(["git", "clone", "-q", "--depth", "2", jira_repo.as_uri(), str(shallow)],

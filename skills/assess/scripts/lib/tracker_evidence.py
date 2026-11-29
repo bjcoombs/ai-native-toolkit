@@ -43,7 +43,8 @@ and Linear keys look alike), so a family's ``tracker`` is the one tracker kind f
   most ``HISTORY_CAP`` (``capped`` says the cap was reached). Each commit's subject is read,
   plus the branch a merge subject carries (GitHub ``Merge pull request #N from
   owner/<branch>``, GitLab ``Merge branch '<branch>'``, ``merge_branch``). A shallow clone
-  reads not measured (``shallow_clone``), since its history is cut short.
+  reads not measured (``shallow_clone``), since its history is cut short; a repository with
+  no commits reads ``no_commits``.
 - ``platform`` (``platform``): the merged-change sample (``lib/hosting/merged_sample.py``),
   each change's title and head branch (GitHub ``title``, ``headRefName``; GitLab ``title``,
   ``source_branch``). The sample is network: without ``--platform``, offline, or with no
@@ -210,6 +211,10 @@ def history_keys(repo_root: Path, history_window: str | None, tracker: str) -> K
     """The ``history`` counts: first-parent subjects of HEAD in the window (module docstring)."""
     try:
         anchor = _git(repo_root, "log", "-1", "--format=%ct", "HEAD").strip()
+    except _GitFailed as e:
+        # The checkout's files were listed, so a refused first read is a repository with no commits.
+        return _unread("git_history", "no_commits" if str(e) == "not_a_repo" else str(e))
+    try:
         since = anchored_since(history_window, int(anchor)) if anchor.isdigit() else None
         shallow = _git(repo_root, "rev-parse", "--is-shallow-repository").strip()
         if shallow != "false":

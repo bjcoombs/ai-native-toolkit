@@ -1362,6 +1362,10 @@ Outside issue trackers, such as Jira or Linear, that the repository shows eviden
 - Evidence: `unclassified`.
 - Not measured when:
   - `not_a_repo`: The path is not a git checkout, or git failed, so neither the history nor the tracked files were read. Nothing to change: there is no history to read.
+  - `no_commits`: The repository has no commits yet, so there is no history to read. Nothing to change: the history counts read once there are commits.
+  - `shallow_unknown`: Git could not confirm the checkout is a full clone, so the history counts are not taken. Nothing to change in the repository; run the scan on a full clone.
+  - `no_git`: git is not installed where the scan ran. Install git where the scan runs.
+  - `git_timeout`: A git read of the history took longer than the scan allows. Nothing to change in the repository; a shorter --window reads less history.
   - `shallow_clone`: The checkout is a shallow clone, so the history counts would be cut short and are not taken. Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it.
 
 ### `understanding`: Keyhole blocks: understanding

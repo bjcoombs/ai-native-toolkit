@@ -6632,6 +6632,26 @@
           "next_step": "Nothing to change: there is no history to read."
         },
         {
+          "code": "no_commits",
+          "means": "The repository has no commits yet, so there is no history to read.",
+          "next_step": "Nothing to change: the history counts read once there are commits."
+        },
+        {
+          "code": "shallow_unknown",
+          "means": "Git could not confirm the checkout is a full clone, so the history counts are not taken.",
+          "next_step": "Nothing to change in the repository; run the scan on a full clone."
+        },
+        {
+          "code": "no_git",
+          "means": "git is not installed where the scan ran.",
+          "next_step": "Install git where the scan runs."
+        },
+        {
+          "code": "git_timeout",
+          "means": "A git read of the history took longer than the scan allows.",
+          "next_step": "Nothing to change in the repository; a shorter --window reads less history."
+        },
+        {
           "code": "shallow_clone",
           "means": "The checkout is a shallow clone, so the history counts would be cut short and are not taken.",
           "next_step": "Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it."
