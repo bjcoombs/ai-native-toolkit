@@ -40,8 +40,8 @@ lines = 1135
 reason = "pre-existing; ratchet from 2026-10-07. Raised for the base-copy classification pin (#645): floor core is an explicit file list in floor_check.py (FLOOR_CORE_PATHS), so a sibling module would sit outside the floor core and outside its sign-off. Lowered to 1135 by #679 (exact filter-step comparison replaced the shell text rules)"
 
 [ceilings."scripts/floor_check.py"]
-lines = 1136
-reason = "pre-existing; ratchet from 2026-10-07. Raised for pin-bump-only (#574): CI runs the base ref's copy via git show as one standalone file, so the subcommand cannot be split into a sibling module. Raised to 1136 for path-filter (#679), the filter step's whole decision, for the same reason"
+lines = 1207
+reason = "pre-existing; ratchet from 2026-10-07. Raised for pin-bump-only (#574): CI runs the base ref's copy via git show as one standalone file, so the subcommand cannot be split into a sibling module. Raised to 1136 for path-filter (#679), the filter step's whole decision, for the same reason. Raised to 1207 for the floor-retired declaration (#1713): floor core is an explicit file list (FLOOR_CORE_PATHS), so a sibling module would sit outside the floor core and outside its sign-off"
 
 [ceilings."scripts/tests/test_floor_anchor.py"]
 lines = 1174

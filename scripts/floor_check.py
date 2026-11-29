@@ -51,6 +51,12 @@ workflow (``.github/workflows/floor.yml``) and pytest both drive:
     directory is a deletion wearing a rename and is reported as one, naming the
     rejected destination.
 
+    A deletion is *accepted* only as a retirement: the deleted path is listed
+    in the ``floor-retired`` block of the head side's ``FLOOR.md``, which is
+    floor core, so the entry carries the maintainer's sign-off. Entries stay
+    verifiable (``parse_retired_block``, ``_retired_for_run``): a plain path,
+    absent from the head side, and when new, marked at the base.
+
 ``protected``
     Directory-*role* classification of a changed-path list -- the basis of
     the one path decision the CI workflow makes (``path-filter``), so the
@@ -126,6 +132,9 @@ TOKEN_BLOCK_FENCE = "```floor-tokens"
 # Shrinking that set is a floor change, not a refactor, so a block carrying
 # fewer than this is refused.
 MINIMUM_TOKEN_COUNT = 4
+
+# The fenced block in FLOOR.md listing retired marked files, one path per line.
+RETIRED_BLOCK_FENCE = "```floor-retired"
 
 # FLOOR.md clause integrity: each clause's own section (anchor to the next anchor
 # or heading) must carry its distinctive phrases, so gutting the prose fails.
@@ -214,6 +223,29 @@ class FloorTokenError(ValueError):
 
 # ── Pure logic (unit-tested) ─────────────────────────────────────────────────
 
+def _fenced_block(floor_text: str, fence: str) -> list[str] | None:
+    """Non-blank stripped lines of the one ``fence`` block, or ``None`` if absent.
+
+    Raises ``FloorTokenError`` when the block is duplicated or never closed.
+    """
+    lines = floor_text.splitlines()
+    opens = [i for i, line in enumerate(lines) if line.strip() == fence]
+    if not opens:
+        return None
+    if len(opens) > 1:
+        raise FloorTokenError(
+            f"{len(opens)} {fence!r} blocks in {FLOOR_FILE}: the floor must "
+            f"declare exactly one"
+        )
+    entries: list[str] = []
+    for line in lines[opens[0] + 1:]:
+        if line.startswith("```"):
+            return entries
+        if line.strip():
+            entries.append(line.strip())
+    raise FloorTokenError(f"the {fence!r} block in {FLOOR_FILE} is never closed")
+
+
 def _parse_token_block(floor_text: str | None) -> list[str]:
     """Floor tokens declared by ``FLOOR.md``, in declaration order.
 
@@ -228,30 +260,11 @@ def _parse_token_block(floor_text: str | None) -> list[str]:
             f"{FLOOR_FILE} is absent, so its {TOKEN_BLOCK_FENCE!r} token block "
             f"cannot be read"
         )
-    lines = floor_text.splitlines()
-    opens = [i for i, line in enumerate(lines) if line.strip() == TOKEN_BLOCK_FENCE]
-    if not opens:
+    tokens = _fenced_block(floor_text, TOKEN_BLOCK_FENCE)
+    if tokens is None:
         raise FloorTokenError(
             f"no {TOKEN_BLOCK_FENCE!r} token block in {FLOOR_FILE}: the floor "
             f"must declare its tokens"
-        )
-    if len(opens) > 1:
-        raise FloorTokenError(
-            f"{len(opens)} {TOKEN_BLOCK_FENCE!r} token blocks in {FLOOR_FILE}: "
-            f"the floor must declare exactly one"
-        )
-    tokens: list[str] = []
-    closed = False
-    for line in lines[opens[0] + 1:]:
-        if line.startswith("```"):
-            closed = True
-            break
-        token = line.strip()
-        if token:
-            tokens.append(token)
-    if not closed:
-        raise FloorTokenError(
-            f"the {TOKEN_BLOCK_FENCE!r} token block in {FLOOR_FILE} is never closed"
         )
     if len(tokens) < MINIMUM_TOKEN_COUNT:
         raise FloorTokenError(
@@ -260,6 +273,30 @@ def _parse_token_block(floor_text: str | None) -> list[str]:
             f"{MINIMUM_TOKEN_COUNT}"
         )
     return tokens
+
+
+def parse_retired_block(floor_text: str | None) -> list[str]:
+    """Paths ``FLOOR.md`` declares retired; empty when it has no such block.
+
+    Each entry is a plain repository-relative path, listed once: no glob, no
+    empty, ``.`` or ``..`` segment, no leading ``/``, no backslash, never
+    ``FLOOR.md`` itself. Anything else raises ``FloorTokenError``, so an entry
+    can only ever name one exact file.
+    """
+    entries = _fenced_block(floor_text or "", RETIRED_BLOCK_FENCE) or []
+    for entry in entries:
+        parts = entry.split("/")
+        if (entry == FLOOR_FILE or any(c in entry for c in "*?[]\\")
+                or any(part in ("", ".", "..") for part in parts)):
+            raise FloorTokenError(
+                f"{RETIRED_BLOCK_FENCE!r} entry {entry!r} in {FLOOR_FILE} is not "
+                f"a plain repository-relative file path"
+            )
+        if entries.count(entry) > 1:
+            raise FloorTokenError(
+                f"{RETIRED_BLOCK_FENCE!r} lists {entry!r} more than once"
+            )
+    return entries
 
 
 def standalone_anchor_count(text: str | None, marker: str = MARKER) -> int:
@@ -706,6 +743,32 @@ def _tokens_for_run(base: str) -> tuple[list[str], str | None]:
         return tokens, str(at_base)
 
 
+def _retired_for_run(base: str, marked_at_base: list[str]) -> set[str]:
+    """The head side's retired paths, each checked against the tree.
+
+    A listed path must be absent from the head side, and an entry the head
+    adds to the base's list must name a file marked at ``base``, so the list
+    never retires a live file or one nobody marked. Raises ``FloorTokenError``.
+    """
+    retired = parse_retired_block(_read_head(FLOOR_FILE))
+    try:
+        kept = set(parse_retired_block(_git_show(base, FLOOR_FILE)))
+    except FloorTokenError:
+        kept = set()
+    for path in retired:
+        if Path(path).exists():
+            raise FloorTokenError(
+                f"{RETIRED_BLOCK_FENCE[3:]} lists {path}, which exists on the head "
+                f"side; remove the entry or the file"
+            )
+        if path not in kept and path not in marked_at_base:
+            raise FloorTokenError(
+                f"{RETIRED_BLOCK_FENCE[3:]} adds {path}, which is not a marked "
+                f"file at {base}"
+            )
+    return set(retired)
+
+
 def cmd_markers(args: argparse.Namespace) -> int:
     base = args.base
     try:
@@ -719,6 +782,11 @@ def cmd_markers(args: argparse.Namespace) -> int:
             f"working-tree declaration instead (bootstrap)."
         )
     files = list(args.files) if args.files else _discover_marked_files(base, MARKER)
+    try:
+        retired = _retired_for_run(base, files)
+    except FloorTokenError as exc:
+        print(f"FAIL {FLOOR_FILE}: {exc}")
+        return 1
     if not files:
         print(f"ok   no marked files at {base}: no floor obligation is armed yet.")
         return 0
@@ -741,6 +809,9 @@ def cmd_markers(args: argparse.Namespace) -> int:
             continue
         head_path = destination or path
         head_text = _read_head(head_path)
+        if head_text is None and destination is None and path in retired:
+            print(f"ok   {path}: retired (listed in {RETIRED_BLOCK_FENCE[3:]})")
+            continue
         if head_text is None and destination is None:
             # Gone from head with nothing mapping it anywhere: a plain deletion.
             failed = True
