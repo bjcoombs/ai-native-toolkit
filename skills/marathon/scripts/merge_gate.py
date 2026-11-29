@@ -30,7 +30,7 @@ fetched again: a head or base that moved during the gate is a hold, so the gate
 runs again. A PR whose head is in a fork is held unless `--allow-fork` is given,
 because the gate runs the PR's own lint and regeneration commands.
 
-With `--merge` the gate then squash-merges through the REST API, pinned to the
+Without `--merge` a stale PR is reported, not updated. With `--merge` the gate then squash-merges through the REST API, pinned to the
 gated head SHA, and deletes the head branch only once GitHub confirms the merge
 (never for a fork's branch). Without it the gate only reports.
 
@@ -126,6 +126,11 @@ def run_cmd(cmd: str, cwd: Path) -> subprocess.CompletedProcess[str]:
                           errors="replace", check=False)
 
 
+def names(proc: subprocess.CompletedProcess[str]) -> list[str]:
+    """Paths from a `-z` git listing; a path with a space or quote stays whole."""
+    return [name for name in proc.stdout.split("\0") if name]
+
+
 def tail(text: str, lines: int = 5) -> str:
     return " | ".join(text.strip().splitlines()[-lines:])
 
@@ -174,16 +179,20 @@ class Gate:
         # The earliest of each workflow's latest green start: a base change after it reached no CI run.
         started = min(self.green_started(head, w) for w in self.args.tests_workflow or ["Tests"])
         merge_base = git(self.checkout, "merge-base", self.base, head).stdout.strip()
-        touched = set(git(self.checkout, "diff", "--name-only", merge_base, head).stdout.split())
+        touched = set(names(git(self.checkout, "diff", "--name-only", "-z", merge_base, head)))
         # Diff from the base as it stood when the run started, so a merge commit
         # landing after that time counts even when its side commits are older.
         then = git(self.checkout, "rev-list", "-1", "--first-parent", f"--before={started}",
                    self.base_sha).stdout.strip() or merge_base
-        moved = set(git(self.checkout, "diff", "--name-only", then, self.base_sha).stdout.split())
+        moved = set(names(git(self.checkout, "diff", "--name-only", "-z", then, self.base_sha)))
         overlap = sorted(touched & moved)
         if overlap:
-            updated = self.gh(["pr", "update-branch", self.n, "--repo", self.repo]).returncode == 0
-            what = "branch updated, CI re-running" if updated else "update-branch failed"
+            if not self.args.merge:
+                what = "report mode: branch not updated (run with --merge to update it)"
+            elif self.gh(["pr", "update-branch", self.n, "--repo", self.repo]).returncode == 0:
+                what = "branch updated, CI re-running"
+            else:
+                what = "update-branch failed"
             raise Held(f"STALE #{self.n}: the base changed {', '.join(overlap)} "
                        f"since the green run started at {started}; {what}")
         return started
@@ -194,7 +203,7 @@ class Gate:
             git(self.checkout, "worktree", "add", "-q", "--detach", str(tree), self.base_sha)
             merged = git(tree, "merge", "--no-commit", "--no-ff", head, check=False)
             if merged.returncode != 0:
-                files = git(tree, "diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
+                files = names(git(tree, "diff", "--name-only", "-z", "--diff-filter=U", check=False))
                 raise Held(f"MERGE CONFLICT onto {self.args.base}: {' '.join(files) or tail(merged.stdout)}")
             lint = run_cmd(self.args.lint_cmd, tree)
             if lint.returncode != 0:
@@ -202,8 +211,8 @@ class Gate:
             regen = run_cmd(self.args.regen_cmd, tree)
             if regen.returncode != 0:
                 raise Held(f"regen failed: {tail(regen.stdout + regen.stderr)}")
-            changed = git(tree, "diff", "--name-only").stdout.split()
-            changed += git(tree, "ls-files", "--others", "--exclude-standard").stdout.split()
+            changed = names(git(tree, "diff", "--name-only", "-z"))
+            changed += names(git(tree, "ls-files", "-z", "--others", "--exclude-standard"))
             if changed:
                 raise Held(f"regen diff: {' '.join(sorted(set(changed)))}")
         finally:
@@ -220,9 +229,23 @@ class Gate:
             if review.get("state") == "CHANGES_REQUESTED":
                 who = (review.get("author") or {}).get("login", "a reviewer")
                 raise Held(f"changes requested by {who}; dismiss a stale bot review first")
+        self.review_history()
         self.required_checks()
         self.closing_references(pr)
         return [w for name in self.args.review_check for w in self.review_gate(pr, name)]
+
+    def review_history(self) -> None:
+        # Without a review rule reviewDecision is null and a later comment hides a changes
+        # request from latestReviews, so read every review: each user's last decisive one counts.
+        pages = gh_json(self.gh, ["api", "--paginate", "--slurp",
+                                  f"repos/{self.repo}/pulls/{self.n}/reviews?per_page=100"], "the reviews")
+        last: dict[str, str] = {}
+        for review in sorted((r for page in pages for r in page), key=lambda r: int(r["id"])):
+            if review.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
+                last[str((review.get("user") or {}).get("login"))] = str(review["state"])
+        blocking = sorted(who for who, state in last.items() if state == "CHANGES_REQUESTED")
+        if blocking:
+            raise Held(f"changes requested by {', '.join(blocking)}; dismiss a stale bot review first")
 
     def threads(self) -> None:
         owner, name = self.repo.split("/", 1)

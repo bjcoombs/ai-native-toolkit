@@ -115,6 +115,7 @@ class StubGh:
         self.pr.update(over.pop("pr", {}))
         self.pr_later: Dict[str, Any] = over.pop("pr_later", {})
         self.views = 0
+        self.reviews: List[Dict[str, Any]] = over.pop("reviews", [])
         self.suites: List[Dict[str, str]] = over.pop("suites", [{"created_at": GREEN_RUN_STARTED}])
         self.runs: Any = over.pop(
             "runs", [{"conclusion": "success", "status": "completed", "createdAt": GREEN_RUN_STARTED}])
@@ -132,6 +133,8 @@ class StubGh:
         if args[:2] == ["pr", "view"]:
             self.views += 1
             return mg.GhResult(0, json.dumps(dict(self.pr, **self.pr_later) if self.views > 1 else self.pr))
+        if args[:1] == ["api"] and any("/reviews" in a for a in args):
+            return mg.GhResult(0, json.dumps([self.reviews]))
         if args[:1] == ["api"] and "/check-suites" in args[1]:
             return mg.GhResult(0, json.dumps({"check_suites": self.suites}))
         if args[:2] == ["run", "list"]:
@@ -543,3 +546,33 @@ def test_a_negative_review_wait_is_refused(fx: Fixture) -> None:
     with pytest.raises(SystemExit):
         mg.main([str(PR), "--repo", "acme/widgets", "--checkout", str(fx.checkout), "--closes", "12",
                  "--review-check", "claude-review", "--review-wait", "-1"], gh=StubGh(fx.head))
+
+
+def test_report_mode_never_updates_the_branch(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    fx.advance_main({"generated.txt": "A\n\n"}, date=LATER)
+    gh = StubGh(head)
+    assert run_gate(fx, gh) == 2
+    assert not any(c[:2] == ["pr", "update-branch"] for c in gh.calls)
+    assert "STALE #7" in capsys.readouterr().out
+
+
+def test_a_touched_path_with_a_space_is_checked_for_freshness(fx: Fixture, capsys) -> None:
+    head = fx.pr({"my notes.txt": "pr\n", "source.txt": "b\n", "generated.txt": "B\n"})
+    fx.advance_main({"my notes.txt": "pr\n"}, date=LATER)
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "my notes.txt" in capsys.readouterr().out
+
+
+def test_a_changes_request_counts_without_a_review_rule(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    history = [{"id": 1, "state": "CHANGES_REQUESTED", "user": {"login": "claude"}},
+               {"id": 2, "state": "COMMENTED", "user": {"login": "claude"}}]
+    gh = StubGh(head, pr={"reviewDecision": None}, reviews=history)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "changes requested by claude" in capsys.readouterr().out
+    history.append({"id": 3, "state": "DISMISSED", "user": {"login": "claude"}})
+    assert run_gate(fx, StubGh(head, pr={"reviewDecision": None}, reviews=history), "--merge") == 0

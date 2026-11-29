@@ -445,7 +445,7 @@ bounded by CI capacity, not by the lead. What stays with the lead:
 **Without a merge queue**, on a solo-maintainer repo (0 required approvals) merge with
 `gh pr merge $PR --squash --delete-branch --admin` once the *required* checks are green: a plain merge
 gets bounced when a non-required check (CodeRabbit, an advisory AI review, a regression gate that re-runs
-on base advance) is mid-run at the merge instant. When the lead runs its merge gate, merge with `merge_gate.py ... --merge` instead, which pins the merge to the gated head; `--admin` is the fallback only when the gate exits 3.
+on base advance) is mid-run at the merge instant. When the lead runs its merge gate, merge with `merge_gate.py ... --merge` instead, which pins the merge to the gated head. On exit 3, run the gate again; never retry with an unpinned merge, and pass `--match-head-commit <gated sha>` to any `--admin` fallback.
 After a merge, close the unit via the adapter's **close on merge** operation, then proceed to
 the wave transition below.
 
