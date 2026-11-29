@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -24,7 +25,7 @@ from lib.packs import parse_pack
 from test_headline import ci2  # noqa: F401 - ci2 is a fixture
 
 HANDOVER: dict[str, Any] = {
-    "lens_version": "lens-handover-1",
+    "lens_version": "lens-handover-2",
     "model": "handover",
     "packs": [],
     "headline_kind": "readiness",
@@ -45,7 +46,7 @@ def test_the_shipped_lens_is_handover_and_loads() -> None:
     assert lens_names() == ("handover",)
     assert lens_path("handover") == LENSES_DIR / "handover.toml"
     lens = load_lens(lens_path("handover"))
-    assert lens == Lens(name="handover", lens_version="lens-handover-1", model="handover", packs=(),
+    assert lens == Lens(name="handover", lens_version="lens-handover-2", model="handover", packs=(),
                         headline_kind="readiness", sections=SECTION_IDS,
                         disclosures=("unmeasured_not_met", "model_scope"))
 
@@ -183,7 +184,7 @@ def test_a_step_lens_needs_a_model_with_steps(monkeypatch: pytest.MonkeyPatch) -
 
 def test_each_lens_writes_under_its_own_directory(tmp_path: Path) -> None:
     assert lens_dir(tmp_path / ".assess", "handover") == tmp_path / ".assess" / "lenses" / "handover"
-    assert lens_stamp(load_lens(lens_path("handover"))) == {"lens": "handover", "lens_version": "lens-handover-1"}
+    assert lens_stamp(load_lens(lens_path("handover"))) == {"lens": "handover", "lens_version": "lens-handover-2"}
 
 
 def _core(repo: Path, *argv: str) -> dict[str, Any]:
@@ -200,11 +201,23 @@ def _lens_run(repo: Path, *argv: str) -> int:
     return main([str(repo), *argv])
 
 
+def _git_config(repo: Path, key: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), "config", "--get", key], check=True, capture_output=True,
+                          encoding="utf-8", errors="replace").stdout.strip()
+
+
+def test_fixture_repositories_turn_off_git_auto_maintenance(ci2: Path, git_repo: tuple[Path, Any]) -> None:  # noqa: F811
+    # git commit otherwise starts a detached `git maintenance run --auto` that holds
+    # .git/objects/maintenance.lock after commit returns, and a copy taken next races it (#1731)
+    for repo in (ci2, git_repo[0]):
+        assert (_git_config(repo, "maintenance.auto"), _git_config(repo, "gc.auto")) == ("false", "0")
+
+
 def test_handover_as_a_lens_renders_the_profile_report_byte_for_byte(ci2: Path, tmp_path: Path) -> None:  # noqa: F811
     from assess_report import render_report
 
     twin = tmp_path / "twin" / "ci2"
-    shutil.copytree(ci2, twin)
+    shutil.copytree(ci2, twin, ignore=shutil.ignore_patterns("*.lock"))  # a stray git lock never fails the copy
     # today's report: a --profile handover run over every scan
     profile = render_report(_core(ci2, "--profile", "handover", "--all-scans"), "ci2", ci2 / ".assess")
     # the lens: one full default run, then the handover lens scored over it
@@ -227,9 +240,9 @@ def test_the_lens_version_stamps_each_output_and_never_a_model_key(ci2: Path) ->
     assert _lens_run(ci2, "--lens", "handover") == 0
     out = ci2 / ".assess" / "lenses" / "handover"
     ctx = json.loads((out / "run-context.json").read_text(encoding="utf-8"))
-    assert ctx["lens"] == {"lens": "handover", "lens_version": "lens-handover-1"}
+    assert ctx["lens"] == {"lens": "handover", "lens_version": "lens-handover-2"}
     stamp = json.loads((out / "lens.json").read_text(encoding="utf-8"))
-    assert stamp["lens"] == "handover" and stamp["lens_version"] == "lens-handover-1"
+    assert stamp["lens"] == "handover" and stamp["lens_version"] == "lens-handover-2"
     assert stamp["levels_version"] == ctx["level"]["levels_version"]
     assert ctx["level"]["levels_version"].startswith("profile-handover")
     for text in ((out / "prior-level.json").read_text(encoding="utf-8"), json.dumps(ctx["level"]),

@@ -1,0 +1,27 @@
+# The findings `/deslop --plain` must report on passage.txt. The deslop pass runs
+# first, so its tells come first; the plain-language rules then add theirs.
+# `quote` is a substring of the flagged sentence. A deslop tell also names a
+# `watch` word that SKILL.md lists under that tell.
+deslop:
+  - tell: 16
+    quote: "It's worth noting that"
+    watch: "It's worth noting that"
+  - tell: 1
+    quote: "plays a pivotal role"
+    watch: "pivotal"
+  - tell: 3
+    quote: "serves as"
+    watch: "serves as"
+plain:
+  - rule: instruction-length
+    quote: "Open the report in the browser"
+  - rule: one-instruction
+    quote: "Open the report in the browser"
+  - rule: active-voice
+    quote: "Make sure the lockfile is updated"
+  - rule: no-ing-nouns
+    quote: "Run the suite after merging"
+  - rule: glossary
+    quote: "The badge reads unknown"
+  - rule: description-length
+    quote: "The tally counts every condition"

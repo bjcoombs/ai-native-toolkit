@@ -117,6 +117,14 @@ agent) trusts the boundary deliberately rather than being surprised by the seam:
   counts and the identities awaiting confirmation. `account_discovery` imports only
   public names from `agent_identity` (#1031).
 
+- **`tracker_evidence.py` <-> `agents/agent_building_vocab.py` and `hosting/merged_sample.py`.**
+  The outside-tracker scan (#1710) takes its tracker slugs from the vocabulary's `tracker` kind
+  and its client evidence from the `agent_building` block, so a tracker added to `PACKAGES`
+  becomes a tracker kind here too; its platform counts read the sample's `title` and
+  `headRefName` (`PR_FIELDS`) or GitLab's `title` and `source_branch`, so dropping either from
+  the sample's read misses the keys only that field carries and lowers those counts. It types the sample structurally and never
+  imports the platform clients, which keeps it an offline scan.
+
 None of these is a refactor task. They are recorded here so the seam is owned: if any is
 ever cut, this note is where the intended boundary is written down.
 
@@ -245,7 +253,7 @@ lib path that is not a module, comes back.
   Actions cost estimate, and the measures catalog with its Markdown, HTML, configure and
   truth-tag views. `wiki_writer` and `ci_workflow` locate `templates/` from their own path
   (`parents[3]`). `evidence_check` also runs as a script: run the moved file,
-  `python scripts/lib/report/evidence_check.py`. Files: `__init__.py`, `anomaly_detector.py`, `backlog_items.py`, `backlog_reconcile.py`, `backlog_schedule.py`, `backlog_wip.py`, `badge.py`, `catalog.py`, `catalog_configure.py`, `catalog_html.py`, `catalog_md.py`, `catalog_tags.py`, `ci_workflow.py`, `evidence_check.py`, `evidence_header.py`, `findings_snapshot.py`, `gap_actions.py`, `gate_cost.py`, `measured_appendix.py`, `reviewed_findings.py`, `run_wiki.py`, `structure_drift_report.py`, `wiki_state.py`, `wiki_writer.py`.
+  `python scripts/lib/report/evidence_check.py`. Files: `__init__.py`, `anomaly_detector.py`, `backlog_items.py`, `backlog_reconcile.py`, `backlog_schedule.py`, `backlog_wip.py`, `badge.py`, `capability_section.py`, `catalog.py`, `catalog_configure.py`, `catalog_html.py`, `catalog_md.py`, `catalog_tags.py`, `ci_workflow.py`, `evidence_check.py`, `evidence_header.py`, `findings_snapshot.py`, `gap_actions.py`, `gate_cost.py`, `measured_appendix.py`, `reviewed_findings.py`, `run_wiki.py`, `structure_drift_report.py`, `wiki_state.py`, `wiki_writer.py`.
 - **`run/`**: the scan table and the run around it, the `run` group (#1398): the declared
   scan registry, the scan plan a `--profile` or `--levels` run executes, the bounded scan
   pool and the per-scan timings, the setup and read-side adapters and the publish step, the
@@ -258,7 +266,7 @@ lib path that is not a module, comes back.
   and `spec_from_manifest`, re-exported there. `run_setup` and `signals` locate the repository root from their own path
   (`parents[5]`). `signals_schema` also runs as a script: run the moved file,
   `python scripts/lib/run/signals_schema.py`. The `run_context_types*` modules are shared
-  core and stay at the root. Files: `__init__.py`, `context_blocks.py`, `core_scans.py`, `decline_markers.py`, `degrade.py`, `headless_layers.py`, `headless_static.py`, `interactivity.py`, `offline.py`, `run_publish.py`, `run_scope.py`, `run_setup.py`, `scan_binding.py`, `scan_block_schemas.py`, `scan_block_schemas_controls.py`, `scan_plan.py`, `scan_pool.py`, `scan_registry.py`, `scan_spec.py`, `scan_timings.py`, `signals.py`, `signals_schema.py`, `unit_pass.py`.
+  core and stay at the root. Files: `__init__.py`, `context_blocks.py`, `core_scans.py`, `decline_markers.py`, `degrade.py`, `headless_layers.py`, `headless_static.py`, `interactivity.py`, `offline.py`, `run_publish.py`, `run_scope.py`, `run_setup.py`, `scan_binding.py`, `scan_block_schemas.py`, `scan_block_schemas_controls.py`, `scan_block_schemas_tracker.py`, `scan_plan.py`, `scan_pool.py`, `scan_registry.py`, `scan_spec.py`, `scan_timings.py`, `signals.py`, `signals_schema.py`, `unit_pass.py`.
 - **`scoring/`**: maturity models and how a run is scored against them, the `scoring` group
   (#1395): the model loader with its condition fields, unknown-path hints and starter copy,
   the input class and grade of each signal a condition reads, the verified tally with its

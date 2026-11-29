@@ -21,6 +21,8 @@ It renders:
 - "In place" (``lib/top_card.in_place_section``, #1334), the first section: every practice
   fully in place with its level and why, titled from the default model (a row it does not
   define reads as its id); left out when none is,
+- "Capability by Step and practice" (``lib/report/capability_section.py``, #1644): every Step and
+  practice, each with its decision, then its evidence class and what the run read, then its limits,
 - "Catalogue Coverage" (``lib/scoring/headline.py``, #747, #844, #1083): the conditions not measured
   with their reasons, the model version and the per-tag strip, pasted from the run context's
   ``headline`` block, then the monorepo unit roll-up,
@@ -78,6 +80,7 @@ from lib.scoring.headline import GLOSSARY_URL, as_headline
 from lib.scoring.level_tally import default_model
 from lib.report.evidence_header import evidence_line
 from lib.top_card import in_place_section
+from lib.report.capability_section import capability_model, capability_section
 from lib.report.measured_appendix import measured_section
 from lib.run.scan_plan import not_run_text
 from lib.lenses import SECTION_IDS
@@ -113,6 +116,7 @@ _Generated $run_date by $made_by.${commit_note}${evidence_line}_
 SECTION_RENDERERS: dict[str, Template] = {
     "card": Template("${summary_section}"),
     "in_place": Template("${in_place_section}"),
+    "capability": Template("${capability_section}"),
     "catalogue_coverage": Template("## Catalogue Coverage\n\n$headline\n\n"),
     "diagrams": Template("$diagrams_section\n\n"),
     "metrics": Template("""## Metrics Dashboard
@@ -560,6 +564,7 @@ def render_report(ctx: dict[str, Any], repo_name: str, assess_dir: Path | None =
         evidence_line=_evidence_header(ctx),
         summary_section=render_summary_section(ctx),
         in_place_section=in_place_section(ctx.get("level"), default_model()),
+        capability_section=capability_section(ctx.get("level"), capability_model(ctx)),
         headline=_headline_markdown(ctx),
         diagrams_section=diagrams_section(build_all(ctx), assess_dir),
         files_scored=_fmt(stats.get("files_scored", 0)),
