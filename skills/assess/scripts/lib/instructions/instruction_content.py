@@ -17,10 +17,13 @@ here:
   trees every scan excludes (``lib.docs.doc_graph.is_excluded_path``), gitignored
   paths (generated artefacts such as ``coverage.xml``), a slash path with no
   extension whose first segment is not in the repo (``owner/repo``,
-  ``feat/branch``), ALL_CAPS names (environment variables are often external),
-  and fenced code. A path also resolves relative to the instruction file's
-  directory or as the tail of a tracked path (``lib/foo.py`` for
-  ``skills/x/lib/foo.py``).
+  ``feat/branch``) or with a version-line suffix under such a segment
+  (``release/2.x``), tree-drawing cells (any box-drawing character), a missing
+  leading-dot word that is neither a known dotfile name nor ends in a known
+  extension (a property such as ``.slug``), ALL_CAPS names (environment
+  variables are often external), and fenced code. A path also resolves relative
+  to the instruction file's directory or as the tail of a tracked path
+  (``lib/foo.py`` for ``skills/x/lib/foo.py``).
 - **Directory-tree blocks** and **repository-overview sections**: Gloaguen et
   al. (2026, https://arxiv.org/html/2602.11988v1) found repository overviews did
   not help agents while context files raised cost 19-23%.
@@ -33,7 +36,7 @@ either way) and paths are checked against a filesystem walk.
 
 The repository-checked content signals of the grader: backticked path references that
 exist (and stale ones, with URLs, globs, placeholders, absolute paths, excluded trees,
-gitignored paths and `owner/repo`-shaped slugs left unchecked), backticked code symbols
+gitignored paths, `owner/repo`-shaped slugs, version branch names, tree cells and property names such as `.slug` left unchecked), backticked code symbols
 no other tracked file names (`git grep`, skipped outside git), directory-tree blocks,
 repository-overview headings and the share of lines repeated from the root README.
 `build_repo_context` reads the repo once per call; the root and nested instruction scans each build one. Gitignored candidates go to `git check-ignore -z --stdin` as NUL-separated UTF-8 bytes (`surrogateescape` both ways), never text-mode stdin, so Windows newline translation and git's path quoting cannot hide a match. Paths and symbols are checked against the tracked files (`git ls-files`, `git grep`), so on a dirty checkout an uncommitted edit counts. Tests:
@@ -67,12 +70,29 @@ env mk just tf tfvars hcl proto graphql gql vue svelte astro dart ex exs erl hs 
 clj lua r jl ipynb csv tsv png jpg jpeg gif pdf dockerfile tpl j2 nix bzl
 """.split())
 
+# Leading-dot names that are files or directories even with no tracked match.
+# Any other leading-dot word (``.slug``) is usually a property name.
+_KNOWN_DOTFILES = frozenset("""
+.agents .aider .amazonq .assess .babelrc .bash_profile .bashrc .browserslistrc .cargo
+.changeset .circleci .clang-format .clang-tidy .claude .clinerules .codex .continue
+.coveragerc .cursor .cursorrules .devcontainer .dockerignore .dvc .editorconfig .env
+.envrc .eslintignore .eslintrc .flake8 .gcloudignore .gemini .git .gitattributes .github
+.gitignore .gitkeep .gitlab .gitleaksignore .gitmodules .helmignore .htaccess .husky
+.idea .java-version .kiro .lintstagedrc .mailmap .mocharc .node-version .npmignore
+.npmrc .nvmrc .nycrc .prettierignore .prettierrc .pylintrc .python-version .releaserc
+.roo .rspec .ruby-version .shellcheckrc .storybook .stylelintrc .swcrc .terraformignore
+.tool-versions .trivyignore .venv .vscode .vscodeignore .watchmanconfig .windsurf
+.windsurfrules .yamllint .yarn .yarnrc .zshrc
+""".split())
+
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
 _INLINE = re.compile(r"(?<!`)`([^`\n]+)`(?!`)")
-_NOT_A_PATH = re.compile(r"[\s*?\[\]{}<>$|=,;\"'()!^&@%]")
+# The last class is the Unicode box-drawing block, which draws directory trees.
+_NOT_A_PATH = re.compile(r"[\s*?\[\]{}<>$|=,;\"'()!^&@%\u2500-\u257f]")
 _LOCATION_SUFFIX = re.compile(r"(?:::.*|:\d+(?::\d+)?|#L\d+.*)$")
 _EXTENSION = re.compile(r"\.([A-Za-z0-9]{1,10})$")
 _DOTFILE = re.compile(r"^\.[A-Za-z][\w.-]*$")
+_VERSION_LINE = re.compile(r"\d\.[xX]$")  # ``2.x``, ``v1.4.X``
 _SYMBOL = re.compile(r"^(_*[A-Za-z][A-Za-z0-9_]{3,})(?:\(\))?$")
 _SNAKE = re.compile(r"[a-z0-9]_[a-z0-9]")
 _CAMEL = re.compile(r"^_*[a-z][a-z0-9]*[A-Z]")
@@ -215,11 +235,27 @@ def path_exists(index: RepoIndex, ref: str, self_dir: str = "") -> bool:
 
 
 def _uncheckable_slash_path(index: RepoIndex, ref: str) -> bool:
-    """``owner/repo`` or ``feat/x``: no extension and a first segment the repo lacks."""
+    """``owner/repo``, ``feat/x`` or ``release/2.x``: a first segment the repo lacks,
+    and no extension other than a version line's ``.x``."""
     bare = ref.rstrip("/")
-    if "/" not in bare or ref.endswith("/") or _EXTENSION.search(bare):
+    if "/" not in bare or ref.endswith("/"):
+        return False
+    if _EXTENSION.search(bare) and not _VERSION_LINE.search(bare):
         return False
     return not index.has_path(bare.split("/", 1)[0])
+
+
+def _uncheckable_dot_word(ref: str) -> bool:
+    """``.slug``: a leading-dot word that is no known dotfile name or extension.
+
+    ``.env.<anything>`` counts as a known name. A lone ``.md`` has no extension
+    of its own: it names the file type, not a file.
+    """
+    if not ref.startswith(".") or "/" in ref:
+        return False
+    if ref in _KNOWN_DOTFILES or ref.startswith(".env."):
+        return False
+    return PurePosixPath(ref).suffix[1:].lower() not in _KNOWN_EXTENSIONS
 
 
 def _gitignored(root: Path, paths: list[str]) -> set[str]:
@@ -270,7 +306,7 @@ def check_paths(text: str, ctx: RepoContext, self_rel: str) -> tuple[list[Refere
     for ref in path_references(text):
         if path_exists(ctx.index, ref.text, self_dir):
             existing.append(ref)
-        elif not _uncheckable_slash_path(ctx.index, ref.text):
+        elif not (_uncheckable_slash_path(ctx.index, ref.text) or _uncheckable_dot_word(ref.text)):
             missing.append(ref)
     def forms(ref: str) -> set[str]:
         """The path as written and relative to the instruction file's directory."""
