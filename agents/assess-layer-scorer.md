@@ -263,20 +263,20 @@ If `observability.available` is `false` (rung `null`), the scan itself failed - 
 # TypeScript: strict mode
 rg '"strict"\s*:\s*true' "$REPO_ROOT" --glob 'tsconfig*.json' --type json
 # Go: generics, custom types
-rg 'type\s+\w+\[' "$REPO_ROOT" --type go --head-limit 5
+rg 'type\s+\w+\[' "$REPO_ROOT" --type go | head -5
 # Python: mypy, pyright, type hints
 ls "$REPO_ROOT"/{mypy.ini,pyrightconfig.json,.mypy.ini} 2>/dev/null
 rg 'tool.mypy|tool.pyright' "$REPO_ROOT/pyproject.toml" 2>/dev/null
 # Java/Kotlin: records, sealed, final classes
-rg '^\s*(public\s+)?record\s+' "$REPO_ROOT" --type java --head-limit 5
-rg 'sealed\s+(class|interface)' "$REPO_ROOT" --type java --type kotlin --head-limit 5
+rg '^\s*(public\s+)?record\s+' "$REPO_ROOT" --type java | head -5
+rg 'sealed\s+(class|interface)' "$REPO_ROOT" --type java --type kotlin | head -5
 # C#: nullable enable, records
-rg '<Nullable>enable</Nullable>' "$REPO_ROOT" --glob '*.csproj' --head-limit 3
+rg '<Nullable>enable</Nullable>' "$REPO_ROOT" --glob '*.csproj' | head -3
 # Rust: inherently type-safe, check for unsafe blocks
 rg 'unsafe\s*\{' "$REPO_ROOT" --type rust | wc -l
 # Ruby: Sorbet type checking
 ls "$REPO_ROOT"/sorbet/ 2>/dev/null
-rg 'typed:\s*(true|strict|strong)' "$REPO_ROOT" --type ruby --head-limit 3
+rg 'typed:\s*(true|strict|strong)' "$REPO_ROOT" --type ruby | head -3
 # Dart: null safety
 rg 'sdk:\s*.>=\s*[23]\.' "$REPO_ROOT/pubspec.yaml" 2>/dev/null
 ```
@@ -307,7 +307,7 @@ rg 'tool.ruff|tool.pylint|tool.flake8' "$REPO_ROOT/pyproject.toml" 2>/dev/null
 rg 'checkstyle|spotbugs|pmd|spotless|error-prone|detekt' "$REPO_ROOT"/{pom.xml,build.gradle*} 2>/dev/null
 # C#
 ls "$REPO_ROOT"/{.editorconfig,*.ruleset,Directory.Build.props} 2>/dev/null
-rg 'EnableNETAnalyzers|AnalysisLevel' "$REPO_ROOT" --glob '*.csproj' --head-limit 3
+rg 'EnableNETAnalyzers|AnalysisLevel' "$REPO_ROOT" --glob '*.csproj' | head -3
 # Ruby
 ls "$REPO_ROOT"/.rubocop.yml 2>/dev/null
 # Rust
