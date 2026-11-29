@@ -14,7 +14,7 @@ REPO=$(gh repo view --json name | jq -r .name | tr -d '\r')
 python3 "<skill-dir>/scripts/single_item.py" --repo "$ORG/$REPO" <N>
 ```
 
-It reads only, and prints one JSON object with `mode`, `pr`, `branch`, `worktree` and `reason`. `worktree` is `null` when the PR's branch is outside the `issue-` convention (a hand-named or fork branch). Every `gh` call below passes `--repo "$ORG/$REPO"`, because the container directory it runs from is not a checkout. Exit 2 is a usage error (the argument is not an issue number) and exit 3 a failed `gh` read: report it and stop. A PR belongs to the issue when its head branch starts `issue-<N>--` or the issue's closing references name it, so a combined group's branch named after a lower issue number is found too. The branch lookup is a `head:issue-<N>--` search, not a window of recent PRs, and a closing reference from another repository is skipped. A closed, unmerged PR never counts.
+It reads only, and prints one JSON object with `mode`, `pr`, `branch`, `worktree` and `reason`. `worktree` is `null` when the PR's branch is outside the `issue-` convention (a hand-named or fork branch). Only the block above runs from the repository checkout. The steps below run from the container directory, which is not a checkout, so every `gh` call in them passes `--repo "$ORG/$REPO"`. Exit 2 is a usage error (the argument is not an issue number) and exit 3 a failed `gh` read: report it and stop. A PR belongs to the issue when its head branch starts `issue-<N>--` or the issue's closing references name it, so a combined group's branch named after a lower issue number is found too. The branch lookup is a `head:issue-<N>--` search, not a window of recent PRs, and a closing reference from another repository is skipped. A closed, unmerged PR never counts.
 
 | `mode` | Condition | Section |
 |--------|-----------|---------|
@@ -29,7 +29,7 @@ Run the section the script names. Never start a second issue from this mode: a n
 
 1. Confirm the issue closed: `gh issue view <N> --repo "$ORG/$REPO" --json state` piped to `jq -r .state` reads `CLOSED`. If it still reads `OPEN`, the PR body lacked `Closes #<N>`: report it and leave the issue for the human to close, because closing it is a statement that the work is complete.
 2. Remove the `in-progress` label: `gh issue edit <N> --repo "$ORG/$REPO" --remove-label "in-progress"`.
-3. When `worktree` is `null`, skip this step: the branch is not one this mode created, so no local worktree or branch of that name is removed. Otherwise, and only when the worktree directory exists, run from the container directory, not from inside the worktree: `git -C <repo>-main worktree remove ../<worktree>`, then `git -C <repo>-main branch -D <branch>` only if the removal succeeded. A worktree with uncommitted changes is not removed: report it and stop.
+3. When `worktree` is `null`, the branch is not one this mode created, so no local branch is deleted: remove only the Review fallback worktree `worktree/issues/<N>--review` if it exists (`git -C <repo>-main worktree remove ../worktree/issues/<N>--review`), then go to step 4. Otherwise, and only when the worktree directory exists, run from the container directory, not from inside the worktree: `git -C <repo>-main worktree remove ../<worktree>`, then `git -C <repo>-main branch -D <branch>` only if the removal succeeded. A worktree with uncommitted changes is not removed: report it and stop.
 4. Report the issue, the merged PR and what was removed, then stop.
 
 ## Review (PR open)

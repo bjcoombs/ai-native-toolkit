@@ -251,3 +251,7 @@ def test_the_reference_sets_the_repository_in_the_same_block_as_the_script() -> 
 def test_cleanup_removes_a_branch_only_when_the_script_named_a_worktree() -> None:
     cleanup = _reference().split("## Cleanup", 1)[1].split("\n## ", 1)[0]
     assert "`worktree` is `null`" in cleanup
+    # The fallback worktree Review creates for a null worktree is removed too.
+    review = _reference().split("## Review", 1)[1].split("\n## ", 1)[0]
+    assert "worktree/issues/<N>--review" in review
+    assert "worktree/issues/<N>--review" in cleanup
