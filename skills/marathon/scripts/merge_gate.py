@@ -9,8 +9,8 @@ under a file it touches. Steps, in order, stopping at the first hold:
 1. The PR is open and its head on the remote is the head GitHub reports.
 2. Freshness: the head has a green run of each test workflow (`--tests-workflow`,
    repeatable), and no file the PR touches changed on the base after the earliest
-   of those runs started. A stale PR gets
-   `gh pr update-branch`, so CI re-runs, and is held.
+   of those runs started. A stale PR is held; with `--merge` it also gets
+   `gh pr update-branch`, so CI re-runs.
 3. A clean merge of the head onto the current base, in a throwaway worktree.
 4. The lint command passes in that worktree.
 5. The regeneration command leaves no diff (no stale generated file).
