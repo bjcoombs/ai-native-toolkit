@@ -57,7 +57,7 @@ GATE_NOUN = {
 
 GATE_TASK = {
     "instructions": "commit an instruction file, such as AGENTS.md, that names the agent's check. Keep its "
-                    "claims true and its loaded text at most 200 lines",
+                    "claims true and what it loads at launch at most 200 lines",
     "ci_runs_tests": "make CI turn red when a check breaks",
     "review": "commit an AI review step in CI, or review each change before you merge it",
     "linters": "run a linter in CI",

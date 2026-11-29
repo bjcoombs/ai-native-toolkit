@@ -101,6 +101,8 @@ SCRIPT = r"""(function () {
     assert sorted(page_lines(tmp_path).values()) == [
         "One heading of four", "Open the N page and read it.", "The rubric names every gate here."]
     assert pieces("word") == [] and pieces("an_id") == []
+    assert pieces(":root{--a:#fff} .x{color: red and blue}") == []
+    assert pieces('Answer in this shape: {"label": "one"}') != []
 
 
 def test_two_literals_on_one_line_are_both_read(tmp_path: Path) -> None:

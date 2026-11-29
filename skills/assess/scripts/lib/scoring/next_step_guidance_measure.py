@@ -63,8 +63,8 @@ MEASURE_HINTS = {
                      "full-history clone), or where every file has about one commit. It is also "
                      "null when no doc describes a part of the code of its own, or below 20 "
                      "measured docs (`too_few_measured_docs`). Docs kept true by CI are not "
-                     "measured (`ci_not_read`) in one case. None is found, and the tree holds a CI "
-                     "file of a system this reader does not parse.",
+                     "measured (`ci_not_read`) when the scan finds no such check. This also needs a "
+                     "CI file in the tree from a system this reader does not parse.",
     "review_reality": "Unavailable (`unsupported_host`) when the remote's host is not GitHub or a "
                       "GitLab host glab reaches. Examples are Bitbucket, Azure DevOps and GitHub "
                       "Enterprise. Neither `--platform` nor `/assess` reads merged changes there. "

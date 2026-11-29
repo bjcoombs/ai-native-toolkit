@@ -13,7 +13,7 @@ and ``source.<module>.<line>.<column>.<n>``:
   read as one string;
 - each split at the end of a block tag (``</p>``, ``</li>``, a heading, a cell), with tags removed;
 - with leading marks removed, and kept when it holds ``MIN_WORDS`` or more alphabetic words, so
-  ids, keys and patterns drop out; a style sheet is left out.
+  ids, keys and patterns drop out; a literal that opens a style sheet is left out whole.
 
 The modules ``NOT_PAGES`` names (JSON schema descriptions and command-line help) render no page or
 report text and are left out; a new module is read unless it is added there. A sentence a script
@@ -42,7 +42,7 @@ _LITERAL = r'"(?:[^"\\\n]|\\.)*"'
 _JOINED = re.compile(rf"{_LITERAL}(?:\s*\+\s*{_LITERAL})*")
 _COMMENT = re.compile(r"^[ \t]*//[^\n]*|/\*.*?\*/", re.M | re.S)
 _WORD = re.compile(r"[A-Za-z'’]+[.,:;!?]?")
-_STYLE_RULE = re.compile(r"\{[^{}]*:[^{}]*\}")  # a style sheet, not prose
+_STYLE_SHEET = re.compile(r"\s*(?:<style|:root\{)")  # a literal that opens a style sheet holds no prose
 
 
 def _strings(tree: ast.Module) -> list[tuple[str, str]]:
@@ -67,6 +67,8 @@ def _strings(tree: ast.Module) -> list[tuple[str, str]]:
 
 def pieces(text: str) -> list[str]:
     """The prose pieces of one string literal (see the module docstring)."""
+    if _STYLE_SHEET.match(text):
+        return []
     texts = [text]
     if "(function" in text:
         script = _COMMENT.sub("", text)
@@ -76,7 +78,7 @@ def pieces(text: str) -> list[str]:
         for block in _BLOCK_END.split(t):
             # leading marks join a fragment to the value before it ("; change: N")
             piece = " ".join(_TAG.sub(" ", block).replace('\\"', '"').split()).lstrip(";,:. ")
-            if not _STYLE_RULE.search(piece) and sum(1 for w in piece.split() if _WORD.fullmatch(w)) >= MIN_WORDS:
+            if sum(1 for w in piece.split() if _WORD.fullmatch(w)) >= MIN_WORDS:
                 out.append(piece)
     return out
 
