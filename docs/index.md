@@ -65,7 +65,7 @@ Personal workflows (opt-in - see [Adapting for your workflow](../README.md#adapt
 - [`/refine`](../skills/refine/SKILL.md) - backlog refinement on demand: check issues against the definition of ready, then apply only the writes you confirm. Adopting the refiner workflows in another repository: [Backlog refinement](./refine.md).
 - [`/fix-pr`](../skills/fix-pr/SKILL.md) - autonomous PR fixing loop: iterates on CI failures and review comments until green.
 - [`/fix-develop`](../skills/fix-develop/SKILL.md) - autonomous fix loop for failing CI on the default branch.
-- [`/tm-marathon-config-example`](../skills/tm-marathon-config-example/SKILL.md) - reference configuration block for marathon-mode `/tm` and `/issues`.
+- [`/marathon-config-example`](../skills/marathon-config-example/SKILL.md) - reference configuration block for marathon-mode `/tm` and `/issues`.
 
 ## Agents
 

@@ -2,7 +2,7 @@
 name: issues
 disable-model-invocation: true
 description: GitHub-issue marathon - triage open issues, then run agent-ready ones to merge with Agent Teams
-argument-hint: "[scope-label] (optional - narrows which open issues are considered; default: all open issues)"
+argument-hint: "[scope-label | issue-number] (optional - a label narrows which open issues are considered; a number works that one issue; default: all open issues)"
 ---
 
 <!-- floor:cold-verify-completion -->
@@ -42,6 +42,7 @@ FILTER=(); [ -n "$SCOPE_LABEL" ] && FILTER=(--label "$SCOPE_LABEL")
 READY=$(gh issue list --label "agent-ready" "${FILTER[@]}" --state open --json number --jq 'length')
 ```
 
+- `$ARGUMENTS` is a bare issue number (`/issues 1234`) → **Single-item mode**: follow `references/single-item.md` (relative to this skill dir) and skip the routes below.
 - `READY > 0` → **Marathon mode.** Work ONLY the `agent-ready` issues. Do NOT assess or
   modify untagged issues — the human has curated the queue by tagging.
 - `READY == 0` → **Triage mode** (below).

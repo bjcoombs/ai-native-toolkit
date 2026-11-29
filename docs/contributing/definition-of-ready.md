@@ -61,6 +61,8 @@ An issue is ready when every item holds. Each heading is the item's `id` in the 
 
 The body has the six sections in `sections`, each with content: Problem Statement, Technical Context, Impact, Root Cause, Solution Requirements, Success Criteria. A clarified-scope comment (first line `<!-- triage:clarified-scope -->`) may supply a section the body lacks or replace the body's version of a section it contains, and the newest comment holding a section wins.
 
+What each section holds: Technical Context names the files involved, the existing patterns the change should follow and the integration points it touches; Solution Requirements lists what any fix must do and says what is out of scope, so a reviewer can tell a missing part from a deliberate omission.
+
 **Check: script.** Heading match as the block describes; order is not checked. A section whose only content is `_No response_`, which GitHub writes for an empty optional form field, counts as missing.
 
 ### `criteria-checkable`
@@ -77,6 +79,8 @@ The size comes from one of two producers, and the newer one wins:
 
 - **A sizing comment.** `/issues` triage and the refiner record each sizing judgement as an issue comment whose first line is `<!-- refine:size N -->` (`size_marker`), followed by a one-line reason. To resize, post a new comment; the newest one counts.
 - **A body line.** `Size: <n> points` (`size_pattern`) in the issue body, as an author writes it. The body is dated by the issue's creation, because the API reports no time for a body edit, so any sizing comment is newer than the body line.
+
+Decompose only open work. Never add sub-issues to a closed issue, or to a parent whose children have all merged: each new child would be a phantom that exists only to be closed. Work found after the merge is a new peer issue that links the closed one.
 
 **Check: script.** The refinement script (`skills/refine/scripts/refine.py`) reads both producers and the issue's sub-issues. A size above `max_points` with no sub-issues fails. An issue with no size from either producer and no sub-issues reads `unsized`: it needs sizing, which is a judgement for `/issues` triage or the refiner, never a not-ready verdict of its own.
 

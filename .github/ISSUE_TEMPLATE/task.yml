@@ -11,6 +11,7 @@ body:
         An issue is ready for an agent when it meets the checklist in
         [the definition of ready](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/contributing/definition-of-ready.md).
         Problem Statement and Success Criteria are required here; the other sections can follow in triage.
+        If you know the size, add a line `Size: <n> points` (Fibonacci: 1, 2, 3, 5, 8) to any section.
   - type: textarea
     id: problem-statement
     attributes:
@@ -22,7 +23,7 @@ body:
     id: technical-context
     attributes:
       label: Technical Context
-      description: Files, modules, commands or prior issues involved. Paths relative to the repository root.
+      description: Files, modules, commands or prior issues involved, the existing patterns the change should follow, and the integration points it touches. Paths relative to the repository root.
     validations:
       required: false
   - type: textarea
@@ -43,7 +44,7 @@ body:
     id: solution-requirements
     attributes:
       label: Solution Requirements
-      description: What any fix must do. Numbered items.
+      description: What any fix must do, as numbered items, and what is out of scope.
     validations:
       required: false
   - type: textarea
