@@ -151,6 +151,33 @@ def test_not_measured_file_graduates_once_scored(repo: Path) -> None:
     assert "**Not measured:**" not in _page(repo, _UNREAD)
 
 
+def test_not_measured_file_ranked_again_reads_new(repo: Path) -> None:
+    """Deliberate: it re-enters as `new`, keeping its first-flagged date."""
+    _reorganise(repo)
+    ctx = _run(repo, _THIRD, [_UNREAD, _KEPT], [_UNREAD, _KEPT])
+    assert _paths(ctx, "new") == [_UNREAD]
+    assert _paths(ctx, "not_measured") == []
+    assert _row(repo, _UNREAD) == (_THIRD, "new")
+    index = (repo / ".assess" / "index.md").read_text(encoding="utf-8")
+    assert f"| `{_UNREAD}` | {_FIRST} |" in index
+
+
+def test_not_measured_file_graduates_without_a_prior_sidecar(repo: Path) -> None:
+    _reorganise(repo)
+    (repo / ".assess" / "complexity-stats.json").unlink()
+    (repo / ".assess" / "complexity-stats.prior.json").unlink()
+    ctx = _run(repo, _THIRD, [_KEPT], [_KEPT, _UNREAD])
+    assert _paths(ctx, "graduated") == [_UNREAD]
+
+
+@pytest.mark.parametrize("path", [_DELETED, _MOVED, _UNREAD])
+def test_unscored_departure_keeps_the_last_ranked_metrics(repo: Path, path: str) -> None:
+    _reorganise(repo)
+    index = (repo / ".assess" / "index.md").read_text(encoding="utf-8")
+    row = next(r for r in index.splitlines() if r.startswith(f"| `{path}` |"))
+    assert row.endswith("| 5 | 10 |")
+
+
 def test_not_measured_file_retires_once_deleted(repo: Path) -> None:
     _reorganise(repo)
     _git(repo, "rm", "-q", _UNREAD)

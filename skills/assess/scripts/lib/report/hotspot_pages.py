@@ -8,7 +8,7 @@ it), ``not measured`` (it is there but the run did not score it), or ``retired``
 decide which, `stamp_departed` writes it onto the page, `prune_orphan_hotspots`
 retires any other page whose file left the disk, and `retire_excluded_hotspots`
 those excluded before finalize (#356). Every retired status begins ``retired``.
-`wiki_writer` re-exports these names. Tests: ``tests/test_hotspot_departures.py``,
+`wiki_writer` re-exports the page identity and retirement names. Tests: ``tests/test_hotspot_departures.py``,
 ``tests/test_hotspot_orphan_invariant.py``.
 """
 from __future__ import annotations
@@ -195,8 +195,10 @@ def stamp_departed(
         ))
     stamped: list[str] = []
     for path, moved_to in retired:
+        # A path holding a backtick needs the double-backtick code span.
+        tick = "`` " if moved_to and "`" in moved_to else "`"
         reason = _DELETED_REASON if moved_to is None else (
-            f"git records this file as moved to `{moved_to}`. This page is "
+            f"git records this file as moved to {tick}{moved_to}{tick[::-1]}. This page is "
             "preserved for history and no longer describes a live file."
         )
         if _stamp_page(assess_dir, path, retired_status(moved_to),

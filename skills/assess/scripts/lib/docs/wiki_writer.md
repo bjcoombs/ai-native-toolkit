@@ -28,7 +28,8 @@ finalize (its page's status, or the core's `never_assessed` list) or now exclude
 as generated (the core's `excluded_as_generated` predicate) (#420). The
 `merge_index_entries` docstring lists each reason a path can be absent and the row
 it gets.
-Page identity and statuses live in `hotspot_pages.py`, re-exported here: a hotspot
+Page identity and statuses live in `hotspot_pages.py`; `wiki_writer` re-exports the
+helpers it imports from there (`stamp_departed` is not one). A hotspot
 that left the top list is `graduated` (scored this run), `not measured` (there but
 not scored) or retired (moved or deleted), and `stamp_departed` writes that onto its
 page so the page and the index row agree (#1774).

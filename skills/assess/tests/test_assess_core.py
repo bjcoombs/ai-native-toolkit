@@ -172,7 +172,8 @@ def test_build_run_context_second_run_sees_diff(tmp_path: Path) -> None:
     assess_dir = repo / ".assess"
     assess_dir.mkdir()
     (repo / "src").mkdir()
-    (repo / "src" / "legacy.go").write_text("package main\n", encoding="utf-8")
+    for name in ("legacy.go", "new.go"):
+        (repo / "src" / name).write_text("package main\n", encoding="utf-8")
 
     # First run state - persist prior stats
     prior_stats = {

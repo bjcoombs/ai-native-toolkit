@@ -135,11 +135,7 @@ def diff_stats(
 
     current_hotspots = {h["path"]: h for h in current.get("top_hotspots", [])}
 
-    if prior is None:
-        diff.new = [HotspotTransition(path=p) for p in current_hotspots]
-        return diff
-
-    prior_hotspots = {h["path"]: h for h in prior.get("top_hotspots", [])}
+    prior_hotspots = {h["path"]: h for h in (prior or {}).get("top_hotspots", [])}
 
     scored = {row["path"] for row in current.get("files", [])}
     for path in dict.fromkeys([*prior_hotspots, *unmeasured]):

@@ -118,7 +118,7 @@ def test_stats_diff_drops_a_graduation_caused_by_the_generated_filter(tmp_path: 
     for name in ("gen.py", "src.py"):
         (tmp_path / name).write_text("x = 1\n", encoding="utf-8")
     prior = {"top_hotspots": [{"path": "gen.py", "score": 9}, {"path": "src.py", "score": 8}]}
-    current = {"top_hotspots": [], "files": [{"path": "gen.py"}, {"path": "src.py"}]}
+    current = {"top_hotspots": [], "files": [{"path": "src.py"}]}
     kept = run_setup.stats_diff(
         prior, current, lambda path: path == "gen.py",
         tmp_path, tmp_path / ".assess", RenameMap({}, complete=True))

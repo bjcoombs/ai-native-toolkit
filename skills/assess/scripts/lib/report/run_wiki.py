@@ -205,8 +205,8 @@ def _departed_hotspot_entries(
     """Index entries for the hotspots that left the top list this run.
 
     Status and last-seen date are read from the page `stamp_departed` just wrote,
-    so the two agree. Only a graduated file was scored, so only it carries
-    current metrics.
+    so the two agree. A graduated file was scored, so it carries current metrics;
+    the others keep the page's, from the last run that ranked them.
     """
     current_locs, current_ccns = _current_metrics_by_path(current)
     pages = read_hotspot_page_entries(assess_dir)
@@ -228,8 +228,8 @@ def _departed_hotspot_entries(
                 path, page.first_flagged if page else "unknown"),
             last_seen=page.last_seen if page else last_seen,
             status=page.status if page else status,
-            ccn=current_ccns.get(path) if scored else None,
-            loc=current_locs.get(path) if scored else None,
+            ccn=current_ccns.get(path) if scored else page.ccn if page else None,
+            loc=current_locs.get(path) if scored else page.loc if page else None,
         ))
     return entries
 

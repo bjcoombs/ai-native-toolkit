@@ -497,7 +497,7 @@ def _run(repo: Path, top: list[dict], day: str, **extra: object) -> dict:
     current = assess_dir / "complexity-stats.json"
     if current.exists():
         (assess_dir / "complexity-stats.prior.json").write_text(current.read_text(encoding="utf-8"), encoding="utf-8")
-    # The run scores every source file on disk that config does not exclude.
+    # Scores every source file on disk; a test of an unscored file passes its own `files`.
     scored = [{"path": p.relative_to(repo).as_posix()} for p in sorted(repo.rglob("*.go"))]
     current.write_text(json.dumps({**_stats(top), "files": scored, **extra}), encoding="utf-8")
     return build_and_publish_run(repo_root=repo, run_date=day)
