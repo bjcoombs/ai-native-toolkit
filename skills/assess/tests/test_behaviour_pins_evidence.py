@@ -44,7 +44,7 @@ def _workflow(on: str, run: str, name: str = "checks") -> str:
 
 
 def _level(pins: Any, ci_runs_tests: bool | None) -> dict[str, Any]:
-    data: dict[str, Any] = {"ci_checks": {"enforced_check_runs": ci_runs_tests},
+    data: dict[str, Any] = {"ci_checks": {"enforced_test_runs": ci_runs_tests},
                             "coverage_gate": {"enforced_meets_minimum": False}}
     if pins is not None:
         data["behaviour_pins"] = pins
@@ -261,6 +261,11 @@ def test_a_custom_screenshot_harness_and_test_infrastructure_are_known_not_detec
 
 
 # --- counts-only ---
+
+def test_a_model_on_the_old_ci_signal_keeps_its_evidence() -> None:
+    from lib.scoring.condition_evidence import EVIDENCE_FOR
+    assert EVIDENCE_FOR["ci_checks.enforced_check_runs"] == EVIDENCE_FOR["ci_checks.enforced_test_runs"]
+
 
 def test_counts_only_keeps_every_field(tmp_path: Path) -> None:
     block = scan_behaviour_pins(_repo(tmp_path, {"fuzz/Cargo.toml": FUZZ_CRATE, ".github/workflows/n.yml": NIGHTLY}))

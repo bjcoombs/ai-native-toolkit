@@ -1563,8 +1563,8 @@
           "counts": true,
           "criteria": [
             {
-              "key": "layer-5-ci.1:ci_checks.enforced_check_runs",
-              "signal": "ci_checks.enforced_check_runs",
+              "key": "layer-5-ci.1:ci_checks.enforced_test_runs",
+              "signal": "ci_checks.enforced_test_runs",
               "producer": {
                 "scan": "ci_checks",
                 "collector": "core.ci_checks"
@@ -1572,10 +1572,10 @@
               "op": "eq",
               "value": true,
               "eq_signal": null,
-              "text": "A CI check runs on ordinary changes and can stop its job: is true",
-              "title": "CI runs your tests or linters, and an error stops the job",
-              "fix": "Add a CI step that runs your test or lint command on pull requests, without || true, continue-on-error or allow_failure.",
-              "why": "This turns \"the agent says it works\" into \"CI says it works\": a check that can stop its job runs on ordinary changes, so a broken change turns the job red where everyone can see it.",
+              "text": "CI runs tests on ordinary changes and can stop its job: is true",
+              "title": "CI runs your tests, and an error stops the job",
+              "fix": "Add a CI step that runs your tests (pytest, npm test, make test) on pull requests, without || true, continue-on-error or allow_failure. A linter alone does not count.",
+              "why": "This turns \"the agent says it works\" into \"CI says it works\": tests that can stop their job run on ordinary changes, so a broken change turns the job red where everyone can see it.",
               "why_source": "",
               "input_class": "ci_executed",
               "grade": "verified",
@@ -3499,7 +3499,7 @@
       "unknown_reasons": [
         {
           "code": "tests_not_read",
-          "means": "A test pins the public exports, but whether CI runs tests is not settled (ci_checks.enforced_check_runs is null or the block is absent).",
+          "means": "A test pins the public exports, but whether CI runs tests is not settled (ci_checks.enforced_test_runs is null or the block is absent).",
           "next_step": "Nothing to change: this reads as not measured until the CI test run can be read."
         },
         {
@@ -3933,7 +3933,7 @@
     {
       "name": "ci_checks",
       "title": "CI runs a test or lint command",
-      "summary": "Whether a GitHub Actions or GitLab CI line runs a test or lint command. Whether such a line can fail its job on ordinary changes: not masked, and not outside the ordinary triggers. Whether such a line runs a linter. The value is null when no check is found but a CI file pulls its jobs from elsewhere. It is also null when no check is found and the tree tracks a CI file the scan does not parse. It is null under --platform when most sampled merged pull requests carry an external CI check. It is null when a root Prow OWNERS_ALIASES is the only CI evidence.",
+      "summary": "Whether a GitHub Actions or GitLab CI line runs a test or lint command. Whether such a line can fail its job on ordinary changes: not masked, and not outside the ordinary triggers. Whether such a line runs a linter, or runs tests. The value is null when no check is found but a CI file pulls its jobs from elsewhere. It is also null when no check is found and the tree tracks a CI file the scan does not parse. It is null under --platform when most sampled merged pull requests carry an external CI check. It is null when a root Prow OWNERS_ALIASES is the only CI evidence.",
       "collector": "core.ci_checks",
       "reads": [
         "repo_root",
@@ -3959,7 +3959,8 @@
           "ci_checks.lint_basis": "token",
           "ci_checks.merged_config": "token",
           "ci_checks.merged_config_reason": "token",
-          "ci_checks.reason": "drop"
+          "ci_checks.reason": "drop",
+          "ci_checks.test_basis": "token"
         }
       },
       "used_by": {
@@ -3969,7 +3970,7 @@
         ],
         "conditions": [
           "layer-3-linters.1:ci_checks.lint_runs",
-          "layer-5-ci.1:ci_checks.enforced_check_runs"
+          "layer-5-ci.1:ci_checks.enforced_test_runs"
         ],
         "findings": []
       },
@@ -3988,25 +3989,25 @@
         },
         {
           "code": "unknown_trigger",
-          "means": "In enforced_basis: an unmasked check sits in a workflow or job whose triggers this reader cannot settle. Examples are a missing on: key, or a rules: if: on a custom variable.",
+          "means": "In enforced_basis and test_basis: an unmasked check sits in a workflow or job whose triggers this reader cannot settle. Examples are a missing on: key, or a rules: if: on a custom variable.",
           "next_step": "Nothing to change if it runs on every change; naming push or pull_request, or a merge request rule, lets the scan read it.",
           "carried_in": "enforced_basis"
         },
         {
           "code": "check_may_pass",
-          "means": "In enforced_basis and lint_basis: the check's exit status may not reach its job. Causes are a || fallback that can pass (pytest || echo failed), an if or while condition, or an until loop that breaks. Or a check sits before && with more of the step after it, or in a { } group or function.",
+          "means": "In enforced_basis, test_basis and lint_basis: the check's exit status may not reach its job. A || fallback can pass (pytest || echo failed). So can an if or while condition, or an until loop that breaks. The check may sit before && with more of the step after it, or in a { } group or function.",
           "next_step": "Let the check's exit status reach the step. Run the check on its own line, or end the fallback with exit 1 (pytest || { echo failed; exit 1; }).",
           "carried_in": "enforced_basis"
         },
         {
           "code": "script_not_found",
-          "means": "In enforced_basis and lint_basis: the only CI line that would settle the signal runs a committed script (./ci.sh, bash scripts/test.sh, ./scripts/lint.sh). No tracked file matches that script, so it is not credited. An earlier step may still create it.",
+          "means": "In enforced_basis, test_basis and lint_basis: the only CI line that would settle the signal runs a committed script (./ci.sh, bash scripts/test.sh, ./scripts/lint.sh). No tracked file matches that script, so it is not credited. An earlier step may still create it.",
           "next_step": "Commit the script the CI step runs. Or call the test or lint command in its own CI step (pytest, ruff check .), so the scan can read it.",
           "carried_in": "enforced_basis"
         },
         {
           "code": "check_target",
-          "means": "No CI line runs the linter (lint_basis) or the check (enforced_basis). But one runs a target whose recipe is not read, and that target may run it. Examples: make check or npm test for a linter; make foo, npm run foo or ./scripts/foo.sh for a check.",
+          "means": "No CI line runs the linter (lint_basis), check (enforced_basis) or tests (test_basis), but one runs a command not read here that may. Examples: make check or npm test for a linter; make foo or npm run foo for a check; make check, sbt test or pre-commit run for tests.",
           "next_step": "Nothing to change if the target runs the check; calling the test or lint command in its own CI step (make test, pytest, ruff check .) lets the scan read it.",
           "carried_in": "enforced_basis"
         },
@@ -4043,7 +4044,7 @@
       ],
       "evidence": [
         {
-          "signal": "ci_checks.enforced_check_runs",
+          "signal": "ci_checks.enforced_test_runs",
           "input_class": "ci_executed",
           "grade": "verified"
         },
@@ -8813,13 +8814,13 @@
       "null_means": "workflow_unreadable: no workflow read adds an untriaged label on issues opened, and a workflow's on: key could not be read; gitlab_ci_unreadable: .gitlab-ci.yml is malformed; gitlab_ci_unsettled: an include, merge or rule not read may hold a scheduled job that adds one"
     },
     {
-      "path": "ci_checks.enforced_check_runs",
-      "title": "A CI check runs on ordinary changes and can stop its job",
+      "path": "ci_checks.enforced_test_runs",
+      "title": "CI runs tests on ordinary changes and can stop its job",
       "type": "bool",
       "collector": "core.ci_checks",
       "input_class": "ci_executed",
       "grade": "verified",
-      "null_means": "included_jobs: in an included file; unknown_trigger: triggers unsettled; check_may_pass: may pass; script_not_found: script not committed; check_target: a target may; unread_ci_system: an unparsed CI system may; external_ci: external checks on merges; external_ci_marker: a root Prow OWNERS_ALIASES"
+      "null_means": "included_jobs: in an included file; unknown_trigger: triggers unsettled; check_may_pass: may pass; script_not_found: script not committed; check_target: a command may; unread_ci_system: an unparsed CI system may; external_ci: external checks on merges; external_ci_marker: a root Prow OWNERS_ALIASES"
     },
     {
       "path": "ci_checks.lint_runs",

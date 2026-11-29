@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from lib.ci.ci_includes import KINDS, RENAME_BASES, STATUSES
 from lib.ci.merged_ci import MERGED_STATUSES
+from lib.run.scan_block_schemas_ci_tests import CI_TEST_FIELDS
 from lib.run.scan_block_schemas_controls import CHANGE_CONTROLS
 from lib.run.scan_block_schemas_tracker import TRACKER_EVIDENCE
 from lib.run_context_types import JsonDict
@@ -288,12 +289,11 @@ CI_CHECKS: JsonDict = {
             "the scan does not parse is tracked), external_ci or external_ci_marker (false: no "
             "readable check, but CI runs off the repository; as enforced_basis), "
             "no_check_command or no_ci (false)."),
-        "enforced_check_runs": _field(
-            {"type": ["boolean", "null"]},
-            "Layer 5 level 1: true when a CI line runs a check that can fail its job on ordinary "
-            "changes, null when none does but included jobs, unsettled triggers, a committed "
-            "script the tree does not hold, a target whose recipe is not read, a CI system the "
-            "scan does not parse or an external CI system may hold one, else false."),
+        "enforced_check_runs": _field({"type": ["boolean", "null"]},
+            "True when a CI line runs a check that can fail its job on ordinary changes, null "
+            "when none does but included jobs, unsettled triggers, a committed script the tree "
+            "does not hold, a target whose recipe is not read, a CI system the scan does not "
+            "parse or an external CI system may hold one, else false."),
         "enforced_basis": _field(
             {"enum": ["enforced_check", "included_jobs", "unknown_trigger", "check_may_pass",
                       "script_not_found", "check_target", "unread_ci_system", "external_ci",
@@ -316,6 +316,7 @@ CI_CHECKS: JsonDict = {
         "off_trigger_check_commands": _field(
             _INT, "Unmasked CI check lines whose workflow or job does not run on ordinary changes "
             "(workflow_dispatch or schedule only, a manual GitLab job)."),
+        **CI_TEST_FIELDS,
         "lint_runs": _field(
             {"type": ["boolean", "null"]},
             "Layer 3 level 1 (issue #782): true when a CI line runs a linter that can fail its job "

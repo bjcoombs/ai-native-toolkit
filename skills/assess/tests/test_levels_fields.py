@@ -176,7 +176,7 @@ def test_an_unknown_polarity_fails_at_load() -> None:
 
 # --- guarded_by ------------------------------------------------------------------------
 
-CI = "ci_checks.enforced_check_runs"  # ci_executed: verified
+CI = "ci_checks.enforced_test_runs"  # ci_executed: verified
 
 
 def _guarded(guard_value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -187,7 +187,7 @@ def _guarded(guard_value: Any) -> tuple[dict[str, Any], dict[str, Any]]:
         {"id": "guard", "title": "Guard", "scope": "team", "aggregation": "min",
          "levels": [{"level": 1, "truth": ["behaviour"], "criteria": _crit()}]},
     ]})
-    data = {"ci_checks": {"enforced_check_runs": True}, "doc_staleness": {"summary": {"stale_pct": guard_value}}}
+    data = {"ci_checks": {"enforced_test_runs": True}, "doc_staleness": {"summary": {"stale_pct": guard_value}}}
     result = lt.level_result(model, data)
     return result["conditions"][0], result["tally"]
 
@@ -272,7 +272,7 @@ def test_the_documented_defaults_leave_the_default_results_unchanged() -> None:
     for row in with_defaults["rows"]:
         for lv in row["levels"]:
             lv.setdefault("polarity", "positive")  # a hazard (#849) keeps its own
-    data = {"doc_staleness": {"summary": {"stale_pct": 10}}, "ci_checks": {"enforced_check_runs": True}}
+    data = {"doc_staleness": {"summary": {"stale_pct": 10}}, "ci_checks": {"enforced_test_runs": True}}
     assert lt.level_result(parse_levels(with_defaults), data) == lt.level_result(parse_levels(raw), data)
 
 
@@ -302,7 +302,7 @@ def test_the_catalog_never_counts_a_hazard() -> None:
     from lib.report import catalog
     raw = _default()
     raw["rows"][5]["levels"][0]["polarity"] = "hazard"  # layer-5-ci.1, a counted ci_executed signal
-    signals = {"ci_checks.enforced_check_runs": {"evidence": "ci_executed", "title": "CI"}}
+    signals = {"ci_checks.enforced_test_runs": {"evidence": "ci_executed", "title": "CI"}}
     rows = catalog._rows(parse_levels(raw), signals, {}, {})  # type: ignore[arg-type]
     assert rows[5]["levels"][0]["criteria"][0]["counts"] is False
     assert rows[5]["levels"][1]["criteria"][0]["grade"] is not None
@@ -337,5 +337,5 @@ def test_a_guard_cannot_be_a_hazard() -> None:
 ])
 def test_an_eq_signal_condition_takes_the_weaker_grade_of_its_two_signals(other: str, grade: str | None) -> None:
     model = parse_levels(_model({"truth": ["contracts"], "criteria": [
-        {"signal": "ci_checks.enforced_check_runs", "op": "eq", "eq_signal": other}]}))
+        {"signal": "ci_checks.enforced_test_runs", "op": "eq", "eq_signal": other}]}))
     assert lt.level_result(model, {})["conditions"][0]["grade"] == grade

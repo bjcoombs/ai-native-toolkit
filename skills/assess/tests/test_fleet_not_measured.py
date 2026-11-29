@@ -19,7 +19,7 @@ from test_fleet_opportunities import model
 
 
 def _row(repo: str, ci: bool | None, basis: str = "no_check_command", *, available: bool = True) -> FleetRow:
-    block: JsonDict = ({"available": True, "enforced_check_runs": ci, "enforced_basis": basis} if available
+    block: JsonDict = ({"available": True, "enforced_test_runs": ci, "test_basis": basis} if available
                        else {"available": False, "reason": "not_registered"})
     scans: JsonDict = {"layer_grades": {"available": True, "instruction_file_present": True}, "ci_checks": block}
     return {"fleet_row_version": FLEET_ROW_VERSION, "repo": repo, "group": "grp", "status": "ok",

@@ -18,7 +18,7 @@ def step3_signals() -> dict[str, Any]:
         "agent_environment": {"available": True, "check": {"named_total": 1}},
         "instruction_claims": {"total": 3, "verified": 3, "failed": 0, "unchecked": 0},
         "nested_instructions": {"available": True, "budget": {"claude_code": {"files": ["CLAUDE.md"], "lines": 40}}},
-        "ci_checks": {"enforced_check_runs": True, "enforced_basis": "required_checks", "lint_runs": True},
+        "ci_checks": {"enforced_test_runs": True, "test_basis": "enforced_test", "lint_runs": True},
         "review_evidence": {"present": True},
         "secrets_guard": {"configured": True, "configured_reason": None},
         "coverage_gate": {"enforced_meets_minimum": False, "enforced_basis": "no_gate"},

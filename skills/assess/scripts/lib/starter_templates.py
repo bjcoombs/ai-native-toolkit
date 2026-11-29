@@ -163,7 +163,7 @@ def instruction_file(repo_name: str, facts: RepoFacts, guardrail: bool) -> str:
     kind = f"a {_LANGUAGE_NAMES.get(lang, lang.capitalize())} project" if lang else "a new project"
     lines = [f"# {repo_name}", "", f"Instructions for coding agents. This is {kind}.", "", "## Check", ""]
     if facts["check_command"]:
-        lines += ["Run this before you open a pull request; CI runs the same command.", "", "```bash",
+        lines += ["Run this before you open a pull request.", "", "```bash",
                   _wrapped(facts, facts["check_command"]), "```"]
     else:
         lines += ["Name the command that runs the tests here, so agents run it before they push."]

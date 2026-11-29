@@ -122,12 +122,12 @@ def test_counts_only_rollup_names_no_unit_and_hashed_keeps_the_join_key() -> Non
 
 def _scans() -> dict[str, Any]:
     """A repository holding its instruction file but not CI; package A runs its own CI."""
-    ci = {"available": True, "enforced_check_runs": True, "lint_runs": True}
+    ci = {"available": True, "enforced_test_runs": True, "lint_runs": True}
     units = [{"path": p, "kind": "package", "blocks": {"ci_checks": ci} if p == A else {},
               "conditions": [{"id": CI, "origin": "unit"}]} for p in NAMES]
     # every Step 3 gate met at the root but CI (#1641), so CI is each unit's next gate
     return {**step3_signals(), "layer_grades": {"available": True, "instruction_file_present": True},
-            "ci_checks": {"available": True, "enforced_check_runs": False, "lint_runs": True},
+            "ci_checks": {"available": True, "enforced_test_runs": False, "lint_runs": True},
             "units": UNITS,
             "unit_readings": {"available": True, "unit_count": 3, "unit_count_reason": None,
                               "unit_blocks": ["ci_checks"], "units": units}}

@@ -2,19 +2,25 @@
 
 Split out of ``lib.ci.ci_checks`` (#1008), which counts each CI file's check lines into
 ``Tally`` tuples and calls ``_enforced_state`` / ``_lint_state`` here for
-``enforced_check_runs`` / ``enforced_basis`` and ``lint_runs`` / ``lint_basis``. The
+``enforced_check_runs`` / ``enforced_basis`` and ``lint_runs`` / ``lint_basis``, and
+``_test_state`` for ``enforced_test_runs`` / ``test_basis`` (#1775). The
 basis tokens are documented in ``lib.ci.ci_checks``'s docstring. Inward-only imports:
 stdlib only; never ``lib.ci.ci_checks`` or an orchestrator. Tests: ``tests/test_ci_checks.py``.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Literal
+from typing import Literal, cast
 
 EnforcedBasis = Literal[
     "enforced_check", "included_jobs", "unknown_trigger", "check_may_pass", "script_not_found",
     "check_target",
     "unread_ci_system", "external_ci", "external_ci_marker", "not_enforced", "no_check_command",
+    "no_ci"]
+TestBasis = Literal[
+    "enforced_test", "included_jobs", "unknown_trigger", "check_may_pass", "script_not_found",
+    "check_target",
+    "unread_ci_system", "external_ci", "external_ci_marker", "not_enforced", "no_test_command",
     "no_ci"]
 LintBasis = Literal["lint_command", "included_jobs", "merged_config_partial", "unknown_trigger",
                     "check_may_pass", "script_not_found", "check_target", "unread_ci_system", "external_ci",
@@ -67,6 +73,18 @@ def _enforced_state(ordinary: int, unknown: int, may_check: Tally, *, elsewhere:
     if any_check:
         return False, "not_enforced"
     return False, "no_check_command" if has_files else "no_ci"
+
+
+def _test_state(tests: Tally, may: Tally, *, elsewhere: bool, unread: bool, has_files: bool,
+                external: External = None, missing: Tally = NO_LINES) -> tuple[bool | None, TestBasis]:
+    """``enforced_test_runs`` and ``test_basis`` (#1775): ``_enforced_state`` over the test
+    lines, so an unread command reads null and never false."""
+    value, basis = _enforced_state(
+        tests[0], tests[1], may, elsewhere=elsewhere, unread=unread, any_check=any(tests),
+        has_files=has_files, external=external, missing=missing, may_pass=tests[4])
+    renamed: dict[EnforcedBasis, TestBasis] = {"enforced_check": "enforced_test",
+                                               "no_check_command": "no_test_command"}
+    return value, renamed.get(basis, cast("TestBasis", basis))
 
 
 def _lint_state(lint: Tally, may: Tally, *, elsewhere: bool, partial: bool, unread: bool,

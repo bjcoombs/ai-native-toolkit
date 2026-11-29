@@ -13,7 +13,7 @@ from assess_test_support import TOOLKIT_ROOT
 
 CID = "api-compat.1"
 WF = ".github/workflows/ci.yml"
-TESTS_RUN = {"enforced_check_runs": True}
+TESTS_RUN = {"enforced_test_runs": True}
 
 
 def _workflow(*runs: str, extra: str = "") -> str:
@@ -213,12 +213,12 @@ def test_an_expected_all_test_with_ci_running_tests_meets(tmp_path: Path) -> Non
 
 def test_a_pinning_test_with_no_ci_test_run_is_unmet(tmp_path: Path) -> None:
     root = _repo(tmp_path, {"tests/test_imports.py": PIN_TEST})
-    assert _block(root, {"enforced_check_runs": False})["present"] is False
+    assert _block(root, {"enforced_test_runs": False})["present"] is False
 
 
 def test_a_pinning_test_with_the_test_run_unsettled_reads_not_measured(tmp_path: Path) -> None:
     root = _repo(tmp_path, {"tests/test_imports.py": PIN_TEST})
-    for ci_checks in ({"enforced_check_runs": None}, None, {"available": False}):
+    for ci_checks in ({"enforced_test_runs": None}, None, {"available": False}):
         block = _block(root, ci_checks)
         assert (block["present"], block.get("present_reason")) == (None, "tests_not_read")
 
@@ -558,7 +558,8 @@ def test_the_scorer_cites_a_pin_only_when_ci_runs_tests() -> None:
     scorer = TOOLKIT_ROOT / "agents" / "assess-layer-scorer.md"
     para = next(p for p in scorer.read_text(encoding="utf-8").split("\n\n")
                 if p.startswith("**API and contract compatibility checks.**"))
-    assert "Cite a test in `pins` only when `ci_checks.enforced_check_runs` is true" in para
+    assert "Cite a test in `pins` only when `ci_checks.enforced_test_runs` is true" in para
+    assert "enforced_check_runs" not in para
 
 
 def test_then_on_its_own_line_after_an_output_test_counts(tmp_path: Path) -> None:

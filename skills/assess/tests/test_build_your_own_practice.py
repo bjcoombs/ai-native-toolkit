@@ -44,7 +44,7 @@ _EXAMPLE = re.compile(r"<!-- guide-example: ([\w-]+) -->\n```\w*\n(.*?)```", re.
 # Run-context blocks that meet every handover practice, with the coverage threshold left to the test.
 HANDOVER_MET: dict[str, Any] = {
     "layer_grades": {"instruction_file_present": True},
-    "ci_checks": {"lint_runs": True, "enforced_check_runs": True},
+    "ci_checks": {"lint_runs": True, "enforced_test_runs": True},
     "review_evidence": {"present": True},
     "doc_staleness": {"summary": {"stale_pct": 10}},
     # the rows the handover profile gained with the cumulative gates (#1641)
