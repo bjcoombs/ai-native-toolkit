@@ -11,7 +11,9 @@ read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest
 line (its failure ignored) never does. A line is classified with
 ``lib.ci.ci_test_command.test_verdict``; a compound line (``for``, ``if``), a program the
 reader cannot expand (``$(PYTEST)`` unset, a shell ``$$PYTEST``), a target that is not
-``.PHONY`` and names a tracked file or directory, a script the tree does not hold, a walk past ``_MAX_VISITS`` targets (each
+``.PHONY`` and names a tracked file or directory, a script the tree does not hold, several ``-f`` files, a prerequisite chain deeper than ``_MAX_CHAIN``, one command
+run from two directories on a line, a just recipe called without an argument it needs, a walk
+past ``_MAX_VISITS`` targets (each
 target is read once per walk, so shared prerequisites cost no more) (make may find it up to date and run
 nothing), a prerequisite with no rule in a file with rules the reader cannot name
 (``$(TESTS):``, ``$(eval ...)``) and anything ``ci_recipe_files`` leaves unread make
@@ -59,7 +61,8 @@ _MAX_CANDIDATES = 16
 _MAX_DEPTH = 8
 # MAKEFLAGS=-n make test, PYTEST=echo make test: the environment may change what runs.
 _ENV_PREFIX = re.compile(r"^\s*[A-Za-z_]\w*=")
-_MAX_VISITS = 2000   # targets read per command; past it the reading is null
+_MAX_VISITS = 2000
+_MAX_CHAIN = 150   # prerequisite depth, well inside Python's recursion limit   # targets read per command; past it the reading is null
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
 UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
@@ -134,6 +137,9 @@ class _Walk:
         return None
 
     def _make(self, args: list[str], cwd: str, exact: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
+        if sum(w in ("-f", "--file", "--makefile") or w.startswith(("--file=", "--makefile="))
+               or w.startswith("-f") and len(w) > 2 for w in args) > 1:
+            return None   # make -f a.mk -f b.mk reads both files together
         directory, named, rest = _make_options(args)
         for word in rest:
             if word.startswith("--") and word.split("=", 1)[0] not in _MAKE_LONG_FOLLOWED:
@@ -202,11 +208,14 @@ class _Walk:
             return None
         targets: list[str] = []
         rest = list(words)
+        if not rest and file.default and file.recipes.get(file.default, [None])[0] is not None \
+                and file.recipes[file.default][0].required:
+            return None   # just with a default recipe that needs an argument fails
         while rest:
             name = rest.pop(0)
             recipes = file.recipes.get(name)
-            if not recipes:
-                return None
+            if not recipes or len(rest) < recipes[0].required:
+                return None   # no such recipe, or one missing an argument: just fails
             targets.append(name)
             takes = recipes[0].params
             rest = [] if takes is None else rest[takes:]
@@ -226,7 +235,8 @@ class _Walk:
         if name in file.readings:
             return file.readings[name]
         self.visits += 1
-        if key in stack or not recipes or self._up_to_date(file, name) or self.visits > _MAX_VISITS:
+        if key in stack or not recipes or self._up_to_date(file, name) or self.visits > _MAX_VISITS \
+                or len(stack) > _MAX_CHAIN:
             return None
         inner = stack | {key}
         verdicts: list[Verdict] = []
@@ -260,6 +270,8 @@ class _Walk:
 
     def _prereq(self, file: RecipeFile, name: str, stack: frozenset[tuple[str, str]]) -> Verdict:
         if name in file.recipes:
+            if file.kind == "just" and file.recipes[name][0].required:
+                return None   # a bare dependency on a recipe that needs an argument fails
             return self._target(file, name, stack)
         if UNRESOLVED in name or file.kind == "just" or any(_matches(p, name) for p in file.patterns):
             return None
@@ -273,7 +285,10 @@ class _Walk:
             return None   # $(PYTEST) unset, $$PYTEST: the program is not read
         if any(w and _runner(w) for w in commands) and UNSETTLED_CD.search(text):
             return None   # cd "$DIR" && make: which file is not followed
-        where = {c.text: posixpath.normpath(posixpath.join(file.cwd, c.cwd)) for c in reversed(parsed)}
+        places = {(c.text, posixpath.normpath(posixpath.join(file.cwd, c.cwd))) for c in parsed}
+        if len(places) > len({text for text, _ in places}):
+            return None   # make check; cd svc && make check: one text, two directories
+        where = dict(places)
         cache: dict[str, tuple[bool, Verdict]] = {}
 
         def inner(command: str) -> tuple[bool, Verdict]:

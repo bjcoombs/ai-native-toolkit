@@ -414,3 +414,39 @@ def test_a_recipe_script_the_tree_does_not_hold_is_unread() -> None:
     assert _target("make check", {"Makefile": "check:\n\t./scripts/run_tests.sh\n"}) is None
     files = {"Makefile": "check:\n\t./scripts/run_tests.sh\n", "scripts/run_tests.sh": "pytest\n"}
     assert _target("make check", files) is True
+
+
+# Review of #1832, eighth round.
+@pytest.mark.parametrize(("command", "expected"), [("make lint", None), ("make test", True)])
+def test_each_target_of_a_rule_expands_its_own_name(command: str, expected: bool | None) -> None:
+    for order in ("test lint", "lint test"):
+        files = {"Makefile": f"{order}:\n\t./scripts/$@.sh\n", "scripts/test.sh": "pytest\n", "scripts/lint.sh": "ruff\n"}
+        assert _target(command, files) is (False if command == "make lint" else expected)
+
+
+@pytest.mark.parametrize(("text", "makefile"), [
+    ("make check", "FLAGS = -n\nMAKEFLAGS += $(FLAGS)\ncheck:\n\tpytest\n"),
+    ("make check", "MAKEFLAGS += $(EXTRA)\ncheck:\n\tpytest\n"),
+    ("make MAKEFLAGS=-i check", "check:\n\tpytest\n"),
+    ("make SHELL=/bin/true check", "check:\n\tpytest\n"),
+    ("make -f a.mk -f Makefile check", "check:\n\tpytest\n"),
+    ("make outer", "outer:\n\tmake check; cd svc && make check\ncheck:\n\tpytest\n"),
+])
+def test_runs_make_reads_differently_are_unread(text: str, makefile: str) -> None:
+    files = {"Makefile": makefile, "a.mk": ".IGNORE:\n", "svc/Makefile": "check:\n\truff check .\n"}
+    assert _target(text, files) is None
+
+
+def test_just_no_cd_and_required_arguments() -> None:
+    assert _target("just check", {"justfile": "set no-cd\n\ncheck:\n  pytest\n"}) is None
+    required = {"justfile": "check required:\n  pytest\n"}
+    assert _target("just check", required) is None
+    assert _target("just check x", required) is True
+    assert _target("just", required) is None
+    assert _target("just ci", {"justfile": "ci: check\n\ncheck required:\n  pytest\n"}) is None
+    assert _target("just check", {"justfile": "check opt='x' *rest:\n  pytest\n"}) is True
+
+
+def test_a_long_prerequisite_chain_reads_null_without_raising() -> None:
+    lines = [f"t{i}: t{i + 1}\n\techo {i}" for i in range(400)] + ["t400:\n\tpytest"]
+    assert _target("make t0", {"Makefile": "\n".join(lines) + "\n"}) is None

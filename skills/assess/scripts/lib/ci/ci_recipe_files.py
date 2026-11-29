@@ -19,7 +19,10 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   read make the file unread; a rule or recipe line inside a conditional makes that rule unread.
   A single-colon target defined twice keeps the merged prerequisites and only the last
   recipe with lines, as make does; ``::`` rules stay separate. A first rule whose target is a
-  variable makes the default goal ``UNRESOLVED``. ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a rule whose target is a
+  variable makes the default goal ``UNRESOLVED``. ``SHELL``, ``.SHELLFLAGS`` and ``MAKEFLAGS``
+  are checked again as make reads them, expanded and with ``make VAR=x`` overrides. Each target
+  of a multi-target rule gets its own recipe. ``phony`` holds the ``.PHONY`` targets, and
+  ``dynamic`` is set by a rule whose target is a
   variable (``$(TESTS):``) or a top-level ``$(eval ...)`` / ``$(foreach ...)`` line.
 - **just**: ``name := "literal"`` variables, ``alias``, ``import`` of a literal path,
   dependencies before (``check: lint``) and after (``check: && test``) the body, and the
@@ -27,8 +30,8 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   variable of that name holds). A shebang or ``[script]`` recipe, a dependency with
   arguments, an attribute other than ``_SAFE_ATTRIBUTES`` and a ``set shell`` that is not a
   POSIX shell (or ``windows-shell`` / ``script-interpreter``) are unread, and ``set
-  ignore-errors`` (every line's failure ignored) and ``set working-directory`` leave the file
-  unread; ``[no-cd]`` leaves its recipe unread.
+  ignore-errors`` (every line's failure ignored) and ``set working-directory`` / ``set no-cd`` leave
+  the file unread; a recipe's required arguments are counted (``required``); ``[no-cd]`` leaves its recipe unread.
 
 Inward-only imports: ``lib.ci.ci_action_inputs`` (``ReadLocal``) and ``lib.ci.ci_build_follower``
 (the make rule reader). Tests: ``tests/test_ci_make_targets.py``.
@@ -56,6 +59,7 @@ class Recipe:
     after: list[str] = field(default_factory=list)
     params: int | None = 0   # just: how many arguments it takes; None for a variadic one
     names: list[str] = field(default_factory=list)   # just: the parameter names
+    required: int = 0   # just: the arguments it must be given
     unread: bool = False
 
 
@@ -205,19 +209,22 @@ class _MakeReader:
         return {k: v for k, v in self.values.items() if k not in self.ambiguous} | self.overrides
 
     def rule(self, targets: list[str], prereqs: list[str], inline: str, double: bool = False) -> None:
-        # make expands a rule's prerequisites when it reads the rule
-        prereqs = [w for p in prereqs for w in expand_make(p, self.known(), targets[0]).split()]
-        recipe = Recipe(prereqs=prereqs, unread=bool(self.depth))
-        if inline:
-            recipe.lines.append(_strip_prefix(inline))
-        self.rules, self.rule_depth = [recipe], self.depth
+        # One recipe per target: each expands $@ to its own name. make expands a rule's
+        # prerequisites when it reads the rule.
+        known = self.known()
+        self.rules, self.rule_depth = [], self.depth
         for target in targets:
+            recipe = Recipe(prereqs=[w for p in prereqs for w in expand_make(p, known, target).split()],
+                            unread=bool(self.depth))
+            if inline:
+                recipe.lines.append(_strip_prefix(inline))
+            self.rules.append(recipe)
             if double:
                 self.double.add(target)
             if "$" in target and self.file.default is None:
                 self.file.default = UNRESOLVED   # $(BIN): main.go is the default goal, not read
             if target == ".PHONY":
-                self.phony += prereqs
+                self.phony += recipe.prereqs
             self.file.dynamic = self.file.dynamic or "$" in target
             if target in (".ONESHELL", ".IGNORE"):
                 self.file.unread = target
@@ -274,6 +281,13 @@ class _MakeReader:
     def finish(self) -> RecipeFile:
         self._merge()
         values = self.known()
+        for name in ("SHELL", ".SHELLFLAGS", "MAKEFLAGS", "MFLAGS"):   # as make reads them, overrides too
+            if name in self.ambiguous and name not in self.overrides:
+                self.file.unread = self.file.unread or name
+            elif name in values:
+                value = expand_make(values[name], values, "")
+                unread = _file_unread(name, value) or (name in ("MAKEFLAGS", "MFLAGS") and UNRESOLVED in value)
+                self.file.unread = self.file.unread or (name if unread else "")
         for target, recipes in self.file.recipes.items():
             for recipe in recipes:
                 # make reads the @ / - / + prefixes after expanding the line ($(Q)pytest, Q = @)
@@ -345,6 +359,12 @@ def _param_names(text: str) -> list[str]:
     return [w.split("=", 1)[0].lstrip("$+*") for w in words]
 
 
+def _required(text: str) -> int:
+    """How many arguments a just recipe must be given: parameters with no default, ``+x`` one."""
+    words = re.findall(r"""[^\s'"=]+(?:=(?:'[^']*'|"[^"]*"|\S+))?""", text)
+    return sum(1 for w in words if "=" not in w and not w.lstrip("$").startswith("*"))
+
+
 def _params(text: str) -> int | None:
     words = re.findall(r"""[^\s'"=]+(?:=(?:'[^']*'|"[^"]*"|\S+))?""", text)
     if any(w.lstrip("$").startswith(("+", "*")) for w in words):
@@ -407,12 +427,13 @@ class _JustReader:
 
     def setting(self, name: str, value: str) -> None:
         if name in ("windows-shell", "windows-powershell", "script-interpreter", "ignore-errors",
-                    "working-directory") or (
+                    "working-directory", "no-cd") or (
                 name == "shell" and not _just_shell(value)):
             self.file.unread = "set " + name
 
     def recipe(self, match: re.Match[str]) -> list[str]:
         recipe = Recipe(params=_params(match.group(3)), names=_param_names(match.group(3)),
+                        required=_required(match.group(3)),
                         unread=bool(self.attrs - _SAFE_ATTRIBUTES) or "script" in self.attrs)
         _deps(match.group(4), recipe)
         name = match.group(2)
