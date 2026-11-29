@@ -24,10 +24,10 @@ With a merge queue on the base branch, the queue runs the base plus the PR on th
 2. **Clean merge.** Merge the PR head onto the current base in a throwaway worktree, never in the integration checkout. A conflict holds the PR.
 3. **Lint.** Run the lint command (`make lint` here) in that worktree.
 4. **Regeneration diff.** Run the regeneration command (`make regen` here) and hold on any diff it leaves: a generated file the PR left stale.
-5. **Review state.** No review thread is open, every required check is green, and `closingIssuesReferences` matches the PR's intent (`pr-review-merge` Auto-Merge Criterion 6).
+5. **Review state.** No review thread is open, no reviewer's latest review requests changes, the review gate has passed on the head (or its wait expired, with a warning), every required check is green, and `closingIssuesReferences` matches the PR's intent (`pr-review-merge` Auto-Merge Criterion 6).
 6. **Merge pinned to the gated head**, so a push after the gate cannot merge ungated. Delete the head branch only after the merge call confirms the merge: deleting the branch of an unmerged PR closes the PR.
 
-`python3 "${CLAUDE_SKILL_DIR}/scripts/merge_gate.py" <pr> --closes <issue> --merge` runs these steps from the integration checkout (`--no-closes` for a `Part of` PR; `--tests-workflow <name>` once per workflow behind a required check, `Tests` by default; `--help` lists the rest). It exits 0 when the gate passed (and the PR merged with `--merge`), 2 on a hold with the reason on its `HOLD` or `STALE` line, and 3 when GitHub refused the merge. Without `--merge` it only reports.
+`python3 "${CLAUDE_SKILL_DIR}/scripts/merge_gate.py" <pr> --closes <issue> --merge` runs these steps from the integration checkout (`--no-closes` for a `Part of` PR; `--tests-workflow <name>` once per workflow behind a required check, `Tests` by default; `--review-check <name> --review-wait <min>` for the review gate's check run, which the gate holds for and then passes with a `WARNING` line per Ready Criterion 6; `--help` lists the rest). It exits 0 when the gate passed (and the PR merged with `--merge`), 2 on a hold with the reason on its `HOLD` or `STALE` line, and 3 when GitHub refused the merge. Without `--merge` it only reports.
 
 **Gates run one at a time.** Two concurrent gates each test the base without the other's PR, so a conflict between them passes both, and they compete for the CPU the builders use.
 

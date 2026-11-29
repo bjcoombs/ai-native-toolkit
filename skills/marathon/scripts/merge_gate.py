@@ -14,9 +14,18 @@ under a file it touches. Steps, in order, stopping at the first hold:
 3. A clean merge of the head onto the current base, in a throwaway worktree.
 4. The lint command passes in that worktree.
 5. The regeneration command leaves no diff (no stale generated file).
-6. No review thread is open, every required check passes (or is skipped), and
-   `closingIssuesReferences` is exactly the set given by `--closes`
-   (`--no-closes` for a `Part of` PR).
+6. No review thread is open, no reviewer's latest review requests changes, every
+   required check passes (or is skipped), and `closingIssuesReferences` is exactly
+   the set given by `--closes` (`--no-closes` for a `Part of` PR).
+7. Each `--review-check` (the review gate's check run, such as `claude-review`) has
+   completed on the head with `success` or `skipped`. While it runs, or before it
+   starts, the gate holds until `--review-wait` minutes after the green test run
+   started; a run that settles on any other conclusion, or the wait expiring,
+   passes with a `WARNING` line for the merge record (pr-review-merge Ready
+   Criterion 6).
+
+Before merging, the base is fetched again: if it moved during the gate, the gate
+holds so it can run again on the new base.
 
 With `--merge` the gate then squash-merges through the REST API, pinned to the
 gated head SHA, and deletes the head branch only once GitHub confirms the merge
@@ -44,6 +53,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -56,7 +66,9 @@ THREADS_QUERY = (
     " repository(owner: $owner, name: $name) { pullRequest(number: $number) {"
     " reviewThreads(first: 100) { nodes { isResolved } pageInfo { hasNextPage } } } } }"
 )
-PR_FIELDS = "number,state,title,headRefName,headRefOid,isCrossRepository,closingIssuesReferences"
+PR_FIELDS = ("number,state,title,headRefName,headRefOid,isCrossRepository,"
+             "closingIssuesReferences,latestReviews")
+REVIEW_OK = ("success", "skipped")
 
 
 @dataclass
@@ -70,6 +82,14 @@ Gh = Callable[[list[str]], GhResult]
 
 class Held(Exception):
     """A gate step failed; the message is the line to print."""
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def parse_time(stamp: str) -> datetime:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
 
 
 def real_gh(args: list[str]) -> GhResult:
@@ -118,6 +138,8 @@ class Gate:
         self.n = str(args.pr)
         self.base = f"origin/{args.base}"
         self.ref = f"refs/merge-gate/pr-{self.n}"
+        self.base_sha = ""
+        self.started = ""
 
     def pr_view(self) -> dict[str, Any]:
         pr: dict[str, Any] = gh_json(
@@ -128,6 +150,7 @@ class Gate:
 
     def fetch(self, head: str) -> None:
         git(self.checkout, "fetch", "-q", "origin", self.args.base)
+        self.base_sha = git(self.checkout, "rev-parse", self.base).stdout.strip()
         git(self.checkout, "fetch", "-q", "-f", "origin", f"pull/{self.n}/head:{self.ref}")
         fetched = git(self.checkout, "rev-parse", self.ref).stdout.strip()
         if fetched != head:
@@ -148,8 +171,11 @@ class Gate:
         started = min(self.green_started(head, w) for w in self.args.tests_workflow or ["Tests"])
         merge_base = git(self.checkout, "merge-base", self.base, head).stdout.strip()
         touched = set(git(self.checkout, "diff", "--name-only", merge_base, head).stdout.split())
-        moved = set(git(self.checkout, "log", self.base, f"--since={started}",
-                        "--name-only", "--format=").stdout.split())
+        # Diff from the base as it stood when the run started, so a merge commit
+        # landing after that time counts even when its side commits are older.
+        then = git(self.checkout, "rev-list", "-1", "--first-parent", f"--before={started}",
+                   self.base_sha).stdout.strip() or merge_base
+        moved = set(git(self.checkout, "diff", "--name-only", then, self.base_sha).stdout.split())
         overlap = sorted(touched & moved)
         if overlap:
             updated = self.gh(["pr", "update-branch", self.n, "--repo", self.repo]).returncode == 0
@@ -161,7 +187,7 @@ class Gate:
     def tree_checks(self, head: str) -> None:
         tree = Path(tempfile.mkdtemp(prefix=f"merge-gate-{self.n}-"))
         try:
-            git(self.checkout, "worktree", "add", "-q", "--detach", str(tree), self.base)
+            git(self.checkout, "worktree", "add", "-q", "--detach", str(tree), self.base_sha)
             merged = git(tree, "merge", "--no-commit", "--no-ff", head, check=False)
             if merged.returncode != 0:
                 files = git(tree, "diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
@@ -181,7 +207,17 @@ class Gate:
             git(self.checkout, "worktree", "prune", check=False)
             shutil.rmtree(tree, ignore_errors=True)
 
-    def review_state(self, pr: dict[str, Any]) -> None:
+    def review_state(self, pr: dict[str, Any]) -> list[str]:
+        self.threads()
+        for review in pr.get("latestReviews") or []:
+            if review.get("state") == "CHANGES_REQUESTED":
+                who = (review.get("author") or {}).get("login", "a reviewer")
+                raise Held(f"changes requested by {who}; dismiss a stale bot review first")
+        self.required_checks()
+        self.closing_references(pr)
+        return [w for name in self.args.review_check for w in self.review_gate(pr, name)]
+
+    def threads(self) -> None:
         owner, name = self.repo.split("/", 1)
         data = gh_json(self.gh, ["api", "graphql", "-f", f"query={THREADS_QUERY}", "-f", f"owner={owner}",
                                  "-f", f"name={name}", "-F", f"number={self.n}"], "the review threads")
@@ -194,6 +230,8 @@ class Gate:
             raise Held(f"{unresolved} unresolved review thread(s)")
         if threads["pageInfo"]["hasNextPage"]:
             raise Held("more than 100 review threads; check them by hand")
+
+    def required_checks(self) -> None:
         # gh exits non-zero while a check fails or is pending, so read stdout whatever the exit.
         checks = gh_json(self.gh, ["pr", "checks", self.n, "--repo", self.repo, "--required",
                                    "--json", "name,bucket"], "the required checks")
@@ -202,12 +240,38 @@ class Gate:
         failing = [f"{c['name']} ({c['bucket']})" for c in checks if c.get("bucket") not in PASSING_BUCKETS]
         if failing:
             raise Held(f"required checks not green: {', '.join(failing)}")
+
+    def closing_references(self, pr: dict[str, Any]) -> None:
         closes = {int(r["number"]) for r in pr.get("closingIssuesReferences") or []}
         wanted = set(self.args.closes)
         if closes != wanted:
             extra = ", ".join(f"#{n}" for n in sorted(closes - wanted)) or "none"
             missing = ", ".join(f"#{n}" for n in sorted(wanted - closes)) or "none"
             raise Held(f"closing references do not match: unexpected {extra}; missing {missing}")
+
+    def review_gate(self, pr: dict[str, Any], check: str) -> list[str]:
+        head = str(pr["headRefOid"])
+        data = gh_json(self.gh, ["api", f"repos/{self.repo}/commits/{head}/check-runs?per_page=100"],
+                       f"the {check} check run")
+        runs = [r for r in data["check_runs"] if r.get("name") == check]
+        settled = [str(r.get("conclusion")) for r in runs if r.get("status") == "completed"]
+        if any(c in REVIEW_OK for c in settled):
+            return []
+        if settled:
+            return [f"WARNING #{self.n}: {check} settled on {settled[-1]} on head {head[:7]}; "
+                    f"it did not complete a green pass"]
+        waited = utcnow() - parse_time(self.started)
+        if waited < timedelta(minutes=self.args.review_wait):
+            raise Held(f"{check} has not completed on head {head[:7]} "
+                       f"({int(waited.total_seconds() // 60)} of {self.args.review_wait} min waited)")
+        return [f"WARNING #{self.n}: {check} did not complete on head {head[:7]} within "
+                f"{self.args.review_wait} min; it did not complete a green pass"]
+
+    def base_unmoved(self) -> None:
+        git(self.checkout, "fetch", "-q", "origin", self.args.base)
+        now = git(self.checkout, "rev-parse", self.base).stdout.strip()
+        if now != self.base_sha:
+            raise Held(f"base moved during the gate ({self.base_sha[:7]} to {now[:7]}); run it again")
 
     def merge(self, pr: dict[str, Any], head: str) -> int:
         title = f"{pr['title']} (#{self.n})"
@@ -230,14 +294,17 @@ class Gate:
     def run(self) -> int:
         pr = self.pr_view()
         head = str(pr["headRefOid"])
-        self.fetch(head)
         try:
-            started = self.freshness(head)
+            self.fetch(head)
+            self.started = self.freshness(head)
             self.tree_checks(head)
         finally:
             git(self.checkout, "update-ref", "-d", self.ref, check=False)
-        self.review_state(pr)
-        print(f"OK #{self.n}: fresh since {started}, clean merge, lint ok, regen clean, "
+        warnings = self.review_state(pr)
+        self.base_unmoved()
+        for line in warnings:
+            print(line)
+        print(f"OK #{self.n}: fresh since {self.started}, clean merge, lint ok, regen clean, "
               f"threads resolved, required checks green, closing references match")
         return self.merge(pr, head) if self.args.merge else 0
 
@@ -256,6 +323,10 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--closes", type=int, action="append", default=[], metavar="ISSUE",
                    help="an issue the PR must close; repeat for each")
     p.add_argument("--no-closes", action="store_true", help="the PR must close no issue (a Part of PR)")
+    p.add_argument("--review-check", action="append", default=[], metavar="NAME",
+                   help="the review gate's check-run name (Ready Criterion 6); repeatable")
+    p.add_argument("--review-wait", type=int, default=15, metavar="MIN",
+                   help="minutes to hold for a --review-check run (default: 15)")
     p.add_argument("--merge", action="store_true", help="squash-merge when the gate passes")
     p.add_argument("--body", default="", help="the squash commit message")
     args = p.parse_args(list(argv))
@@ -294,6 +365,9 @@ def main(argv: Sequence[str] | None = None, gh: Gh | None = None) -> int:
     except Held as held:
         line = str(held)
         print(line if line.startswith("STALE") else f"HOLD #{args.pr}: {line}")
+        return HOLD
+    except (KeyError, TypeError, AttributeError, ValueError) as err:
+        print(f"HOLD #{args.pr}: unexpected answer from gh ({type(err).__name__}: {err})")
         return HOLD
     except RuntimeError as err:
         print(f"ERROR #{args.pr}: {err}")

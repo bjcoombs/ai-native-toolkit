@@ -105,7 +105,8 @@ class StubGh:
         self.calls: List[List[str]] = []
         self.pr = {"number": PR, "state": "OPEN", "title": "feat: Add a widget",
                    "headRefName": "feature", "headRefOid": head, "isCrossRepository": False,
-                   "closingIssuesReferences": [{"number": 12}]}
+                   "closingIssuesReferences": [{"number": 12}],
+                   "latestReviews": [{"state": "COMMENTED", "author": {"login": "claude"}}]}
         self.pr.update(over.pop("pr", {}))
         self.runs: Any = over.pop(
             "runs", [{"conclusion": "success", "status": "completed", "createdAt": GREEN_RUN_STARTED}])
@@ -113,6 +114,9 @@ class StubGh:
         self.checks: List[Dict[str, str]] = over.pop(
             "checks", [{"name": "tests", "bucket": "pass"}, {"name": "lint", "bucket": "skipping"}])
         self.merge_reply: Dict[str, Any] = over.pop("merge_reply", {"merged": True, "sha": "f" * 40})
+        self.check_runs: List[Dict[str, Any]] = over.pop(
+            "check_runs", [{"name": "claude-review", "status": "completed", "conclusion": "success"}])
+        self.on_checks: Any = over.pop("on_checks", None)
         assert not over
 
     def __call__(self, args: List[str]) -> "mg.GhResult":
@@ -131,8 +135,12 @@ class StubGh:
             data = {"repository": {"pullRequest": {"reviewThreads": page}}}
             return mg.GhResult(0, json.dumps({"data": data}))
         if args[:2] == ["pr", "checks"]:
+            if self.on_checks:
+                self.on_checks()
             failing = any(c["bucket"] not in ("pass", "skipping") for c in self.checks)
             return mg.GhResult(1 if failing else 0, json.dumps(self.checks))
+        if args[:1] == ["api"] and "/check-runs" in args[1]:
+            return mg.GhResult(0, json.dumps({"check_runs": self.check_runs}))
         if args[:2] == ["api", "-X"] and args[2] == "PUT":
             return mg.GhResult(0, json.dumps(self.merge_reply))
         if args[:2] == ["api", "-X"] and args[2] == "DELETE":
@@ -355,3 +363,96 @@ def test_repository_defaults_to_the_origin_remote() -> None:
     assert mg.repo_from_url("git@github.com:acme/widgets.git") == "acme/widgets"
     assert mg.repo_from_url("https://github.com/acme/widgets") == "acme/widgets"
     assert mg.repo_from_url("/tmp/origin.git") is None
+
+
+def test_holds_on_a_changes_requested_review(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, pr={"latestReviews": [{"state": "CHANGES_REQUESTED", "author": {"login": "claude"}}]})
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "changes requested by claude" in capsys.readouterr().out
+
+
+@pytest.fixture
+def at(monkeypatch: pytest.MonkeyPatch):
+    def set_now(stamp: str) -> None:
+        monkeypatch.setattr(mg, "utcnow", lambda: mg.parse_time(stamp))
+    return set_now
+
+
+REVIEW = ("--review-check", "claude-review", "--review-wait", "20")
+
+
+def test_holds_while_the_review_gate_runs_inside_its_wait(fx: Fixture, at, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    at("2026-01-01T11:10:00Z")
+    gh = StubGh(head, check_runs=[{"name": "claude-review", "status": "in_progress", "conclusion": None}])
+    assert run_gate(fx, gh, "--merge", *REVIEW) == 2
+    assert not gh.merged()
+    assert "claude-review" in capsys.readouterr().out
+
+
+def test_holds_while_the_review_gate_has_no_run_yet(fx: Fixture, at) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    at("2026-01-01T11:10:00Z")
+    gh = StubGh(head, check_runs=[])
+    assert run_gate(fx, gh, "--merge", *REVIEW) == 2
+    assert not gh.merged()
+
+
+def test_a_green_or_skipped_review_gate_passes(fx: Fixture, at) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    at("2026-01-01T11:10:00Z")
+    for conclusion in ("success", "skipped"):
+        gh = StubGh(head, check_runs=[{"name": "claude-review", "status": "completed", "conclusion": conclusion}])
+        assert run_gate(fx, gh, "--merge", *REVIEW) == 0
+
+
+def test_a_settled_red_or_expired_review_gate_merges_with_a_warning(fx: Fixture, at, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    at("2026-01-01T11:10:00Z")
+    gh = StubGh(head, check_runs=[{"name": "claude-review", "status": "completed", "conclusion": "failure"}])
+    assert run_gate(fx, gh, "--merge", *REVIEW) == 0
+    assert "WARNING #7: claude-review" in capsys.readouterr().out
+    at("2026-01-01T11:30:00Z")
+    gh = StubGh(head, check_runs=[{"name": "claude-review", "status": "in_progress", "conclusion": None}])
+    assert run_gate(fx, gh, "--merge", *REVIEW) == 0
+    out = capsys.readouterr().out
+    assert "WARNING #7: claude-review" in out and head[:7] in out
+
+
+def test_a_base_merge_after_the_green_run_is_stale_even_with_older_side_commits(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    git(fx.work, "checkout", "-q", "-b", "side", "main")
+    commit(fx.work, {"source.txt": "b\n", "generated.txt": "B\n"}, "side change", date=OLD)
+    git(fx.work, "checkout", "-q", "main")
+    git(fx.work, "merge", "-q", "--no-ff", "-m", "merge side", "side", date=LATER)
+    git(fx.work, "push", "-q", "origin", "main")
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "STALE #7" in capsys.readouterr().out
+
+
+def test_holds_when_the_base_moves_during_the_gate(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, on_checks=lambda: fx.advance_main({"other.txt": "y\n"}, date=OLD))
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "base moved" in capsys.readouterr().out
+
+
+def test_an_unexpected_gh_answer_is_a_hold_not_a_traceback(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, runs={"Tests": {"unexpected": "object"}})
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "HOLD #7" in capsys.readouterr().out
+
+
+def test_a_head_moved_hold_removes_the_fetched_ref(fx: Fixture) -> None:
+    fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    assert run_gate(fx, StubGh("0" * 40)) == 2
+    refs = subprocess.run(["git", "for-each-ref", "refs/merge-gate"], cwd=fx.checkout,
+                          capture_output=True, encoding="utf-8", check=True).stdout
+    assert refs == ""
