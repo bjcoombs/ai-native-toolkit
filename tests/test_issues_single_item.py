@@ -17,7 +17,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "skills" / "issues" / "scripts" / "single_item.py"
-SCRIPT_REL = "skills/issues/scripts/single_item.py"
+SCRIPT_LINE = 'python3 "<skill-dir>/scripts/single_item.py"'
 REFERENCE = REPO / "skills" / "issues" / "references" / "single-item.md"
 SKILL = REPO / "skills" / "issues" / "SKILL.md"
 FIXTURE_REPO = "acme/widgets"
@@ -155,7 +155,7 @@ def _reference() -> str:
 
 
 def _command() -> List[str]:
-    lines = [ln for ln in _reference().splitlines() if SCRIPT_REL in ln and ln.startswith("python3")]
+    lines = [ln for ln in _reference().splitlines() if ln.startswith(SCRIPT_LINE)]
     assert len(lines) == 1, "the reference runs single_item.py on exactly one line"
     return shlex.split(lines[0].split("#", 1)[0])
 
@@ -173,7 +173,7 @@ def test_issues_1234_runs_each_mode_through_the_reference_command(
 ) -> None:
     argv = _command()
     assert argv[0] == "python3"
-    values = {"$ORG/$REPO": FIXTURE_REPO, "$ARGUMENTS": "1234"}
+    values = {"$ORG/$REPO": FIXTURE_REPO, "<N>": "1234"}
     args = [values.get(a, a) for a in argv[2:]]
     assert si.main(args, runner=FakeGh(prs=prs, state=state)) == 0
     assert json.loads(capsys.readouterr().out)["mode"] == mode
@@ -195,7 +195,12 @@ def test_review_and_implement_drive_the_pr_through_pr_review_merge() -> None:
 
 def test_skill_routes_a_bare_number_to_the_reference() -> None:
     routing = SKILL.read_text(encoding="utf-8").split("## Routing", 1)[1].split("\n## ", 1)[0]
-    assert "references/single-item.md" in routing
+    # The route comes before the label routing runs, and the script path is the
+    # substituted ${CLAUDE_SKILL_DIR} token: a reference file is not substituted.
+    first = routing.split("```bash", 1)[0]
+    assert "references/single-item.md" in first
+    assert "${CLAUDE_SKILL_DIR}/scripts/single_item.py" in first
+    assert "CLAUDE_PLUGIN_ROOT" not in _reference() and "$ARGUMENTS" not in _reference()
 
 
 def test_the_pr_lookup_searches_by_branch_rather_than_reading_a_recent_window() -> None:

@@ -33,6 +33,8 @@ echo $CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS   # set $TEAMS_AVAILABLE (true if "1"
 
 ## Routing
 
+A bare issue number in `$ARGUMENTS` (`/issues 1234`) is **Single-item mode**: skip the rest of Routing and follow `references/single-item.md` (relative to this skill dir), whose mode script is `${CLAUDE_SKILL_DIR}/scripts/single_item.py`.
+
 ```bash
 ORG=$(gh repo view --json owner --jq '.owner.login')
 REPO=$(gh repo view --json name --jq '.name')
@@ -42,7 +44,6 @@ FILTER=(); [ -n "$SCOPE_LABEL" ] && FILTER=(--label "$SCOPE_LABEL")
 READY=$(gh issue list --label "agent-ready" "${FILTER[@]}" --state open --json number --jq 'length')
 ```
 
-- `$ARGUMENTS` is a bare issue number (`/issues 1234`) → **Single-item mode**: follow `references/single-item.md` (relative to this skill dir) and skip the routes below.
 - `READY > 0` → **Marathon mode.** Work ONLY the `agent-ready` issues. Do NOT assess or
   modify untagged issues — the human has curated the queue by tagging.
 - `READY == 0` → **Triage mode** (below).

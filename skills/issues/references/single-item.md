@@ -1,18 +1,17 @@
 # Single-item mode: `/issues <number>`
 
-What the issues skill does when `$ARGUMENTS` is a bare issue number (`/issues 1234`) instead of a scope label. It works one issue, not a queue: no triage pass, no team, no marathon. Paths are relative to the plugin root unless stated.
+What the issues skill does when its argument is a bare issue number (`/issues 1234`) instead of a scope label. It works one issue, not a queue: no triage pass, no team, no marathon. Paths are relative to the plugin root unless stated.
 
 The worktree layout is the GitHub Work-Source Adapter's: branch `issue-<N>--<slug>`, worktree `worktree/issues/<N>--<slug>` under the repository's container directory (`~/dev/github.com/<org>/<repo>/`), cut from `$BASE_BRANCH` in the Marathon Configuration.
 
 ## Pick the mode
 
-The mode comes from the issue's pull requests, read by a script rather than by eye:
+The mode comes from the issue's pull requests, read by a script rather than by eye. `<skill-dir>` is the directory the skill's pointer line names (its `${CLAUDE_SKILL_DIR}` path), and `<N>` the issue number:
 
 ```bash
-ORG=$(gh repo view --json owner | jq -r .owner.login)   # run from the repository checkout
-REPO=$(gh repo view --json name | jq -r .name)
-: "${CLAUDE_PLUGIN_ROOT:=.}"   # unset outside an installed plugin: fall back to the current checkout
-python3 "${CLAUDE_PLUGIN_ROOT}/skills/issues/scripts/single_item.py" --repo "$ORG/$REPO" "$ARGUMENTS"
+ORG=$(gh repo view --json owner | jq -r .owner.login | tr -d '\r')   # run from the repository checkout
+REPO=$(gh repo view --json name | jq -r .name | tr -d '\r')
+python3 "<skill-dir>/scripts/single_item.py" --repo "$ORG/$REPO" <N>
 ```
 
 It reads only, and prints one JSON object with `mode`, `pr`, `branch`, `worktree` and `reason`. `worktree` is `null` when the PR's branch is outside the `issue-` convention (a hand-named or fork branch). Every `gh` call below passes `--repo "$ORG/$REPO"`, because the container directory it runs from is not a checkout. Exit 2 is a usage error (the argument is not an issue number) and exit 3 a failed `gh` read: report it and stop. A PR belongs to the issue when its head branch starts `issue-<N>--` or the issue's closing references name it, so a combined group's branch named after a lower issue number is found too. The branch lookup is a `head:issue-<N>--` search, not a window of recent PRs, and a closing reference from another repository is skipped. A closed, unmerged PR never counts.
