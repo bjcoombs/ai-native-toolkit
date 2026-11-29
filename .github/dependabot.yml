@@ -12,3 +12,7 @@ updates:
       actions:
         patterns:
           - "*"
+    # The secrets scan pins an action commit and an image digest that move together
+    # (tests.yml, "Secrets scan"). Dependabot moves only the commit, so bump by hand.
+    ignore:
+      - dependency-name: trufflesecurity/trufflehog

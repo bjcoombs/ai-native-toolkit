@@ -128,6 +128,14 @@ The `/assess` opt-in mutation pass runs this config as checked out, narrowed to 
 
 Fix the code rather than dismissing an alert to clear it.
 
+The `Secrets scan` step at the end of the `ruff + mypy gates` job runs TruffleHog over the commits of each pull request, push and merge group ([#1798](https://github.com/bjcoombs/ai-native-toolkit/issues/1798)). It is in a required job, so a finding blocks the merge.
+
+- A real credential: revoke it first. Removing it in a later commit leaves it in the pull request's history and the scan stays red.
+- A false positive or a fake fixture: end the line with a `trufflehog:ignore` comment, in the commit that adds the line (rewrite the branch if it is already pushed). `.github/secrets-scan-exclude.txt` skips whole files and holds only generated `/assess` SVGs.
+- Verification is off: no match is sent to an outside service, so a match is reported whether or not the credential is live.
+- It reads changes, not the whole history.
+- To upgrade, move the action commit and the image digest together. Dependabot skips this action.
+
 ## Doc sync
 
 `.github/workflows/doc-sync.yml` runs `/doc-contradictions` on each pull request to `main`, over only the documents and code the pull request touched ([#1453](https://github.com/bjcoombs/ai-native-toolkit/issues/1453)). It is not a required check and is not in branch protection.
