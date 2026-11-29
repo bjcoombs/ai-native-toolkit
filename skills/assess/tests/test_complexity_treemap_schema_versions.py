@@ -25,7 +25,7 @@ def test_write_stats_stamps_schema_and_tool_versions(treemap, tmp_path, monkeypa
     versions so a later run can detect a schema or tool change and void a
     non-comparable diff. scc_version is present only when scc scored files."""
     monkeypatch.setattr(treemap, "_lizard_version", lambda: "1.23.0")
-    monkeypatch.setattr(treemap, "_scc_version", lambda: "3.7.0")
+    monkeypatch.setattr(treemap.scc_scan, "version", lambda: "3.7.0")
     root = tmp_path
     lz = root / "a.go"
     sc = root / "b.rb"
@@ -51,7 +51,7 @@ def test_tool_versions_omits_scc_when_not_scored(treemap, monkeypatch):
     """_tool_versions always carries lizard; scc appears only when a file was
     scored by scc AND scc is resolvable."""
     monkeypatch.setattr(treemap, "_lizard_version", lambda: "1.23.0")
-    monkeypatch.setattr(treemap, "_scc_version", lambda: "3.7.0")
+    monkeypatch.setattr(treemap.scc_scan, "version", lambda: "3.7.0")
     assert treemap._tool_versions([(Path("a.go"), 1, 1.0, "lizard")]) == {
         "lizard": "1.23.0"
     }
@@ -64,7 +64,7 @@ def test_tool_versions_drops_scc_when_binary_absent(treemap, monkeypatch):
     """When scc scored files but the binary can't report a version, scc is
     omitted rather than stamped as a false 'unknown'."""
     monkeypatch.setattr(treemap, "_lizard_version", lambda: "1.23.0")
-    monkeypatch.setattr(treemap, "_scc_version", lambda: None)
+    monkeypatch.setattr(treemap.scc_scan, "version", lambda: None)
     assert treemap._tool_versions([(Path("b.rb"), 1, 1.0, "scc")]) == {
         "lizard": "1.23.0"
     }
@@ -115,7 +115,7 @@ def test_write_stats_version_keys_are_tool_versions_or_listed_non_tools(
     _NON_TOOL_VERSION_KEYS, so the writer and the reader cannot drift."""
     import lib.complexity.diff_reliability as diff_reliability
 
-    monkeypatch.setattr(treemap, "_scc_version", lambda: "3.7.0")
+    monkeypatch.setattr(treemap.scc_scan, "version", lambda: "3.7.0")
     root = tmp_path
     py, dart = root / "app.py", root / "order.dart"
     out = root / "stats.json"

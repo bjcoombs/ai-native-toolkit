@@ -25,6 +25,7 @@ shapes = [
   { path = "stats_summary.top_complex", type = "lib.run_context_types:HotspotRow" },
   { path = "stats_summary.top_large", type = "lib.run_context_types:HotspotRow" },
   { path = "stats_summary.complexity_unreliable", type = "lib.complexity.scc_coverage:UnreliableCcnRow" },
+  { path = "stats_summary.scc_unread", type = "lib.complexity.scc_scan:SccUnread" },
   { path = "prior_findings_snapshot", type = "lib.run_context_types:FindingsSnapshot" },
   { path = "prior_level", type = "lib.prior_level:PriorLevelBlock" },
   { path = "stats_summary.loc", type = "lib.run_context_types:SizeBlock" },
@@ -66,6 +67,7 @@ revision = 1
   "stats_summary.top_large.max_fn_name" = "drop"
   "stats_summary.complexity_unreliable.path" = "path"
   "stats_summary.complexity_unreliable.language" = "token"
+  "stats_summary.scc_unread.scc_version" = "token"
   pruned_hotspots = "path"
   retired_excluded_hotspots = "path"
   dropped_first_flagged = "path"

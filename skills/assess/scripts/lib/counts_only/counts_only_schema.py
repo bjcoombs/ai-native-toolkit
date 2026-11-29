@@ -111,6 +111,7 @@ from lib.run_context_types_since import SinceLastRun
 from lib.run_context_types_blocker import BlockerAction
 from lib.prior_level import PriorLevelBlock
 from lib.complexity.scc_coverage import UnreliableCcnRow
+from lib.complexity.scc_scan import SccUnread
 from lib.ci.review_automation import ReviewAutomationBlock, ReviewEvidenceBlock
 from lib.ci.shared_tooling import SharedToolingBlock
 from lib.unit_discovery import UnitsBlock
@@ -147,6 +148,7 @@ ROOTS: tuple[tuple[str, Any], ...] = (
     ("stats_summary.top_complex", HotspotRow),
     ("stats_summary.top_large", HotspotRow),
     ("stats_summary.complexity_unreliable", UnreliableCcnRow),
+    ("stats_summary.scc_unread", SccUnread),
     ("excluded_generated", GeneratedExclusion),
     ("nested_instructions", NestedInstructionsBlock),
     ("agent_consistency", AgentConsistencyBlock),
