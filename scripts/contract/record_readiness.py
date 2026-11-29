@@ -103,7 +103,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Record an acceptance-contract readiness verdict into the run's completion record."
     )
-    parser.add_argument("run_id", help="run identifier (Task Master tag or issue-queue slug)")
+    parser.add_argument("run_id", help="run identifier (an issue-queue slug, or the caller's own)")
     parser.add_argument("--verdict", required=True, choices=VERDICTS, help="readiness verdict")
     parser.add_argument(
         "--source",

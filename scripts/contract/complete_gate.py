@@ -62,7 +62,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Fail-closed complete gate for an acceptance-contract run."
     )
-    parser.add_argument("run_id", help="run identifier (Task Master tag or issue-queue slug)")
+    parser.add_argument("run_id", help="run identifier (an issue-queue slug, or the caller's own)")
     parser.add_argument(
         "--contract-dir",
         default=None,

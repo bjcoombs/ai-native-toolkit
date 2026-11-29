@@ -38,8 +38,8 @@ What each one is for:
   promissory-marker scans. Without it those blocks read `no_rg`; the rest of
   the run still works.
 - **jq** is needed by `/reposync` and `/ghreport`. Git Bash does not include it.
-- **gh** is needed by `/reposync`, `/ghreport` and the workflow skills (`/tm`,
-  `/issues`, `/fix-pr`, `/fix-develop`); **glab** only for GitLab hosts. Run
+- **gh** is needed by `/reposync`, `/ghreport` and the workflow skills (`/issues`,
+  `/fix-pr`, `/fix-develop`); **glab** only for GitLab hosts. Run
   `gh auth login` (or `glab auth login --hostname <host>`) once after install.
 
 ### Without uv

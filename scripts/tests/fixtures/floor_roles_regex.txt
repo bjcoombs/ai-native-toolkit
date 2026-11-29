@@ -1,6 +1,6 @@
 .github/workflows/floor.yml
 commands/issues.md
-commands/tm.md
+commands/plan.md
 scripts/canaries/drive_interactive.mjs
 scripts/canaries/run_canaries.py
 scripts/contract/complete_gate.py

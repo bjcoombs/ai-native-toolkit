@@ -237,8 +237,9 @@ def test_a_duplicate_entry_fails(floor_repo):
 
 
 def _unclosed(text: str) -> str:
-    head, tail = text.split("```floor-retired\n```\n", 1)
-    return head + "```floor-retired\n" + tail.replace("```", "~~~")
+    match = RETIRED_RE.search(text)
+    assert match, "FLOOR.md no longer declares floor-retired"
+    return text[:match.end(2)] + text[match.end(3):].replace("```", "~~~")
 
 
 def _doubled(text: str) -> str:

@@ -25,6 +25,10 @@ ${BODY}"
 
 When several PRs share one marathon, the standalone build fires on the **first** version-changing merge. The final merged tree must therefore carry the highest version (have the last-merging PR bump one step higher; see [the version hot file](./marathon.md#the-version-hot-file)), otherwise the published `standalone-skills-v<version>` bundle is missing the later PRs and no further build re-fires for that version.
 
+## Release notes written by hand
+
+A change a user has to act on (a removed or renamed command) is written up in `docs/release-notes/<version>.md` by the PR that makes it. Prepend that file's text to the GitHub release notes for the version, above the generated list.
+
 ## Changelog
 
 The release PR brings `CHANGELOG.md` (relative to the repository root) up to date: one section per GitHub release, newest first. The standalone build publishes a `standalone-skills-v<version>` release on every version-bump push to `main`, not only at a release, so first add a section for each release published since the newest section in the file: `gh release list --repo bjcoombs/ai-native-toolkit --limit 50` lists them. Then add the sections the release itself will create: `## v<version> - <date>` with a link to the release notes, and `## standalone-skills-v<version> - <date>` with a link to the ZIP bundle. Copy the shape of the sections below them. A section links its release; it does not copy the notes, which GitHub generates from the merged PRs. After the release, `rg -c '^## ' CHANGELOG.md` is at least `gh release list --repo bjcoombs/ai-native-toolkit --limit 500 | wc -l`.
