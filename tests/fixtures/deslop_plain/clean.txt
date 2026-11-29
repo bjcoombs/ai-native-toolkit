@@ -1,0 +1,1 @@
+Run the suite before you push. The gate holds until the run meets every condition. Step 3 reads not measured when the clone is shallow. Do not edit `tasks.json` by hand.

@@ -1,6 +1,6 @@
 ---
 name: deslop
-description: "Detect and remove the telltale signs of AI-generated 'slop' from any written text - articles, reports, emails, essays, bios, marketing copy, documentation, encyclopedia entries, or anything meant to read as if a thoughtful human wrote it. Apply silently as a quality gate before finalizing substantial prose, and explicitly when asked to clean a draft. TRIGGER when the user says 'make this sound less like AI', 'remove the AI tells', 'de-slop this', 'check if this reads as AI-written', 'make it sound human', 'edit out the ChatGPT voice', or critiques a draft as generic, puffy, or robotic. Based on Wikipedia's 'Signs of AI writing' field guide."
+description: "Detect and remove the telltale signs of AI-generated 'slop' from any written text - articles, reports, emails, essays, bios, marketing copy, documentation, encyclopedia entries, or anything meant to read as if a thoughtful human wrote it. Apply silently as a quality gate before finalizing substantial prose, and explicitly when asked to clean a draft. TRIGGER when the user says 'make this sound less like AI', 'remove the AI tells', 'de-slop this', 'check if this reads as AI-written', 'make it sound human', 'edit out the ChatGPT voice', or critiques a draft as generic, puffy, or robotic, or asks for plain-language English for second-language readers or machine translation ('/deslop --plain'). Based on Wikipedia's 'Signs of AI writing' field guide."
 ---
 
 # Deslop: removing the signs of AI writing
@@ -15,6 +15,28 @@ There are two modes:
 2. **Audit mode (explicit).** When the user gives you text and asks you to de-slop it, critique it, or check whether it sounds AI-written, scan against every category, then either (a) return an edited version, or (b) return a findings list with specific quoted offenders and fixes - match whatever the user asked for.
 
 For a full audit of an external file, read `references/full-checklist.md` for the exhaustive pattern list with examples. The summary below covers the high-frequency offenders that catch ~90% of slop.
+
+Either mode can add the plain-language rules on top: `/deslop --plain`, below.
+
+## Plain-language mode
+
+`/deslop --plain` is for text read in a second language or through machine translation. It adds to deslop and replaces nothing.
+
+1. Run the normal deslop pass first: the tells below and the Orwell rules.
+2. Then apply `references/plain-language-rules.yaml`. Read the whole file before you start.
+3. Report the deslop findings first, then the plain-language findings. Cite each by its rule id.
+
+The rule ids are `instruction-length` (20 words), `description-length` (25 words), `one-instruction`, `active-voice`, `no-ing-nouns` and `glossary`. The file defines an instruction and a description, and says which breaches are advice only. The glossary fixes one word for each toolkit term: write "not measured", never "unknown".
+
+Where the two rule sets disagree, the stricter rule wins:
+
+- **Sentence length.** Tell 9 says to let length follow the thought. In this mode the word limits cap it. Split a long sentence at the limit, and vary length below it.
+- **Voice.** Orwell prefers the active voice where the actor matters. In this mode every instruction is active. A description may stay passive when the actor does not matter.
+- **One term, one word.** The glossary overrules any wish to vary a repeated term.
+
+A fix must still pass deslop. Splitting a sentence must not produce the even, flat rhythm of tell 9. Swapping a word must not bring in filler from tell 7.
+
+The rules are generic plain-language rules written for this toolkit. They copy no published standard.
 
 ## Critical mindset
 
