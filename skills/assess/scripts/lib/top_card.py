@@ -67,7 +67,9 @@ precedes every gate line.
    pruning ledger credits, a model or model-version change),
    and what could not be read, with its reason. Nothing moved: no line. A missing or
    degraded block reads ``Since last run: not known.``;
-5. ``Start here: ...`` and 6. ``Done when: ...``, exactly one each: the first open entry of
+5. ``Start here: ...`` and 6. ``Done when: ...``, exactly one each. When a hazard or a decline
+   holds the first measured blocking gate, both are that blocker's (item 3), whatever the Top 3
+   holds (#1757). Otherwise: the first open entry of
    ``.assess/actions.json`` by rank (``first_action``; its ``first_step``, in backticks unless
    it already holds some, else its ``action``, and its ``done_when``). With no open action:
    below the top Step, the first blocking gate that was measured, else the first
@@ -77,7 +79,8 @@ precedes every gate line.
    as it stands when the run starts, the file the previous run's finalize step wrote (or the
    committed one), because this run's finalize writes its own Top 3 later. ``assess_finalize.py``
    then re-renders these two lines from the Top 3 it has just written (``lib/card_refresh.py``,
-   which calls ``start_lines``), so the finished card names this run's first open action.
+   which calls ``start_lines``), so the finished card names this run's first open action
+   (or keeps the hazard's or decline's lines).
    The file read is ``<assess_dir>/actions.json`` only: a scoped run reads
    ``.assess/<slug>/actions.json`` and never the whole-repo ``.assess/actions.json``, whose
    actions belong to another scope; without its own file it falls back as above.
@@ -423,13 +426,15 @@ def since_line(since: Any) -> str | None:
 
 
 def start_lines(level: Mapping[str, Any], action: CardAction | None) -> tuple[str, str]:
-    """The card's ``Start here:`` and ``Done when:`` lines: ``action``'s, else the first blocking
-    gate as a task, else the next run of ``/assess``."""
-    if action is not None:
-        return f"Start here: {action['start']}", f"Done when: {_sentence(action['done_when'])}"
+    """The card's ``Start here:`` and ``Done when:`` lines: the hazard's or decline's when one
+    holds the first blocking gate (#1757), else ``action``'s, else that gate as a task, else the
+    next run of ``/assess``."""
     # the first measured blocking gate, the one the badge's next: names (#1640)
     first = first_measured(blocking_gates(level))
-    if first is not None and (special := _special_start(level, first)) is not None:
+    special = None if first is None else _special_start(level, first)
+    if special is None and action is not None:  # no Top 3 row words a hazard or a decline
+        return f"Start here: {action['start']}", f"Done when: {_sentence(action['done_when'])}"
+    if special is not None:
         return special
     if first is not None:
         gate = str(first.get("gate", ""))
