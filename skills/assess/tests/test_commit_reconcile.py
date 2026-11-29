@@ -174,6 +174,16 @@ def test_merge_squash_and_rebase_merges_link_and_a_direct_push_is_unlinked(monke
     assert block["commit_lookups"] == 4 and block["commit_lookup_ceiling"] == cr.LOOKUP_CEILING
 
 
+def test_a_commit_linked_by_lookup_is_marked_apart_from_one_linked_by_merge_commit(monkeypatch, clone) -> None:
+    # a merge-commit link rests on a SHA the census row holds; a lookup link on the platform's
+    # commit-to-change association, which an auditor re-performs with another query (#1672)
+    rec = _reconcile(monkeypatch, clone, FakeGh({clone.rebase_first: [_merged(903)]}))
+    assert rec is not None and rec.complete
+    assert rec.looked_up == (clone.rebase_first,)
+    assert set(rec.looked_up) <= set(dict(rec.linked))
+    assert "looked_up" not in json.dumps(cr.reconciliation_fields(rec))  # the published block is unchanged
+
+
 def test_a_direct_push_under_a_bot_address_stays_unlinked(monkeypatch, clone) -> None:
     # anyone can commit as release-bot@example.com: the identity is looked up, never trusted
     fake = FakeGh({clone.rebase_first: [_merged(903)]})

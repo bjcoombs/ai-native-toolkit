@@ -1,6 +1,6 @@
 """The change-management evidence export: a period's merged changes, the controls and a manifest (#1669).
 
-``scripts/assess_evidence.py <repo> --period A..B --out DIR`` writes three files to ``DIR``
+``scripts/assess_evidence.py <repo> --period A..B --out DIR`` writes four files to ``DIR``
 (never inside the target), the population for the auditor to sample:
 
 - ``changes.jsonl``: one row per change in the census (``lib/hosting/merged_census.py``), the
@@ -12,6 +12,13 @@
   None is undecided, never false. A row is ``json.dumps`` with sorted keys and no spaces, and
   rows are sorted by ``(merge_sha, head_sha)``: no field depends on the period, so two
   overlapping periods give byte-identical rows for the changes they share.
+- ``unlinked_commits.jsonl`` (#1672): one row per first-parent default-branch commit in the
+  period that no change carried (``lib/hosting/commit_reconcile.py``, #1670): ``sha`` and
+  ``bot_identity``, true when its author is an ``[identities] bots`` account. A bot's commit
+  is never excluded unchecked, since anyone can set an author address: it is looked up like
+  any other and listed here when no change carried it, flagged so a reader tells a
+  merge-queue or housekeeping commit from a person's push. Serialised and sorted (by ``sha``)
+  as ``changes.jsonl`` is, so overlapping periods share rows byte for byte.
 - ``controls.json``: the ``change_controls`` (#1665) and ``deploy_controls`` (#1666) blocks,
   read as the run reads them; an unavailable block keeps only its reason code.
 - ``manifest.json``: the source system (provider, host, repository, API), the generation
@@ -19,10 +26,19 @@
   (period, branches, production environments, a SHA-256 digest of the merged ``[identities]``
   section), the queries as issued, ``generated_by`` (the script, never a person) and
   ``generated_at``, the completeness result, the known limitations (every refused or
-  unreported read, tier limit and undecided row field, by reason code), and a SHA-256 of each
-  data file written.
+  unreported read, tier limit and undecided row field, by reason code), the reconciliation
+  (``reconciliation``: its completeness and reason code, ``commit_count``, the linked commits
+  counted apart by how they linked, ``linked_by_merge_commit_count`` for a SHA a census row
+  holds and ``linked_by_lookup_count`` for the platform's commit-to-change association, such
+  as the earlier commits of a rebase merge, then ``unlinked_commit_count``,
+  ``bot_identity_unlinked_count``, the lookups made and their ceiling, and ``limit``: an
+  ``unlinked_commit_count`` of 0 is no proof that no commit was pushed directly, also listed
+  as the known limitation ``push_time_not_recorded``), and a SHA-256 of each data file written.
 
-No login or name (maintainer's decision on #1660, 2026-11-28; ``references/identities.md``).
+No login or name (maintainer's decision on #1660, 2026-11-28; ``references/identities.md``),
+with one exception: ``source_system.repository`` names the repository (``owner/name``), the
+subject of the evidence, so an auditor can re-run the queries, which write it as
+``<repository>``. It appears in no other field.
 Logins, titles, bodies and issue numbers are read in memory to decide the flags and are never
 written; an auditor re-performs a row from its SHA. The repository's own path is the source
 system an auditor queries, not an account that acted on a change. Replay (#1660 question 2):
@@ -31,9 +47,14 @@ each response is projected to the fields the rows use, and ``queries`` records h
 Completeness fails closed. An incomplete or unavailable census writes ``manifest.json`` (and
 ``controls.json``) with ``population_complete`` false and the reason code, and no
 ``changes.jsonl``: one left by an earlier export in the same directory is removed, so a
-population with a gap never sits beside the manifest. The manifest holds counts and codes, no
-percentage. The run context and counts-only output carry none of the export's text: the
-census block holds counts only. Tests: ``tests/test_assess_evidence.py``.
+population with a gap never sits beside the manifest. An incomplete reconciliation (a census
+gap, a lookup past the ceiling, a refused read, a shallow clone) writes no
+``unlinked_commits.jsonl`` the same way, its counts null and its reason code in
+``known_limitations``; ``changes.jsonl`` stands, since the census is complete without it.
+The manifest holds counts and codes, no percentage. The run context and counts-only output
+carry none of the export's text: the census block holds counts only. Tests:
+``tests/test_assess_evidence.py``; #1660's Success Criteria end to end:
+``tests/test_change_evidence_e2e.py``.
 """
 from __future__ import annotations
 
@@ -46,6 +67,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
+import lib.hosting.commit_reconcile as commit_reconcile
 from lib.fleet_config import FleetConfig, identities_section, repo_fleet_config
 from lib.history.ai_usage import matcher_from_config
 from lib.hosting.approval_integrity import (ChangeFlags, change_flags, github_change, github_party,
@@ -63,7 +85,12 @@ from lib.hosting.merged_sample import MAX_LOGIN_PROBES, PAGE_SIZE
 POPULATION_WORDS = "population for the auditor to sample"
 GENERATED_BY = "skills/assess/scripts/assess_evidence.py"
 CHANGES, CONTROLS, MANIFEST = "changes.jsonl", "controls.json", "manifest.json"
-EXPORT_FILES = (CHANGES, CONTROLS, MANIFEST)
+UNLINKED = "unlinked_commits.jsonl"
+EXPORT_FILES = (CHANGES, UNLINKED, CONTROLS, MANIFEST)
+UNLINKED_FIELDS = ("sha", "bot_identity")
+PUSH_TIME_LIMIT = ("unlinked_commit_count 0 is not proof that no commit was pushed directly: git "
+                   "records no push time, so a commit made before the period and pushed in it is "
+                   "outside commit_count, neither linked nor unlinked")
 FLAG_FIELDS = ("independent_approval", "self_approved", "bot_only_approval", "stale_approval",
                "approved_after_merge", "merged_by_author", "self_merged_unapproved",
                "bot_authored", "linked_issue")
@@ -118,6 +145,21 @@ class Completeness(TypedDict):
     census_call_ceiling: int
 
 
+class Reconciliation(TypedDict):
+    """``manifest.json`` ``reconciliation`` (see the module docstring)."""
+
+    reconciliation_complete: bool
+    incomplete_reason: str | None
+    commit_count: int | None
+    linked_by_merge_commit_count: int | None
+    linked_by_lookup_count: int | None
+    unlinked_commit_count: int | None
+    bot_identity_unlinked_count: int | None
+    commit_lookups: int
+    commit_lookup_ceiling: int
+    limit: str
+
+
 class Limitation(TypedDict, total=False):
     source: str
     reason: str
@@ -140,8 +182,10 @@ class Manifest(TypedDict):
     generated_by: str
     generated_at: str
     completeness: Completeness
+    reconciliation: Reconciliation
     known_limitations: list[Limitation]
     row_fields: list[str]
+    unlinked_commit_fields: list[str]
     files: dict[str, FileDigest]
 
 
@@ -199,7 +243,7 @@ def _source(repo_root: Path, census: Any) -> SourceSystem:
 
 
 def _queries(source: SourceSystem, period: Period) -> list[str]:
-    where = source["repository"] or "<repository>"
+    where = "<repository>"  # source_system.repository: the one field that names the repository
     if source["provider"] == "gitlab":
         p = "projects/<project>"
         return [
@@ -210,6 +254,7 @@ def _queries(source: SourceSystem, period: Period) -> list[str]:
             f"glab api {p}/merge_requests/<iid>/closes_issues?per_page=1",
             f"glab api {p}/protected_branches, {p}/approval_rules, {p}/approvals",
             f"glab api {p}/environments, {p}/protected_environments",
+            *_reconcile_queries(f"glab api {p}", f"glab api {p}/repository/commits/<sha>/merge_requests"),
         ]
     return [
         f"gh pr list --repo {where} --state merged --search merged:{period.label} --limit "
@@ -220,6 +265,17 @@ def _queries(source: SourceSystem, period: Period) -> list[str]:
         f"gh api repos/{where}/rules/branches/<branch>, repos/{where}/branches/<branch>/protection, "
         f"repos/{where}/rulesets/<id>",
         f"gh api repos/{where}/environments",
+        *_reconcile_queries(f"gh api repos/{where}", f"gh api repos/{where}/commits/<sha>/pulls"),
+    ]
+
+
+def _reconcile_queries(project: str, lookup: str) -> list[str]:
+    return [
+        f"{project}, for the default branch's name",
+        "git log --first-parent <remote>/<default branch> in the local clone (each commit's SHA, "
+        "committer date and author identity), kept where the committer date (UTC) is in the period",
+        f"{lookup}, one per commit no census merge commit matches, at most "
+        f"{commit_reconcile.LOOKUP_CEILING} calls",
     ]
 
 
@@ -229,8 +285,34 @@ def _controls(block: Any) -> Any:
     return block
 
 
+def _reconciliation(rec: commit_reconcile.CommitReconciliation | None) -> Reconciliation:
+    complete = rec is not None and rec.complete
+    lookup = len(rec.looked_up) if rec is not None and complete else None
+    return {
+        "reconciliation_complete": complete,
+        "incomplete_reason": None if complete else (
+            "census_unavailable" if rec is None else rec.reason or "unavailable"),
+        "commit_count": rec.commit_count if rec is not None else None,
+        "linked_by_merge_commit_count": len(rec.linked) - len(rec.looked_up)
+        if rec is not None and complete else None,
+        "linked_by_lookup_count": lookup,
+        "unlinked_commit_count": len(rec.unlinked) if rec is not None and complete else None,
+        "bot_identity_unlinked_count": len(rec.bot_identity) if rec is not None and complete else None,
+        "commit_lookups": rec.lookups if rec is not None else 0,
+        "commit_lookup_ceiling": commit_reconcile.LOOKUP_CEILING,
+        "limit": PUSH_TIME_LIMIT,
+    }
+
+
+def unlinked_rows(rec: commit_reconcile.CommitReconciliation) -> list[str]:
+    """``unlinked_commits.jsonl``'s lines, sorted by SHA (see the module docstring)."""
+    bots = set(rec.bot_identity)
+    return [json.dumps({"bot_identity": sha in bots, "sha": sha}, sort_keys=True, separators=(",", ":"))
+            for sha in sorted(rec.unlinked)]
+
+
 def _limitations(census: Any, rows: list[ChangeRow] | None, change: Any,
-                 deploy: Any) -> list[Limitation]:
+                 deploy: Any, rec: Reconciliation) -> list[Limitation]:
     out: list[Limitation] = []
     if not isinstance(census, MergedCensus):
         out.append({"source": "change_census", "reason": reason_code(census.get("reason"))})
@@ -255,6 +337,9 @@ def _limitations(census: Any, rows: list[ChangeRow] | None, change: Any,
         if unknown:
             why = "not_supported" if gitlab and f == "stale_approval" else "undecided"
             out.append({"source": f"{CHANGES}.{f}", "reason": why, "rows": unknown})
+    if not rec["reconciliation_complete"]:
+        out.append({"source": "commit_reconciliation", "reason": rec["incomplete_reason"] or "unavailable"})
+    out.append({"source": "commit_reconciliation", "reason": "push_time_not_recorded"})
     return out
 
 
@@ -296,6 +381,14 @@ def export_evidence(repo_root: Path, period: Period, out_dir: Path, *,
                           "rows": len(rows)}
     else:
         (out_dir / CHANGES).unlink(missing_ok=True)
+    rec = commit_reconcile.commit_reconciliation(repo_root, census, config)
+    if rec is not None and rec.complete:
+        lines = unlinked_rows(rec)
+        files[UNLINKED] = {"sha256": _write(out_dir / UNLINKED, "".join(line + "\n" for line in lines)),
+                           "rows": len(lines)}
+    else:
+        (out_dir / UNLINKED).unlink(missing_ok=True)
+    reconciliation = _reconciliation(rec)
     controls = {"change_controls": _controls(change), "deploy_controls": _controls(deploy)}
     files[CONTROLS] = {"sha256": _write(out_dir / CONTROLS,
                                         json.dumps(controls, indent=2, sort_keys=True) + "\n")}
@@ -321,8 +414,11 @@ def export_evidence(repo_root: Path, period: Period, out_dir: Path, *,
                          "change_count": len(rows) if rows is not None else None,
                          "census_calls": census.calls if isinstance(census, MergedCensus) else None,
                          "census_call_ceiling": CENSUS_CALL_CEILING},
-        "known_limitations": _limitations(census, rows, _controls(change), _controls(deploy)),
+        "reconciliation": reconciliation,
+        "known_limitations": _limitations(census, rows, _controls(change), _controls(deploy),
+                                          reconciliation),
         "row_fields": list(ROW_FIELDS),
+        "unlinked_commit_fields": list(UNLINKED_FIELDS),
         "files": files,
     }
     _write(out_dir / MANIFEST, json.dumps(manifest, indent=2, sort_keys=True) + "\n")

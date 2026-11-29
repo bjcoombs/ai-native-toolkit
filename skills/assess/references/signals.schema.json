@@ -722,7 +722,7 @@
             },
             "reconciliation_complete": {
               "type": "boolean",
-              "description": "True only when every first-parent default-branch commit in the period was matched to a change, excluded as a bot's, or found unlinked (lib/hosting/commit_reconcile.py, #1670)."
+              "description": "True only when every first-parent default-branch commit in the period was matched to a change or found unlinked (lib/hosting/commit_reconcile.py, #1670)."
             },
             "reconciliation_incomplete_reason": {
               "type": "string",

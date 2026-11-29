@@ -57,7 +57,10 @@ read null; ``commit_count`` stays when the local read finished and reads null wh
 Value. ``commit_reconciliation`` is the private ``network=True`` registry entry (reads
 ``repo_root``, ``merged_census``, ``fleet_config``); its :class:`CommitReconciliation` holds
 the linked (sha, change reference: ``"901"`` on GitHub, ``"!42"`` on GitLab) and unlinked
-SHAs, and the unlinked ones with a bot identity, for the evidence export. None when the census is unavailable. The published
+SHAs, the unlinked ones with a bot identity, and (``looked_up``) the linked ones a lookup
+linked rather than a merge commit, for the evidence export, which counts the two kinds of
+link apart (#1672): a merge-commit link rests on a SHA the census row holds, a lookup link
+on the platform's commit-to-change association. None when the census is unavailable. The published
 ``change_census`` block takes only :func:`reconciliation_fields`: counts, a flag and a reason
 code, never a SHA. Lookups pass ``cache=False``: their responses carry logins. Tests:
 ``tests/test_commit_reconcile.py``.
@@ -105,6 +108,7 @@ class CommitReconciliation:
     unlinked: tuple[str, ...] = ()
     bot_identity: tuple[str, ...] = ()  # unlinked commits whose author is an [identities] bot
     lookups: int = 0
+    looked_up: tuple[str, ...] = ()  # linked commits a lookup linked, not a merge commit
 
 
 class ReconciliationFields(TypedDict, total=False):
@@ -292,11 +296,13 @@ def commit_reconciliation(repo_root: Path, merged_census: CensusOrReason,
         return CommitReconciliation(False, "truncated", len(commits), lookups=calls.made)
     unlinked: list[str] = []
     bot_identity: list[str] = []
+    looked_up: list[str] = []
     try:
         for c in pending:
             ref = _lookup(census, c.sha, calls, default, members)
             if ref is not None:
                 linked.append((c.sha, ref))
+                looked_up.append(c.sha)
                 continue
             unlinked.append(c.sha)
             if bots.class_of(identity_keys(c.email, c.name)) == "bot":
@@ -304,7 +310,7 @@ def commit_reconciliation(repo_root: Path, merged_census: CensusOrReason,
     except _Stop as e:
         return CommitReconciliation(False, e.code, len(commits), lookups=calls.made)
     return CommitReconciliation(True, None, len(commits), tuple(linked), tuple(unlinked),
-                                tuple(bot_identity), calls.made)
+                                tuple(bot_identity), calls.made, tuple(looked_up))
 
 
 def reconciliation_fields(rec: CommitReconciliation) -> ReconciliationFields:

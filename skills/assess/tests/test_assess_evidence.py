@@ -22,6 +22,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from test_commit_reconcile import _commit, _git, _own_repositories  # noqa: F401 - an autouse fixture
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -153,6 +154,15 @@ def _github(monkeypatch: pytest.MonkeyPatch, fake: FakeGh) -> None:
         monkeypatch.setattr(module, "open_github", lambda root: REPO)
 
 
+def _git_target(tmp_path: Path) -> Path:
+    """A clone whose one ``main`` commit predates every period here: nothing to reconcile."""
+    target = tmp_path / "target"
+    target.mkdir()
+    _git(target, "init", "-q", "-b", "main")
+    _commit(target, "base", "2026-01-02T12:00:00Z")
+    return target
+
+
 def _export(tmp_path: Path, period: mc.Period = PERIOD, name: str = "out") -> Path:
     target = tmp_path / "target"
     target.mkdir(exist_ok=True)
@@ -253,16 +263,26 @@ def _walk(value: Any, path: str = "") -> list[tuple[str, str, Any]]:
 
 def _export_documents(out: Path) -> list[Any]:
     docs: list[Any] = [_manifest(out), json.loads((out / "controls.json").read_text(encoding="utf-8"))]
-    if (out / "changes.jsonl").exists():
-        docs += _rows(out)
+    for name in ("changes.jsonl", "unlinked_commits.jsonl"):
+        if (out / name).exists():
+            docs += [json.loads(line) for line in (out / name).read_text(encoding="utf-8").splitlines()]
     return docs
 
 
-def _assert_no_identity(out: Path) -> None:
-    for doc in _export_documents(out):
+def _assert_no_identity(out: Path, subject: str = "example-org/widgets") -> None:
+    owner = subject.partition("/")[0]
+    docs = _export_documents(out)
+    for doc in docs:
         for path, key, value in _walk(doc):
             assert not (IDENTITY_KEY.search(key) and isinstance(value, str)), \
                 f"login-shaped field {path}.{key} = {value!r}"
+    # the one stated exception (references/identities.md): the manifest names the repository,
+    # owner/name, as the subject of the evidence in source_system.repository, and nowhere else
+    manifest = json.loads(json.dumps(docs[0]))
+    if isinstance(manifest.get("source_system"), dict):
+        manifest["source_system"].pop("repository", None)
+    for doc in [manifest, *docs[1:]]:
+        assert owner not in json.dumps(doc), f"the repository owner outside source_system.repository: {doc!r}"
     for name in ev.EXPORT_FILES:
         if (out / name).exists():
             text = (out / name).read_text(encoding="utf-8")
@@ -291,6 +311,25 @@ def test_the_identity_guard_fails_on_a_login_field(tmp_path) -> None:
     (out / "changes.jsonl").write_text(json.dumps({"head_sha": "a" * 40, "merged_by": "dev-two"}) + "\n",
                                        encoding="utf-8")
     with pytest.raises(AssertionError):
+        _assert_no_identity(out)
+
+
+def test_the_repository_is_named_once_as_the_subject_of_the_evidence(monkeypatch, tmp_path) -> None:
+    _github(monkeypatch, FakeGh(_broken()))
+    out = _export(tmp_path)
+    assert _manifest(out)["source_system"]["repository"] == "example-org/widgets"
+    text = "".join((out / name).read_text(encoding="utf-8") for name in ev.EXPORT_FILES if (out / name).exists())
+    assert text.count("example-org") == 1
+
+
+def test_the_identity_guard_fails_on_the_owner_outside_the_subject_field(tmp_path) -> None:
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "manifest.json").write_text(json.dumps({"source_system": {"repository": "example-org/widgets"},
+                                                   "queries": ["gh api repos/example-org/widgets"]}),
+                                       encoding="utf-8")
+    (out / "controls.json").write_text("{}", encoding="utf-8")
+    with pytest.raises(AssertionError, match="repository owner"):
         _assert_no_identity(out)
 
 
@@ -380,7 +419,8 @@ def test_the_export_holds_no_percentage_and_never_says_the_sample(monkeypatch, t
     out = _export(tmp_path)
     assert "%" not in (out / "manifest.json").read_text(encoding="utf-8")
     for name in ev.EXPORT_FILES:
-        assert "the sample" not in (out / name).read_text(encoding="utf-8").lower()
+        if (out / name).exists():  # a plain directory, not a clone: no unlinked_commits.jsonl
+            assert "the sample" not in (out / name).read_text(encoding="utf-8").lower()
 
 
 # ---- GitLab -------------------------------------------------------------------------
@@ -472,9 +512,8 @@ def test_a_malformed_period_is_refused(tmp_path, capsys) -> None:
     assert code == 2 and "--period" in capsys.readouterr().err
 
 
-def test_the_command_writes_three_files_and_exits_by_completeness(monkeypatch, tmp_path) -> None:
-    target = tmp_path / "target"
-    target.mkdir()
+def test_the_command_writes_four_files_and_exits_by_completeness(monkeypatch, tmp_path) -> None:
+    target = _git_target(tmp_path)
     _github(monkeypatch, FakeGh(_broken()))
     code = assess_evidence.main([str(target), "--period", "2026-07-01..2026-09-30", "--out", str(tmp_path / "ok")])
     assert code == 0
@@ -487,9 +526,20 @@ def test_the_command_writes_three_files_and_exits_by_completeness(monkeypatch, t
     assert code == 1 and (tmp_path / "bad" / "manifest.json").exists()
 
 
-def test_the_command_names_a_profile_and_its_version(monkeypatch, tmp_path) -> None:
+def test_an_incomplete_reconciliation_exits_one_and_keeps_the_population(monkeypatch, tmp_path, capsys) -> None:
     target = tmp_path / "target"
-    target.mkdir()
+    target.mkdir()  # not a clone: no default branch to read
+    _github(monkeypatch, FakeGh(_broken()))
+    code = assess_evidence.main([str(target), "--period", "2026-07-01..2026-09-30", "--out", str(tmp_path / "out")])
+    assert code == 1 and "commit reconciliation incomplete (no_default_branch)" in capsys.readouterr().err
+    m = _manifest(tmp_path / "out")
+    assert m["completeness"]["population_complete"] is True and (tmp_path / "out" / "changes.jsonl").exists()
+    assert m["reconciliation"]["reconciliation_complete"] is False
+    assert not (tmp_path / "out" / "unlinked_commits.jsonl").exists()
+
+
+def test_the_command_names_a_profile_and_its_version(monkeypatch, tmp_path) -> None:
+    target = _git_target(tmp_path)
     _github(monkeypatch, FakeGh(_broken()))
     code = assess_evidence.main([str(target), "--period", "2026-07-01..2026-09-30",
                                  "--out", str(tmp_path / "out"), "--profile", "handover"])
