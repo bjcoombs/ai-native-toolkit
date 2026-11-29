@@ -16,7 +16,13 @@ A line the model does not carry is left out, so a model written before #1643 sti
 evidence. Steps come in Step order; practices fully in place (the level result's ``in_place``
 entries at their top level, ``card_facts.fully_in_place``) come first, then the rest, each in
 model order, so strengths stay before gaps. A row whose conditions the level result does not list
-(an org row on a single-repository run) is left out. The section reads only the level result and
+(an org row on a single-repository run) is left out; a row the level lists that the model does
+not define (a ``--pack`` row, whose pack the run context names but does not hold) follows the
+model's rows under its id, with its evidence and no lines, as "In place" names it. A practice
+condition counts as held only when counted and met (``level_tally._holds``): a met condition
+that is only listed reads "met but listed, not counted" and never raises the level. A row of
+hazards only reads "hazard present" or "hazard absent" (#828), never a level. Step gates read
+state, as the Step does. The section reads only the level result and
 the model: no score, Step or tally moves.
 
 ``model`` is ``capability_model(ctx)``: the model the level was computed with
@@ -45,8 +51,11 @@ CUSTOM_LINE = ("Not shown: the run used a custom maturity model (--levels), whos
                "cannot read.")
 
 # The words for a condition's state in a practice's evidence line, in the order they are listed.
-_STATE_WORDS = (("held", "held"), ("not_held", "not held"), ("not_measured", "not measured"),
-                ("set_aside", "set aside"))
+_STATE_WORDS = (("held", "held"), ("listed", "met but listed, not counted"), ("not_held", "not held"),
+                ("not_measured", "not measured"), ("set_aside", "set aside"))
+# A hazard row's words: a harm present or absent, never a level reached.
+_HAZARD_WORDS = (("present", "present"), ("absent", "absent"), ("not_measured", "not measured"),
+                 ("set_aside", "set aside"))
 
 
 def _conditions(level: Mapping[str, Any]) -> list[Mapping[str, Any]]:
@@ -60,6 +69,26 @@ def _state(condition: Mapping[str, Any]) -> str:
     if holds(condition):
         return "held"
     return "not_measured" if condition.get("state") == "not_measured" else "not_held"
+
+
+def _practice_state(condition: Mapping[str, Any]) -> str:
+    """A practice condition's state as the tally reads it (``level_tally._holds``): held only when
+    counted and met; met but uncounted (config-only, declared, demoted) is ``listed``."""
+    state = _state(condition)
+    if state == "held" and condition.get("counted") is False:
+        return "listed"
+    return state
+
+
+def _hazard_state(condition: Mapping[str, Any]) -> str:
+    state = _state(condition)
+    if state in ("not_measured", "set_aside"):
+        return state
+    return "present" if condition.get("state") == "met" else "absent"
+
+
+def _counts(states: Sequence[str], words: Sequence[tuple[str, str]]) -> str:
+    return ", ".join(f"{w} {states.count(s)}" for s, w in words if s in states)
 
 
 def _classes(conditions: Sequence[Mapping[str, Any]]) -> str:
@@ -117,21 +146,25 @@ def _step_entry(step: StepDef, level: Mapping[str, Any], by_id: Mapping[str, Map
     return _entry(head, step, f"{classes}: {states.count('held')} of {len(ids)} {'gate' if len(ids) == 1 else 'gates'} held{tail}.")
 
 
-def _practice_entry(row: Row, conds: Sequence[Mapping[str, Any]]) -> list[str]:
+def _practice_entry(title: str, lines: Mapping[str, Any], conds: Sequence[Mapping[str, Any]]) -> list[str]:
+    noun = "condition" if len(conds) == 1 else "conditions"
+    if conds and all(c.get("polarity") == "hazard" for c in conds):  # a harm, never a level reached (#828)
+        states = [_hazard_state(c) for c in conds]
+        where = "present" if "present" in states else "not measured" if "not_measured" in states else "absent"
+        return _entry(f"**{title}**: hazard {where}.", lines,
+                      f"{_classes(conds)}: {len(conds)} {noun}, {_counts(states, _HAZARD_WORDS)}.")
     by_level = {c.get("level"): c for c in conds}
     reached = 0
-    while (c := by_level.get(reached + 1)) is not None and holds(c):
+    while (c := by_level.get(reached + 1)) is not None and _practice_state(c) == "held":
         reached += 1
-    first = _state(by_level[1]) if 1 in by_level else "not_measured"
-    top = len(row["levels"])
-    if reached or first == "not_held":  # an unknown first level is never read as level 0
-        head = f"**{row['title']}**: level {reached} of {top}."
+    first = _practice_state(by_level[1]) if 1 in by_level else "not_measured"
+    top = max((int(c.get("level") or 0) for c in conds), default=0)
+    if reached or first in ("not_held", "listed"):  # an unknown first level is never read as level 0
+        head = f"**{title}**: level {reached} of {top}."
     else:
-        head = f"**{row['title']}**: level 1 {dict(_STATE_WORDS)[first]}, of {top}."
-    states = [_state(c) for c in conds]
-    counts = ", ".join(f"{words} {states.count(s)}" for s, words in _STATE_WORDS if s in states)
-    noun = "condition" if len(conds) == 1 else "conditions"
-    return _entry(head, row, f"{_classes(conds)}: {len(conds)} {noun}, {counts}.")
+        head = f"**{title}**: level 1 {dict(_STATE_WORDS)[first]}, of {top}."
+    states = [_practice_state(c) for c in conds]
+    return _entry(head, lines, f"{_classes(conds)}: {len(conds)} {noun}, {_counts(states, _STATE_WORDS)}.")
 
 
 def capability_model(ctx: Mapping[str, Any]) -> MaturityModel | None:
@@ -161,10 +194,13 @@ def capability_section(level: Any, model: MaturityModel | None) -> str:
         for step in steps:
             lines += _step_entry(step, level, by_id)
     top = {e["row"] for e in fully_in_place(level)}
-    rows = [r for r in model["rows"] if r["id"] in by_row]
-    ordered = [r for r in rows if r["id"] in top] + [r for r in rows if r["id"] not in top]
+    known: dict[str, Row] = {r["id"]: r for r in model["rows"]}
+    # the model's rows in its order, then rows only the level lists (a --pack row), by id
+    ids = [r["id"] for r in model["rows"] if r["id"] in by_row] + [i for i in by_row if i not in known]
+    ordered = [i for i in ids if i in top] + [i for i in ids if i not in top]
     if ordered:
         lines += ["### Practices", ""]
-        for row in ordered:
-            lines += _practice_entry(row, by_row[row["id"]])
+        for rid in ordered:
+            row = known.get(rid)
+            lines += _practice_entry(row["title"] if row else rid, row or {}, by_row[rid])
     return "\n".join(lines).rstrip() + "\n\n"

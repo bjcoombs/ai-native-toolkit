@@ -44,14 +44,14 @@ Each Step and practice opens with the decision it supports, then the evidence cl
 
 - Decides: Agents can run in loops that start work and carry it to merge. Coverage is gated, most changes are reviewed and approved, agent permissions are committed and boundaries are stated.
 - Evidence (static, practice): 0 of 9 gates held; 6 not held, 3 not measured.
-- Limits: Static evidence shows most gates are in place, and practice evidence shows the review gates. Neither shows how agent loops behave over time; runtime evidence from CI outcomes on agent changes would show that.
+- Limits: Static evidence can show most of these gates, and practice evidence the review gates. Neither shows how agent loops behave over time; runtime evidence from CI outcomes on agent changes would show that.
 
 ### Practices
 
-**Agent instructions**: level 1 of 2.
+**Agent instructions**: level 0 of 2.
 
 - Decides: Whether an agent can start work from the repository's own instruction file and check its work with a named command.
-- Evidence (static): 2 conditions, held 1, not held 1.
+- Evidence (static): 2 conditions, met but listed, not counted 1, not held 1.
 - Limits: The scan reads the file, not whether agents follow it. Practice evidence from reviewed agent changes would show that.
 
 **Runtime legibility**: level 0 of 2.
@@ -174,31 +174,31 @@ Each Step and practice opens with the decision it supports, then the evidence cl
 - Evidence (static): 1 condition, not measured 1.
 - Limits: Static evidence shows the declared permissions, not what the job used. Runtime evidence from job logs would show that.
 
-**Agent job write access**: level 1 not measured, of 1.
+**Agent job write access**: hazard not measured.
 
 - Decides: Whether an agent job in CI can write to the repository, a risk to remove or to guard.
 - Evidence (static): 1 condition, not measured 1.
 - Limits: Static evidence shows the write permission, not whether the agent used it. Runtime evidence from job logs would show that.
 
-**An agent job can rewrite its own instructions**: level 1 not measured, of 1.
+**An agent job can rewrite its own instructions**: hazard not measured.
 
 - Decides: Whether an agent job can rewrite its own instructions; while it can, the CI test gate does not hold.
 - Evidence (static): 1 condition, not measured 1.
 - Limits: Static evidence shows the job could write the files, not that it did. Runtime evidence from job logs would show that.
 
-**A label skips every CI check**: level 1 not measured, of 1.
+**A label skips every CI check**: hazard not measured.
 
 - Decides: Whether one label lets a pull request skip every CI check; while it can, the CI test gate does not hold.
 - Evidence (static): 1 condition, not measured 1.
 - Limits: The scan reads the workflow conditions, not how often the label is used. Practice evidence from labelled pull requests would show that.
 
-**CI ignores test failures**: level 1 not measured, of 1.
+**CI ignores test failures**: hazard not measured.
 
 - Decides: Whether CI lets a test step end red without stopping the change; while it does, the CI test gate does not hold.
 - Evidence (static): 1 condition, not measured 1.
 - Limits: Static evidence shows the setting that ignores a red step, not how often it hid one. Runtime evidence from CI runs would show that.
 
-**Pull request checks skip the instruction files**: level 1 not measured, of 1.
+**Pull request checks skip the instruction files**: hazard not measured.
 
 - Decides: Whether pull request checks skip changes to the instruction files; while they do, the instructions gate does not hold.
 - Evidence (static): 1 condition, not measured 1.

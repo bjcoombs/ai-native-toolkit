@@ -69,4 +69,18 @@ def test_each_step_and_practice_reads_decides_then_evidence_then_limits(name: st
     assert [head for head, _ in entries] == names
     for _, body in entries:
         assert re.findall(r"<li>(Decides|Evidence|Limits)\b", body) == ["Decides", "Evidence", "Limits"]
-    assert "Limits: " + bundle["steps"][2]["blind_to"] in section
+    for (_, body), entry in zip(entries, [*bundle["steps"], *bundle["rows"]]):
+        assert f"<li>Decides: {entry['decides']}</li>" in body.replace("&#39;", "'")
+        assert f"<li>Limits: {entry['blind_to']}</li>" in body
+    assert "<li>Evidence: held by every measured repository below this unit" in entries[0][1]
+    assert re.search(r"<li>Evidence: (\d+ of \d+ measured repositories at the top level|not measured below this unit)\.</li>",
+                     entries[-1][1])
+
+
+def test_an_evidence_class_reaches_the_page() -> None:
+    if NODE is None:
+        pytest.skip("node is not on PATH")
+    script, bundle = _parts(fx.goldens()["expected-full.html"])
+    bundle["rows"][0]["evidence"] = ["static", "practice"]
+    section = _section(bundle, script)
+    assert "<li>Evidence (static, practice): " in section
