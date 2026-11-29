@@ -9,20 +9,22 @@ under a file it touches. Steps, in order, stopping at the first hold:
 1. The PR is open and its head on the remote is the head GitHub reports.
 2. Freshness: the head has a green run of each test workflow (`--tests-workflow`,
    repeatable), and no file the PR touches changed on the base after the earliest
-   of those runs started. A stale PR is held; with `--merge` it also gets
-   `gh pr update-branch`, so CI re-runs.
+   of those runs started. This reads base commit dates, which GitHub's merge
+   buttons set at merge time; a direct push of older commits is not seen. A stale
+   PR is held; with `--merge` it also gets `gh pr update-branch`, so CI re-runs.
 3. A clean merge of the head onto the current base, in a throwaway worktree.
 4. The lint command passes in that worktree.
 5. The regeneration command leaves no diff (no stale generated file).
-6. No review thread is open, no reviewer's latest review requests changes, every
-   required check passes (or is skipped), and `closingIssuesReferences` is exactly
-   the set given by `--closes` (`--no-closes` for a `Part of` PR).
+6. The PR targets `--base`, no required review is missing, no review thread is
+   open, no reviewer's last decisive review requests changes, every required check
+   passes (or is skipped), the squash title and `--body` close nothing beyond
+   `--closes`, and `closingIssuesReferences` is exactly the set given by `--closes`
+   (`--no-closes` for a `Part of` PR).
 7. Each `--review-check` (the review gate's check run, such as `claude-review`) has
    completed on the head with `success` or `skipped`. While it runs, or before it
    starts, the gate holds until `--review-wait` minutes after the push (the head's
    earliest check suite). The latest run decides; one that settles on any other
-   conclusion, or the wait expiring,
-   passes with a `WARNING` line for the merge record (pr-review-merge Ready
+   conclusion, or the wait expiring, passes with a `WARNING` line for the merge record (pr-review-merge Ready
    Criterion 6).
 
 Before the review checks the PR is read again, and before merging the base is
@@ -58,6 +60,7 @@ from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, NamedTuple
+from urllib.parse import quote
 
 HOLD = 2
 REFUSED = 3
@@ -69,8 +72,12 @@ THREADS_QUERY = (
     " reviewThreads(first: 100) { nodes { isResolved } pageInfo { hasNextPage } } } } }"
 )
 PR_FIELDS = ("number,state,title,headRefName,headRefOid,isCrossRepository,"
-             "closingIssuesReferences,latestReviews,reviewDecision")
+             "closingIssuesReferences,latestReviews,reviewDecision,baseRefName")
 REVIEW_OK = ("success", "skipped")
+# GitHub's closing keywords before `#n`, `owner/name#n` or an issue URL.
+CLOSING = re.compile(r"\b(?:close[sd]?|fix(?:es|ed)?|resolve[sd]?)\b\s*:?\s+"
+                     r"(?:https://github\.com/([\w.-]+/[\w.-]+)/issues/|([\w.-]+/[\w.-]+)?#)(\d+)",
+                     re.IGNORECASE)
 
 
 class GhResult(NamedTuple):
@@ -152,13 +159,20 @@ class Gate:
             self.gh, ["pr", "view", self.n, "--repo", self.repo, "--json", PR_FIELDS], "the PR")
         if pr.get("state") != "OPEN":
             raise Held(f"the PR is {pr.get('state')}, not open")
+        if pr.get("baseRefName") != self.args.base:
+            raise Held(f"the PR targets {pr.get('baseRefName')}, not {self.args.base}; pass --base to match")
         if pr.get("isCrossRepository") and not self.args.allow_fork:
             raise Held("the head is in a fork; the gate runs the PR's own lint and regen "
                        "commands, so pass --allow-fork only after reading the diff")
         return pr
 
+    def fetch_base(self) -> None:
+        # An explicit destination: a narrow remote.origin.fetch would leave origin/<base> stale.
+        git(self.checkout, "fetch", "-q", "origin",
+            f"+refs/heads/{self.args.base}:refs/remotes/origin/{self.args.base}")
+
     def fetch(self, head: str) -> None:
-        git(self.checkout, "fetch", "-q", "origin", self.args.base)
+        self.fetch_base()
         self.base_sha = git(self.checkout, "rev-parse", self.base).stdout.strip()
         git(self.checkout, "fetch", "-q", "-f", "origin", f"pull/{self.n}/head:{self.ref}")
         fetched = git(self.checkout, "rev-parse", self.ref).stdout.strip()
@@ -229,9 +243,12 @@ class Gate:
             if review.get("state") == "CHANGES_REQUESTED":
                 who = (review.get("author") or {}).get("login", "a reviewer")
                 raise Held(f"changes requested by {who}; dismiss a stale bot review first")
+        if pr.get("reviewDecision") == "REVIEW_REQUIRED":
+            raise Held("a required review is missing (review decision)")
         self.review_history()
         self.required_checks()
         self.closing_references(pr)
+        self.squash_message(pr)
         return [w for name in self.args.review_check for w in self.review_gate(pr, name)]
 
     def review_history(self) -> None:
@@ -287,7 +304,7 @@ class Gate:
 
     def review_gate(self, pr: dict[str, Any], check: str) -> list[str]:
         head = str(pr["headRefOid"])
-        data = gh_json(self.gh, ["api", f"repos/{self.repo}/commits/{head}/check-runs?per_page=100"],
+        data = gh_json(self.gh, ["api", f"repos/{self.repo}/commits/{head}/check-runs?check_name={quote(check)}&per_page=100"],
                        f"the {check} check run")
         runs = sorted((r for r in data["check_runs"] if r.get("name") == check), key=lambda r: int(r["id"]))
         latest = runs[-1] if runs else None
@@ -311,10 +328,18 @@ class Gate:
         return parse_time(min(stamps)) if stamps else parse_time(self.started)
 
     def base_unmoved(self) -> None:
-        git(self.checkout, "fetch", "-q", "origin", self.args.base)
+        self.fetch_base()
         now = git(self.checkout, "rev-parse", self.base).stdout.strip()
         if now != self.base_sha:
             raise Held(f"base moved during the gate ({self.base_sha[:7]} to {now[:7]}); run it again")
+
+    def squash_message(self, pr: dict[str, Any]) -> None:
+        # The squash commit closes issues too, whatever the PR body says.
+        for match in CLOSING.finditer(f"{pr.get('title')}\n{self.args.body}"):
+            repo = match.group(1) or match.group(2) or self.repo
+            if repo != self.repo or int(match.group(3)) not in self.args.closes:
+                raise Held(f"the squash title or --body would close {repo}#{match.group(3)}, "
+                           "which --closes does not name")
 
     def merge(self, pr: dict[str, Any], head: str) -> int:
         title = f"{pr['title']} (#{self.n})"

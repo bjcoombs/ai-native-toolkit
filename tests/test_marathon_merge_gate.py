@@ -110,6 +110,7 @@ class StubGh:
         self.calls: List[List[str]] = []
         self.pr = {"number": PR, "state": "OPEN", "title": "feat: Add a widget",
                    "headRefName": "feature", "headRefOid": head, "isCrossRepository": False,
+                   "baseRefName": "main",
                    "closingIssuesReferences": [ref(12)],
                    "latestReviews": [{"state": "COMMENTED", "author": {"login": "claude"}}]}
         self.pr.update(over.pop("pr", {}))
@@ -576,3 +577,45 @@ def test_a_changes_request_counts_without_a_review_rule(fx: Fixture, capsys) -> 
     assert "changes requested by claude" in capsys.readouterr().out
     history.append({"id": 3, "state": "DISMISSED", "user": {"login": "claude"}})
     assert run_gate(fx, StubGh(head, pr={"reviewDecision": None}, reviews=history), "--merge") == 0
+
+
+def test_holds_when_the_pr_targets_another_base(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, pr={"baseRefName": "release"})
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "release" in capsys.readouterr().out
+
+
+def test_holds_while_a_required_review_is_missing(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, pr={"reviewDecision": "REVIEW_REQUIRED"})
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "required review" in capsys.readouterr().out
+
+
+def test_a_squash_message_that_closes_another_issue_is_a_hold(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    for body in ("then close #99", "Fixes: acme/widgets#99", "Resolved #12 and closes #99"):
+        gh = StubGh(head)
+        assert run_gate(fx, gh, "--merge", "--body", body) == 2
+        assert not gh.merged()
+        assert "#99" in capsys.readouterr().out
+    assert run_gate(fx, StubGh(head), "--merge", "--body", "Closes #12\n\nSee #99.") == 0
+
+
+def test_the_base_is_fetched_into_its_tracking_ref_whatever_the_refspec(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    git(fx.checkout, "config", "remote.origin.fetch", "+refs/heads/other:refs/remotes/origin/other")
+    fx.advance_main({"generated.txt": "A\n\n"}, date=LATER)
+    assert run_gate(fx, StubGh(head), "--merge") == 2
+    assert "STALE #7" in capsys.readouterr().out
+
+
+def test_the_review_gate_run_is_asked_for_by_name(fx: Fixture, at) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    at("2026-01-01T11:10:00Z")
+    gh = StubGh(head)
+    assert run_gate(fx, gh, *REVIEW) == 0
+    assert any("check_name=claude-review" in a for c in gh.calls for a in c)
