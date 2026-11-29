@@ -69,6 +69,7 @@ revision = 1
   pruned_hotspots = "path"
   retired_excluded_hotspots = "path"
   dropped_first_flagged = "path"
+  "diff_detail.retired.moved_to" = "path"
   provisional_first_flagged = "path"
   instructions_grade = "token"
   "instruction_files.{}.grade" = "token"

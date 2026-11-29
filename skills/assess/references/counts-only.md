@@ -964,6 +964,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `pruned_hotspots` | path (hashed when hashing is on) |
 | `retired_excluded_hotspots` | path (hashed when hashing is on) |
 | `dropped_first_flagged` | path (hashed when hashing is on) |
+| `diff_detail.retired.moved_to` | path (hashed when hashing is on) |
 | `provisional_first_flagged` | path (hashed when hashing is on) |
 | `instructions_grade` | token |
 | `instruction_files.{}.grade` | token |

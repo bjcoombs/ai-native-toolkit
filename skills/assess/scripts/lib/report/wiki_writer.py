@@ -11,6 +11,17 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
+from lib.report.hotspot_pages import (
+    NOT_MEASURED_STATUS as NOT_MEASURED_STATUS,
+    RETIRED_EXCLUDED_STATUS as RETIRED_EXCLUDED_STATUS,
+    RETIRED_STATUS as RETIRED_STATUS,
+    hotspot_page_source_path as hotspot_page_source_path,
+    hotspot_page_status as hotspot_page_status,
+    is_retired_status as is_retired_status,
+    prune_orphan_hotspots as prune_orphan_hotspots,
+    retire_excluded_hotspots as retire_excluded_hotspots,
+    slug_for_path as slug_for_path,
+)
 from lib.run_context_types import JsonDict
 
 # Templates live alongside the scripts/lib/ package, one directory up under templates/
@@ -68,7 +79,7 @@ class HotspotEntry:
     path: str
     first_flagged: str
     last_seen: str
-    status: str   # active | new | graduated | regressed | restructured | persistent
+    status: str   # active, new, graduated, regressed, restructured, persistent, not measured, retired
     # `ccn` and `loc` are `None` when the file's current metrics are not
     # carried in the latest stats sidecar (e.g. a graduated file that fell
     # off every top-N list). The wiki renders `None` as "-" - the file
@@ -113,6 +124,8 @@ class LogEntry:
     # Hotspots whose worst function fell while the summed ccn rose (stats_diff); defaulted.
     restructured_count: int = 0
     since_last_run: str = ""  # the entry's opening bullets (lib/since_last_run.py, #1083); "" for none
+    retired_count: int = 0  # departed hotspots that did not graduate (#1774); shown when non-zero
+    not_measured_count: int = 0
 
 
 def _run_id_comment(run_id: str | None, schema_version: str | None) -> str:
@@ -127,19 +140,6 @@ def _run_id_comment(run_id: str | None, schema_version: str | None) -> str:
         return ""
     version = schema_version or "unknown"
     return f"<!-- assess:run_id={run_id} artifact_schema_version={version} -->\n"
-
-
-def slug_for_path(path: str) -> str:
-    """Convert a file path into a safe, collision-resistant filename slug.
-
-    The slug is the normalized path (alphanumeric joined by hyphens) followed
-    by a short hash of the original path. The hash ensures distinct paths
-    that normalize identically (e.g., `src/foo-bar.py` vs `src/foo/bar.py`)
-    don't overwrite each other's hotspot pages.
-    """
-    readable = re.sub(r"[^a-zA-Z0-9]+", "-", path).strip("-").lower()
-    digest = hashlib.sha256(path.encode("utf-8")).hexdigest()[:8]
-    return f"{readable}-{digest}"
 
 
 def _load_template(name: str) -> str:
@@ -231,10 +231,9 @@ def merge_index_entries(
     A previously indexed path absent from ``current`` gets, by the reason it is
     absent:
 
-    - graduated in an earlier run, or excluded by config after a finalized run
-      (the core counts that a graduation): carried as ``graduated``;
-    - file deleted: its page is retired by ``prune_orphan_hotspots``, so the row
-      takes the page's retired status;
+    - graduated in an earlier run: carried as ``graduated``;
+    - moved, deleted or not scored: the row takes its page's retired or "not
+      measured" status and the page's last-seen date (#1774);
     - excluded before finalize (#356), named in ``never_assessed`` or shown by a
       page retired with that status: no row, it was never part of a finished
       assessment;
@@ -268,11 +267,11 @@ def merge_index_entries(
 
 
 def _not_current(entry: HotspotEntry, page: HotspotEntry | None) -> HotspotEntry:
-    """The index row for a path this run did not rank: retired if its page is
-    retired, else graduated."""
-    if page is not None and is_retired_status(page.status):
-        return replace(entry, status=page.status)
-    if is_retired_status(entry.status):
+    """The index row for a path this run did not rank: its page's retired or "not
+    measured" status and date, else graduated."""
+    if page is not None and (is_retired_status(page.status) or page.status == NOT_MEASURED_STATUS):
+        return replace(entry, status=page.status, last_seen=page.last_seen)
+    if is_retired_status(entry.status) or entry.status == NOT_MEASURED_STATUS:
         return entry
     return replace(entry, status="graduated")
 
@@ -666,6 +665,8 @@ def append_log_entry(assess_dir: Path, entry: LogEntry) -> None:
         restructured_count=entry.restructured_count,
         new_count=entry.new_count,
         persistent_count=entry.persistent_count,
+        departed_counts="".join(f", {n} {label}" for n, label in (
+            (entry.retired_count, "retired"), (entry.not_measured_count, "not measured")) if n),
         top_action=entry.top_action,
         report_link=entry.report_link,
     )
@@ -898,118 +899,3 @@ def sweep_superseded_history_rows(assess_dir: Path, superseded_run_id: str) -> l
             page.write_text(swept, encoding="utf-8")
             changed.append(page.name)
     return changed
-
-
-# --- orphan hotspot pruning (issue: assess-obey-thyself, task 9) --------------
-#
-# A hotspot page whose source file has been deleted is a lying map: it keeps
-# describing a file that no longer exists, and its status token still reads
-# "active" (or new/persistent/...). Rather than delete the page - the .assess/
-# wiki is a *compounding* history where past hotspots stay visible even after
-# they graduate - each run stamps an orphaned page RETIRED. History is preserved,
-# but the page no longer claims to describe a live file. This mirrors the
-# graduated-hotspot idiom (a page that survives after the file leaves the top
-# list) rather than the deletion idiom, which the wiki has none of.
-RETIRED_STATUS = "retired - file deleted"
-# A file first flagged by a run that was never finalized, then excluded by
-# `.assess/config.toml` before the superseding run (#356). The file may still be
-# on disk, so this is a separate wording; every retired status begins "retired".
-RETIRED_EXCLUDED_STATUS = "retired - excluded before finalize"
-_RETIRED_PREFIX = "retired"
-
-# The source path a hotspot page describes lives in its `# Hotspot: `<path>``
-# heading (there is no YAML frontmatter). The status lives in the italic
-# metadata line `_First flagged: .... Status: <status>._`.
-_HOTSPOT_PATH_RE = re.compile(r"^# Hotspot: `(?P<path>.+?)`", re.MULTILINE)
-_HOTSPOT_STATUS_RE = re.compile(r"(?P<prefix>Status: )(?P<status>.+?)(?P<suffix>\._)")
-
-
-def hotspot_page_source_path(content: str) -> str | None:
-    """The source file path a hotspot page describes, from its heading, or None."""
-    m = _HOTSPOT_PATH_RE.search(content)
-    return m.group("path") if m else None
-
-
-def hotspot_page_status(content: str) -> str | None:
-    """The status token a hotspot page carries in its metadata line, or None."""
-    m = _HOTSPOT_STATUS_RE.search(content)
-    return m.group("status") if m else None
-
-
-def prune_orphan_hotspots(assess_dir: Path, repo_root: Path) -> list[str]:
-    """Stamp every hotspot page whose source file is absent from disk as retired.
-
-    Returns the sorted list of source paths retired *this* call (already-retired
-    pages and live-file pages are left untouched, so the operation is idempotent).
-    A retired page keeps all its history; only its status token flips and a visible
-    retirement banner is inserted, so no active page ever references a missing file.
-    """
-    hotspots_dir = assess_dir / "hotspots"
-    if not hotspots_dir.is_dir():
-        return []
-    retired: list[str] = []
-    for page in sorted(hotspots_dir.glob("*.md")):
-        content = page.read_text(encoding="utf-8")
-        path = hotspot_page_source_path(content)
-        if path is None:
-            continue  # not a recognisable hotspot page - leave it alone
-        if is_retired_status(hotspot_page_status(content)):
-            continue  # already retired (for any reason) - idempotent
-        if (repo_root / path).exists():
-            continue  # source still on disk - a legitimate hotspot, untouched
-        _stamp_retired(page, content, RETIRED_STATUS, (
-            "the source file was absent from disk at the latest "
-            "run (deleted, moved, or renamed). This page is preserved for history "
-            "and no longer describes a live file."
-        ))
-        retired.append(path)
-    return sorted(retired)
-
-
-def retire_excluded_hotspots(
-    assess_dir: Path, paths: list[str],
-) -> tuple[list[str], list[str]]:
-    """Stamp the pages of ``paths`` retired as excluded before finalize (#356).
-
-    The caller picks the paths: excluded by config and first flagged only by a
-    run that was never finalized. Returns ``(retired, unstamped)``, both sorted:
-    the paths whose page this call retired, and the paths whose page exists but
-    carries no status token to stamp (left as-is, so the caller can keep their
-    first-flagged entries). A path with no page, or whose page is already
-    retired, is in neither list.
-    """
-    retired: list[str] = []
-    unstamped: list[str] = []
-    for path in sorted(set(paths)):
-        page = assess_dir / "hotspots" / f"{slug_for_path(path)}.md"
-        if not page.exists():
-            continue
-        content = page.read_text(encoding="utf-8")
-        status = hotspot_page_status(content)
-        if status is None:
-            unstamped.append(path)
-            continue
-        if is_retired_status(status):
-            continue
-        _stamp_retired(page, content, RETIRED_EXCLUDED_STATUS, (
-            "this file was first flagged by a run that was never finalized and "
-            "is now excluded by `.assess/config.toml`. This page is preserved for "
-            "history and no longer describes a live hotspot."
-        ))
-        retired.append(path)
-    return retired, unstamped
-
-
-def is_retired_status(status: str | None) -> bool:
-    """True for any retired status token: every one begins with ``retired``."""
-    return status is not None and status.startswith(_RETIRED_PREFIX)
-
-
-def _stamp_retired(page: Path, content: str, status: str, reason: str) -> None:
-    """Flip the page's status token to ``status`` and add a retirement banner."""
-    banner = f"\n> **Retired:** {reason}"
-    stamped = _HOTSPOT_STATUS_RE.sub(
-        lambda m: f"{m.group('prefix')}{status}{m.group('suffix')}{banner}",
-        content, count=1,
-    )
-    page.write_text(stamped, encoding="utf-8")

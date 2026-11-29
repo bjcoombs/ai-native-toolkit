@@ -11,8 +11,8 @@ Every function is a read: the wiki, the badge and ``run-context.json`` are
 written after the scans by ``lib/run/run_publish.py``.
 
 Setup-stage adapters for the scan table (#557): `run_scope`, `run_assess_dir`,
-`new_run_id`, `current_stats` / `prior_stats`, `stats_diff` (dropping a graduation the
-generated-file filter caused), `instruction_grading`, `rename_map` and
+`new_run_id`, `current_stats` / `prior_stats`, `stats_diff` (retiring departed hotspots
+whose path is gone, #1774; dropping departures the generated-file filter caused), `instruction_grading`, `rename_map` and
 `measured_commit`, `config_excludes`, `scan_plan_stamp` (the `scan_plan` key a `--profile` or
 `--levels` run records, #1268),
 `first_flagged`, `superseded_run`, `unfinalized_exclusions`, `read_plugin_version`, and
@@ -31,21 +31,24 @@ from typing import Any, Protocol
 from lib.artifact_schema import ARTIFACT_SCHEMA_VERSION, ASSESS_METHOD_VERSION
 from lib.assess_config import load_excludes
 from lib.fleet_config import FleetConfig, repo_fleet_config
-from lib.history.change_coupling import RenameMap, build_rename_map
+from lib.history.change_coupling import RenameMap, build_rename_map, repo_top
 from lib.run.context_blocks import generated_exclusion
 from lib.complexity.diff_reliability import compute_diff_reliability, prior_stamps, stats_tool_versions
-from lib.history.git_churn import git_commit_info, window_from_churn_label
+from lib.history.git_churn import git_commit_info, tracked_files, window_from_churn_label
 from lib.instructions.instruction_files import grade_instruction_files
 from lib.plugin_version import read_version
 from lib.run.run_scope import (
     RequestedScope, ResolvedScope, Scope, assess_dir_for, load_current_stats, resolve_scope,
 )
-from lib.complexity.stats_diff import StatsDiff, diff_stats, load_stats
+from lib.complexity.stats_diff import StatsDiff, diff_stats, load_stats, retire_departed
+from lib.report.hotspot_pages import new_home, source_gone
 from lib.report.wiki_state import (
+    drop_departed,
     excluded_after_unfinalized_run,
     load_first_flagged,
     rekey_first_flagged,
     same_measurement_prior_run,
+    unmeasured_hotspots,
 )
 
 
@@ -130,15 +133,27 @@ def prior_stats(assess_dir: Path) -> dict[str, Any] | None:
     return load_stats(assess_dir / "complexity-stats.prior.json")
 
 
-def stats_diff(prior: dict[str, Any] | None, current: dict[str, Any], excluded_as_generated: Any) -> StatsDiff:
+def stats_diff(
+    prior: dict[str, Any] | None, current: dict[str, Any], excluded_as_generated: Any,
+    repo_root: Path, assess_dir: Path, rename_map: RenameMap,
+) -> StatsDiff:
     """The hotspot diff against the prior stats.
 
-    A hotspot that left the ranking because this run excluded it as generated
-    did not graduate: the filter changed, not the file. It is dropped from the
-    graduated list so the append-only log and index never record it as one.
+    A departed hotspot whose path is no longer tracked is retired, one the run
+    did not score is not measured, and the rest graduate (#1774). A hotspot that
+    left the ranking because this run excluded it as generated is in none of
+    those lists: the filter changed, not the file, so the append-only log and
+    index never record it.
     """
-    diff = diff_stats(prior=prior, current=current)
-    diff.graduated = [h for h in diff.graduated if not excluded_as_generated(h.path)]
+    diff = diff_stats(prior=prior, current=current, unmeasured=unmeasured_hotspots(assess_dir))
+    tracked = tracked_files(repo_root.resolve())
+    top = repo_top(repo_root)
+    retire_departed(
+        diff,
+        gone=lambda path, scored: source_gone(repo_root, tracked, path, scored=scored),
+        moved_to=lambda path: new_home(repo_root, top, rename_map.paths, path),
+    )
+    drop_departed(diff, excluded_as_generated)
     return diff
 
 
@@ -279,6 +294,8 @@ by the same step just before it rewrites findings.json, and ``prior_level`` just
             "restructured": [h.__dict__ for h in diff.restructured],
             "new": [h.__dict__ for h in diff.new],
             "persistent": [h.__dict__ for h in diff.persistent],
+            "not_measured": [h.__dict__ for h in diff.not_measured],
+            "retired": [h.__dict__ for h in diff.retired],
         },
         "pruned_hotspots": None,
         "retired_excluded_hotspots": None,
