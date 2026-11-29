@@ -1,33 +1,47 @@
 {
-  "assess_method_version": 38,
+  "assess_method_version": 39,
   "findings": [
     {
       "name": "hidden_coupling",
       "paths": [
+        "docs",
         "scripts",
         "scripts/tests",
         "skills/assess",
+        "skills/assess/references",
         "skills/assess/scripts",
         "skills/assess/scripts/lib",
+        "skills/assess/scripts/lib/agents",
+        "skills/assess/scripts/lib/ci",
         "skills/assess/scripts/lib/counts_only",
         "skills/assess/scripts/lib/docs",
         "skills/assess/scripts/lib/fleet",
-        "skills/assess/scripts/lib/test_pressure",
+        "skills/assess/scripts/lib/hosting",
+        "skills/assess/scripts/lib/keyhole",
+        "skills/assess/scripts/lib/report",
+        "skills/assess/scripts/lib/run",
+        "skills/assess/scripts/lib/scoring",
+        "skills/assess/scripts/lib/testing",
         "skills/assess/tests",
         "skills/assess/tests/fixtures",
         "skills/fleet",
         "skills/fleet/scripts",
         "skills/marathon",
-        "skills/skill-forge",
         "tests"
       ]
     },
     {
       "name": "lying_map",
       "paths": [
-        "skills/assess/scripts/lib/README.md",
-        "skills/assess/scripts/lib/docs/wiki_writer.md",
-        "skills/assess/tests/README.md"
+        "scripts/README.md",
+        "scripts/tests/README.md",
+        "skills/assess/scripts/README.md",
+        "skills/assess/scripts/lib/docs/README.md",
+        "skills/assess/scripts/lib/docs/keyhole_signals.md",
+        "skills/assess/scripts/lib/fleet/README.md",
+        "skills/assess/scripts/lib/hosting/README.md",
+        "skills/assess/scripts/lib/keyhole/README.md",
+        "skills/assess/scripts/lib/testing/README.md"
       ]
     },
     {
@@ -40,65 +54,68 @@
     },
     {
       "name": "self_referential_tests",
-      "paths": []
+      "paths": [
+        "scripts/floor_anchor.py",
+        "scripts/floor_check.py"
+      ]
     },
     {
       "name": "unactioned_intent",
       "paths": [
-        "skills/assess/scripts/assess_report.py",
-        "skills/assess/scripts/assess_signals.py",
-        "skills/assess/scripts/lib/headline.py",
-        "skills/assess/scripts/lib/signals_schema.py",
+        "skills/assess/scripts/assess_actions_render.py",
+        "skills/assess/scripts/lib/scoring/headline.py",
+        "skills/assess/scripts/lib/top_card.py",
         "skills/assess/tests/conftest.py",
-        "skills/assess/tests/fleet_data_fixture.py",
-        "skills/assess/tests/fleet_diagrams_fixture.py",
-        "skills/assess/tests/test_agent_environment.py",
-        "skills/assess/tests/test_check_manifest.py",
+        "skills/assess/tests/test_agent_consistency.py",
+        "skills/assess/tests/test_agent_outcome.py",
+        "skills/assess/tests/test_ai_usage.py",
+        "skills/assess/tests/test_ai_usage_authors.py",
+        "skills/assess/tests/test_assess_diagrams.py",
+        "skills/assess/tests/test_assess_diagrams_ladder.py",
+        "skills/assess/tests/test_assess_diagrams_review.py",
+        "skills/assess/tests/test_assess_diagrams_tags.py",
+        "skills/assess/tests/test_backlog_ready.py",
         "skills/assess/tests/test_ci_checks.py",
-        "skills/assess/tests/test_delivery.py",
-        "skills/assess/tests/test_fleet.py",
-        "skills/assess/tests/test_fleet_achievements.py",
-        "skills/assess/tests/test_fleet_cli.py",
-        "skills/assess/tests/test_fleet_config.py",
-        "skills/assess/tests/test_fleet_data.py",
-        "skills/assess/tests/test_fleet_doc_freshness.py",
+        "skills/assess/tests/test_ci_model_jobs.py",
+        "skills/assess/tests/test_commit_anchor.py",
+        "skills/assess/tests/test_fleet_achievements_cli.py",
+        "skills/assess/tests/test_fleet_data_units.py",
         "skills/assess/tests/test_fleet_groups.py",
         "skills/assess/tests/test_fleet_heatmap.py",
-        "skills/assess/tests/test_fleet_history.py",
-        "skills/assess/tests/test_fleet_next_steps.py",
-        "skills/assess/tests/test_fleet_rescore.py",
+        "skills/assess/tests/test_fleet_legacy.py",
         "skills/assess/tests/test_fleet_run_stamp.py",
-        "skills/assess/tests/test_gitlab_protected_branches.py",
-        "skills/assess/tests/test_headline.py",
+        "skills/assess/tests/test_fleet_step_diagrams.py",
+        "skills/assess/tests/test_fleet_tag_profile.py",
+        "skills/assess/tests/test_golden_svg_render.py",
         "skills/assess/tests/test_hollow_conditions.py",
-        "skills/assess/tests/test_platform_argv_contract.py",
-        "skills/assess/tests/test_review_reality.py",
-        "skills/assess/tests/test_review_reality_gitlab.py",
-        "skills/assess/tests/test_reviewed_findings.py",
-        "skills/assess/tests/test_scan_block_schemas.py",
+        "skills/assess/tests/test_instruction_claims.py",
+        "skills/assess/tests/test_levels_fields.py",
+        "skills/assess/tests/test_model_change.py",
+        "skills/assess/tests/test_no_contributions_scan.py",
+        "skills/assess/tests/test_pack_collector.py",
+        "skills/assess/tests/test_profiles.py",
+        "skills/assess/tests/test_scc_coverage.py",
+        "skills/assess/tests/test_secrets_guard.py",
+        "skills/assess/tests/test_shared_tooling.py",
+        "skills/assess/tests/test_since_last_run.py",
+        "skills/assess/tests/test_skill_personal_data.py",
+        "skills/assess/tests/test_skill_script_tests.py",
         "skills/assess/tests/test_tool_lookup.py",
-        "skills/assess/tests/test_vocabulary_guard.py",
-        "skills/fleet/scripts/fleet.py",
+        "skills/assess/tests/test_top_card.py",
         "tests/test_ghreport.py",
-        "tests/test_ghreport_gitlab.py",
-        "tests/test_reposync_gitlab.py"
+        "tests/test_refine_workflows.py"
       ]
     },
     {
       "name": "accretion_ratchet",
       "paths": [
+        "scripts/floor_check.py",
         "scripts/tests/test_floor_check.py",
-        "skills/assess/references/signals.schema.json",
-        "skills/assess/scripts/assess_report.py",
-        "skills/assess/scripts/lib/ci_triggers.py",
-        "skills/assess/scripts/lib/command_resolver.py",
+        "skills/assess/scripts/lib/ci/api_compat.py",
+        "skills/assess/scripts/lib/ci/check_command.py",
+        "skills/assess/scripts/lib/ci/ci_includes.py",
         "skills/assess/scripts/lib/keyhole/keyhole_signals.py",
-        "skills/assess/scripts/lib/levels.py",
-        "skills/assess/scripts/lib/manifest/check_manifest.py",
-        "skills/assess/scripts/lib/unit_discovery.py",
-        "skills/assess/tests/fixtures/golden/run-context-baseline.json",
-        "skills/fleet/references/repos.schema.json",
-        "skills/ghreport/scripts/ghreport.sh"
+        "skills/assess/scripts/lib/run/scan_block_schemas.py"
       ]
     },
     {
@@ -115,11 +132,7 @@
     },
     {
       "name": "refactor_boundary",
-      "paths": [
-        "docs/design",
-        "docs/design/2026-09-modernization",
-        "skills/tm"
-      ]
+      "paths": []
     }
   ]
 }

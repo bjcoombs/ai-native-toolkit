@@ -1,16 +1,16 @@
-<!-- assess:run_id=20261124070603-7fa74e4a artifact_schema_version=1.43.0 -->
+<!-- assess:run_id=20261129115739-cca11864 artifact_schema_version=1.44.0 -->
 # Hotspot: `skills/assess/scripts/complexity-treemap.py`
 
-_First flagged: 2026-05-31. Last seen: 2026-11-24. Status: regressed._
+_First flagged: 2026-05-31. Last seen: 2026-11-29. Status: regressed._
 
 ## Current metrics
 
 | Metric | Value |
 |--------|-------|
-| LOC | 808 |
-| Cyclomatic complexity (file aggregate) | 203 |
-| Worst function | `write_stats` (15) |
-| Commits in churn window | 81 |
+| LOC | 799 |
+| Cyclomatic complexity (file aggregate) | 206 |
+| Worst function | `write_stats` (16) |
+| Commits in churn window | 89 |
 | Has test file | yes |
 
 ## History across runs
@@ -29,12 +29,13 @@ _First flagged: 2026-05-31. Last seen: 2026-11-24. Status: regressed._
 | 2026-11-20 | 2e2af36e | 818 | 201 | 45 | persistent |
 | 2026-11-20 | d1e8fc2e | 818 | 201 | 49 | persistent |
 | 2026-11-24 | 7fa74e4a | 808 | 203 | 81 | regressed |
+| 2026-11-29 | cca11864 | 799 | 206 | 89 | regressed |
 
 ## Briefing for editing this file
 
 Use this briefing when about to modify `skills/assess/scripts/complexity-treemap.py`:
 
-Hotspot (regressed). 808 LOC, aggregate cyclomatic complexity 203 (worst function `write_stats` 15), 81 commits in churn window. (Briefing refined by LLM via assess_finalize - see Suggested actions below.)
+Hotspot (regressed). 799 LOC, aggregate cyclomatic complexity 206 (worst function `write_stats` 16), 89 commits in churn window. (Briefing refined by LLM via assess_finalize - see Suggested actions below.)
 
 ## Suggested actions
 
