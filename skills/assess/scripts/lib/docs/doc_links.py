@@ -20,7 +20,8 @@ The link half of `doc_graph.py`, split out to stop that file's growth. Parses
 blocks (backtick or tilde, behind blockquote and list-item markers) that only show link
 syntax, and resolves each target: a wikilink by note name across the vault (a name shared
 by two notes prefers the source's directory and counts as ambiguous), a CommonMark link
-relative to the doc or from the repo root. `harvest_links` adds the `link` edges to the
+relative to the doc or from the repo root, unless the caller's `routes` claims it (a
+Mintlify site route, `doc_mintlify.py`). `harvest_links` adds the `link` edges to the
 graph and returns a `LinkHarvest` of broken links ("ghosts"; a link to an existing
 directory is not one), doc->code links, the ambiguous-wikilink count, and the per-doc
 count of URI-scheme links (`mailto:`, `tel:`, `http:`) that `raw_source.py` reads as the
@@ -50,6 +51,9 @@ if TYPE_CHECKING:  # annotation only; the caller owns the networkx import
 
 # by-relpath, by-basename and by-stem indexes from ``_build_name_index``.
 NameIndex = tuple[dict[str, Path], dict[str, list[Path]], dict[str, list[Path]]]
+# ``(source, target) -> (claimed, file)``: a claimed target with no file is broken
+# (``lib.docs.doc_mintlify``'s site routes).
+Routes = Callable[[Path, str], tuple[bool, Path | None]]
 
 
 # Link parsers. Wikilinks: [[target]], [[target|alias]], [[target#anchor]].
@@ -289,6 +293,7 @@ def _harvest_wikilinks(
 def _harvest_mdlinks(
     d: Path, link_text: str, repo_root: Path, doc_set: set[Path],
     graph: nx.DiGraph, harvest: LinkHarvest, *, doc_exts: AbstractSet[str], code_exts: AbstractSet[str],
+    routes: Routes | None,
 ) -> None:
     """CommonMark links resolve relative to the doc's directory. A target with
     a ``doc_exts`` suffix in ``doc_set`` is a graph edge; one with a
@@ -296,9 +301,15 @@ def _harvest_mdlinks(
     rel = harvest.rel
     for m in _MDLINK_RE.finditer(link_text):
         raw = m.group(1)
-        tgt = _resolve_mdlink(raw, d, repo_root)
+        cleaned = _strip_anchor_and_alias(raw)
+        claimed, tgt = routes(d, cleaned) if routes else (False, None)
+        if not claimed:
+            tgt = _resolve_mdlink(raw, d, repo_root)
         if tgt is None:
-            _record_unresolved_mdlink(raw, d, repo_root, harvest)
+            if claimed:  # a site route naming no page
+                harvest.add_broken(d, cleaned, "mdlink")
+            else:
+                _record_unresolved_mdlink(raw, d, repo_root, harvest)
             continue
         if tgt.suffix.lower() in doc_exts and tgt in doc_set:
             if tgt != d:
@@ -325,11 +336,12 @@ def _record_unresolved_mdlink(
 def harvest_links(
     docs: list[Path], texts: dict[Path, str], repo_root: Path, graph: nx.DiGraph,
     rel: Callable[[Path], str],
-    *, doc_exts: AbstractSet[str], code_exts: AbstractSet[str],
+    *, doc_exts: AbstractSet[str], code_exts: AbstractSet[str], routes: Routes | None = None,
 ) -> LinkHarvest:
     """Add every wikilink and CommonMark link edge to ``graph`` and collect
     broken links, doc-to-code links, ambiguity, and machine-link counts.
-    ``doc_exts`` / ``code_exts`` are ``lib.docs.doc_graph``'s extension sets."""
+    ``doc_exts`` / ``code_exts`` are ``lib.docs.doc_graph``'s extension sets;
+    ``routes`` claims the targets a docs site resolves itself."""
     name_index = _build_name_index(docs, repo_root)
     doc_set = set(docs)
     harvest = LinkHarvest(rel=rel)
@@ -347,7 +359,7 @@ def harvest_links(
         )
         _harvest_mdlinks(
             d, link_text, repo_root, doc_set, graph, harvest,
-            doc_exts=doc_exts, code_exts=code_exts,
+            doc_exts=doc_exts, code_exts=code_exts, routes=routes,
         )
     return harvest
 
