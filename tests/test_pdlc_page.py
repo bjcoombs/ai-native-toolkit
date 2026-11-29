@@ -82,3 +82,34 @@ def test_early_overload_is_observed_without_a_statistic() -> None:
     line = re.search(r"const MANY = '([^']*)';", page)
     assert line and line.group(1).startswith("Many teams are here now:")
     assert not re.search(r"\d|%|\bmost\b|research|stud(y|ies)", line.group(1), re.IGNORECASE)
+
+
+def test_the_home_page_offers_the_toy_by_its_main_question() -> None:
+    page = (DOCS / "index.html").read_text(encoding="utf-8")
+    header = page.split("<header", 1)[1].split("</header>", 1)[0]
+    assert "<h1>" in header
+    assert re.search(r'<a [^>]*href="\./pdlc\.html"[^>]*>Feel the problem: play the PDLC toy</a>', header)
+    assert "play with the PDLC toy</a>" in page.split("</header>", 1)[1]  # the line lower down stays
+    assert "outline:none" not in page.replace(" ", "")
+
+
+def test_the_work_stacks_at_the_person_and_gates_read_on_or_off() -> None:
+    page = _page()
+    assert "Everything before you got faster. You didn\\'t" in page
+    assert "function station(a, on, held, colour)" in page
+    assert "'on' : 'off'" in page
+
+
+def test_your_face_is_drawn_once_per_state_and_named_for_screen_readers() -> None:
+    page = _page()
+    assert '<svg id="face" viewBox="0 0 40 40" role="img"' in page
+    faces = re.search(r"const FACES = \[(.*?)\n\];", page, re.DOTALL)
+    assert faces and len(re.findall(r"name:'", faces.group(1))) == 3
+    assert not [c for c in page if ord(c) >= 0x1F000], "the page draws its faces; it holds no emoji"
+
+
+def test_the_dial_and_the_waits_use_a_weekly_scale() -> None:
+    page = _page()
+    assert "good features shipped a week" in page
+    assert "a minute" not in page
+    assert "const perWeek = s => speedo(s).good / 7;" in page
