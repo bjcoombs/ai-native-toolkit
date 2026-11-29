@@ -291,6 +291,16 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `behaviour_pins.pins.arm` | token |
 | `behaviour_pins.pins.path` | path (hashed when hashing is on) |
 
+## blocker_actions
+
+| Field | Kept as |
+|---|---|
+| `blocker_actions.condition` | token |
+| `blocker_actions.gate` | token |
+| `blocker_actions.action` | dropped |
+| `blocker_actions.done_when` | dropped |
+| `blocker_actions.why` | dropped |
+
 ## broken_instruction_refs
 
 | Field | Kept as |

@@ -132,6 +132,7 @@ fragments = [
   "guardrails",
   "pack_checks",
   "level",
+  "blocker_actions",
   "since_last_run",
   "unit_readings",
   "unit_levels",

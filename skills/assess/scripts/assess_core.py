@@ -46,6 +46,7 @@ from lib.prior_level import write_prior_level
 from lib.since_last_run import baseline_record, pruning_record
 from lib.assess_diagrams_review import COUNTS_ONLY_FILES, build_all, counts_only_diagrams, write_all
 from lib.report.badge import write_headline_badge
+from lib.report.blocker_actions import build_blocker_actions
 from lib.exec_summary import run_headline
 from lib.scoring.headline import as_headline
 from lib.counts_only.content_free import COUNTS_ONLY_FILE
@@ -221,7 +222,7 @@ def run_opt_in_mutation(repo_root: Path, scope: RequestedScope = None,
     test evidence from the ``test_focus`` block (``lib.testing.test_focus.mutation_scope``),
     runs ``scan_test_pressure(..., opt_in=True)`` scoped to them, and rewrites the
     ``test_pressure`` block in place along with every block derived from it: the
-    Layer 6 ``mutation_not_run_cap``, the ``level`` tally with the ``headline`` and
+    Layer 6 ``mutation_not_run_cap``, the ``level`` tally with the ``blocker_actions``, ``headline`` and
     ``badge.json`` worded from it, the E1 ``untrusted_hotspot`` finding in
     ``derived_findings``, and the products ranked or rendered from the findings
     (``attention``, ``attention_low_signal``, ``findings_markdown``,
@@ -299,6 +300,7 @@ def run_opt_in_mutation(repo_root: Path, scope: RequestedScope = None,
     # The headline and the badge carry the tally, so they are rewritten with it (#747).
     if "level" in ctx:
         ctx["level"] = run_level(ctx, model)
+        ctx["blocker_actions"] = build_blocker_actions(ctx["level"])  # slot 1 follows the recount (#1646)
         # owner_exclusions carries the decline records: the DECLINED badge keeps its owner and reason (#828)
         ctx["headline"] = run_headline(ctx["level"], ctx.get("since_last_run"), model,
                                        ctx.get("unit_rollup"), ctx.get("measured_commit"), assess_dir,

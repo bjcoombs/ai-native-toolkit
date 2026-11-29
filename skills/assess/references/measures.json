@@ -7090,6 +7090,19 @@
       "offline": "unchanged"
     },
     {
+      "name": "blocker_actions",
+      "title": "Blocker actions",
+      "publishes": [
+        "blocker_actions"
+      ],
+      "reads": [
+        "level"
+      ],
+      "network": false,
+      "private": false,
+      "offline": "unchanged"
+    },
+    {
       "name": "broken_instruction_refs",
       "title": "Broken instruction references",
       "publishes": [

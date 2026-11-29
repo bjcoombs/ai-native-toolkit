@@ -1,0 +1,23 @@
+# Check manifest fragment: the blocker_actions collector and the signals, conditions and
+# findings it owns. Layout and merge order: skills/assess/checks/core.toml.
+
+[[entries]]
+id = "core.blocker_actions"
+kind = "collector"
+title = "Blocker actions"
+summary = "Each unmet gate of the next Step as a ready Top 3 action, worded from the check manifest's fix of its condition, in Step order. The first holds slot 1 of the Top 3, which finalize enforces. A gate not measured gives no action."
+issues = [1646]
+callable = "lib.run.core_scans:blocker_actions"
+publishes = ["blocker_actions"]
+reads = ["level"]
+stage = "post_offers"
+shapes = [
+  { path = "blocker_actions", type = "lib.run_context_types_blocker:BlockerAction" },
+]
+revision = 1
+  [entries.privacy]
+  "blocker_actions.condition" = "token"
+  "blocker_actions.gate" = "token"
+  "blocker_actions.action" = "drop"
+  "blocker_actions.done_when" = "drop"
+  "blocker_actions.why" = "drop"
