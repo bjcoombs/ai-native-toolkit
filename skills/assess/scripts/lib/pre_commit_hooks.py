@@ -32,7 +32,7 @@ from collections.abc import Iterator
 from pathlib import PurePosixPath
 
 from lib.ci.ci_masking import mask_lines, split_statements
-from lib.ci.ci_statements import _join, or_arms
+from lib.ci.ci_statements import or_arms
 from lib.ci.ci_unsure import or_arm_unsure
 from lib.secrets_guard_lines import STEP_START, block_end
 
@@ -186,6 +186,11 @@ def _script(entry: str, args: list[str]) -> tuple[str, str] | None:
     return " ".join([entry, *(shlex.quote(a) for a in args)]), ""
 
 
+def _text(statement: list[tuple[str, str]]) -> str:
+    """One ``split_statements`` statement written back as shell text."""
+    return " ".join(f"{op} {segment}" if op else segment for op, segment in statement)
+
+
 def _drop_printed(script: list[str]) -> tuple[list[str], bool]:
     """``script`` with each check whose ``||`` arm only prints replaced by ``true``."""
     out = list(script)
@@ -194,7 +199,7 @@ def _drop_printed(script: list[str]) -> tuple[list[str], bool]:
         statements = split_statements(line)
         hit = False
         for s, statement in enumerate(statements):
-            tail = " ; ".join([*(_join(x) for x in statements[s + 1:]), *script[n + 1:]])
+            tail = " ; ".join([*(_text(x) for x in statements[s + 1:]), *script[n + 1:]])
             unsure = or_arm_unsure(statement, tail)
             for span, arm in or_arms(statement):
                 words = arm.lstrip("({ ").split()
@@ -206,7 +211,7 @@ def _drop_printed(script: list[str]) -> tuple[list[str], bool]:
                     statement[k] = (op, head + "true" + segment[len(segment.rstrip(")} ")):])
                 hit = True
         if hit:
-            out[n] = "; ".join(_join(s) for s in statements)
+            out[n] = "; ".join(_text(s) for s in statements)
             changed = True
     return out, changed
 

@@ -320,7 +320,7 @@ def _pre_commit(root: Path) -> tuple[Guardrail | None, list[str]]:
         if text is not None and any(_HOOK_RE.match(line) for line in text.splitlines()):
             hooks, masked = hooks_and_masked(code_lines(text))
             gate = _gate("pre_commit", "pre-commit", "hooks", None, name, None)
-            return (gate if len(masked) < len(hooks) else None), masked
+            return (gate if len(masked) < len(hooks) or not hooks else None), masked
     return None, []
 
 
@@ -448,9 +448,11 @@ def _nearest_above(root: Path, base: Path | None, applied: list[str], order: tup
 
 def find_gates(root: Path, coverage_gate: Mapping[str, Any] | None,
                excludes: Excludes | None = None,
-               bases: Bases = None) -> list[Guardrail]:
+               bases: Bases = None,
+               pre_commit: Guardrail | None = None) -> list[Guardrail]:
     """Every gate this module reads under ``root`` (or ``bases``, the scope's absolute
-    folders under it), in kind order then file order."""
+    folders under it), in kind order then file order. ``pre_commit`` is the root config's gate
+    (``_pre_commit``), read once by the caller."""
     files = config_files(root, excludes, bases)
 
     def applied(order: tuple[str, ...], configures: Callable[[Path, str], bool]) -> list[str]:
@@ -462,7 +464,7 @@ def find_gates(root: Path, coverage_gate: Mapping[str, Any] | None,
     gates: list[Guardrail | None] = [
         _ruff_gate(root, rel) for rel in applied(_RUFF_FILES, _configures_ruff)]
     gates += [_flake8_gate(root, rel) for rel in applied(_FLAKE8_FILES, _configures_flake8)]
-    gates += [*_coverage_gates(coverage_gate), _pre_commit(root)[0]]
+    gates += [*_coverage_gates(coverage_gate), pre_commit]
     gates += [_mypy_gate(root, rel) for rel in applied(_MYPY_FILES, _configures_mypy)]
     return [gate for gate in gates if gate is not None]
 
@@ -563,7 +565,8 @@ def scan_guardrails(repo_root: Path | str, instruction_files: Iterable[str],
     """
     root = Path(repo_root).resolve()
     bases = _scope_bases(root, scope)
-    gates = find_gates(root, coverage_gate, excludes, bases)
+    pre_commit, masked_hooks = _pre_commit(root)
+    gates = find_gates(root, coverage_gate, excludes, bases, pre_commit)
     lines, read = _instruction_lines(root, instruction_files)
     for gate in gates:
         where = next((rel for rel, line in lines if states(gate, line)), None)
@@ -580,7 +583,7 @@ def scan_guardrails(repo_root: Path | str, instruction_files: Iterable[str],
         "stated_pct": round(100.0 * stated / len(gates), 1) if gates else None,
         "instruction_files_read": read,
         "not_read": [*NOT_READ, *(NOT_READ_SCOPED if bases is not None else ())],
-        "masked_hooks": _pre_commit(root)[1],
+        "masked_hooks": masked_hooks,
     }
     if not gates:
         block["stated_pct_reason"] = NO_GATES_REASON
