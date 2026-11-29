@@ -133,7 +133,7 @@ class _Walk:
     def _make(self, args: list[str], cwd: str, exact: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
         directory, named, rest = _make_options(args)
         for word in rest:
-            if word.startswith("--") and not word.split("=", 1)[0] in _MAKE_LONG_FOLLOWED:
+            if word.startswith("--") and word.split("=", 1)[0] not in _MAKE_LONG_FOLLOWED:
                 return None   # --dry, --old-file=x, an abbreviation GNU make accepts
             if word[:1] == "-" and word[1:2] != "-" and not re.fullmatch(r"-[jl][\d.]*", word) \
                     and set(word[1:].split("=")[0]) & NOT_FOLLOWED_LETTERS:
