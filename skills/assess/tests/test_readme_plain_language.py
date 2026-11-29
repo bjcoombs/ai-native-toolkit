@@ -7,15 +7,15 @@ its images. Fenced code blocks hold commands, not prose, and are left out.
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import Any
 
 import pytest
 import yaml
+from assess_test_support import TOOLKIT_ROOT
 
 from lib.plain_language import breaches, rules_path
 
-README = Path(__file__).resolve().parents[3] / "README.md"
+README = TOOLKIT_ROOT / "README.md"
 
 _FENCE = re.compile(r"^[ \t]*```.*?^[ \t]*```[ \t]*$", re.M | re.S)
 _ATTR = re.compile(r'\b(?:alt|title)="([^"]*)"')
