@@ -22,7 +22,8 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   overrides. Each target of a multi-target rule gets its own recipe. A single-colon target
   defined twice keeps the merged prerequisites and only the last recipe with lines, as make
   does; ``::`` rules stay separate. A first rule whose target is a variable makes the default
-  goal ``UNRESOLVED``. ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a
+  goal ``UNRESOLVED``. ``shell_set`` records a ``SHELL``, ``.SHELLFLAGS``, ``.POSIX`` or just
+  ``set shell``: the lines may run with errexit or pipefail on. ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a
   rule whose target is a variable (``$(TESTS):``) or a top-level ``$(eval ...)`` /
   ``$(foreach ...)`` line.
 - **just**: ``name := "literal"`` variables, ``alias``, ``import`` of a literal path (a nested
@@ -79,6 +80,7 @@ class RecipeFile:
     unread: str = ""
     phony: set[str] = field(default_factory=set)   # make: the ``.PHONY`` targets
     dynamic: bool = False   # make: a rule the reader cannot name (``$(T):``, ``$(eval ...)``)
+    shell_set: bool = False   # the shell or its flags are not the default (``.SHELLFLAGS``, ``set shell``)
 
 
 def _strip_prefix(command: str) -> tuple[str, bool]:
@@ -194,6 +196,8 @@ class _MakeReader:
         self.double: set[str] = set()
 
     def assign(self, name: str, op: str | None, value: str) -> None:
+        if name in ("SHELL", ".SHELLFLAGS"):
+            self.file.shell_set = True   # bash -eo pipefail -c may fail a line sh -c does not
         reason = _file_unread(name, value)
         if reason:
             self.file.unread = reason
@@ -228,6 +232,8 @@ class _MakeReader:
             if target == ".PHONY":
                 self.phony += recipe.prereqs
             self.file.dynamic = self.file.dynamic or "$" in target
+            if target == ".POSIX":
+                self.file.shell_set = True   # make runs recipes with sh -ec
             if target in (".ONESHELL", ".IGNORE"):
                 self.file.unread = target
             if "%" in target:
@@ -428,6 +434,8 @@ class _JustReader:
         self.attrs: set[str] = set()
 
     def setting(self, name: str, value: str) -> None:
+        if name == "shell":
+            self.file.shell_set = True
         if name in ("windows-shell", "windows-powershell", "script-interpreter", "ignore-errors",
                     "working-directory", "no-cd") or (
                 name == "shell" and not _just_shell(value)):

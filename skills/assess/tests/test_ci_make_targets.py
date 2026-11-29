@@ -459,3 +459,14 @@ def test_a_long_prerequisite_chain_reads_null_without_raising() -> None:
 def test_a_masked_test_recipe_reads_unmet(tmp_path: Path, recipe: str) -> None:
     block = _scan(tmp_path, {"Makefile": f".PHONY: test\ntest:\n\t{recipe}\n"}, "run: make test")
     assert block["enforced_test_runs"] is False
+
+
+# Review of #1832, tenth round: a masked line reads false only under the default sh -c.
+@pytest.mark.parametrize(("command", "files"), [
+    ("make test", {"Makefile": ".SHELLFLAGS := -eo pipefail -c\nSHELL := bash\ntest:\n\tpytest; echo done\n"}),
+    ("make test", {"Makefile": "SHELL := /bin/bash\ntest:\n\tpytest | tee log\n"}),
+    ("make test", {"Makefile": ".POSIX:\ntest:\n\tpytest; echo done\n"}),
+    ("just test", {"justfile": "set shell := [\"bash\", \"-euo\", \"pipefail\", \"-c\"]\n\ntest:\n  pytest | tee log\n"}),
+])
+def test_a_masked_line_under_a_set_shell_is_unread(command: str, files: dict[str, str]) -> None:
+    assert _target(command, files) is None

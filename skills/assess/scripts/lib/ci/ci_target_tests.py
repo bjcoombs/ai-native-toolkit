@@ -8,8 +8,8 @@ turn) runs tests and fails the run when they fail, false when every line runs no
 when it is not followed or not settled. Each recipe line runs in its own shell, so a line is
 read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest`` and
 ``cd tests && pytest`` hold, ``pytest; echo done`` and ``pytest || true`` do not, and a ``-``
-line (its failure ignored) never does. A line read in full whose tests cannot fail it reads
-false, so ``make test`` whose recipe is ``-pytest`` does not keep its name's credit. A line is classified with
+line (its failure ignored) never does. A line read in full whose tests cannot fail it under ``sh -c``
+reads false (null when the file sets the shell or its flags, ``RecipeFile.shell_set``), so ``make test`` whose recipe is ``-pytest`` does not keep its name's credit. A line is classified with
 ``lib.ci.ci_test_command.test_verdict``. The reading is null, never false, for:
 
 - a compound line (``for``, ``if``), or a program the reader cannot expand (``$(PYTEST)``
@@ -325,8 +325,8 @@ class _Walk:
         if compound:
             return None
         verdicts = [inner(c.text)[1] for c in line_commands(text)]
-        if None in verdicts or _UNMODELLED.search(text):
-            return None
+        if None in verdicts or _UNMODELLED.search(text) or file.shell_set:
+            return None   # with errexit or pipefail set, pytest; echo may still fail the line
         return False   # every program read, and no test can fail the line (-pytest, pytest || true)
 
 
