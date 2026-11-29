@@ -16,23 +16,23 @@ There are two modes:
 
 For a full audit of an external file, read `references/full-checklist.md` for the exhaustive pattern list with examples. The summary below covers the high-frequency offenders that catch ~90% of slop.
 
-Either mode can add the plain-language rules on top: `/deslop --plain`, below.
+Either mode can add the plain-language rules on top, below. Use them on `/deslop --plain`, or when the user asks in words for plain language.
 
 ## Plain-language mode
 
-`/deslop --plain` is for text read in a second language or through machine translation. It adds to deslop and replaces nothing.
+`/deslop --plain` is for text read in a second language or through machine translation. A request in words for plain or translation-friendly English selects it too. It adds to deslop and replaces nothing.
 
 1. Run the normal deslop pass first: the tells below and the Orwell rules.
 2. Then apply `references/plain-language-rules.yaml`. Read the whole file before you start.
-3. Report the deslop findings first, then the plain-language findings. Cite each by its rule id.
+3. In audit mode, report the deslop findings first, then the plain-language findings. Cite each by its rule id. Gate mode stays silent: fix the draft and report nothing.
 
-The rule ids are `instruction-length` (20 words), `description-length` (25 words), `one-instruction`, `active-voice`, `no-ing-nouns` and `glossary`. The file defines an instruction and a description, and says which breaches are advice only. The glossary fixes one word for each toolkit term, in that term's meaning only. For a condition's state, write "not measured", never "unknown". "Unknown" in its everyday sense stays.
+The rule ids are `instruction-length` (20 words), `description-length` (25 words), `one-instruction`, `active-voice`, `no-ing-nouns` and `glossary`. The file defines an instruction and a description, and says which breaches are advice only. The glossary fixes one wording for each toolkit meaning, and applies to that meaning only. For a condition's state, write "not measured", never "unknown". "Unknown" in its everyday sense stays.
 
 Where the two rule sets disagree, the stricter rule wins:
 
 - **Sentence length.** Tell 9 says to let length follow the thought. In this mode the word limits cap it. Split a long sentence at the limit, and vary length below it.
 - **Voice.** Orwell prefers the active voice where the actor matters. In this mode every instruction is active. A description may stay passive when the actor does not matter.
-- **One term, one word.** The glossary overrules any wish to vary a repeated term.
+- **One meaning, one term.** The glossary overrules any wish to vary a repeated term.
 
 A fix must still pass deslop. Splitting a sentence must not produce the even, flat rhythm of tell 9. Swapping a word must not bring in filler from tell 7.
 

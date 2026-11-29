@@ -57,9 +57,12 @@ def _kind(sentence: str, rules: dict) -> str:
     words = _lower_words(sentence)
     opener = rules["sentences"]["instruction"]
     first_two = " ".join(words[:2])
-    if words and (words[0] in opener["verbs"] or first_two in opener["phrases"]
-                  or words[0] in opener["phrases"]):
+    if words and (first_two in opener["phrases"] or words[0] in opener["phrases"]):
         return "instruction"
+    if words and words[0] in opener["verbs"]:
+        be_forms = _by_id(rules)["active-voice"]["detect"]["be_forms"]
+        window = words[1:1 + opener["noun_opener_window"]]
+        return "description" if any(w in be_forms for w in window) else "instruction"
     return "description"
 
 
@@ -203,9 +206,19 @@ def test_clean_fixture_passes():
     assert findings == []
 
 
-def test_passive_in_a_description_is_advice_not_a_breach():
-    findings = _check("The report is written to the scratchpad.", _rules())
-    assert findings == [("active-voice", "advice", "The report is written to the scratchpad.")]
+@pytest.mark.parametrize("sentence", [
+    "The report is written to the scratchpad.",
+    # A verb opener used as a noun makes a description, not an instruction.
+    "Test coverage is measured on every push.",
+    "Report output was written to the scratchpad.",
+])
+def test_passive_in_a_description_is_advice_not_a_breach(sentence):
+    assert _check(sentence, _rules()) == [("active-voice", "advice", sentence)]
+
+
+def test_click_opens_an_instruction():
+    sentence = "Click the button and then open the report."
+    assert ("one-instruction", "breach", sentence) in _check(sentence, _rules())
 
 
 # ── the mode runs deslop first, and both rule sets fire on one passage ──────
@@ -232,7 +245,13 @@ def test_mode_section_names_the_file_order_and_precedence():
     section = _mode_section()
     assert "`/deslop --plain`" in section
     assert "references/plain-language-rules.yaml" in section
-    assert "first" in section and "stricter" in section
+    # The deslop pass comes before the rules file, and the stricter rule wins.
+    assert section.index("normal deslop pass first") < section.index(
+        "Then apply `references/plain-language-rules.yaml`"
+    )
+    assert "the stricter rule wins" in section
+    # Gate mode stays silent; findings are reported in audit mode only.
+    assert "Gate mode stays silent" in section
     # Every rule id is named, so the findings list can cite it.
     for rid in RULE_IDS:
         assert f"`{rid}`" in section, rid

@@ -1,5 +1,5 @@
-# Plain-language rules for `/deslop --plain`, and for the /assess linter that reads
-# the same file with no model. Data only: no code, no anchors, no tags.
+# Plain-language rules for `/deslop --plain`. Data only: no code, no anchors, no
+# tags, so a linter can apply the file with no model. No /assess code reads it yet.
 #
 # Each rule has an `id` that findings cite, a `statement` a writer follows, and
 # `applies_to`, which maps a sentence kind to a severity: `breach` must be fixed,
@@ -19,13 +19,17 @@ sentences:
   code_span_is_one_word: true
   # A sentence is an instruction when its first word is one of these verbs, or it
   # opens with one of these phrases. Every other sentence is a description.
+  # Many of the verbs are nouns too ("Test coverage is measured"). The first word
+  # is a noun, and the sentence a description, when a be form from the
+  # active-voice rule comes within `noun_opener_window` words after it.
   instruction:
-    verbs: [add, apply, ask, change, check, choose, close, commit, copy, create,
+    verbs: [add, apply, ask, change, check, choose, click, close, commit, copy, create,
             cut, delete, edit, enter, find, fix, give, install, keep, list, make,
-            merge, move, name, open, pass, push, put, read, record, remove,
-            rename, replace, report, return, run, say, see, send, set, show,
+            merge, move, name, open, pass, press, push, put, read, record, remove,
+            rename, replace, report, return, run, say, see, select, send, set, show,
             start, stop, tell, test, type, update, use, wait, write]
     phrases: [do not, don't, never, always]
+    noun_opener_window: 2
 
 rules:
   - id: instruction-length
@@ -74,7 +78,7 @@ rules:
     detect:
       # An -ing word after a preposition is a noun use.
       after_prepositions: [about, after, before, by, for, from, in, of, on,
-                           through, while, with, without]
+                           through, with, without]
       # After a determiner, it is a noun use only when the sentence ends or one of
       # `determiner_then` follows ("the testing of", "the merging is").
       after_determiners: [a, an, its, our, the, their, these, this, those, your]
@@ -97,7 +101,7 @@ rules:
 glossary:
   - term: gate
     means: A condition that must hold before a repository reaches a Step.
-    avoid: [checkpoint, quality bar]
+    avoid: [Step checkpoint, quality bar]
   - term: Step
     means: >-
       One stage of agent autonomy in the maturity model. Written with a capital S
