@@ -6,7 +6,7 @@ each in the same three parts, in this order:
 - ``Decides:`` the row's or Step's ``decides`` line (``lib/scoring/decision_lines.py``, #1643);
 - ``Evidence (<classes>):`` the evidence classes its conditions read (``evidence_classes`` on
   each condition, ``lib/scoring/evidence_classes.py``, #1642), then what this run found: for a
-  Step, how many of its gates hold and why the rest do not; for a practice, its conditions by
+  Step, how many of its gates hold and why the rest do not, then each gate id with its state; for a practice, its conditions by
   state;
 - ``Limits:`` its ``blind_to`` line.
 
@@ -143,7 +143,9 @@ def _step_entry(step: StepDef, level: Mapping[str, Any], by_id: Mapping[str, Map
     rest = [f"{states.count(s)} {words}" for s, words in _STATE_WORDS[1:] if s in states]
     tail = f"; {', '.join(rest)}" if rest else ""
     classes = _classes([c for conds in gates for c in conds])
-    return _entry(head, step, f"{classes}: {states.count('held')} of {len(ids)} {'gate' if len(ids) == 1 else 'gates'} held{tail}.")
+    named = "; ".join(f"`{gid}` {dict(_STATE_WORDS)[st]}" for gid, st in zip(ids, states))
+    noun = "gate" if len(ids) == 1 else "gates"
+    return _entry(head, step, f"{classes}: {states.count('held')} of {len(ids)} {noun} held{tail}. Gates: {named}.")
 
 
 def _practice_entry(title: str, lines: Mapping[str, Any], conds: Sequence[Mapping[str, Any]]) -> list[str]:

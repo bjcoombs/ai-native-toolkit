@@ -31,19 +31,19 @@ Each Step and practice opens with the decision it supports, then the evidence cl
 **Step 2 · Supervised agent changes**: the next Step.
 
 - Decides: An agent can make a change while a person watches each step. The instruction file names a check, and its claims hold.
-- Evidence (static): 0 of 1 gate held; 1 not held.
+- Evidence (static): 0 of 1 gate held; 1 not held. Gates: `instructions` not held.
 - Limits: Static evidence shows the instructions, not that an agent follows them. Practice evidence from reviewed agent changes would show that.
 
 **Step 3 · Unattended agent changes**: not held.
 
 - Decides: An agent can open a change for review with no person watching. CI runs the tests, merged changes show review, a linter runs and secrets are guarded.
-- Evidence (static): 0 of 5 gates held; 4 not held, 1 not measured.
+- Evidence (static): 0 of 5 gates held; 4 not held, 1 not measured. Gates: `instructions` not held; `ci_runs_tests` not held; `review` not measured; `linters` not held; `secrets_guard` not held.
 - Limits: The scan shows a CI check exists, not that it catches a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy.
 
 **Step 4 · Autonomous loops**: not held.
 
 - Decides: Agents can run in loops that start work and carry it to merge. Coverage is gated, most changes are reviewed and approved, agent permissions are committed and boundaries are stated.
-- Evidence (static, practice): 0 of 9 gates held; 6 not held, 3 not measured.
+- Evidence (static, practice): 0 of 9 gates held; 6 not held, 3 not measured. Gates: `instructions` not held; `ci_runs_tests` not held; `review` not measured; `linters` not held; `secrets_guard` not held; `coverage_gate` not held; `wide_review` not measured; `agent_permissions` not held; `boundaries` not measured.
 - Limits: Static evidence can show most of these gates, and practice evidence the review gates. Neither shows how agent loops behave over time; runtime evidence from CI outcomes on agent changes would show that.
 
 ### Practices

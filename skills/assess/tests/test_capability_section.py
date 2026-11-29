@@ -55,7 +55,7 @@ def test_every_step_and_practice_reads_decides_then_evidence_then_limits() -> No
     assert section.startswith(f"{HEADING}\n\n")
     assert _entries(section) == [["Decides", "Evidence", "Limits"]] * 4
     assert "**Step 2 · Owned**: the next Step." in section
-    assert "- Evidence (static): 0 of 1 gate held; 1 not measured." in section
+    assert "- Evidence (static): 0 of 1 gate held; 1 not measured. Gates: `owner` not measured." in section
     assert "**Owner file**: level 1 of 2." in section
     assert "- Evidence (static): 2 conditions, held 1, not measured 1." in section
 
