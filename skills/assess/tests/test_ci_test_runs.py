@@ -138,6 +138,13 @@ _UNREAD += ["./Build/check.sh", "VSTest.Console.exe app.dll"]
 _NO_TESTS += ["Run tests", "./Scripts/lint.sh"]
 
 
+# A target that builds, uploads or reports something test-named may run no test.
+_UNREAD += [
+    "make docker-test-image", "npm run test:coverage:upload", "make publish-test-results",
+    "./gradlew testReport", "./gradlew testUpload",
+]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True
@@ -243,6 +250,12 @@ _LINT_ENV = "[testenv:lint]\ncommands = ruff check .\n"
     ("tox -e lint", {"tox.ini": _PY + _LINT_ENV}, False),
     ("tox", {"tox.ini": "[testenv]\ncommands =\n    py311: pytest\n    ruff check .\n"}, None),
     ("tox", {}, None),
+    # ignore_outcome: the environment cannot fail the job, its own or inherited.
+    ("tox", {"tox.ini": "[testenv]\nignore_outcome = true\ncommands = pytest\n"}, None),
+    ("tox -e py312", {"tox.ini": _PY + "[testenv:py312]\nignore_outcome = true\n"}, None),
+    ("tox -e py312", {"tox.ini": "[testenv]\nignore_outcome = true\ncommands = pytest\n[testenv:py312]\ndeps = x\n"}, None),
+    ("tox -e py312", {"tox.ini": "[testenv]\nignore_outcome = true\ncommands = ruff check .\n"
+                                 "[testenv:py312]\nignore_outcome = false\ncommands = pytest\n"}, True),
     ("nox", {"noxfile.py": "import nox\n\n@nox.session\ndef lint(session):\n    session.run('ruff', 'check')\n"}, False),
     ("nox", {"noxfile.py": "import nox\n\n@nox.session\ndef tests(session):\n    session.install('pytest')\n"
              "    session.run('pytest')\n"}, True),

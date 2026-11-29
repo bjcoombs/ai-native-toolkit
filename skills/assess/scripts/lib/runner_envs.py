@@ -208,12 +208,20 @@ _SUBSTITUTION = re.compile(r"\{[^{}]*\}")
 _NAME_LIST = re.compile(r"[\s,]+")
 
 
-def _ini_env(section: configparser.SectionProxy) -> Env:
+def _ini_env(section: configparser.SectionProxy,
+             base: configparser.SectionProxy | None = None) -> Env:
     """An ``ini`` section's commands as the test reading takes them: a substitution after
-    the program is filled with a placeholder; a factor line or a substituted program is unread."""
+    the program is filled with a placeholder; a factor line or a substituted program is unread.
+    ``base`` is ``[testenv]``, whose ``commands`` and ``ignore_outcome`` a section without its
+    own inherits. Under ``ignore_outcome`` no command can fail the run, so none is returned."""
+    def setting(key: str) -> str:
+        return section.get(key, base.get(key, "") if base is not None else "")
+
+    if setting("ignore_outcome").strip().lower() not in ("", "false"):
+        return Env((), False)
     commands: list[str] = []
-    whole = "base" not in section and section.get("ignore_outcome", "").strip().lower() in ("", "false")
-    for raw in section.get("commands", "").replace("\\\n", " ").splitlines():
+    whole = "base" not in section
+    for raw in setting("commands").replace("\\\n", " ").splitlines():
         line = raw.strip()
         if not line or line.startswith(("#", "-", "!")):
             continue   # ``- pytest`` cannot fail the run
@@ -231,12 +239,13 @@ def _tox_selection(text: str) -> Selection | None:
         parser.read_string(text)
     except configparser.Error:
         return None
-    base = _ini_env(parser["testenv"]) if parser.has_section("testenv") else None
+    shared = parser["testenv"] if parser.has_section("testenv") else None
+    base = _ini_env(shared) if shared is not None else None
     envs: dict[str, Env] = {}
     for section in parser.sections():
         name = section.removeprefix("testenv:")
-        if name != section and "commands" in parser[section]:
-            envs[name] = _ini_env(parser[section])
+        if name != section:
+            envs[name] = _ini_env(parser[section], shared)
     listed = ""
     if parser.has_section("tox"):
         listed = parser["tox"].get("env_list", parser["tox"].get("envlist", ""))

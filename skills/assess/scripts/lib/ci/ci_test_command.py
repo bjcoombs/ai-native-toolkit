@@ -105,7 +105,10 @@ _ACTION_NOT_RUN = frozenset({
 
 
 # A name with one of these beside a test word may not run the tests (``clean-test``).
-_NOT_THE_RUN = frozenset({"install", "deps", "setup", "build", "compile", "clean", "report", "results"})
+_NOT_THE_RUN = frozenset({
+    "install", "deps", "setup", "build", "compile", "clean", "report", "results", "image",
+    "upload", "publish", "docker"})
+_GRADLE_ABOUT_TESTS = re.compile(r"(?:Report|Reports|Upload|Publish|Image)$")
 
 
 def _parts(name: str) -> set[str]:
@@ -209,7 +212,9 @@ def _gradle(words: list[str]) -> bool | None:
     tasks = gradle_tasks(words[1:])[0]
     verdicts: list[bool | None] = []
     for task in tasks:
-        if task == "check" or _GRADLE_TEST.match(task) and not task.endswith("Classes"):
+        if _GRADLE_TEST.match(task) and _GRADLE_ABOUT_TESTS.search(task):
+            verdicts.append(None)   # testReport: about the tests, may not run them
+        elif task == "check" or _GRADLE_TEST.match(task) and not task.endswith("Classes"):
             verdicts.append(True)
         elif task == "build":
             verdicts.append(build)
