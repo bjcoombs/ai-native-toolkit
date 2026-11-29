@@ -559,6 +559,7 @@ def test_the_scorer_cites_a_pin_only_when_ci_runs_tests() -> None:
     para = next(p for p in scorer.read_text(encoding="utf-8").split("\n\n")
                 if p.startswith("**API and contract compatibility checks.**"))
     assert "Cite a test in `pins` only when `ci_checks.enforced_test_runs` is true" in para
+    assert "enforced_check_runs" not in para
 
 
 def test_then_on_its_own_line_after_an_output_test_counts(tmp_path: Path) -> None:

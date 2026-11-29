@@ -143,6 +143,7 @@ def _line_runs_test(line: str, *, script_item: bool = True, present: Present | N
     return any(not is_info_invocation(c.text) and committed(c.text, present)
                and (test_verdict(c.text) is True and not setup_ci_target(c.text)
                     or script_runs(c.text, present, is_test_command))
+               and not sourced_env(c.text)
                and not (bare_item and not script_item and _lone_check(c.text))
                for c in line_commands(line))
 

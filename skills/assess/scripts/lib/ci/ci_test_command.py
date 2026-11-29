@@ -40,6 +40,7 @@ from lib.ci.check_command import (
 from lib.ci.lint_vocabulary import ANALYSER_PROGRAMS, program_name
 from lib.command_flags import SHELLS, make_args, maven_skips_tests, shell_args
 from lib.instructions.command_resolver import command_words
+from lib.named_check import sourced_env
 from lib.runner_args import (
     SCRIPT, gradle_build_verdict, gradle_run, gradle_skips_tests, gradle_tasks, is_gradle,
     runs_no_task)
@@ -52,7 +53,7 @@ UNREAD_RUNNERS = frozenset({
     "clojure", "zig", "forge", "julia", "r", "rscript", "crystal", "elm-test", "wdio",
     "testcafe", "newman", "nyc", "c8", "ng", "meson", "ant", "vstest.console", "invoke-pester",
     "codecept", "phpspec", "kahlan", "cucumber-js", "ts-mocha", "web-test-runner", "wtr", "qunit",
-    "japa", "trial", "ward", "shellspec", "richgo",
+    "japa", "trial", "ward", "shellspec", "richgo", "nose", "doctest",
 })
 # Toolchain subcommands that run tests and name no test word.
 _UNREAD_SUBS = frozenset({"vstest", "coverage", "coveralls", "drive"})
@@ -83,7 +84,8 @@ _GRADLE_TEST = re.compile(
     r"(?:test|test[A-Z0-9]\w*|\w*Test)$")
 _GRADLE_OTHER = re.compile(
     r"^(?:assemble|compile|clean|publish|bundle|jar|bootJar|package|dependencies|help|tasks|"
-    r"wrapper|spotless|ktlint|detekt|lint|checkstyle|dokka|javadoc|jacoco|classes)\w*$")
+    r"wrapper|spotless|ktlint|detekt|lint|checkstyle|dokka|javadoc|jacoco|classes|testFixtures)\w*$"
+    r"|^\w+Classes$")
 _CARGO_NO_TESTS = frozenset({
     "build", "b", "check", "c", "clippy", "fmt", "doc", "d", "clean", "update", "fetch", "tree",
     "metadata", "publish", "package", "install", "run", "r", "add", "remove", "audit", "deny",
@@ -151,6 +153,8 @@ def _other(words: list[str]) -> bool | None:
             path = PurePosixPath(head)
             plain = "*" not in head and not head.endswith("/") and path.suffix == ""
             return None if plain and _parts(head) & _TEST_WORDS else False
+        if re.search(r"[-_]", head) and PurePosixPath(head).suffix == "" and _parts(head) & _TEST_WORDS:
+            return None   # run-tests
         return False
     return None if _named_for_tests(words) else False
 
@@ -202,7 +206,9 @@ def _package_script(head: str, words: list[str]) -> bool | None:
     if not pos:
         return False
     if pos[0] in ("run", "run-script"):
-        return _name_verdict(pos[1]) if len(pos) > 1 else False
+        verdict = _name_verdict(pos[1]) if len(pos) > 1 else False
+        # --if-present: a missing script exits 0, and package.json is not read here
+        return None if verdict and "--if-present" in words else verdict
     if pos[0] in ("workspace", "workspaces"):
         return None   # which script runs where is not read
     if pos[0] in _PM_TEST:
@@ -217,7 +223,7 @@ def _python(words: list[str]) -> bool | None:
         module = words[words.index("-m") + 1:]
         if not module:
             return False
-        if module[0] == "unittest":
+        if module[0] in ("unittest", "doctest"):
             return None
         return _verdict(module)
     args = [w for w in words[1:] if not w.startswith("-")]
@@ -225,9 +231,10 @@ def _python(words: list[str]) -> bool | None:
         return False
     if args[0].endswith("manage.py") or args[0].endswith("setup.py"):
         return None if "test" in args[1:] else False
-    if _parts(args[0]) & _TEST_WORDS:
-        return True
-    return None if _parts(args[0]) & _CHECKISH else False
+    name = PurePosixPath(args[0]).name
+    if _parts(name) & _TEST_WORDS:
+        return _name_verdict(name)   # lint_tests.py reads as ./lint_tests.py does
+    return None if _parts(args[0]) & (_TEST_WORDS | _CHECKISH) else False
 
 
 def _prefixed(words: list[str]) -> list[str] | None:
@@ -243,8 +250,6 @@ def _prefixed(words: list[str]) -> list[str] | None:
     rest = words[2:]
     while rest and rest[0].startswith("-") and rest[0] != "-m":
         rest = rest[1:] if "=" in rest[0] or rest[0] in ("--branch", "-p", "-a") else rest[2:]
-    if rest[:1] == ["-m"]:
-        return rest[1:]
     return ["python", *rest] if rest else []
 
 
@@ -286,7 +291,8 @@ def _verdict(words: list[str]) -> bool | None:
     if hatch is not None:
         return _script_runner(hatch)
     if head in ("docker", "docker-compose") and "up" in words:
-        return None if any(_parts(w) & _TEST_WORDS or w == "--exit-code-from" for w in words) else False
+        # detached services cannot fail the step; otherwise the Compose file says what runs
+        return False if {"-d", "--detach"} & set(words) else None
     program = _wrapped(words)
     if program is not None:
         return _wrapper(words, program)
@@ -323,8 +329,11 @@ def _go(words: list[str]) -> bool | None:
 
 
 def _script(words: list[str]) -> bool | None:
-    """A committed or sourced script, by its file name."""
-    args = shell_args(words) if words[0] in SHELLS or words[0] == "source" else [words[0]]
+    """A committed or sourced script, by its file name; a sourced environment file runs none."""
+    sourced = words[0] in ("source", ".")
+    if sourced and sourced_env(" ".join(["source", *words[1:]])):
+        return False
+    args = words[1:2] if sourced else shell_args(words) if words[0] in SHELLS else [words[0]]
     return _name_verdict(PurePosixPath(args[0]).name) if args else False
 
 
@@ -347,9 +356,16 @@ _BY_NAME: dict[str, Callable[[list[str]], bool | None]] = {
     "mvn": _maven, "mvnw": _maven, "cargo": _cargo, "go": _go, "composer": _composer}
 
 
+# Arguments that list or compile the tests and run none, by program.
+_RUNS_NOTHING = {"jest": {"--listTests"}, "vitest": {"list"}, "playwright": {"--list"},
+                 "cargo": {"--no-run", "--list"}, "go": {"-c", "-list"}}
+
+
 def _toolchain(words: list[str]) -> tuple[bool, bool | None]:
     """``(read, verdict)`` for a test program, build tool or toolchain."""
-    head, name, pos = words[0], program_name(words[0]), _positionals(words[1:])
+    name, pos = program_name(words[0]), _positionals(words[1:])
+    if _RUNS_NOTHING.get(name, set()) & {w.split("=", 1)[0] for w in words[1:]}:
+        return True, False
     if name in _TEST_RUNNERS:
         return True, pos[:1] not in (["install"], ["verify"]) if name == "cypress" else True
     if name in _BY_NAME:
@@ -358,7 +374,7 @@ def _toolchain(words: list[str]) -> tuple[bool, bool | None]:
         return True, _gradle(words)
     if name == "deno" and pos[:1] == ["task"]:
         return True, _name_verdict(pos[1]) if pos[1:] else False
-    if head == "playwright":
+    if name == "playwright":
         return True, pos[:1] == ["test"]
     verdict = _toolchain_test(words)
     if verdict is False and (set(pos[:1]) & _UNREAD_SUBS or _named_for_tests(words)):
@@ -372,7 +388,7 @@ def _tool(words: list[str]) -> bool | None:
     if read:
         return verdict
     head, name = words[0], program_name(words[0])
-    if head in SHELLS or head == "source" or head.startswith(("./", "bin/")) or head.endswith(".sh"):
+    if head in SHELLS or head in ("source", ".") or head.startswith(("./", "bin/")) or head.endswith(".sh"):
         return _script(words)
     if head in TARGET_RUNNERS:
         return _target(words)
@@ -393,6 +409,8 @@ def _tool(words: list[str]) -> bool | None:
 def test_verdict(text: str) -> bool | None:
     """True when ``text`` runs tests, false when it runs none, null when that is not read."""
     words = command_words(text)
+    while words and words[0].startswith("-"):   # sudo -E make test: the wrapper's own options
+        words = words[2:] if words[0] in ("-u", "-g", "-n") else words[1:]
     if not words or not _PROGRAM_SHAPE.match(words[0]) or is_info_invocation(text):
         return False   # a YAML key, an expression or prose; or only a version or test list
     return _verdict(words)

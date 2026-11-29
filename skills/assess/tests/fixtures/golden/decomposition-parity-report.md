@@ -38,7 +38,7 @@ Each Step and practice opens with the decision it supports, then the evidence cl
 
 - Decides: An agent can open a change for review with no person watching. CI runs the tests, merged changes show review, a linter runs and secrets are guarded.
 - Evidence (static): 0 of 5 gates held; 4 not held, 1 not measured. Gates: `instructions` not held; `ci_runs_tests` not held; `review` not measured; `linters` not held; `secrets_guard` not held.
-- Limits: The scan shows CI runs a test command, not that the tests catch a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy.
+- Limits: The scan reads whether CI runs a test command, not whether the tests catch a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy.
 
 **Step 4 · Autonomous loops**: not held.
 
@@ -80,9 +80,9 @@ Each Step and practice opens with the decision it supports, then the evidence cl
 
 **CI and the agent's local check**: level 0 of 2.
 
-- Decides: Whether every change runs tests in CI that can stop the job, with the agent's tools pinned so its local check matches CI.
+- Decides: Whether CI runs tests that can stop the job, with the agent's tools pinned so its local check matches CI.
 - Evidence (static): 2 conditions, not held 1, not measured 1.
-- Limits: The scan shows CI runs a test command, not that the tests catch a change that stops the code working. Runtime evidence from CI outcomes would show that.
+- Limits: The scan reads whether CI runs a test command, not whether the tests catch a change that stops the code working. Runtime evidence from CI outcomes would show that.
 
 **Coverage gates and truth pressure**: level 0 of 2.
 

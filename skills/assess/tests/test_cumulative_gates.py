@@ -100,7 +100,7 @@ def test_a_secrets_guard_behind_an_unread_ci_include_reads_step_3_not_measured()
 
 def test_unresolved_ci_includes_read_step_3_not_measured_never_step_3_or_a_gate_not_held() -> None:
     signals = _step3_signals()
-    signals["ci_checks"] = {"enforced_test_runs": None, "test_basis": "ci_includes_unresolved",
+    signals["ci_checks"] = {"enforced_test_runs": None, "test_basis": "included_jobs",
                             "lint_runs": None, "lint_basis": "ci_includes_unresolved"}
     signals["secrets_guard"] = {"configured": None, "configured_reason": "ci_includes_unresolved"}
     signals["coverage_gate"] = {"enforced_meets_minimum": None, "enforced_basis": "ci_includes_unresolved"}

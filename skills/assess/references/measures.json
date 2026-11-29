@@ -1574,7 +1574,7 @@
               "eq_signal": null,
               "text": "CI runs tests on ordinary changes and can stop its job: is true",
               "title": "CI runs your tests, and an error stops the job",
-              "fix": "Add a CI step that runs your tests (pytest, npm test, make test) on pull requests, without || true or continue-on-error. A linter alone does not count.",
+              "fix": "Add a CI step that runs your tests (pytest, npm test, make test) on pull requests, without || true, continue-on-error or allow_failure. A linter alone does not count.",
               "why": "This turns \"the agent says it works\" into \"CI says it works\": tests that can stop their job run on ordinary changes, so a broken change turns the job red where everyone can see it.",
               "why_source": "",
               "input_class": "ci_executed",
@@ -3989,7 +3989,7 @@
         },
         {
           "code": "unknown_trigger",
-          "means": "In enforced_basis: an unmasked check sits in a workflow or job whose triggers this reader cannot settle. Examples are a missing on: key, or a rules: if: on a custom variable.",
+          "means": "In enforced_basis and test_basis: an unmasked check sits in a workflow or job whose triggers this reader cannot settle. Examples are a missing on: key, or a rules: if: on a custom variable.",
           "next_step": "Nothing to change if it runs on every change; naming push or pull_request, or a merge request rule, lets the scan read it.",
           "carried_in": "enforced_basis"
         },

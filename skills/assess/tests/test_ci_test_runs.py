@@ -64,6 +64,22 @@ _NO_TESTS = [
 ]
 
 
+# Review findings on #1811: no credit for a listing or compile-only run, no "no tests" for a
+# wrapper option, an optional script or a test-named program.
+_RUNS += ["sudo -E make test", "./node_modules/.bin/playwright test", "python scripts/run_tests.py"]
+_UNREAD += [
+    "coverage run -m unittest", "python -m doctest README.md", "python -m nose",
+    "run-tests", "run-tests --all", "python scripts/lint_tests.py",
+    "./gradlew build -x check", "npm run test --if-present", "docker compose up",
+]
+_NO_TESTS += [
+    "jest --listTests", "npx jest --listTests", "cargo test --no-run", "go test -c ./...",
+    "go test -list . ./...", "playwright test --list", "vitest list", "cargo test -- --list",
+    "./gradlew testClasses testFixturesJar", "source tests.env", ". ./test.env",
+    "docker compose up -d", "sudo -E apt-get update",
+]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True

@@ -135,7 +135,7 @@ def test_a_decides_line_names_only_levels_its_row_has(path: Path) -> None:
 def test_step_3_says_a_ci_check_existing_is_not_a_check_that_catches_a_change() -> None:
     """The fleet-review comment on #1344: configuration-only and test-only repositories reach Step 3."""
     step = next(s for s in load_levels(DEFAULT_LEVELS)["steps"] if s["step"] == 3)
-    assert "CI runs a test command" in step["blind_to"]
+    assert "CI runs a test command, not whether" in step["blind_to"]
     assert "configuration-only" in step["blind_to"] and "test-only" in step["blind_to"]
     assert "review evidence" in step["blind_to"]
 
