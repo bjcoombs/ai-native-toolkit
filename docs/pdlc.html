@@ -43,7 +43,7 @@ button{cursor:pointer}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-family:var(--display);font-weight:800;font-size:18px;margin:0;white-space:nowrap}
 h1 span{font-weight:600;font-size:12.5px;color:var(--soft)}
-#speedo{display:grid;grid-template-columns:66px minmax(0,1fr) auto auto;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:2px 8px}
+#speedo{display:grid;grid-template-columns:66px minmax(0,1fr) auto auto auto;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:2px 8px}
 #dial{width:66px;height:37px}
 #ticks path{stroke:var(--line);stroke-width:7;fill:none}
 #ticks path.lit{stroke:var(--gate)}
@@ -59,7 +59,7 @@ h1 span{font-weight:600;font-size:12.5px;color:var(--soft)}
 #coach{margin:0;min-height:34px;font-size:14px;line-height:1.2;display:flex;align-items:center}
 #coach.slip{color:var(--bad);font-weight:700;font-size:13px}
 #coach.flag{color:var(--bad);font-weight:700;font-size:11px;line-height:1.15}
-#coach.many{font-size:12px;line-height:1.15}
+#coach.many,#coach.faster{font-size:12px;line-height:1.15}
 #stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
 #belt{position:absolute;left:0;top:0;width:76px;height:100%;touch-action:manipulation}
 .in{margin-left:80px}
@@ -85,7 +85,6 @@ svg.ico{width:13px;height:13px;flex:none}
 #face{width:40px;height:46px}
 .title{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:11px;color:var(--soft)}
 #loadword{font-family:var(--display);font-weight:800;font-size:12.5px;color:var(--ink);text-align:right}
-.over #loadword,.over #face{color:var(--warn)}
 .over #loadword{color:var(--warn)}
 #meterbox{position:relative;margin:2px 0 0}
 #meter{height:11px;border:1.5px solid var(--ink);border-radius:4px;display:flex;overflow:hidden}
@@ -103,6 +102,7 @@ svg.ico{width:13px;height:13px;flex:none}
 .key i.m{width:3px;background:var(--bad)}
 #waitline{font-size:11px;color:var(--soft);margin-top:2px;white-space:nowrap}
 #waitline b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:12px}
+@media (max-width:380px){#waitline{font-size:10px}#waitline b{font-size:11px}#speedo{gap:6px;padding-inline:6px}#dialtext{font-size:9.5px}#dialtext b{font-size:18px}.tally{font-size:8.5px}}
 #duties{display:grid;grid-template-columns:1fr 1fr;gap:2px 3px}
 .duty{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:4px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:1px 4px;min-height:26px}
 .duty b{font-size:10.5px;line-height:1.1;white-space:nowrap}
@@ -142,7 +142,7 @@ svg.ico{width:13px;height:13px;flex:none}
 .off-line{float:none;margin:0}
 #ghost,.travel{position:fixed;z-index:8;pointer-events:none;background:var(--gate-bg);border:2px solid var(--gate);border-radius:10px;padding:5px 10px;font-weight:700;font-size:12px;white-space:nowrap}
 #ghost{transform:translate(-50%,-130%)}
-@media (max-width:899px) and (max-height:690px){#app{gap:3px;padding-block:5px}#coach{min-height:32px;font-size:13px}h1{font-size:16px}#stage{gap:2px}#gates{gap:2px}#you{gap:2px;padding-block:2px}#face{height:40px}#judge{min-height:30px}#speed{height:24px}.gate b{font-size:12px}.gate small{font-size:10px;line-height:11px}.gate small b{font-size:10px;line-height:11px}}
+@media (max-width:899px) and (max-height:690px){#app{gap:3px;padding-block:5px}#coach{min-height:32px;font-size:13px}h1{font-size:16px}#stage{gap:2px}#gates{gap:2px}#you{gap:2px;padding-block:2px}#face{height:40px}#judge{min-height:30px}#speed{height:24px}.gate b{font-size:12px}.gate small{font-size:10px;line-height:11px}}
 @media (min-width:900px){
   #app{max-width:1240px}
   #belt{width:100%}
@@ -164,7 +164,7 @@ svg.ico{width:13px;height:13px;flex:none}
   #band{display:block;grid-area:2/1/3/10}
   #loops{grid-area:3/1/4/7;align-self:start}
   #customers{grid-area:3/8/4/10;align-self:start;justify-self:stretch;text-align:right}
-  #speedo{align-self:center;width:min(520px,100%);grid-template-columns:96px minmax(0,1fr) auto auto}
+  #speedo{align-self:center;width:min(560px,100%);grid-template-columns:96px minmax(0,1fr) auto auto auto}
   #dial{width:96px;height:54px}
   #sheet{max-height:44%}
   #waitline{white-space:normal}
@@ -188,7 +188,7 @@ svg.ico{width:13px;height:13px;flex:none}
   #stage{row-gap:4px}
 }
 /* smallest phones: a duty keeps its name and lock, and its "needs ..." line stays in the accessible name */
-@media (max-width:899px) and (max-height:660px){.duty small{display:none}.duty{min-height:20px}.duty>svg{grid-row:auto}.duty b{font-size:10px}#coach.many,#coach.flag{font-size:11px}#face{height:34px}#judge{padding-block:0}.note{font-size:8.5px;line-height:1.15}}
+@media (max-width:899px) and (max-height:660px){.duty small{display:none}.duty{min-height:20px}.duty>svg{grid-row:auto}.duty b{font-size:10px}#coach.many,#coach.flag,#coach.faster{font-size:11px}#face{height:34px}#judge{padding-block:0}.note{font-size:8.5px;line-height:1.15}}
 </style>
 </head>
 <body>
@@ -196,7 +196,8 @@ svg.ico{width:13px;height:13px;flex:none}
   <header><h1>PDLC<span>, product development life cycle</span></h1><button type="button" id="reset" class="close">Reset</button></header>
   <div id="speedo">
     <svg id="dial" viewBox="0 0 100 56" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M50 50L50 14"/><circle cx="50" cy="50" r="4"/></svg>
-    <div id="dialtext"><b id="rate">0</b> <span>good features shipped a minute</span><small>illustration</small></div>
+    <div id="dialtext"><b id="rate">0</b> <span>good features shipped a month</span><small>illustration</small></div>
+    <div class="tally"><b id="c-shipped">0</b>good shipped</div>
     <div class="tally esc"><b id="c-escaped">0</b>bad escaped</div>
     <div class="tally"><b id="c-caught">0</b>bad caught</div>
   </div>
@@ -207,11 +208,11 @@ svg.ico{width:13px;height:13px;flex:none}
     <div id="band" aria-hidden="true"></div>
     <section class="in" id="you" aria-label="You, a gate in the PDLC">
       <div id="youhead">
-        <svg id="face" viewBox="0 0 84 96" role="img" aria-label="You"></svg>
+        <svg id="face" viewBox="0 0 40 40" role="img" aria-label="Your face"></svg>
         <div style="min-width:0">
           <div class="title"><span><b style="color:var(--judge)">You</b></span><span id="loadword"></span></div>
           <div id="meterbox"><div id="meter" role="meter" aria-label="Your cognitive load, as a share of what one person can hold" aria-valuemin="0" aria-valuemax="340"><span id="m-judge"></span><span id="m-hand"></span><span id="m-loop"></span></div><i id="limit"></i></div>
-          <div id="waitline">Waiting for you: <b id="w-count">0</b> · typical wait <b id="w-time">0s</b></div>
+          <div id="waitline">Waiting for you: <b id="w-count">0</b> · typical wait <b id="w-time">1 hour</b></div>
         </div>
       </div>
       <div id="duties"></div>
@@ -302,10 +303,12 @@ const Line = (() => {
     const total = load(s).total, arrive = ARRIVE * rate(s);          // new requests a second
     const top = sustainable(s), share = .6 + .05 * (top - 1);        // judgement always holds some back
     const through = ARRIVE * RATE[Math.min(s.speed, top) - 1] * share * (1 - .06 * Math.max(0, s.speed - top));
-    const waiting = (arrive - through) * 20;                         // piled up after 20 seconds
-    const checkTime = 1 / (through * 1.15);
+    // stacked at the person: what judgement holds back, less with every tool, plus what speed past the sustainable one adds
+    const kept = RATE[Math.min(s.speed, top) - 1];
+    const waiting = 1 + (1 - share) * 20 * kept / RATE[top - 1] + 20 * ARRIVE * (rate(s) - kept);
+    const checkTime = 1 / through;
     return {arrive, through, waiting, wait: waiting / through + checkTime, perMinute: through * 60,
-      waved: Math.max(0, 1 - 1/total), checkTime, sortTime: 1 / (through * 1.4)};
+      waved: Math.max(0, 1 - 1/total), checkTime};
   }
   const rate = s => RATE[s.speed-1];
   function speedo(s){
@@ -313,6 +316,9 @@ const Line = (() => {
     const features = 1 - DECK.filter(d => d === 'dup' || d === 'done').length / DECK.length;
     return {good: per * Math.max(0, features - f.escaped / n), escaped: per * f.escaped / n};
   }
+  // the scale on screen: good features a month in whole numbers, still a step up with every tool; made up like every other
+  const perMonth = s => speedo(s).good / 7 * 4.3;
+  const WEEK = 60 / 7;           // seconds of the animation that stand for a week on that scale
   const deal = s => {
     const kind = DECK[s.dealt++ % DECK.length];
     return REQUESTS.includes(kind) ? {kind:'req', req:kind, slipped:false} : {kind, slipped:false};
@@ -389,7 +395,7 @@ const Line = (() => {
     for (const k in l) l[k] = Math.round(l[k]);
     return {shipped: Math.round(n - escaped - dropped), caught: Math.round(caught), escaped: Math.round(escaped), wrongPast: Math.round(wrongPast), tidied: Math.round(tidied), loops: l};
   }
-  return {speedo, flow, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
+  return {speedo, perMonth, WEEK, flow, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
 })();
 if (typeof module !== 'undefined') module.exports = Line;
 </script>
@@ -463,9 +469,8 @@ const PATHS = {}; for (const k in MARKS) PATHS[k] = new Path2D(MARKS[k]);
 const SPEEDS = ['Gentle','Steady','Brisk','Quick','Fast','Faster','Very fast','Top speed'];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-const QMAX = 4, CAP = 60;
-let trimT = 0;
-let sorting = [], sortT = 0, owedW = 0, waits = [], stillQ = {review:0, sort:0};
+const CAP = 60;
+let owedW = 0, waits = [], fasterT = 0, got = {good:0, bad:0};
 let wide, pace = 1, note = false, S, items, queue, spawnT, serveT, slipMsg, slipT, waveT, colours, geo, opener;
 const canvas = $('belt'), ctx = canvas.getContext('2d');
 
@@ -484,7 +489,7 @@ function ui(){
     const later = Line.LATER.includes(k) && !S.revealed;
     g.className = 'gate' + (on ? ' on' : '') + (later ? ' later' : '');
     const unchecked = Line.UNCHECKED.includes(k);
-    const takes = k === 'refine' && !on ? 'Waiting: <b id="q-sort" style="display:inline">0</b>' : `${on ? 'Holds' : 'Takes'}: ${unchecked ? I.takes : I.duty[0].toLowerCase() + I.duty.slice(1)}`;
+    const takes = `${on ? 'Holds' : 'Takes'}: ${unchecked ? I.takes : I.duty[0].toLowerCase() + I.duty.slice(1)}`;
     const open = g.querySelector('.open'), toggle = g.querySelector('.toggle');
     open.innerHTML = later
       ? `${icon(k)}<span><b>Another gate comes later</b><small>after the first four are in ${unchecked ? UNCHECKED : ''}</small></span>`
@@ -522,24 +527,27 @@ const level = () => Line.load(S).total > 1 ? 2 : Line.held(S).length ? 1 : 0;
 function wording(now){
   $('loadword').textContent = now === 2 ? 'Overloaded: waving through' : WORDS[now];
 }
-const seconds = t => t < 10 ? Math.max(.1, t).toFixed(1) + 's' : Math.round(t) + 's';
+// waits on the dial's scale, in working days of a five-day week
+function lasting(t){
+  const days = t / Line.WEEK * 5;
+  if (days < 1){ const h = Math.max(1, Math.round(days * 8)); return h === 1 ? '1 hour' : h + ' hours'; }
+  const d = days < 10 ? +days.toFixed(1) : Math.round(days);
+  return d === 1 ? '1 day' : d + ' days';
+}
 function queues(){
-  const review = still.matches ? stillQ.review : queue.length, sort = still.matches ? stillQ.sort : sorting.length;
   const f = Line.flow(S);
   const typical = still.matches ? f.wait : waits.length ? waits.reduce((a,b) => a+b, 0) / waits.length : f.checkTime;
-  $('w-count').textContent = review >= CAP ? CAP + '+' : review;
-  $('w-time').textContent = seconds(typical);
+  $('w-count').textContent = queue.length >= CAP ? CAP + '+' : queue.length;
+  $('w-time').textContent = lasting(typical);
   dial();
-  const q = $('q-sort');
-  if (q) q.textContent = sort >= CAP ? CAP + '+' : sort;
 }
 const DIAL_MAX = 180;
 function dial(){
   const v = Line.speedo(S), share = Math.min(1, v.good / DIAL_MAX);
-  $('rate').textContent = Math.round(v.good);
+  $('rate').textContent = Math.round(Line.perMonth(S));
   $('needle').style.transform = `rotate(${share * 180 - 90}deg)`;
   [...$('ticks').children].forEach((t,i) => t.classList.toggle('lit', (i + .5) / 15 <= share));
-  $('speedo').setAttribute('aria-label', `About ${Math.round(v.good)} good features shipped a minute, illustration. Bad changes escaping do not count.`);
+  $('speedo').setAttribute('aria-label', `${still.matches ? `In this picture about ${$('c-shipped').textContent} good features reach customers and ${$('c-escaped').textContent} bad changes escape` : `${$('c-shipped').textContent} good features have reached customers this session and ${$('c-escaped').textContent} bad changes escaped`}. About ${Math.round(Line.perMonth(S))} good features shipped a month, illustration. Bad changes escaping do not count.`);
 }
 function judgeRow(past){
   const miss = Line.missJudge(S);
@@ -549,41 +557,47 @@ function judgeRow(past){
 }
 // said only while it is true here: the pace is up, review is by hand and the checks have yet to go in
 const MANY = 'Many teams are here now: code arrives faster, the checks are not in place yet, and review by hand is becoming exhausting. Add a gate.';
+// true while the pace is above the first and a stack is on screen at the person
+const FASTER = 'Everything before you got faster. You didn\'t, and nobody could: the work stacks up at your desk.';
+const stacked = () => S.speed > 1 && queue.length >= 3;
 function coach(){
   const L = Line.load(S).total, n = Line.held(S).length;
   const code = Line.KINDS.filter(k => !S.gates[k]).length;
   // a removal that leaves the person behind the pace stays on screen until it is put back or the speed comes down
   const gone = Line.lost(S);
-  const many = !gone && !S.revealed && L > 1 && !(slipT > 0 && note);
+  const many = !gone && !S.revealed && L > 1 && !(slipT > 0 && note) && !(fasterT > 0 && stacked());
   const text = gone ? `You kept the pace but removed ${INFO[gone].the}. You are now faster than you can check. Put it back, or turn the speed down.`
+    : slipT > 0 && note ? slipMsg
+    : fasterT > 0 && stacked() ? FASTER
     : many ? MANY
     : slipT > 0 ? slipMsg
     : L > 1 ? (S.escaped ? 'Overloaded: bad work is being waved through to customers. Add a gate.' : 'Overloaded. Bad work will be waved through. Add a gate.')
+    : stacked() ? `${FASTER} A gate takes work off your desk.`
     : n === 7 ? 'Sustainable: you catch it all, and work waits for you. Add a gate to go faster.'
     : !S.revealed ? 'Add another gate: a shorter queue, and one more speed you can keep.'
     : code > 0 ? 'Two more gates can go in: one reads the code, one checks what was asked.'
-    : n > 0 ? 'Now the start: requests still wait for you to sort them.'
+    : n > 0 ? 'Now the start: requests still need you to sort them.'
     : S.speed < Line.RATE.length ? 'Only judgement is left with you. Turn the speed right up.'
     : 'Some wait remains: is it the right change? Only you decide.';
   if ($('coach').textContent !== text) $('coach').textContent = text;
-  $('coach').classList.toggle('slip', !gone && !many && slipT > 0 && !note);
+  $('coach').classList.toggle('slip', !gone && !many && text === slipMsg && !note);
+  $('coach').classList.toggle('faster', text.startsWith(FASTER));
   $('coach').classList.toggle('many', many);
   $('coach').classList.toggle('flag', !!gone);
 }
+// one drawn face per state, in the order of WORDS; the words beside it carry the state, so colour and shape only echo it
+const FACES = [
+  {name:'at ease', colour:'--gate',     // in flow: eyes closed and content
+   draw:'<path d="M10.5 17q3-3.5 6 0M23.5 17q3-3.5 6 0M12.5 25q7.5 7 15 0"/>'},
+  {name:'calm', colour:'--ink',         // sustainable: open eyes, a slight smile
+   draw:'<path d="M13.5 15v2.5M26.5 15v2.5M14 26q6 3.5 12 0"/>'},
+  {name:'overwhelmed', colour:'--warn', // overloaded: wide eyes and a wavy mouth
+   draw:'<circle cx="13.5" cy="16" r="4.2"/><circle cx="26.5" cy="16" r="4.2"/><path d="M13.5 16h.1M26.5 16h.1M11 28q2.2-3.5 4.5 0t4.5 0t4.5 0t4.5 0"/>'}
+];
 function face(now){
-  // posture: upright, leaning in, head down with a hand to the brow
-  const [x,y] = [[42,28],[42,32],[34,46]][now], sh = [52,55,66][now], over = now === 2;
-  const mouth = [`M${x-6} ${y+6}q6 5 12 0`,`M${x-5} ${y+6}q5 3 10 0`,`M${x-5} ${y+9}q2.500-3 5 0t5 0`][now];
-  const eyes = over
-    ? `<path d="M${x-8} ${y-3}l5 2M${x+3} ${y-1}l5-2" />`
-    : `<path d="M${x-5} ${y-3}v3M${x+5} ${y-3}v3"/>`;
-  const extra = over
-    ? `<path d="M66 84Q72 58 ${x+11} ${y-7}" stroke-width="7"/><path d="M${x-14} ${y-19}l-4-6M${x-3} ${y-21}v-7M${x+9} ${y-19}l4-6"/>`
-    : '';
-  $('face').innerHTML = `<g fill="none" style="stroke:var(${over?'--warn':'--ink'})" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M14 84Q14 ${sh} 42 ${sh}T70 84"/><circle cx="${x}" cy="${y}" r="15" style="fill:var(--panel)"/>${eyes}<path d="${mouth}"/>${extra}
-    <path d="M3 85h78M12 85v9M72 85v9"/></g>`;
-  $('face').setAttribute('aria-label', 'You, ' + ['sitting upright, in flow','leaning in','head down, overloaded'][now]);
+  const f = FACES[now];
+  $('face').innerHTML = `<g fill="none" style="stroke:var(${f.colour})" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="20" cy="20" r="18"/>${f.draw}</g>`;
+  $('face').setAttribute('aria-label', 'Your face: ' + f.name);
 }
 
 // the responsibility is seen to travel between your desk and its gate
@@ -601,9 +615,10 @@ function travel(k, toGate){
 }
 function say(text){ note = true; slipMsg = text; slipT = 4; coach(); }
 function addGate(k){
-  const before = S.revealed, was = Line.flow(S).checkTime, speedWas = S.speed;
+  const before = S.revealed, speedWas = S.speed;
   if (!Line.install(S,k)) return false;
-  shorten(was);
+  if (!still.matches) shorten();
+  if (S.speed > speedWas) fasterT = 8;
   $('sheet').hidden = true;
   changed(); travel(k, true);
   const up = S.speed > speedWas, moved = `"${INFO[k].duty}" moved to ${INFO[k].card.toLowerCase().replace('ai ','AI ')}.`;
@@ -615,11 +630,11 @@ function addGate(k){
     : `${moved} Your load fell. Tap the gate to see why.`);
   return true;
 }
-// the new gate or helper takes its share of what is waiting
-function shorten(was){
-  waits = []; trimT = 8;
-  const f = Line.flow(S), keep = Math.ceil(Math.min(queue.length * f.checkTime / was, f.waiting + 3));
-  while (queue.length > keep){
+// the new gate or helper takes its share of what is stacked
+const target = () => Math.min(CAP, Math.round(Line.flow(S).waiting));
+function shorten(){
+  waits = [];
+  while (queue.length > target()){
     const it = queue.pop(), r = Line.atPerson(S, it.c, false);
     if (Line.route(r) === 'you') sendBack(it, 'you'); else { it.state = 'go'; it.esc = r === 'escaped'; it.d = 0; }
   }
@@ -694,14 +709,14 @@ for (const k of Line.DUTIES){
     : `Locked. This stays on your desk until the gate is in, or nothing would be doing it.`));
 }
 $('judge').onclick = e => openSheet('wrong', e.currentTarget);
-$('speed').addEventListener('input', e => { Line.setSpeed(S, +e.target.value); $('sheet').hidden = true; changed(); });
+$('speed').addEventListener('input', e => { const was = S.speed; Line.setSpeed(S, +e.target.value); if (S.speed > was) fasterT = 8; $('sheet').hidden = true; changed(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
 $('reset').onclick = () => { start(); $('speed').focus(); };
 canvas.addEventListener('click', e => {
   const p = toLine(e);
   let best = null, dist = e.detail === 0 ? Infinity : 26;   // detail 0: keyboard
   for (const it of items){
-    if (it.c.kind === 'ok') continue;
+    if (it.c.kind === 'ok' || hidden(it)) continue;
     if (it.a < geo.from && it.c.kind !== 'req' && it.c.kind !== 'wrong') continue;   // no code yet
     const near = e.detail === 0 ? Math.abs(it.a - geo.desk) : Math.hypot(it.a - p.a, it.d - p.d);
     if (near < dist){ dist = near; best = it; }
@@ -733,7 +748,10 @@ function measure(){
   const mid = el => { const r = el.getBoundingClientRect(); return wide ? r.left - st.left + r.width/2 : r.top - st.top + r.height/2; };
   const gates = {}; for (const k of Line.DUTIES) gates[k] = mid($('gate-'+k));
   const end = wide ? st.width - 30 : mid($('customers'));
-  geo = {w, h: st.height, gates, backlog: gates.refine, from: gates.instr, desk: mid(wide ? $('you') : $('youhead')), end, main: 56,
+  // on a phone the person stands low in their card, leaving room above for the stack
+  const you = $('you').getBoundingClientRect();
+  const desk = wide ? mid($('you')) : you.top - st.top + you.height * .72;
+  geo = {w, h: st.height, gates, backlog: gates.refine, from: gates.instr, desk, end, main: 56,
     lane: {gate:20, you:34, cust:48}};
   if (wide){
     const band = $('band').getBoundingClientRect();
@@ -741,10 +759,19 @@ function measure(){
     geo.main = band.top - st.top + Math.max(38, (band.height - 150)/2 + 26);
   }
   const cs = getComputedStyle(document.documentElement), c = n => cs.getPropertyValue(n).trim();
-  colours = {ink:c('--ink'), soft:c('--soft'), belt:c('--belt'), gate:c('--gate'), judge:c('--judge'), bad:c('--bad'), panel:c('--panel'), line:c('--line')};
+  colours = {warn:c('--warn'), ink:c('--ink'), soft:c('--soft'), belt:c('--belt'), gate:c('--gate'), judge:c('--judge'), bad:c('--bad'), panel:c('--panel'), line:c('--line')};
 }
-const slot = i => geo.desk - 16 - i * (wide ? 15 : 11);   // the queue backs up from your gate
-const zig = i => i ? (i % 2 ? 6 : -6) : 0;
+// the stack backs up from your gate, several abreast, as far as the last gate before you
+const lanes = () => wide ? [-7, 7, -21, 21] : [0, -12, 12];
+const STEP = 9;
+const rows = () => Math.max(3, Math.floor((geo.desk - 14 - geo.gates.asked - 14) / STEP) + 1);
+const room = () => rows() * lanes().length;
+const slot = i => ({a: geo.desk - 14 - Math.floor(i / lanes().length) * STEP, d: lanes()[i % lanes().length]});
+const front = () => slot(Math.min(queue.length, room() - 1)).a;
+const hidden = it => it.state === 'queue' && queue.indexOf(it) >= room();
+// how fast everything that is not the person moves, and how long a gate holds what it checks
+const pxPerSecond = () => (wide ? 110 : 70) * (1 + .45 * (S.speed - 1));
+const holdFor = () => .3 - .025 * (S.speed - 1);
 const make = (c, a) => ({c, a, d:0, state:'run', next:0, t:0});
 const spawn = () => items.push(make(Line.deal(S), geo.backlog - 14));
 // send an item back to the AI along one of the return paths
@@ -767,37 +794,53 @@ function sort(it){
   if (r === 'dropped'){ it.state = 'drop'; it.t = 0; it.a = geo.backlog; }
   if (r !== 'pass') counts();
 }
+// a gate that is in holds its item briefly; then the item carries on or is sent back
+function hold(it, k, then){ it.state = 'hold'; it.a = geo.gates[k]; it.d = 0; it.at = k; it.t = holdFor(); it.then = then; }
 function step(dt){
-  const lam = Line.ARRIVE * Line.RATE[S.speed-1], v = (wide ? 150 : 95) + 18*S.speed;
+  const lam = Line.ARRIVE * Line.RATE[S.speed-1], v = pxPerSecond();
   spawnT -= dt;
-  if (spawnT <= 0 && queue.length + sorting.length < CAP){ spawn(); spawnT = 1/lam; }
+  if (spawnT <= 0){ spawn(); spawnT = 1/lam; }
   for (const it of items){
     if (it.state === 'run'){
       it.a += v*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
       if (!it.sorted && it.a >= geo.backlog){
-        it.a = geo.backlog;
-        if (!S.gates.refine){ it.state = 'sort'; it.waited = 0; sorting.push(it); continue; }
-        sort(it); if (it.state !== 'run') continue;
+        it.a = geo.backlog; sort(it);
+        if (it.state !== 'run') continue;
+        if (S.gates.refine){ hold(it, 'refine', null); continue; }
       }
       while (it.next < Line.KINDS.length && it.a >= geo.gates[Line.KINDS[it.next]]){
         const k = Line.KINDS[it.next++], r = Line.atGate(S, it.c, k);
         if (r === 'slipped'){ slipMsg = INFO[k].slip; slipT = 4; note = false; }
         if (r !== 'pass') counts();
-        if (Line.route(r) === 'gate'){ it.a = geo.gates[k]; sendBack(it, 'gate'); break; }
-        if (Line.route(r) === 'ai'){ it.state = 'self'; it.t = 0; break; }
+        // a gate that is off stops nothing
+        if (S.gates[k]){ hold(it, k, Line.route(r)); break; }
       }
-      if (it.state === 'run' && it.a >= slot(Math.min(queue.length, QMAX))){ it.state = 'queue'; queue.push(it); }
-    } else if (it.state === 'sort'){
-      it.waited += dt;
-      const i = sorting.indexOf(it);
-      toward(it, geo.backlog - (i > 1 ? 7 : 0), i % 2 ? -8 : 8, v*dt);
+      if (it.state === 'run' && it.a >= front()){
+        // a full stack takes no more on screen than the model says is waiting
+        if (queue.length >= target()){
+          // a full stack: overloaded, some of what arrives is waved straight through and counted; the rest waits beyond the screen
+          const f = Line.flow(S);
+          owedW += f.waved;
+          if (owedW >= 1){ owedW -= 1; const r = Line.atPerson(S, it.c, true); it.state = 'go'; it.esc = r === 'escaped'; it.waved = true; it.d = 0; waveT = .4; counts(); }
+          else it.state = 'done';
+        }
+        else { it.state = 'queue'; it.waited = 0; queue.push(it); }
+      }
+    } else if (it.state === 'hold'){
+      it.t -= dt;
+      if (it.t <= 0){
+        if (it.then === 'gate') sendBack(it, 'gate');
+        else if (it.then === 'ai'){ it.state = 'self'; it.t = 0; }
+        else it.state = 'run';
+      }
     } else if (it.state === 'queue'){
-      it.waited = (it.waited || 0) + dt;
-      const i = queue.indexOf(it);
-      toward(it, slot(Math.min(i, QMAX)), zig(i), v*dt);
+      it.waited += dt;
+      const s = slot(Math.min(queue.indexOf(it), room() - 1));
+      toward(it, s.a, s.d, v*dt);
     } else if (it.state === 'go'){
-      it.a += v*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
-      if (it.a >= geo.end){ it.a = geo.end; if (it.esc) sendBack(it, 'cust'); else it.state = 'done'; }
+      const fast = it.waved ? v*1.7 : v;
+      it.a += fast*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
+      if (it.a >= geo.end){ it.a = geo.end; it.waved = false; if (it.esc){ got.bad++; sendBack(it, 'cust'); } else { if (it.c.kind === 'ok') got.good++; it.state = 'done'; } counts(); }
     } else if (it.state === 'drop'){
       it.t += dt; it.d = -16 * Math.min(1, it.t*2.5);   // merged or closed: set aside
       if (it.t > .9) it.state = 'done';
@@ -812,51 +855,43 @@ function step(dt){
     }
   }
   const f = Line.flow(S);
-  // sorting the backlog by hand takes your time; the helper clears what was waiting
-  sortT += dt;
-  if (sorting.length && (S.gates.refine || sortT >= f.sortTime)){
-    const it = sorting.shift(); sortT = 0;
-    it.state = 'run'; sort(it);
-  }
-  if (!sorting.length) sortT = Math.min(sortT, f.sortTime);
-  // your gate: one at a time, however many are waiting
+  // your gate: one at a time, however many are waiting and however fast the rest goes
   serveT += dt;
-  if (queue.length && serveT >= f.checkTime * pace){
+  // below what the model says is waiting you fill up again, and the last one is not snatched: judgement always takes a while
+  // the gentler fill keeps a stack in view; at a target of one it would cut what the person gets through, so it stops there
+  const ease = target() < 2 ? 1 : queue.length === 1 ? 4 : queue.length < target() ? 1.3 : 1;
+  if (queue.length && serveT >= f.checkTime * pace * ease){
     serveT = 0; pace = .8 + Math.random()*.4;
     owedW += f.waved;
     const waved = owedW >= 1; if (waved) owedW -= 1;
     const it = queue.shift(), r = Line.atPerson(S, it.c, waved);
-    waits.push((it.waited || 0) + f.checkTime); if (waits.length > 8) waits.shift();
+    waits.push(it.waited + f.checkTime); if (waits.length > 8) waits.shift();
     if (Line.route(r) === 'you') sendBack(it, 'you');
-    else { it.state = 'go'; it.esc = r === 'escaped'; it.d = 0; }
+    else { it.state = 'go'; it.esc = r === 'escaped'; it.waved = waved; it.d = 0; }
     if (it.c.kind === 'wrong' && !waved){ slipMsg = r === 'escaped' ? 'Wrong thing built: every code gate passed it. It comes back the longest way.' : 'Every code gate passed this one. It was the wrong thing to build.'; slipT = 3.5; note = false; }
     else if (it.esc && it.c.slipped){ slipMsg = 'A change a gate missed has reached your customers.'; slipT = 4; note = false; }
     if (waved) waveT = .4;
     counts();
   }
   if (!queue.length) serveT = Math.min(serveT, f.checkTime);
-  if (trimT > 0){
-    trimT -= dt;
-    if (queue.length > Math.ceil(f.waiting) + 3){
-      const it = queue.pop(), r = Line.atPerson(S, it.c, false);
-      if (Line.route(r) === 'you') sendBack(it, 'you'); else { it.state = 'go'; it.esc = r === 'escaped'; it.d = 0; }
-      counts();
-    }
-  }
   wording(level());
   queues();
   items = items.filter(it => it.state !== 'done');
   waveT = Math.max(0, waveT - dt);
+  fasterT = Math.max(0, fasterT - dt);
   if (slipT > 0) slipT -= dt;
   coach();
 }
-function showCounts(t, loops){
-  for (const n of ['caught','escaped']) $('c-'+n).textContent = t[n];
+// the tallies: live arrivals at customers while it runs, the expected counts in the still picture
+function showCounts(t, loops, arrived){
+  $('c-caught').textContent = t.caught;
+  $('c-shipped').textContent = arrived ? arrived.good : t.shipped;
+  $('c-escaped').textContent = arrived ? arrived.bad : t.escaped;
   const l = Line.tally(loops);
   for (const n in l) $('l-'+n).textContent = l[n];
   $('past').textContent = t.wrongPast;
 }
-const counts = () => showCounts(S, S.loops);
+const counts = () => showCounts(S, S.loops, got);
 function stroke(points){
   ctx.beginPath();
   points.forEach(([a,d], i) => ctx[i ? 'lineTo' : 'moveTo'](...xy(a,d)));
@@ -901,12 +936,38 @@ function paths(){
                     : {gate:'gate', you:'through you', cust:'from customers'};
   for (const p in at) if (live[p]) words(text[p], at[p], geo.lane[p] - (wide ? 13 : 0), colours[STYLE[p].c]);
 }
-// two posts and a mesh: changes pass between, flagged ones are turned back. You are drawn the same way.
-function station(a, colour){
-  ctx.fillStyle = colour; box(a-7, a+7, -15, -10, 2.5); box(a-7, a+7, 10, 15, 2.5);
-  ctx.strokeStyle = colour; ctx.lineWidth = 1.4; ctx.setLineDash([2,3]);
-  for (const o of [-3,3]) stroke([[a+o,-10],[a+o,10]]);
-  ctx.setLineDash([]);
+// a gate that is in is a closed bar across the line; one that is out is two open posts with nothing between
+function station(a, on, held, colour){
+  const w = held ? 9 : 6;
+  if (on){
+    ctx.fillStyle = colour; box(a-w, a+w, -16, -10, 2.5); box(a-w, a+w, 10, 16, 2.5);
+    ctx.strokeStyle = colour; ctx.lineWidth = held ? 3 : 2;
+    for (const o of [-3,3]) stroke([[a+o,-10],[a+o,10]]);
+  } else {
+    ctx.strokeStyle = colour; ctx.lineWidth = 1.2; ctx.setLineDash([2,2]);
+    for (const side of [-1,1]) stroke([[a-4, side*11],[a-4, side*16],[a+4, side*16],[a+4, side*11],[a-4, side*11]]);
+    ctx.setLineDash([]);
+  }
+  if (wide && colour !== colours.judge){
+    ctx.fillStyle = on ? colours.ink : colours.soft; ctx.font = `${on ? 700 : 400} 10px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(on ? 'on' : 'off', ...xy(a, 26));
+  }
+}
+// moving work trails behind it, longer the faster the line runs
+function streak(it){
+  if (it.state !== 'run' || it.a > geo.desk) return;
+  const len = 3 + 3.5 * (S.speed - 1);
+  ctx.strokeStyle = colours.soft; ctx.lineWidth = 1.2; ctx.lineCap = 'round';
+  for (const d of [-3, 3]) stroke([[Math.max(geo.backlog - 14, it.a - 7 - len), d],[it.a - 7, d]]);
+}
+// what is stacked at the person: small and close, a diamond where something is wrong with it
+function stacked_mark(it, over){
+  const [x,y] = xy(it.a, it.d), bad = it.c.kind !== 'ok';
+  ctx.fillStyle = over ? colours.warn : bad ? colours.bad : colours.ink;
+  ctx.beginPath();
+  if (bad){ ctx.moveTo(x, y-4.5); ctx.lineTo(x+4.5, y); ctx.lineTo(x, y+4.5); ctx.lineTo(x-4.5, y); }
+  else ctx.roundRect(x-3.5, y-3.5, 7, 7, 1.5);
+  ctx.fill();
 }
 function mark(it){
   const [x,y] = xy(it.a, it.d), c = it.c;
@@ -935,39 +996,52 @@ function draw(time){
   ctx.clearRect(0,0,geo.w,geo.h);
   ctx.fillStyle = colours.belt; box(geo.backlog - 16, geo.end, -9, 9, 9);
   ctx.strokeStyle = colours.soft; ctx.lineWidth = 1; ctx.setLineDash([3,9]);
-  ctx.lineDashOffset = -(time * (95 + 16*S.speed)) % 12;
+  ctx.lineDashOffset = -(time * pxPerSecond()) % 12;
   stroke([[geo.backlog,0],[geo.end,0]]);
   ctx.setLineDash([]); ctx.lineDashOffset = 0;
   paths();
+  const held = k => items.some(i => i.state === 'hold' && i.at === k);
   for (const k of Line.KINDS.slice(1)){
-    if (S.gates[k]) station(geo.gates[k], colours.gate);
-    else if (S.revealed || !Line.LATER.includes(k)){
-      ctx.strokeStyle = colours.line; ctx.lineWidth = 2.5; ctx.setLineDash([3,4]); stroke([[geo.gates[k],-15],[geo.gates[k],15]]); ctx.setLineDash([]);
-    }
+    if (S.gates[k]) station(geo.gates[k], true, held(k), colours.gate);
+    else station(geo.gates[k], false, false, S.revealed || !Line.LATER.includes(k) ? colours.soft : colours.line);
   }
   // the backlog station: yours, until the AI helper is in
-  station(geo.backlog, S.gates.refine ? colours.gate : colours.judge);
-  station(geo.desk, colours.judge);
+  station(geo.backlog, !!S.gates.refine, held('refine'), S.gates.refine ? colours.gate : colours.soft);
+  station(geo.desk + 2, true, false, colours.judge);
   // the AI, with its own small loop once written instructions are in place
   if (S.gates.instr){
     const [x,y] = xy(geo.from, -12);
     ctx.strokeStyle = colours.gate; ctx.lineWidth = 1.8; ctx.setLineDash([4,3]);
     ctx.beginPath(); ctx.arc(x,y,10,0,7); ctx.stroke(); ctx.setLineDash([]);
   }
+  if (wide){   // written instructions sit at the AI, so their on or off is written there
+    ctx.fillStyle = S.gates.instr ? colours.ink : colours.soft; ctx.font = `${S.gates.instr ? 700 : 400} 10px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(S.gates.instr ? 'on' : 'off', ...xy(geo.from + 14, 26));
+  }
+  // the AI turns faster as the pace rises
+  ctx.strokeStyle = colours.ink; ctx.lineWidth = 1.2; ctx.setLineDash([5,6]); ctx.lineDashOffset = -(time * pxPerSecond() / 3);
+  { const [x,y] = xy(geo.from,0); ctx.beginPath(); ctx.arc(x,y,15,0,7); ctx.stroke(); }
+  ctx.setLineDash([]); ctx.lineDashOffset = 0;
   ctx.fillStyle = colours.panel; ctx.strokeStyle = colours.ink; ctx.lineWidth = 2;
   { const [x,y] = xy(geo.from,0); ctx.beginPath(); ctx.roundRect(x-11,y-9,22,18,5); ctx.fill(); ctx.stroke(); }
   ctx.strokeStyle = colours.ink; ctx.lineWidth = 2; stroke([[geo.end,-13],[geo.end,13]]);
+  const over = Line.load(S).total > 1;
   for (const it of items){
-    if (it.state === 'done' || (it.state === 'queue' && queue.indexOf(it) > QMAX) || (it.state === 'sort' && sorting.indexOf(it) > 3)) continue;
+    if (it.state === 'done' || hidden(it)) continue;
+    if (it.state === 'queue'){ stacked_mark(it, over); continue; }
+    streak(it);
     mark(it);
+    if (it.state === 'go' && it.waved){   // waved through: nobody looked
+      const [x,y] = xy(it.a, it.d); ctx.strokeStyle = colours.warn; ctx.lineWidth = 2; ctx.setLineDash([3,3]); ctx.beginPath(); ctx.arc(x,y,10,0,7); ctx.stroke(); ctx.setLineDash([]);
+    }
   }
-  const more = (n, a) => {
-    if (n <= 0) return;
-    ctx.fillStyle = colours.ink; ctx.font = '700 10px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('+' + n, ...xy(a, wide ? -20 : -17));
-  };
-  more((still.matches ? stillQ.review : queue.length) - QMAX - 1, slot(QMAX - 1));
-  more((still.matches ? stillQ.sort : sorting.length) - 4, geo.backlog + (wide ? 22 : 12));
+  // what does not fit is counted, so the screen and the words agree
+  const more = queue.length - room();
+  if (more > 0){
+    ctx.fillStyle = over ? colours.warn : colours.ink; ctx.font = '700 10px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const end = slot(room() - 1).a - 10;
+    ctx.fillText('+' + more, ...xy(end, wide ? 0 : -6));
+  }
   ctx.fillStyle = colours.ink; ctx.font = '700 11px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('AI', ...xy(geo.from,0));
   if (wide){
@@ -979,30 +1053,36 @@ function draw(time){
 
 /* ---------- reduced motion: one still picture per setting ---------- */
 function stillFrame(){
-  const load = Line.load(S).total, N = 20 * S.speed, t = Line.forecast(S, N);
-  const f = Line.flow(S), held = !S.gates.refine;
-  stillQ = {sort: held ? Math.round(f.waiting * .6) + 1 : 0, review: Math.round(f.waiting * (held ? .4 : 1)) + 1};
+  const load = Line.load(S).total, N = 20 * S.speed, t = Line.forecast(S, N), f = Line.flow(S);
   const missed = Line.KINDS.filter(k => S.gates[k]).pop();
+  items = []; queue = [];
+  const put = (kind, a, d, more) => { const it = Object.assign(make({kind}, a), {d, state:'run'}, more); items.push(it); return it; };
+  // the stack holds what the model says is waiting
+  const deck = ['ok','tests','ok','ok','secret','ok','wrong','ok','ok','lint'];
+  for (let i=0;i<target();i++){
+    const s = slot(Math.min(i, room() - 1));
+    queue.push(put(S.gates[deck[i % 10]] ? 'ok' : deck[i % 10], s.a, s.d, {state:'queue'}));
+  }
   judgeRow(t.wrongPast);
   showCounts(t, t.loops);
   queues();
-  const waiting = Math.min(QMAX + 1, stillQ.review);
-  items = []; const deck = ['ok','tests','ok','secret','wrong'];
-  const put = (kind, a, d, more) => items.push(Object.assign(make({kind}, a), {d, state:'queue'}, more));
-  for (let i=0;i<waiting;i++) put(deck[i], slot(i), zig(i));
-  const top = ['ok','instr','ok','tests','ok','secret','read','lint'];
-  for (let i=0;i<Math.min(4, stillQ.sort);i++) put('ok', geo.backlog - (i>1?7:0), i%2 ? -8 : 8, i ? {} : {c:{kind:'req', req:'dup'}});
-  const first = geo.from + 22, room = Math.max(40, slot(5) - first);
-  for (let i=0;i<Math.min(8, S.speed*2);i++) put(S.gates[top[i]] ? 'ok' : top[i], first + room*(i+.5)/8, 0);
+  // before you: crowded and trailing, more so at speed; after you: only what you get through
+  const before = 4 + S.speed, first = geo.from + 24, span = Math.max(30, slot(room() - 1).a - first - 8);
+  const top = ['ok','instr','ok','tests','ok','secret','read','lint','ok','asked','ok','tests'];
+  for (let i=0;i<before;i++) put(S.gates[top[i]] ? 'ok' : top[i], first + span*(i+.5)/before, 0);
+  const after = Math.max(1, Math.round(before * f.through / f.arrive));
+  for (let i=0;i<after;i++) put('ok', geo.desk + 18 + (geo.end - geo.desk - 30) * i / after, 0, {state:'go', waved: load > 1 && i === 0});
+  Line.KINDS.slice(1).filter(k => S.gates[k]).forEach(k => put('ok', geo.gates[k], 0, {state:'hold', at:k}));
   // a few marks on each return path that is in use, more where more work loops
-  const line = (path, from, kind, n) => { for (let i=0;i<Math.min(3, Math.ceil(n*8/N));i++) put(kind, geo.from + (from-geo.from)*(.2 + .22*i + (path === 'cust' ? .06 : 0)), geo.lane[path], {path}); };
+  const line = (path, from, kind, n) => { for (let i=0;i<Math.min(3, Math.ceil(n*8/N));i++) put(kind, geo.from + (from-geo.from)*(.2 + .22*i + (path === 'cust' ? .06 : 0)), geo.lane[path], {path, state:'back'}); };
   const gated = Line.KINDS.slice(1).filter(k => S.gates[k]);
   if (gated.length) line('gate', geo.gates[gated[0]], gated[0], t.loops.gate);
   line('you', geo.desk, 'wrong', t.loops.you);
   line('cust', geo.end, 'wrong', t.loops.cust);
-  if (t.loops.ai) put('instr', geo.from, -22);
+  if (t.loops.ai) put('instr', geo.from, -22, {state:'self'});
   draw(0);
-  if (missed && !note && load <= 1){ slipT = 1; slipMsg = INFO[missed].slip; } else if (!note) slipT = 0;
+  fasterT = 0;
+  if (missed && !note && load <= 1 && !stacked()){ slipT = 1; slipMsg = INFO[missed].slip; } else if (!note) slipT = 0;
   coach();
 }
 let last = null, raf = 0;
@@ -1020,19 +1100,19 @@ function run(){
   else { counts(); raf = requestAnimationFrame(loop); }
 }
 function start(){
-  S = Line.fresh(); items = []; queue = []; sorting = []; waits = []; sortT = 0; owedW = 0; spawnT = 0; serveT = 0; note = false; slipT = 0; waveT = 0;
+  S = Line.fresh(); items = []; queue = []; waits = []; owedW = 0; fasterT = 0; got = {good:0, bad:0}; spawnT = 0; serveT = 0; note = false; slipT = 0; waveT = 0;
   document.querySelectorAll('.travel').forEach(e => e.remove());
   $('sheet').hidden = true;
   ui(); counts(); measure();
   // a few changes already on the way, so the line is never empty
   for (let i=3;i>0;i--){ spawn(); const it = items[items.length-1]; Object.assign(it, {a: geo.from + i*44, sorted:true}); if (it.c.kind === 'req') it.c = {kind:'ok'}; }
   items.sort((x,y) => y.a - x.a);
-  if (!still.matches) for (let i=0;i<6;i++){ const it = make({kind: i === 1 ? 'tests' : 'ok', slipped:false}, slot(Math.min(i, QMAX))); Object.assign(it, {state:'queue', sorted:true, next:Line.KINDS.length, d:zig(i), waited:2}); items.push(it); queue.push(it); }
+  if (!still.matches) for (let i=0;i<6;i++){ const at = slot(i), it = make({kind: i === 1 ? 'tests' : 'ok', slipped:false}, at.a); Object.assign(it, {state:'queue', sorted:true, next:Line.KINDS.length, d:at.d, waited:2}); items.push(it); queue.push(it); }
   queues();
   run();
 }
-addEventListener('resize', () => { const was = [geo.w, geo.h].join(); measure(); if (was !== [geo.w, geo.h].join()){ items = []; queue = []; sorting = []; } if (still.matches) stillFrame(); });
-still.addEventListener('change', () => { items = []; queue = []; sorting = []; run(); });
+addEventListener('resize', () => { const was = [geo.w, geo.h].join(); measure(); if (was !== [geo.w, geo.h].join()){ items = []; queue = []; } if (still.matches) stillFrame(); });
+still.addEventListener('change', () => { items = []; queue = []; run(); });
 const retheme = () => { measure(); if (still.matches) stillFrame(); };
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
 new MutationObserver(retheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
