@@ -14,7 +14,7 @@ import pytest
 
 from assess_gate import evaluate, format_verdict
 from lib.counts_only.content_free import counts_only
-from lib.model_change import across_models, model_changed_line
+from lib.model_change import across_models, model_changed_line, previous_levels_version
 from lib.prior_level import load_baseline
 from lib.profiles import resolve
 from lib.run import core_scans
@@ -69,6 +69,18 @@ def test_a_record_without_a_step_is_read_on_the_steps_every_release_shipped(
 def test_a_stored_step_wins_over_the_held_gates(repo: Path) -> None:  # noqa: F811
     _store(repo, OLDER, LEGACY_HELD, step=3)
     assert _since(repo, _now(2))["previous_step"] == 3
+
+
+def test_a_negative_stored_step_is_not_read(repo: Path) -> None:  # noqa: F811
+    _store(repo, OLDER, LEGACY_HELD, step=-1)
+    assert _since(repo, _now(2))["previous_step"] == 4
+
+
+def test_a_superseded_run_with_no_previous_version_stays_unknown(repo: Path) -> None:  # noqa: F811
+    superseded = {"since_last_run": {"available": True, "previous_levels_version": None}, "level": _now(2, OLDER)}
+    assert previous_levels_version(repo / ".assess", superseded) is None
+    del superseded["since_last_run"]["previous_levels_version"]  # type: ignore[attr-defined]
+    assert previous_levels_version(repo / ".assess", superseded) == OLDER
 
 
 def test_a_step_before_that_cannot_be_read_says_so(repo: Path) -> None:  # noqa: F811
@@ -166,7 +178,7 @@ def test_the_published_run_states_it_in_the_log_and_stores_the_step(ci2: Path) -
 
 def test_the_gate_loss_opt_in_still_judges_a_loss_across_versions(ci2: Path) -> None:  # noqa: F811
     """The card compares no gate across versions; the CI gate still checks that every gate the
-    committed baseline held is held now, so an upgrade neither hides a loss nor fails by itself."""
+    committed baseline held is held now: an upgrade with every gate still held passes, a loss fails."""
     from assess_core import build_and_publish_run
     from lib.assess_config import load_gate_config
 

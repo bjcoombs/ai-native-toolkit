@@ -9,8 +9,8 @@ reads the run context; nothing writes a file or recomputes ``since_last_run``:
   changes are not known (``gates_lost`` null), so an unknown never reads as a loss.
 - **Another version of one model** (#1773). ``since_last_run`` reports no gate gained or lost
   across two versions, but the CI gate still checks the committed baseline's held gates against
-  this run's, as it did before: a toolkit upgrade neither hides a loss nor fails the gate by
-  itself.
+  this run's, as it did before: a held gate the new version reads unmet fails, including one
+  the version redefined, and one it no longer defines is a warn line (``split_lost``).
 - **Unmet or unread.** ``split_lost`` sorts each lost gate by its condition state in this
   run's ``level`` block (``level_tally.gate_blockers`` over the default model's Steps): a gate
   that now reads ``unmet``, is held by a met hazard or reads ``declined`` (#828,

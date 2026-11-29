@@ -106,8 +106,10 @@ def previous_levels_version(assess_dir: Path, superseded: Any, level: Any = None
     if isinstance(superseded, Mapping):
         inherited = superseded.get("since_last_run")
         if isinstance(inherited, Mapping) and inherited.get("available") is True:
-            earlier = inherited.get("previous_levels_version")
-            return earlier if isinstance(earlier, str) else _version(superseded.get("level"))
+            if "previous_levels_version" not in inherited:  # a block written before #1773
+                return _version(superseded.get("level"))
+            earlier = inherited["previous_levels_version"]
+            return earlier if isinstance(earlier, str) else None
     prior = record_for(load_prior_level(assess_dir), level)
     if prior is not None and "baseline" in prior:
         return _version(prior)

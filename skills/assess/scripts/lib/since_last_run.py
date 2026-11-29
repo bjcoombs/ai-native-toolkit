@@ -179,8 +179,9 @@ def _stored_step(record: Mapping[str, Any], version: str | None, level: Any) -> 
     """The Step of a committed baseline (#1773): as stored; else, under this run's own model
     version, its held gates read on this model's Steps; else, for a record holding only gates a
     released model's Steps read, on those. None (not known) otherwise."""
-    if type(record.get("step")) is int:
-        return int(record["step"])
+    stored = record.get("step")
+    if type(stored) is int and stored >= 0:  # a malformed value is read as absent
+        return stored
     held = [g for g in record["held_gates"] if isinstance(g, str)]
     if isinstance(level, Mapping) and version is not None and version == level.get("levels_version"):
         steps = _steps(level)
