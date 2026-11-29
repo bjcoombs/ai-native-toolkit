@@ -25,6 +25,10 @@ from lib.hosting.gitlab_cli import GitlabProject
 REPO = "repos/acme/widget"
 RULES = f"{REPO}/rules/branches/main?per_page=100&page=1"
 PROTECTION = f"{REPO}/branches/main/protection"
+BRANCH = f"{REPO}/branches/main"
+# What a caller without admin access gets from the protection read, protected or not.
+HIDDEN = GhUnavailable(f"not_found: `gh api {PROTECTION}` (gh: Not Found (HTTP 404))")
+NO_CLASSIC = {"protected": True, "protection": {"enabled": False}}
 NOT_PROTECTED = GhUnavailable(f"not_found: `gh api {PROTECTION}` (gh: Branch not protected (HTTP 404))")
 REFUSED = GhUnavailable("no_access: `gh api ...` was refused (gh: Resource not accessible (HTTP 403))")
 PLAN_GATE = GhUnavailable("no_access: `gh api ...` was refused (gh: Upgrade to GitHub Pro or make "
@@ -224,6 +228,72 @@ def test_a_ruleset_rule_decides_a_flag_the_refused_protection_cannot(tmp_path: P
     assert entry["required_approvals"] is None and entry["required_approvals_reason"] == "no_access"
     assert entry["required_status_checks"] is None
     assert entry["last_push_approval"] is None and entry["enforce_admins"] is None
+
+
+def _hidden(monkeypatch: pytest.MonkeyPatch, branch: Any, rules: Any = None) -> list[str]:
+    return _github(monkeypatch, {
+        REPO: {"default_branch": "main"}, RULES: _ruleset_rules() if rules is None else rules,
+        PROTECTION: HIDDEN, BRANCH: branch, f"{REPO}/rulesets/42": {"id": 42, "bypass_actors": []}})
+
+
+def test_a_hidden_protection_read_with_no_classic_protection_counts_the_rules(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _hidden(monkeypatch, NO_CLASSIC)
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert _values(entry) == {
+        "pr_required": True, "required_approvals": 1, "last_push_approval": False,
+        "dismiss_stale_reviews": False, "required_status_checks": 2, "force_push_blocked": True,
+        "deletion_blocked": True, "enforce_admins": True, "bypass_defined": False,
+        "bypass_actor_count": 0}
+    assert _reasons(entry) == {}
+
+
+@pytest.mark.parametrize("branch", [
+    {"protected": True, "protection": {"enabled": True}},
+    {"protected": True},
+    {"protected": True, "protection": {}},
+    {"protected": True, "protection": {"enabled": None}},
+    [],
+    GhUnavailable("not_found: `gh api ...` (gh: Branch not found (HTTP 404))"),
+    REFUSED,
+], ids=["enabled", "no_protection", "no_enabled", "null_enabled", "not_a_dict", "404", "403"])
+def test_a_branch_read_that_does_not_rule_out_classic_protection_keeps_the_null(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, branch: Any) -> None:
+    _hidden(monkeypatch, branch)
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["pr_required"] is True
+    for field in ("required_approvals", "required_status_checks", "enforce_admins",
+                  "dismiss_stale_reviews", "last_push_approval"):
+        assert entry[field] is None and entry[f"{field}_reason"] == "not_found", field
+
+
+def test_another_failure_of_the_branch_read_makes_the_block_unavailable(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _hidden(monkeypatch, GhUnavailable("gh_timeout: `gh api ...`"))
+    block = cc.scan_change_controls(tmp_path)
+    assert block["available"] is False and block["reason"].startswith("gh_timeout")
+
+
+def test_only_a_404_protection_read_asks_the_branch(tmp_path: Path,
+                                                    monkeypatch: pytest.MonkeyPatch) -> None:
+    for refusal in (REFUSED, PLAN_GATE, NOT_PROTECTED):
+        calls = _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: [],
+                                      PROTECTION: refusal, BRANCH: NO_CLASSIC})
+        cc.scan_change_controls(tmp_path)
+        assert BRANCH not in calls
+
+
+@pytest.mark.parametrize(("branch", "expected"), [
+    (NO_CLASSIC, False),
+    ({"protected": True, "protection": {"enabled": True}}, None),
+    (REFUSED, None),
+    (GhUnavailable("gh_timeout: `gh api ...`"), None),
+])
+def test_review_reality_reads_a_hidden_protection_read(monkeypatch: pytest.MonkeyPatch,
+                                                       branch: Any, expected: bool | None) -> None:
+    _github(monkeypatch, {REPO: {"default_branch": "main"}, f"{REPO}/rules/branches/main": [],
+                          PROTECTION: HIDDEN, BRANCH: branch})
+    assert review_reality.branch_rules("acme/widget") == (expected, False)
 
 
 def test_rulesets_and_protection_combine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

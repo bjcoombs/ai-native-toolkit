@@ -36,6 +36,7 @@ case "$1:$*" in
   api:*rulesets/[0-9]*) serve ruleset.json ;;
   api:*rulesets*) serve rulesets.json ;;
   api:*/protection*) serve protection.json ;;
+  api:*/branches/*) serve branch.json ;;
 esac
 cat "$FAKE_GH/fail" >&2
 exit 1
@@ -280,6 +281,23 @@ def test_other_404_degrades_the_block(world) -> None:
     world.track(".github/branch-protection/main.json", _protection(True))
     block = scan_config_drift(world.root)  # default fail: "gh: Not Found (HTTP 404)"
     assert block["available"] is False and block["reason"].startswith("not_found")
+
+
+def test_hidden_protection_read_with_no_classic_protection_is_drift(world) -> None:
+    world.track(".github/branch-protection/main.json", _protection(True))
+    world.serve("branch.json", {"protected": True, "protection": {"enabled": False}})
+    block = scan_config_drift(world.root)  # default fail: "gh: Not Found (HTTP 404)"
+    assert block["entries"] == [{"file": ".github/branch-protection/main.json",
+                                 "key": "branch_protection", "tracked": "present",
+                                 "live": "absent"}]
+
+
+def test_hidden_protection_read_of_a_protected_branch_degrades_the_block(world) -> None:
+    world.track(".github/branch-protection/main.json", _protection(True))
+    world.serve("branch.json", {"protected": True, "protection": {"enabled": True}})
+    block = scan_config_drift(world.root)
+    assert block["available"] is False and block["reason"].startswith("not_found")
+    assert "/protection" in block["reason"]
 
 
 def test_missing_live_ruleset_is_drift(world) -> None:
