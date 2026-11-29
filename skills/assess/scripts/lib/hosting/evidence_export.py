@@ -262,7 +262,8 @@ def _queries(source: SourceSystem, period: Period) -> list[str]:
         f"gh pr list --repo {where} --state merged --search merged:<oldest>..<newest> --json "
         f"{CENSUS_FIELDS}, one page per {PAGE_SIZE} merge times",
         f"gh api users/<account>[bot], at most {MAX_LOGIN_PROBES} probes, for whether an account is a bot",
-        f"gh api repos/{where}/rules/branches/<branch>, repos/{where}/branches/<branch>/protection, "
+        f"gh api repos/{where}/rules/branches/<branch>, repos/{where}/branches/<branch>/protection "
+        f"(and repos/{where}/branches/<branch> when that answers 404 Not Found), "
         f"repos/{where}/rulesets/<id>",
         f"gh api repos/{where}/environments",
         *_reconcile_queries(f"gh api repos/{where}", f"gh api repos/{where}/commits/<sha>/pulls"),

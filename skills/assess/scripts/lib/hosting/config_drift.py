@@ -63,7 +63,9 @@ live org configuration does not land in the committed wiki. The item's identity
 does travel in the ``key`` (``bypass_actors[Team:4821]``); that much is needed
 to say which item moved. Repository-level snapshots are matched only against
 repository-level rulesets (``includes_parents=false``). A missing live ruleset, an unprotected branch and a branch that no longer
-exists are drift entries, not outages.
+exists are drift entries, not outages. A token without admin access gets 404 "Not Found" from
+the protection read; ``no_classic_protection`` then asks the branch read, and the branch is
+unprotected only when it reports ``protection.enabled`` false.
 
 What is stored, then: scalar values of changed settings (booleans, counts,
 enforcement modes), the identity of a paired or one-sided list item in ``key``,
@@ -335,23 +337,46 @@ def not_protected(error: GhUnavailable) -> bool:
     return reason.startswith("not_found") and "not protected" in reason
 
 
+def no_classic_protection(slug: str, ref: str, error: GhUnavailable) -> bool:
+    """Whether a failed protection read stands for a branch with no classic protection
+    (shared with ``change_controls`` and ``review_reality``); ``ref`` is URL-quoted.
+
+    True on 404 "Branch not protected". A caller without admin access gets 404 "Not Found"
+    instead, so that answer reads ``repos/<slug>/branches/<ref>`` (read access): True only
+    when its ``protection.enabled`` is false (its ``protected`` is true for rulesets too).
+    False when that read is refused or does not say. Any other failure of it is raised."""
+    if not_protected(error):
+        return True
+    if not error.reason.startswith("not_found"):
+        return False
+    try:
+        branch = gh_api(f"repos/{slug}/branches/{ref}")
+    except GhUnavailable as e:
+        if e.reason.startswith(("not_found", "no_access")):
+            return False
+        raise
+    protection = branch.get("protection") if isinstance(branch, dict) else None
+    return isinstance(protection, dict) and protection.get("enabled") is False
+
+
 # A (key, tracked, live) drift entry for a snapshot with nothing live to diff.
 Missing = tuple[str, Any, Any]
 
 
 def _live_protection(slug: str, branch: str) -> dict[str, Any] | Missing:
+    ref = quote(branch, safe="")
     try:
-        live = gh_api(f"repos/{slug}/branches/{quote(branch, safe='')}/protection")
+        live = gh_api(f"repos/{slug}/branches/{ref}/protection")
     except GhUnavailable as e:
-        # GitHub answers 404 "Branch not protected" for an unprotected branch;
-        # the snapshot says it is protected, so that is drift, not an outage.
         reason = e.reason.lower()
-        if not_protected(e):
-            return ("branch_protection", "present", "absent")
         # A deleted or renamed branch: the snapshot protects a branch that is
         # not there - drift for this snapshot, not an outage for the scan.
         if reason.startswith("not_found") and "branch not found" in reason:
             return ("branch", branch, "absent")
+        # No classic protection, while the snapshot says it is protected: that
+        # is drift, not an outage.
+        if no_classic_protection(slug, ref, e):
+            return ("branch_protection", "present", "absent")
         raise
     return live if isinstance(live, dict) else ("branch_protection", "present", "absent")
 
