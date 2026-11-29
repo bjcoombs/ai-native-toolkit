@@ -25,7 +25,7 @@ from lib.scoring.headline import lone_condition, one_change_ceiling
 from lib.scoring.level_tally import default_model
 from lib.top_card import card_facts
 from test_level_tally import _fresh, _laddered, _plus_met_row
-from assess_test_support import TOOLKIT_ROOT
+from assess_test_support import TOOLKIT_ROOT, quiet_git_maintenance
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 ROOT = TOOLKIT_ROOT
@@ -258,6 +258,7 @@ def ci2(tmp_path: Path) -> Path:
     repo = tmp_path / "ci2"
     repo.mkdir()
     subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True, capture_output=True)
+    quiet_git_maintenance(repo)
     for rel, text in CI2.items():
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text(text, encoding="utf-8", newline="\n")

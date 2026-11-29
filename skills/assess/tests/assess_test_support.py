@@ -40,6 +40,13 @@ link carries ``needs_symlink``; ``gate_symlink_tests`` skips those with the
 probe's reason when it fails. A helper or fixture that makes a link calls
 ``skip_without_symlinks()`` first. In this repository's CI a failed probe fails
 instead of skipping, as the root probe does.
+
+Fixture repositories (#1731). ``git commit`` starts a detached ``git maintenance
+run --auto`` that can hold ``.git/objects/maintenance.lock`` after the commit
+returns, so a copy or snapshot of ``.git`` taken next races it. A helper whose
+repository is copied or snapshotted after a commit calls ``quiet_git_maintenance``
+right after ``git init``; the shared ``ci2``, ``git_repo`` and ``build_dated_repo``
+builders do.
 """
 from __future__ import annotations
 
@@ -48,6 +55,7 @@ import functools
 import importlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import types
@@ -66,6 +74,17 @@ WINDOWS_SKIP_MARKERS = {
     "needs_posix_perms": "chmod/getuid permission semantics are POSIX-only",
     "needs_posix_shell": "runs a #!/bin/sh stub or sh -c, which Windows cannot execute",
 }
+
+
+# Turns off git's background work in a fixture repository (#1731).
+NO_AUTO_MAINTENANCE = (("maintenance.auto", "false"), ("gc.auto", "0"))
+
+
+def quiet_git_maintenance(repo: Path) -> None:
+    """Set ``maintenance.auto=false`` and ``gc.auto=0`` in ``repo``, so no commit leaves git running."""
+    for key, value in NO_AUTO_MAINTENANCE:
+        subprocess.run(["git", "-C", str(repo), "config", key, value], check=True, capture_output=True,
+                       encoding="utf-8", errors="replace")
 
 
 # The toolkit root (#1649): the directory that holds skills/, confirmed by its plugin manifest.
