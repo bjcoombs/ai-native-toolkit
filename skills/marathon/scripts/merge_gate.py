@@ -27,7 +27,9 @@ under a file it touches. Steps, in order, stopping at the first hold:
    conclusion, or the wait expiring, passes with a `WARNING` line for the merge record (pr-review-merge Ready
    Criterion 6).
 
-Before the review checks the PR is read again, and before merging the base is
+The review gate is read first: a reviewer posts its threads before its run
+completes, so the threads, decision and history read afterwards include them.
+Before those reads the PR is read again, and before merging the base is
 fetched again: a head or base that moved during the gate is a hold, so the gate
 runs again. A PR whose head is in a fork is held unless `--allow-fork` is given,
 because the gate runs the PR's own lint and regeneration commands.
@@ -234,7 +236,7 @@ class Gate:
             git(self.checkout, "worktree", "prune", check=False)
             shutil.rmtree(tree, ignore_errors=True)
 
-    def review_state(self, pr: dict[str, Any]) -> list[str]:
+    def review_state(self, pr: dict[str, Any]) -> None:
         self.threads()
         # reviewDecision keeps a changes request that a later comment review hides from latestReviews.
         if pr.get("reviewDecision") == "CHANGES_REQUESTED":
@@ -249,7 +251,6 @@ class Gate:
         self.required_checks()
         self.closing_references(pr)
         self.squash_message(pr)
-        return [w for name in self.args.review_check for w in self.review_gate(pr, name)]
 
     def review_history(self) -> None:
         # Without a review rule reviewDecision is null and a later comment hides a changes
@@ -302,8 +303,7 @@ class Gate:
             missing = ", ".join(f"#{n}" for n in sorted(wanted - closes)) or "none"
             raise Held(f"closing references do not match: unexpected {extra}; missing {missing}")
 
-    def review_gate(self, pr: dict[str, Any], check: str) -> list[str]:
-        head = str(pr["headRefOid"])
+    def review_gate(self, head: str, check: str) -> list[str]:
         data = gh_json(self.gh, ["api", f"repos/{self.repo}/commits/{head}/check-runs?check_name={quote(check)}&per_page=100"],
                        f"the {check} check run")
         runs = sorted((r for r in data["check_runs"] if r.get("name") == check), key=lambda r: int(r["id"]))
@@ -368,10 +368,13 @@ class Gate:
             self.tree_checks(head)
         finally:
             git(self.checkout, "update-ref", "-d", self.ref, check=False)
+        # The review gate first: a reviewer posts its threads before its run completes, so
+        # everything read after a completed run includes them.
+        warnings = [w for name in self.args.review_check for w in self.review_gate(head, name)]
         pr = self.pr_view()
         if str(pr["headRefOid"]) != head:
             raise Held(f"head moved during the gate ({head[:7]} to {str(pr['headRefOid'])[:7]}); run it again")
-        warnings = self.review_state(pr)
+        self.review_state(pr)
         self.base_unmoved()
         for line in warnings:
             print(line)

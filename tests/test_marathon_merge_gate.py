@@ -127,6 +127,7 @@ class StubGh:
         self.check_runs: List[Dict[str, Any]] = over.pop(
             "check_runs", [{"id": 1, "name": "claude-review", "status": "completed", "conclusion": "success"}])
         self.on_checks: Any = over.pop("on_checks", None)
+        self.on_check_runs: Any = over.pop("on_check_runs", None)
         assert not over
 
     def __call__(self, args: List[str]) -> "mg.GhResult":
@@ -155,6 +156,8 @@ class StubGh:
             failing = any(c["bucket"] not in ("pass", "skipping") for c in self.checks)
             return mg.GhResult(1 if failing else 0, json.dumps(self.checks))
         if args[:1] == ["api"] and "/check-runs" in args[1]:
+            if self.on_check_runs:
+                self.on_check_runs(self)
             return mg.GhResult(0, json.dumps({"check_runs": self.check_runs}))
         if args[:2] == ["api", "-X"] and args[2] == "PUT":
             return mg.GhResult(0, json.dumps(self.merge_reply))
@@ -619,3 +622,17 @@ def test_the_review_gate_run_is_asked_for_by_name(fx: Fixture, at) -> None:
     gh = StubGh(head)
     assert run_gate(fx, gh, *REVIEW) == 0
     assert any("check_name=claude-review" in a for c in gh.calls for a in c)
+
+
+def test_a_thread_posted_as_the_review_gate_completes_is_seen(fx: Fixture, at, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    at("2026-01-01T11:10:00Z")
+
+    def post_thread_and_review(gh: StubGh) -> None:
+        # The reviewer posts, then its run completes: whatever is read after the run sees both.
+        gh.threads = [{"isResolved": False}]
+
+    gh = StubGh(head, on_check_runs=post_thread_and_review)
+    assert run_gate(fx, gh, "--merge", *REVIEW) == 2
+    assert not gh.merged()
+    assert "unresolved review thread" in capsys.readouterr().out
