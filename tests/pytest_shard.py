@@ -1,7 +1,7 @@
 """Split one pytest run into N deterministic shards by test file (stdlib only).
 
 The Windows workflow runs its two slowest suites, `skills/assess` and the
-ghsync/ghreport suites, as several matrix legs; each leg loads this plugin and
+reposync/ghreport suites, as several matrix legs; each leg loads this plugin and
 keeps one shard of the collected tests:
 
     PYTHONPATH=<repo>/tests pytest -p pytest_shard --shard 2/4 ...

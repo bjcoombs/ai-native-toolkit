@@ -1,9 +1,9 @@
 ---
-name: ghsync
-description: "Bulk clone and keep in sync every repo you can access on GitHub or GitLab. GitHub: an org's repos via your teams plus the org repo list, or a personal account's repos. GitLab (--provider gitlab --host <host>): every project in every group you belong to, with nested subgroups, projects shared into those groups and your direct project memberships, laid out under its path_with_namespace; --group narrows to one subtree, and --porcelain / --from-list split discovery from cloning for hosts reachable only from another network. Deduplicates, then clones new repos and fast-forward syncs existing ones (and their worktrees) into a <path>/<repo>-main + <path>/worktree layout. TRIGGER when the user types /ghsync, wants to clone or sync all org repos, their personal repos or all GitLab group projects, asks to mirror everything they have access to on GitHub or a GitLab host, is onboarding into a new enterprise, org or GitLab group, or wants to refresh their local checkouts to latest."
+name: reposync
+description: "Bulk clone and keep in sync every repo you can access on GitHub or GitLab. GitHub: an org's repos via your teams plus the org repo list, or a personal account's repos. GitLab (--provider gitlab --host <host>): every project in every group you belong to, with nested subgroups, projects shared into those groups and your direct project memberships, laid out under its path_with_namespace; --group narrows to one subtree, and --porcelain / --from-list split discovery from cloning for hosts reachable only from another network. Deduplicates, then clones new repos and fast-forward syncs existing ones (and their worktrees) into a <path>/<repo>-main + <path>/worktree layout. TRIGGER when the user types /reposync, wants to clone or sync all org repos, their personal repos or all GitLab group projects, asks to mirror everything they have access to on GitHub or a GitLab host, is onboarding into a new enterprise, org or GitLab group, or wants to refresh their local checkouts to latest."
 ---
 
-# ghsync: mirror and sync every repo you can access on GitHub or GitLab
+# reposync: mirror and sync every repo you can access on GitHub or GitLab
 
 Onboarding into a new enterprise means finding and cloning dozens of repos by
 hand, then drifting out of date. This skill does both halves: it **discovers**
@@ -33,7 +33,7 @@ absolute:
 # Org is derived from the directory you run in. To mirror the "meridianhub"
 # org, run from a directory named meridianhub:
 cd ~/dev/github.com/meridianhub
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh"
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh"
 ```
 
 The org defaults to the **basename of the directory you launch from**. So
@@ -42,7 +42,7 @@ that directory. Override the org name or target directory explicitly when they
 differ:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --org meridianhub --root ~/dev/github.com/meridianhub
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --org meridianhub --root ~/dev/github.com/meridianhub
 ```
 
 ## What to do when invoked
@@ -88,11 +88,11 @@ ignored.
 
 ```bash
 # Every project in every group you belong to on gitlab.com, into ~/dev/gitlab.com/
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab --list-repos
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --provider gitlab --list-repos
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --provider gitlab
 
 # One group subtree on a self-managed host, into ~/dev/gitlab.example.com/
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab --host gitlab.example.com --group platform/infra
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --provider gitlab --host gitlab.example.com --group platform/infra
 ```
 
 - **Discovery** runs through `glab api --paginate`: the groups you belong to
@@ -112,7 +112,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab --host gitlab.exa
   sibling `worktree/`.
 - **Archived** and **empty** projects are skipped, as on GitHub.
 - **Clone URLs** are built from the host: `https://<host>/<path>.git`, or
-  `git@<host>:<path>.git` with `GHSYNC_GIT_PROTOCOL=ssh`. For HTTPS on a
+  `git@<host>:<path>.git` with `REPOSYNC_GIT_PROTOCOL=ssh`. For HTTPS on a
   private project, let `glab auth login` set up git credentials. A port on
   `--host` is the web and API port: it stays in the HTTPS URL and is dropped
   from the SSH URL. Set a non-standard SSH port for the host in
@@ -129,7 +129,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab --host gitlab.exa
   starts with a letter, digit, `_` or `.` (so `grp/.dotfiles` syncs), then
   letters, digits, `_`, `-` and `.`. Segments `.` and `..`, any segment
   ending in `.git` or `.atom`, and `.git` in any case are skipped with a
-  warning. So is a first segment, in any case, that names one of ghsync's
+  warning. So is a first segment, in any case, that names one of reposync's
   own root entries (`.gh_archived_repos`, or `.gh_sync_tmp`, which older
   versions delete on every run); deeper segments may use those names.
 - **Fail fast:** before any discovery call, the script checks that `glab` and
@@ -145,10 +145,10 @@ reachable from different places, split the run:
 
 ```bash
 # 1. Where the API answers: save the project list.
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab --host gitlab.example.com --porcelain > projects.txt
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --provider gitlab --host gitlab.example.com --porcelain > projects.txt
 
 # 2. Where git reaches the host: clone and sync from the list. No glab needed.
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab --host gitlab.example.com --from-list projects.txt
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --provider gitlab --host gitlab.example.com --from-list projects.txt
 ```
 
 Step 2 builds the same layout as a discovery run and makes no API call.
@@ -161,8 +161,8 @@ drops the dormant ones and `--porcelain-json` hands each repository's
 metadata to the next tool, so it does not have to call the API again:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --provider gitlab --host gitlab.example.com --porcelain-json --active-since 6mo > projects.jsonl
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --org my-org --dry-run --active-since 90d
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --provider gitlab --host gitlab.example.com --porcelain-json --active-since 6mo > projects.jsonl
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --org my-org --dry-run --active-since 90d
 ```
 
 - **Active means a commit on the default branch.** Discovery's own
@@ -199,8 +199,8 @@ rather than worked in, `--partial` and `--shallow-since` cut clone time
 and disk:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --org my-org --partial
-bash "${CLAUDE_SKILL_DIR}/scripts/ghsync.sh" --org my-org --shallow-since 2025-01-01
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --org my-org --partial
+bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --org my-org --shallow-since 2025-01-01
 ```
 
 - **Partial clones still fetch blobs for content-reading scans.** A
@@ -269,9 +269,12 @@ sibling worktrees.
   account**, repos come from `gh repo list <account>` (includes private repos
   when authenticated as that account). Empty repos with no default branch are
   skipped in both cases.
-- **Blacklist:** export `GHSYNC_BLACKLIST="repo-a repo-b"` to skip oversized or
+- **Blacklist:** export `REPOSYNC_BLACKLIST="repo-a repo-b"` to skip oversized or
   problematic repos. Entries are repository paths (`group/sub/repo` on
   GitLab).
+- **Old variable names:** `GHSYNC_BLACKLIST` and `GHSYNC_GIT_PROTOCOL`, the
+  names before the rename to reposync, are still read when the `REPOSYNC_`
+  variable is unset, with a deprecation warning on stderr.
 - **`timeout`:** optional but recommended (`brew install coreutils`) — caps each
   repo at 5 minutes so one hung clone can't stall the run.
 - **Archived repos** are skipped from cloning and cached to

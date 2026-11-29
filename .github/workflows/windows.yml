@@ -9,7 +9,7 @@ name: Windows
 # Parallel matrix legs (#938), each on its own windows-latest runner with the
 # same setup: assess in five shards (skills/assess pytest; shard 1 also runs
 # the fleet golden run and the CPU-budget tests), scripts-contract (scripts/
-# pytest and plugin contract pytest), ghsync in two shards (the ghsync/ghreport
+# pytest and plugin contract pytest), reposync in two shards (the reposync/ghreport
 # suites behind the #971 path gate) and smoke (the CRLF check, standalone ZIPs,
 # eval scaffolds and the smoke runs). A shard keeps whole test files
 # (tests/pytest_shard.py), and the shards of a suite are disjoint and together
@@ -17,7 +17,7 @@ name: Windows
 # red leg does not cancel the others. Branch protection requires only the
 # aggregator job, "windows suites + smoke runs": it always runs (`always()`)
 # and passes only when the matrix result is success, so a failed, cancelled or
-# skipped leg turns it red. No leg is skipped at job level; the ghsync gate is
+# skipped leg turns it red. No leg is skipped at job level; the reposync gate is
 # a step inside its leg, so that leg still reports success when it skips.
 # The Python 3.15 probe (#1490) is its own weekly workflow, windows-py315.yml.
 #
@@ -38,7 +38,7 @@ name: Windows
 # capability probe cannot make a link, and this runner can (#1650).
 
 # merge_group: the merge queue runs the legs and the aggregator on main plus
-# the queued pull requests (#1088). Every leg runs in full there, the ghsync
+# the queued pull requests (#1088). Every leg runs in full there, the reposync
 # leg included: the path gate below runs its suites on any event but a pull
 # request.
 on:
@@ -66,7 +66,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      # assess and ghsync run as shards (tests/pytest_shard.py): each leg keeps
+      # assess and reposync run as shards (tests/pytest_shard.py): each leg keeps
       # whole test files, so --dist loadfile still holds a file on one worker
       # (#831), and the N legs of a suite hold disjoint shards whose union is the
       # full collection. shard is 1-based; every value 1..shards appears once.
@@ -78,8 +78,8 @@ jobs:
           - {suite: assess, shard: 4, shards: 5}
           - {suite: assess, shard: 5, shards: 5}
           - {suite: scripts-contract}
-          - {suite: ghsync, shard: 1, shards: 2}
-          - {suite: ghsync, shard: 2, shards: 2}
+          - {suite: reposync, shard: 1, shards: 2}
+          - {suite: reposync, shard: 2, shards: 2}
           - {suite: smoke}
     steps:
       # Without this, checkout converts every text file to CRLF and fixture
@@ -244,7 +244,7 @@ jobs:
           pytest -ra -p no:cacheprovider -n auto --dist loadfile
         working-directory: scripts
 
-      # Under Git Bash: some contract tests and every ghsync/ghreport test run
+      # Under Git Bash: some contract tests and every reposync/ghreport test run
       # bash, and tests/gitbash.py resolves it on PATH (from PowerShell, `bash`
       # can be the WSL launcher in System32).
       - name: plugin contract pytest
@@ -253,16 +253,16 @@ jobs:
         run: >-
           uv run --python 3.11 --with pytest --with pyyaml --with jsonschema --with "pytest-xdist>=3.6,<4"
           pytest -ra -p no:cacheprovider -n auto --dist loadfile tests/
-          --ignore-glob='tests/test_ghsync*.py' --ignore-glob='tests/test_ghreport*.py'
+          --ignore-glob='tests/test_reposync*.py' --ignore-glob='tests/test_ghreport*.py'
 
-      # The ghsync/ghreport suites take about 7 minutes and test only these
+      # The reposync/ghreport suites take about 7 minutes and test only these
       # paths (#971). A step-level gate, not a workflow `paths:` filter or a
       # job-level `if:`: the required aggregator must always report, and it
       # treats a skipped leg as a failure. A push to main always runs them; so
       # does a PR whose diff cannot be computed.
-      - name: Decide whether the ghsync and ghreport suites run
-        id: ghsync_gate
-        if: ${{ !cancelled() && matrix.suite == 'ghsync' }}
+      - name: Decide whether the reposync and ghreport suites run
+        id: reposync_gate
+        if: ${{ !cancelled() && matrix.suite == 'reposync' }}
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -270,32 +270,32 @@ jobs:
         run: |
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "ghsync/ghreport suites: run ($EVENT_NAME event)"
+            echo "reposync/ghreport suites: run ($EVENT_NAME event)"
             exit 0
           fi
           if ! changed=$(git diff --name-only "origin/$BASE_REF...HEAD"); then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "ghsync/ghreport suites: run (diff against origin/$BASE_REF failed)"
+            echo "reposync/ghreport suites: run (diff against origin/$BASE_REF failed)"
             exit 0
           fi
           hit=""
           while IFS= read -r f; do
             case "$f" in
-              skills/ghsync/*|skills/ghreport/*|tests/gitbash.py|tests/conftest.py|tests/pytest_shard.py|tests/ghsync_gitlab_env.py|tests/ghreport_gitlab_env.py|tests/test_ghsync*.py|tests/test_ghreport*.py|.github/workflows/windows.yml)
+              skills/reposync/*|skills/ghreport/*|tests/gitbash.py|tests/conftest.py|tests/pytest_shard.py|tests/reposync_gitlab_env.py|tests/ghreport_gitlab_env.py|tests/test_reposync*.py|tests/test_ghreport*.py|.github/workflows/windows.yml)
                 hit="$f"; break ;;
             esac
           done <<< "$changed"
           if [ -n "$hit" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "ghsync/ghreport suites: run ($hit changed)"
+            echo "reposync/ghreport suites: run ($hit changed)"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "ghsync/ghreport suites: skipped (no change under skills/ghsync, skills/ghreport, tests/gitbash.py, tests/conftest.py, tests/pytest_shard.py, tests/*_gitlab_env.py, tests/test_ghsync*.py, tests/test_ghreport*.py or windows.yml)"
+            echo "reposync/ghreport suites: skipped (no change under skills/reposync, skills/ghreport, tests/gitbash.py, tests/conftest.py, tests/pytest_shard.py, tests/*_gitlab_env.py, tests/test_reposync*.py, tests/test_ghreport*.py or windows.yml)"
           fi
 
       # One shard of the files, balanced by file size.
-      - name: ghsync and ghreport suites under Git Bash
-        if: ${{ !cancelled() && matrix.suite == 'ghsync' && steps.ghsync_gate.outputs.run != 'false' }}
+      - name: reposync and ghreport suites under Git Bash
+        if: ${{ !cancelled() && matrix.suite == 'reposync' && steps.reposync_gate.outputs.run != 'false' }}
         shell: bash
         env:
           PYTHONPATH: ${{ github.workspace }}/tests
@@ -304,7 +304,7 @@ jobs:
           pytest -ra -p no:cacheprovider -n auto --dist loadfile
           -p pytest_shard --shard ${{ matrix.shard }}/${{ matrix.shards }}
           --shard-record "${{ runner.temp }}/shard-seconds.json"
-          tests/test_ghsync*.py tests/test_ghreport*.py
+          tests/test_reposync*.py tests/test_ghreport*.py
 
       # The seconds per test file a shard took on Windows: the measurements a
       # --shard-weights file would be built from (tests/pytest_shard.py). Not a
@@ -340,7 +340,7 @@ jobs:
           done < <(git ls-files -z 'evals/**/scaffold.sh')
 
       # --- Smoke runs on fixtures -----------------------------------------------
-      # A ghsync-layout estate (<root>/acme/<repo>/<repo>-main) of two repos whose
+      # A reposync-layout estate (<root>/acme/<repo>/<repo>-main) of two repos whose
       # source and commit subjects hold non-ASCII text, so a wrong code page or
       # separator shows up as a failed scan or a garbled report.
 
@@ -415,7 +415,7 @@ jobs:
           python ../../tests/fixtures/windows_smoke/check_svg.py \
             "$RUNNER_TEMP/complexity-heatmap.svg" "$RUNNER_TEMP/doc-graph.svg"
 
-      - name: Smoke fleet.py over a ghsync-layout root
+      - name: Smoke fleet.py over a reposync-layout root
         if: ${{ !cancelled() && matrix.suite == 'smoke' }}
         shell: bash
         working-directory: skills/assess
@@ -439,9 +439,9 @@ jobs:
           uv run --locked --python 3.11 python ../../tests/fixtures/windows_smoke/check_fleet_rows.py \
             "$RUNNER_TEMP/fleet-list/repos.jsonl" acme/gadget acme/widget
 
-      # A ghsync GitLab layout nests the full project path, so a deep tree passes
+      # A reposync GitLab layout nests the full project path, so a deep tree passes
       # the 260-character path limit (#1269). longpath.py builds a repository
-      # with core.longpaths=true (as a ghsync clone has it) and one module whose
+      # with core.longpaths=true (as a reposync clone has it) and one module whose
       # absolute path is over 300 characters, then checks that lizard
       # (complexity), grimp (structure), vulture (liveness) and rg (markers)
       # each read it. vulture is not a locked dependency, so --with puts it on

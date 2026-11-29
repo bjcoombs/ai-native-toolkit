@@ -5,7 +5,7 @@ Reference for `lib/ci/ci_includes.py` (with `lib/ci/ci_include_items.py`, the `i
 
 ## The merged configuration (#1180)
 
-`merged_config(repo_root, ghsync_root)` returns a `MergedConfig`, or None without a readable
+`merged_config(repo_root, reposync_root)` returns a `MergedConfig`, or None without a readable
 `.gitlab-ci.yml`. It is built from `resolve_includes`, whose `Resolution.slots` list GitLab's
 merge order and whose `Resolution.root` holds the repository's own file. An unread include's
 slot carries the item as written (`Slot.include`, `<kind>: <source>`), so a reader can tell which
@@ -66,11 +66,11 @@ include it is: the secrets guard counts only the Secret-Detection include's own 
 ## Renamed projects (#1357)
 
 A `project:` or `component:` include written against a project's old path has no clone there
-once the project is renamed or moved. `resolve_includes(repo_root, ghsync_root, renames)` and
+once the project is renamed or moved. `resolve_includes(repo_root, reposync_root, renames)` and
 `merged_config(...)` take an `IncludeRenames`, made under `--platform` by the private network
 spec `gitlab_include_renames` (`lib/hosting/gitlab_include_renames.py`): each include project
 with no clone is read through `glab api projects/<path>`, and GitLab answers an old path with the
-project at its new one. A path answered under a new path that is cloned in the ghsync root reads
+project at its new one. A path answered under a new path that is cloned in the reposync root reads
 from that clone; nothing is cloned or checked out at the old path. The record keeps the include
 id as written.
 
@@ -87,7 +87,7 @@ GitLab's merged configuration, which follows the rename on GitLab's side.
 
 ## Include resolution (#766)
 
-GitLab CI includes resolved offline, from the ghsync root (issue #766).
+GitLab CI includes resolved offline, from the reposync root (issue #766).
 
 ``ci_checks`` (#698) and ``review_automation`` (#696) read a repository's own
 ``.gitlab-ci.yml``. On an estate where the jobs come from shared templates, the
@@ -101,8 +101,8 @@ disk, returns its text so those scans read the included jobs too:
   a template it is read at the template's resolved commit. A glob is not
   expanded (``glob``).
 - ``project: <path>`` with ``file:`` (a scalar or a list) and ``ref:``: the
-  clone ``<root>/<path>/<last segment>-main`` of the ghsync root passed as
-  ``--ghsync-root`` (``fleet.py`` passes its ROOT). Each path segment matches
+  clone ``<root>/<path>/<last segment>-main`` of the reposync root passed as
+  ``--reposync-root`` (``fleet.py`` passes its ROOT). Each path segment matches
   ignoring case, as GitLab paths do, so ``Grp/CI-Templates`` finds the clone
   ``grp/ci-templates`` on every OS; two entries differing only in case are
   ambiguous (``not_cloned``) (#859). The file is read with
@@ -111,7 +111,7 @@ disk, returns its text so those scans read the included jobs too:
   that is not a plain ref name (a CI variable, an option-like value), is
   ``ref_missing``: reading HEAD instead could credit, or deny, the wrong
   version. No ``ref:`` reads HEAD (``ref_basis: head``), the project's default
-  branch in a ghsync clone.
+  branch in a reposync clone.
 - **A ref by input** (#1339): ``$[[ inputs.<name> ]]`` in a ``ref:`` or a component's
   ``@<version>`` is substituted first (``lib/ci/ci_include_inputs.py``). The value comes from
   the ``inputs:`` of the include item that read the file, else from the file's own
@@ -170,10 +170,10 @@ GitLab CI includes resolved offline (issue #766), read by `ci_checks` and
 `review_automation`. `include_items(text)` parses the top-level `include:` of a GitLab CI
 file into `IncludeItem(kind, source, files, ref, line)` (block list, single mapping,
 flow list or mapping, bare strings; `file:` as a scalar, flow list or block list) and
-says whether a section exists. `resolve_includes(repo_root, ghsync_root)` (cached per
+says whether a section exists. `resolve_includes(repo_root, reposync_root)` (cached per
 argument pair) walks the repository's `.gitlab-ci.yml`: `local:` from the work tree
 (`ref_basis: worktree`) or, inside a template, from the template's commit; `project:`
-from the clone `<ghsync_root>/<path>/<last>-main` (segments matched ignoring case, #859) with `git show <commit>:<file>` at
+from the clone `<reposync_root>/<path>/<last>-main` (segments matched ignoring case, #859) with `git show <commit>:<file>` at
 `ref:` when the clone holds it (`ref_basis: ref`), at HEAD only with no `ref:` (`head`); a pin
 the clone does not hold, or no plain ref name (a CI variable), is `ref_missing`; `component:
 <host>/<project>/<name>@<v>` from `templates/<name>.yml` or `templates/<name>/template.yml`
@@ -193,13 +193,13 @@ published), and `Resolution.includes` one `IncludeRecord` per item, published as
 |-------|-------|
 | `kind` | `local`, `project`, `component`, `template`, `remote`, `unknown` (an `unparsed` entry: its kind is not known, so it never counts as `local`, #959) |
 | `id` | `gitlab_project:<path>` / `gitlab_component:<path>` (lowercased, the `shared_tooling` id); null for the other kinds. Kept in counts-only output (ID rule) |
-| `status` | `resolved`; `toolkit_gate` (the toolkit's own gate template, known to run no project tests, #1152); or why not: `no_root` (no `--ghsync-root`), `not_cloned`, `file_missing`, `not_offline`, `glob`, `bad_path`, `depth_limit`, `file_limit`, `unparsed` (an `include:` entry naming no item this reader parses, including an unquoted YAML tag, anchor or alias such as `!reference [x]`), `ref_missing`, `input_ref` (a `$[[ inputs.<name> ]]` ref with no value known, #1339) |
+| `status` | `resolved`; `toolkit_gate` (the toolkit's own gate template, known to run no project tests, #1152); or why not: `no_root` (no `--reposync-root`), `not_cloned`, `file_missing`, `not_offline`, `glob`, `bad_path`, `depth_limit`, `file_limit`, `unparsed` (an `include:` entry naming no item this reader parses, including an unquoted YAML tag, anchor or alias such as `!reference [x]`), `ref_missing`, `input_ref` (a `$[[ inputs.<name> ]]` ref with no value known, #1339) |
 | `ref_basis` | `ref`, `head`, `worktree`; null unless resolved |
 | `depth` | 1 for the repository's own include; nested records follow their parent |
 
 An item is resolved only when every file it names was read. `ci_checks` adds the
 `resolved_includes` / `unresolved_includes` counts; a consumer that needs "jobs this run
 could not read" reads `unresolved_includes > 0`. The root reaches the scan as the registry
-input `ghsync_root` (`run_setup.ghsync_root`: None in an interactive run; the headless
-`assess_signals --ghsync-root`, which `fleet.py` passes as its ROOT unless
+input `reposync_root` (`run_setup.reposync_root`: None in an interactive run; the headless
+`assess_signals --reposync-root`, which `fleet.py` passes as its ROOT unless
 `--delete-after`). Tests: `tests/test_ci_includes.py`.

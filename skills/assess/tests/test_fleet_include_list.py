@@ -1,4 +1,4 @@
-"""The ghsync --from-list helper for CI include projects, lib/fleet/fleet_include_list.py and its CLI (issue #1356)."""
+"""The reposync --from-list helper for CI include projects, lib/fleet/fleet_include_list.py and its CLI (issue #1356)."""
 from __future__ import annotations
 
 import base64

@@ -1,5 +1,5 @@
 <!-- assess:run_id=20261124070603-7fa74e4a artifact_schema_version=1.43.0 -->
-# Hotspot: `skills/ghsync/scripts/ghsync.sh`
+# Hotspot: `skills/reposync/scripts/reposync.sh`
 
 _First flagged: 2026-11-24. Last seen: 2026-11-24. Status: new._
 
@@ -20,7 +20,7 @@ _First flagged: 2026-11-24. Last seen: 2026-11-24. Status: new._
 
 ## Briefing for editing this file
 
-Use this briefing when about to modify `skills/ghsync/scripts/ghsync.sh`:
+Use this briefing when about to modify `skills/reposync/scripts/reposync.sh`:
 
 Hotspot (new). 1134 LOC, aggregate cyclomatic complexity 224, 12 commits in churn window. (Briefing refined by LLM via assess_finalize - see Suggested actions below.)
 

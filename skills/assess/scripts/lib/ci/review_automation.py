@@ -35,7 +35,7 @@ flow collection (``ci_triggers.unclosed_on``), which GitHub rejects. A GitLab in
 in the included file, so whether they run in merge-request pipelines is not read
 (a known limit). Includes inside a GitLab template the run resolved offline
 (``lib/ci/ci_includes.py``, #766: a ``local:`` file, or a ``project:`` /
-``component:`` clone in the ``--ghsync-root``) are matched the same way: such a
+``component:`` clone in the ``--reposync-root``) are matched the same way: such a
 match keeps the path and line of the repository's own include that led to it,
 tracked as that file is, with ``depth`` the include level it was found at (0
 for the repository's own file). Job scripts in a template are not read for
@@ -68,7 +68,7 @@ It is listed in ``signals.PLATFORM_SCANS`` so the platform pass rebuilds it from
 the measured ``review_reality``.
 
 AI review committed in CI and the Layer 7 level 1 signal (issue #696).
-`scan_review_automation(repo_root, fleet_config, ghsync_root, merged_ci)` writes `{available, present, kinds[],
+`scan_review_automation(repo_root, fleet_config, reposync_root, merged_ci)` writes `{available, present, kinds[],
 matches[]}`; a match is `{kind, rule, reviewer, path, line, tracked, on_changes, depth}`.
 The include entries of GitLab files `ci_includes.resolve_includes` read are matched as the
 repository's own are (#766), keeping the path and line of the repository's own include that
@@ -273,14 +273,14 @@ def _read(path: Path) -> str | None:
 
 
 def _gitlab_matches(repo_root: Path, tracked: frozenset[Path] | None,
-                    configured: Sequence[str], ghsync_root: Path | None,
+                    configured: Sequence[str], reposync_root: Path | None,
                     merged: MergedCi) -> list[ReviewMatch]:
     path = repo_root / _GITLAB_CI
     if not _in_repo_file(repo_root, path) or (text := _read(path)) is None:
         return []
     own_tracked = is_tracked(path, tracked)
     sources = [(text, None, 0)] + [(f.text, f.line, f.depth)
-                                   for f in resolve_includes(repo_root, ghsync_root).files]
+                                   for f in resolve_includes(repo_root, reposync_root).files]
     out: list[ReviewMatch] = []
     seen: set[str] = set()
     for body, top_line, depth in sources:
@@ -339,14 +339,14 @@ def _config_file_matches(repo_root: Path, tracked: frozenset[Path] | None) -> li
 
 
 def scan_review_automation(repo_root: Path, fleet_config: FleetConfig | None = None,
-                           ghsync_root: Path | None = None,
+                           reposync_root: Path | None = None,
                            merged_ci: object = None) -> ReviewAutomationBlock:
     """Build the ``review_automation`` block for one repository. ``merged_ci`` is the
     ``gitlab_merged_ci`` reading (``lib/hosting/gitlab_ci_lint.py``); anything else is not read."""
     repo_root = repo_root.resolve()
     tracked = tracked_files(repo_root)
     configured = configured_components(fleet_config)
-    matches = (_gitlab_matches(repo_root, tracked, configured, ghsync_root, as_merged(merged_ci))
+    matches = (_gitlab_matches(repo_root, tracked, configured, reposync_root, as_merged(merged_ci))
                + _workflow_matches(repo_root, tracked, configured)
                + _config_file_matches(repo_root, tracked))
     credited = {m["kind"] for m in matches if m["tracked"] and m["on_changes"]}

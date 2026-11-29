@@ -690,7 +690,7 @@ def _gitlab(rel: str, text: str, unsettled: frozenset[int] = frozenset()) -> lis
     return found
 
 
-def _gitlab_merged(repo: Path, ghsync_root: Path | None) -> tuple[list[ModelJob], int, list[str], int]:
+def _gitlab_merged(repo: Path, reposync_root: Path | None) -> tuple[list[ModelJob], int, list[str], int]:
     """The GitLab model jobs as GitLab merges them (#1180, ``lib.ci.ci_merged_view``): each file with
     its merged jobs blanked, then each merged job rendered once with its effective keys, so a
     root override, an included job and an ``extends:`` template's ``script:`` read together.
@@ -701,9 +701,9 @@ def _gitlab_merged(repo: Path, ghsync_root: Path | None) -> tuple[list[ModelJob]
     override and an ``extends:`` read as GitLab runs them, else the root file and each included
     file as written."""
     text = read_config(repo, GITLAB_CI)
-    resolution = resolve_includes(repo, ghsync_root)
+    resolution = resolve_includes(repo, reposync_root)
     unread = int(not text.strip()) + resolution.unresolved
-    config = merged_config(repo, ghsync_root)
+    config = merged_config(repo, reposync_root)
     view = merged_view(config) if config is not None and config.sources[0] == text else None
     at = [0] + [included.line for included in resolution.files]
     sources = list(view.texts) if view is not None else [text, *(f.text for f in resolution.files)]
@@ -730,7 +730,7 @@ def _eval_ci_texts(repo: Path, tracked: frozenset[str], files: list[str]) -> dic
     return {rel: read_config(repo, rel) for rel in [*files, *sorted(actions)]}
 
 
-def scan_ci_model_jobs(repo_root: Path, ghsync_root: Path | None = None) -> CiModelJobsBlock:
+def scan_ci_model_jobs(repo_root: Path, reposync_root: Path | None = None) -> CiModelJobsBlock:
     """Build the ``ci_model_jobs`` block (see the module doc)."""
     repo = repo_root.resolve()
     tracked = repo_files(repo)
@@ -742,7 +742,7 @@ def scan_ci_model_jobs(repo_root: Path, ghsync_root: Path | None = None) -> CiMo
     eval_unsettled = 0
     eval_texts = _eval_ci_texts(repo, tracked, files)
     if GITLAB_CI in files:
-        gitlab_jobs, gitlab_unread, gitlab_texts, eval_unsettled = _gitlab_merged(repo, ghsync_root)
+        gitlab_jobs, gitlab_unread, gitlab_texts, eval_unsettled = _gitlab_merged(repo, reposync_root)
         jobs += gitlab_jobs
         unread += gitlab_unread
         del eval_texts[GITLAB_CI]  # read as GitLab merges it, below

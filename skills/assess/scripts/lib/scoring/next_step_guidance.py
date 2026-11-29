@@ -687,7 +687,7 @@ _MEASURE_HINTS = {
                  "included_jobs`: a GitLab `include:` whose template is not cloned in the "
                  "fleet root, or a `template:` or `remote:` include, a reusable workflow from "
                  "another repository): the check may live there. Cloning the template into "
-                 "the same ghsync root lets the fleet read it. `enforced_check_runs` is also "
+                 "the same reposync root lets the fleet read it. `enforced_check_runs` is also "
                  "unknown when the check's workflow or job has triggers the scan cannot settle "
                  "(`enforced_basis: unknown_trigger`: no `on:` key, a `workflow_call` nobody "
                  "calls, a GitLab `rules: if:` on a custom variable): say when the workflow "

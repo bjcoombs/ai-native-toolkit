@@ -1,4 +1,4 @@
-"""Tests for fleet coverage against ghsync's discovery listing (issue #745): lib/fleet/fleet_coverage.py
+"""Tests for fleet coverage against reposync's discovery listing (issue #745): lib/fleet/fleet_coverage.py
 and ``fleet.py --discovered``."""
 from __future__ import annotations
 
@@ -38,8 +38,8 @@ def _row(repo: str, status: str = STATUS_OK) -> FleetRow:
 # --- parsing ---------------------------------------------------------------
 
 
-def test_both_ghsync_listing_formats_parse_and_a_repeat_counts_once():
-    text = "\n".join(["# from ghsync", "grp/plain/", "", _line("grp/a"), _line("grp/c", archived=True),
+def test_both_reposync_listing_formats_parse_and_a_repeat_counts_once():
+    text = "\n".join(["# from reposync", "grp/plain/", "", _line("grp/a"), _line("grp/c", archived=True),
                       _line("grp/empty", branch=None), _line("grp/blank", branch=""), "grp/a"])
     assert fc.parse_discovery(text) == [
         fc.Discovered("grp/plain", False), fc.Discovered("grp/a", False), fc.Discovered("grp/c", True),
@@ -60,7 +60,7 @@ def test_a_malformed_line_names_its_number(text, line):
         fc.parse_discovery(text)
 
 
-def test_ghsyncs_archived_cache_adds_the_archived_repositories_its_listing_leaves_out(tmp_path):
+def test_reposyncs_archived_cache_adds_the_archived_repositories_its_listing_leaves_out(tmp_path):
     (tmp_path / "list.txt").write_text("grp/a\ngrp/b\n", encoding="utf-8")
     (tmp_path / fc.ARCHIVED_CACHE).write_text("grp/b\ngrp/old\n", encoding="utf-8")
     assert fc.read_discovery(tmp_path / "list.txt", tmp_path) == [

@@ -9,7 +9,7 @@ closed. Only the scanned checkout (``<repo>/<repo>-main``) is removed, and only
 when nothing in it would be lost:
 
 - the row is ``ok`` (a failed scan keeps its clone for diagnosis and a retry);
-- the checkout is in the ghsync layout, not a symlink, and a main clone (a
+- the checkout is in the reposync layout, not a symlink, and a main clone (a
   ``.git`` directory at the work-tree root, not a linked worktree);
 - ``git status --porcelain --ignored`` is empty: no change, untracked or
   ignored file;
@@ -52,7 +52,7 @@ DELETED = "deleted"
 
 # Keep-reason tokens: why a clone was left in place.
 KEEP_SCAN_NOT_OK = "scan_not_ok"
-KEEP_NOT_LAYOUT = "not_ghsync_layout"
+KEEP_NOT_LAYOUT = "not_reposync_layout"
 KEEP_SYMLINK = "symlink"
 KEEP_NOT_MAIN_CLONE = "not_a_main_clone"
 KEEP_PROTECTED = "holds_protected_path"

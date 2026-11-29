@@ -12,7 +12,7 @@ Two files hold detail you read on demand (paths relative to the repo root):
 - `.github/claude-review/assess-core-boundary.md` - the `/assess`
   deterministic-core rules. Read it whenever the diff touches
   `skills/assess/scripts/`. It applies only there: its network limits do not
-  bind other skills' scripts, and `ghsync` and `ghreport` reach the network by
+  bind other skills' scripts, and `reposync` and `ghreport` reach the network by
   design.
 
 ## Project
@@ -25,7 +25,7 @@ workflows) and agents (`agents/*.md`). The runtime code is the Python
 `floor_anchor.py` and `floor_check.py`, and the `contract/` gates and
 `canaries/` harness), and the scripts other
 skills ship under `skills/<name>/scripts/` (Python and bash: `fleet`,
-`ghreport`, `ghsync`, `marathon`, `refine` and `doc-contradictions` today).
+`ghreport`, `reposync`, `marathon`, `refine` and `doc-contradictions` today).
 Review those to the same bar as the `/assess` core. It is a **public** repo.
 
 The product's thesis is **truth-pressure**: honest, navigable docs and

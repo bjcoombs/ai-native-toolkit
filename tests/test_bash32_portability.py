@@ -1,4 +1,4 @@
-"""The ghsync and ghreport scripts run under bash 3.2, macOS's /bin/bash (#1472).
+"""The reposync and ghreport scripts run under bash 3.2, macOS's /bin/bash (#1472).
 
 macOS ships bash 3.2.57 as /bin/bash, and a Mac user without Homebrew bash
 runs the skill scripts with it. Two kinds of failure matter there:
@@ -6,19 +6,19 @@ runs the skill scripts with it. Two kinds of failure matter there:
 - Builtins and syntax added in bash 4 or later (`mapfile`, `readarray`,
   associative arrays, namerefs, case-changing expansions and the rest of
   ``BASH4_FEATURES``) are a syntax or "command not found" error. The lint below
-  reads every script under skills/ghsync/scripts and skills/ghreport/scripts
+  reads every script under skills/reposync/scripts and skills/ghreport/scripts
   and fails on any of them in code (comments are ignored).
 - Under `set -u`, bash 3.2 to 4.3 treat "${arr[@]}" on an empty array as an
   unbound variable and abort. No lint can tell which arrays can be empty, so
-  the behavioural tests here run ghsync under /bin/bash itself when it is bash
+  the behavioural tests here run reposync under /bin/bash itself when it is bash
   3.x, and the macOS workflow (.github/workflows/macos-bash32.yml) runs the
-  whole ghsync and ghreport suites with /bin/bash first on PATH. Expand an
+  whole reposync and ghreport suites with /bin/bash first on PATH. Expand an
   array that can be empty as ${arr[@]+"${arr[@]}"}, or guard it with its
   length.
 - After such an abort bash 3.2 runs the EXIT trap with $? = 0, and the
   trap's status becomes the script's, so the abort exited 0 (#1673). The
   tests below force an abort after each trap and assert a non-zero exit, and
-  pin that ghreport reads a shell error from ghsync as a failed discovery.
+  pin that ghreport reads a shell error from reposync as a failed discovery.
 """
 import os
 import re
@@ -31,10 +31,10 @@ from gitbash import BASH, IS_WINDOWS, base_env, write_script
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT_DIRS = (
-    REPO / "skills" / "ghsync" / "scripts",
+    REPO / "skills" / "reposync" / "scripts",
     REPO / "skills" / "ghreport" / "scripts",
 )
-GHSYNC = REPO / "skills" / "ghsync" / "scripts" / "ghsync.sh"
+REPOSYNC = REPO / "skills" / "reposync" / "scripts" / "reposync.sh"
 
 # Each pattern names a bash 4+ feature bash 3.2 rejects.
 BASH4_FEATURES = {
@@ -79,7 +79,7 @@ def bash4_uses(text: str) -> list[tuple[int, str]]:
 
 def test_the_lint_reads_every_script() -> None:
     names = {p.name for p in _scripts()}
-    assert {"ghsync.sh", "ghreport.sh", "ghreport_github.sh"} <= names
+    assert {"reposync.sh", "ghreport.sh", "ghreport_github.sh"} <= names
 
 
 @pytest.mark.parametrize(
@@ -184,16 +184,16 @@ def _porcelain(tmp_path: Path, repos_json: str) -> subprocess.CompletedProcess[s
         "PATH": f"{stub_dir}{os.pathsep}{os.environ['PATH']}",
         "REPOS_JSON": str(tmp_path / "repos.json"),
     }
-    env.pop("GHSYNC_BLACKLIST", None)
+    env.pop("REPOSYNC_BLACKLIST", None)
     return subprocess.run(
-        ["/bin/bash", str(GHSYNC), "--org", "testorg", "--root", str(root), "--porcelain"],
+        ["/bin/bash", str(REPOSYNC), "--org", "testorg", "--root", str(root), "--porcelain"],
         capture_output=True, encoding="utf-8", errors="replace", env=env, timeout=60,
     )
 
 
 @needs_bash3
-def test_ghsync_lists_repos_under_bash32_with_no_blacklist(tmp_path: Path) -> None:
-    # The default path: GHSYNC_BLACKLIST unset leaves REPO_BLACKLIST empty.
+def test_reposync_lists_repos_under_bash32_with_no_blacklist(tmp_path: Path) -> None:
+    # The default path: REPOSYNC_BLACKLIST unset leaves REPO_BLACKLIST empty.
     res = _porcelain(
         tmp_path,
         '[{"name":"zebra","isArchived":false,"defaultBranchRef":{"name":"main"}},'
@@ -205,7 +205,7 @@ def test_ghsync_lists_repos_under_bash32_with_no_blacklist(tmp_path: Path) -> No
 
 
 @needs_bash3
-def test_ghsync_handles_an_empty_org_under_bash32(tmp_path: Path) -> None:
+def test_reposync_handles_an_empty_org_under_bash32(tmp_path: Path) -> None:
     res = _porcelain(tmp_path, "[]")
     assert res.returncode == 0, res.stderr
     assert "unbound variable" not in res.stderr
@@ -219,7 +219,7 @@ def test_ghsync_handles_an_empty_org_under_bash32(tmp_path: Path) -> None:
 # put a reference to an unset variable after the line named, and run it.
 
 GHREPORT_DIR = REPO / "skills" / "ghreport" / "scripts"
-ABORT_LINE = ': "$ghsync_test_unset_1673"\n'
+ABORT_LINE = ': "$reposync_test_unset_1673"\n'
 
 
 def _with_abort_after(script: Path, dest: Path, anchor: str) -> None:
@@ -249,7 +249,7 @@ def _stub_env(tmp_path: Path, repos_json: str) -> dict[str, str]:
         "PATH": f"{stub_dir}{os.pathsep}{os.environ['PATH']}",
         "REPOS_JSON": str(tmp_path / "repos.json"),
     }
-    env.pop("GHSYNC_BLACKLIST", None)
+    env.pop("REPOSYNC_BLACKLIST", None)
     return env
 
 
@@ -265,17 +265,17 @@ ONE_REPO = '[{"name":"alpha","isArchived":false,"defaultBranchRef":{"name":"main
         # After the trap that also removes the status directory.
         (
             "export QUIET_MODE DRY_RUN GITHUB_DEV_PATH ORG PROVIDER GITLAB_HOST"
-            " GITLAB_SCHEME GHSYNC_STATUS_DIR",
+            " GITLAB_SCHEME REPOSYNC_STATUS_DIR",
             ["--dry-run", "--quiet"],
         ),
     ],
     ids=["porcelain", "sync"],
 )
-def test_ghsync_abort_exits_nonzero_under_bash32(
+def test_reposync_abort_exits_nonzero_under_bash32(
     tmp_path: Path, anchor: str, args: list[str]
 ) -> None:
-    script = tmp_path / "ghsync.sh"
-    _with_abort_after(GHSYNC, script, anchor)
+    script = tmp_path / "reposync.sh"
+    _with_abort_after(REPOSYNC, script, anchor)
     root = tmp_path / "root"
     root.mkdir()
     res = subprocess.run(
@@ -289,14 +289,14 @@ def test_ghsync_abort_exits_nonzero_under_bash32(
 
 @needs_bash3
 def test_ghreport_abort_exits_nonzero_under_bash32(tmp_path: Path) -> None:
-    # ghreport finds ghsync at ../../ghsync/scripts/ghsync.sh from its own dir.
+    # ghreport finds reposync at ../../reposync/scripts/reposync.sh from its own dir.
     report_dir = tmp_path / "skills" / "ghreport" / "scripts"
-    sync_dir = tmp_path / "skills" / "ghsync" / "scripts"
+    sync_dir = tmp_path / "skills" / "reposync" / "scripts"
     report_dir.mkdir(parents=True)
     sync_dir.mkdir(parents=True)
     for part in GHREPORT_DIR.glob("ghreport_*.sh"):
         _copy_script(part, report_dir / part.name)
-    _copy_script(GHSYNC, sync_dir / "ghsync.sh")
+    _copy_script(REPOSYNC, sync_dir / "reposync.sh")
     _with_abort_after(
         GHREPORT_DIR / "ghreport.sh", report_dir / "ghreport.sh",
         'echo "Querying state for ${#repos[@]} repo(s) ..." >&2',
@@ -314,8 +314,8 @@ def test_ghreport_abort_exits_nonzero_under_bash32(tmp_path: Path) -> None:
 
 
 # ── ghreport reads a failed discovery as a failure (#1673) ───────────────────
-# A stand-in ghsync.sh lets each test choose what discovery prints and how it
-# exits. These run under any bash: they pin ghreport's reading of ghsync.
+# A stand-in reposync.sh lets each test choose what discovery prints and how it
+# exits. These run under any bash: they pin ghreport's reading of reposync.
 
 
 needs_bash_jq = pytest.mark.skipif(
@@ -324,14 +324,14 @@ needs_bash_jq = pytest.mark.skipif(
 )
 
 
-def _ghreport_with_ghsync(tmp_path: Path, ghsync_body: str) -> subprocess.CompletedProcess[str]:
+def _ghreport_with_reposync(tmp_path: Path, reposync_body: str) -> subprocess.CompletedProcess[str]:
     report_dir = tmp_path / "skills" / "ghreport" / "scripts"
-    sync_dir = tmp_path / "skills" / "ghsync" / "scripts"
+    sync_dir = tmp_path / "skills" / "reposync" / "scripts"
     report_dir.mkdir(parents=True)
     sync_dir.mkdir(parents=True)
     for part in GHREPORT_DIR.glob("ghreport*.sh"):
         _copy_script(part, report_dir / part.name)
-    write_script(sync_dir / "ghsync.sh", ghsync_body)
+    write_script(sync_dir / "reposync.sh", reposync_body)
     root = tmp_path / "root"
     root.mkdir()
     return subprocess.run(
@@ -344,12 +344,12 @@ def _ghreport_with_ghsync(tmp_path: Path, ghsync_body: str) -> subprocess.Comple
 
 
 @needs_bash_jq
-def test_ghreport_reads_a_shell_error_from_ghsync_as_failed_discovery(
+def test_ghreport_reads_a_shell_error_from_reposync_as_failed_discovery(
     tmp_path: Path,
 ) -> None:
     # What a bash 3.2 abort looked like to ghreport: status 0, empty stdout,
     # the shell's own error line on stderr.
-    res = _ghreport_with_ghsync(
+    res = _ghreport_with_reposync(
         tmp_path,
         "#!/bin/bash\n"
         'echo "Org:  testorg" >&2\n'
@@ -358,26 +358,26 @@ def test_ghreport_reads_a_shell_error_from_ghsync_as_failed_discovery(
     )
     assert res.returncode != 0, res.stderr
     assert "No repositories discovered" not in res.stderr
-    assert "repo discovery via ghsync failed" in res.stderr
+    assert "repo discovery via reposync failed" in res.stderr
 
 
 @needs_bash_jq
-def test_ghreport_reads_a_nonzero_ghsync_as_failed_discovery(tmp_path: Path) -> None:
-    res = _ghreport_with_ghsync(tmp_path, "#!/bin/bash\nexit 3\n")
+def test_ghreport_reads_a_nonzero_reposync_as_failed_discovery(tmp_path: Path) -> None:
+    res = _ghreport_with_reposync(tmp_path, "#!/bin/bash\nexit 3\n")
     assert res.returncode != 0
     assert "No repositories discovered" not in res.stderr
-    assert "repo discovery via ghsync failed" in res.stderr
+    assert "repo discovery via reposync failed" in res.stderr
 
 
 @needs_bash_jq
 def test_ghreport_still_reports_an_empty_org(tmp_path: Path) -> None:
-    # ghsync's --porcelain sends its progress lines to stderr; they are not
+    # reposync's --porcelain sends its progress lines to stderr; they are not
     # errors, and an org with no repositories is still a clean run.
-    res = _ghreport_with_ghsync(
+    res = _ghreport_with_reposync(
         tmp_path,
         "#!/bin/bash\n"
         'echo "Org:  testorg" >&2\n'
-        'echo "Found 0 archived repositories (cached to .ghsync-archived)" >&2\n'
+        'echo "Found 0 archived repositories (cached to .reposync-archived)" >&2\n'
         "exit 0\n",
     )
     assert res.returncode == 0, res.stderr

@@ -9,7 +9,7 @@ summary = "Whether a GitHub Actions or GitLab CI line runs a test or lint comman
 issues = [698, 775, 782, 787, 919, 920, 928, 1152, 1179, 1180, 1339, 1357]
 callable = "lib.ci.ci_checks:scan_ci_checks"
 publishes = ["ci_checks"]
-reads = ["repo_root", "ghsync_root", "gitlab_merged_ci", "external_ci", "gitlab_include_renames"]
+reads = ["repo_root", "reposync_root", "gitlab_merged_ci", "external_ci", "gitlab_include_renames"]
 stage = "post_offers"
 platform_pass = true
 headless = { ci_checks = "registered" }

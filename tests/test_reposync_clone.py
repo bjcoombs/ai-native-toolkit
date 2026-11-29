@@ -1,6 +1,6 @@
-"""Behavioural contract for ghsync's clone and sync path.
+"""Behavioural contract for reposync's clone and sync path.
 
-Runs the real `ghsync.sh` offline. `gh` is stubbed on PATH, and
+Runs the real `reposync.sh` offline. `gh` is stubbed on PATH, and
 `gh repo clone` runs a real `git clone https://github.com/<org>/<path>.git`,
 which a throwaway global git config (`GIT_CONFIG_GLOBAL`) rewrites with
 `url.<base>.insteadOf` onto local bare repos. No network, no auth.
@@ -16,7 +16,7 @@ Repository paths cover every shape the layout code handles:
   would collapse the two; keyed on the path they stay distinct.
 
 Plus three repos that must never be cloned: `arch-one` (archived),
-`blocked` and `ns/blocked` (blacklisted by path via GHSYNC_BLACKLIST).
+`blocked` and `ns/blocked` (blacklisted by path via REPOSYNC_BLACKLIST).
 """
 import os
 import shutil
@@ -24,14 +24,14 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ghsync_gitlab_env import HOST as GITLAB_HOST
-from ghsync_gitlab_env import SYNCED as GITLAB_SYNCED
-from ghsync_gitlab_env import Env as GitLabEnv
-from ghsync_gitlab_env import _config as gitlab_config
+from reposync_gitlab_env import HOST as GITLAB_HOST
+from reposync_gitlab_env import SYNCED as GITLAB_SYNCED
+from reposync_gitlab_env import Env as GitLabEnv
+from reposync_gitlab_env import _config as gitlab_config
 from gitbash import BASH, base_env, rmtree
 
 REPO = Path(__file__).resolve().parent.parent
-GHSYNC = REPO / "skills" / "ghsync" / "scripts" / "ghsync.sh"
+REPOSYNC = REPO / "skills" / "reposync" / "scripts" / "reposync.sh"
 ORG = "testorg"
 
 SYNCED = ["alpha", "dotted.name-x", "ns/alpha", "ns/nested"]
@@ -117,7 +117,7 @@ class Env:
             "GIT_CONFIG_GLOBAL": str(gitconfig),
             "GIT_CONFIG_NOSYSTEM": "1",
             "GH_LOG": str(self.gh_log),
-            "GHSYNC_BLACKLIST": BLACKLIST,
+            "REPOSYNC_BLACKLIST": BLACKLIST,
         }
         for path in SYNCED + NEVER_CLONED:
             self._make_bare(path)
@@ -164,7 +164,7 @@ class Env:
 
     def run(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [BASH, str(GHSYNC), "--org", ORG, "--root", str(self.root),
+            [BASH, str(REPOSYNC), "--org", ORG, "--root", str(self.root),
              "--quiet", *args],
             capture_output=True, text=True, env=self.env, timeout=120,
         )
@@ -220,6 +220,22 @@ def test_first_run_clones_into_path_layout(env: Env) -> None:
     clones = [ln for ln in env.gh_log.read_text().splitlines()
               if ln.startswith("gh repo clone")]
     assert sorted(ln.split()[3] for ln in clones) == [f"{ORG}/{p}" for p in SYNCED]
+
+
+def test_the_old_blacklist_variable_still_skips_and_warns(env: Env) -> None:
+    """#1717: GHSYNC_BLACKLIST, the variable's name before the rename, is still read."""
+    env.env.pop("REPOSYNC_BLACKLIST")
+    env.env["GHSYNC_BLACKLIST"] = BLACKLIST
+    res = env.run("--porcelain")
+    assert res.returncode == 0, res.stderr
+    assert res.stdout.splitlines() == SYNCED
+    assert "GHSYNC_BLACKLIST is deprecated; use REPOSYNC_BLACKLIST" in res.stderr
+
+
+def test_the_new_blacklist_variable_prints_no_warning(env: Env) -> None:
+    res = env.run("--porcelain")
+    assert res.returncode == 0, res.stderr
+    assert "deprecated" not in res.stderr
 
 
 def test_second_run_is_up_to_date(env: Env) -> None:
@@ -293,7 +309,7 @@ def test_failed_clone_removes_only_its_own_directories(env: Env) -> None:
 
 def test_quiet_clone_passes_q_to_git(env: Env) -> None:
     """Under --quiet, gh repo clone forwards -q so git prints no Cloning line,
-    and ghsync prints no Cloning / Cloned line of its own."""
+    and reposync prints no Cloning / Cloned line of its own."""
     res = env.run()
     assert res.returncode == 0, res.stdout + res.stderr
     clones = [ln for ln in env.gh_log.read_text().splitlines()
@@ -332,7 +348,7 @@ def test_gitlab_clone_carries_core_longpaths(tmp_path: Path) -> None:
 
 def test_filename_too_long_is_named_in_failed_summary(env: Env) -> None:
     res = subprocess.run(
-        [BASH, str(GHSYNC), "--org", ORG, "--root", str(env.root), "--quiet"],
+        [BASH, str(REPOSYNC), "--org", ORG, "--root", str(env.root), "--quiet"],
         capture_output=True, text=True, timeout=120,
         env={**env.env, "GH_CLONE_TOO_LONG": f"{ORG}/ns/nested"},
     )
@@ -424,7 +440,7 @@ def test_clone_flag_without_value_fails(env: Env, args: list[str]) -> None:
 
 def test_partial_without_quiet_omits_q(env: Env) -> None:
     res = subprocess.run(
-        [BASH, str(GHSYNC), "--org", ORG, "--root", str(env.root),
+        [BASH, str(REPOSYNC), "--org", ORG, "--root", str(env.root),
          "--partial", "--limit", "1"],
         capture_output=True, text=True, env=env.env, timeout=120,
     )

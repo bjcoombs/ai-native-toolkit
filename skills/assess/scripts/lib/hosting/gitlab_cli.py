@@ -22,7 +22,7 @@ reads (``origin``, else the sole remote):
 
 - a github.com remote, or none, is not GitLab: ``glab`` is never invoked;
 - a ``gitlab.com`` remote is GitLab; ``glab`` must then be installed and
-  authenticated for the host (the preflight ``ghsync`` runs), or the read
+  authenticated for the host (the preflight ``reposync`` runs), or the read
   degrades with ``glab_not_installed`` / ``not_authenticated`` /
   ``unreachable``;
 - any other host is GitLab only when ``glab auth status --hostname <host>``
@@ -60,7 +60,7 @@ The GitLab side of the platform seam, with `gh_cli`'s contract: the `glab` binar
 subprocess with `--hostname` on every call, no token read, JSON parsed in Python, every
 call capped (`GLAB_TIMEOUT_SECONDS`, 20; the self-managed probe
 `GLAB_PROBE_TIMEOUT_SECONDS`, 8). Failures raise `gh_cli.GhUnavailable`: `glab_not_installed`,
-`not_authenticated`, `unreachable` (ghsync's network patterns, or a probe timeout),
+`not_authenticated`, `unreachable` (reposync's network patterns, or a probe timeout),
 `no_access` (HTTP 401/403), `not_found` (HTTP 404), `rate_limited` (HTTP 429 after the
 backoff), `glab_timeout`, `glab_error` (any other non-zero exit), `glab_bad_json`. `glab`
 runs through `platform_cli.run_cli`. `open_gitlab` detects the provider from the
@@ -71,7 +71,7 @@ failure returns None so the caller degrades exactly as before. `parse_remote` re
 https/http (port kept), scp-like and `ssh://` (port dropped) remotes with nested
 groups, and rejects a host or path segment outside a strict character set (the remote
 comes from the assessed repository and reaches argv). `normalize_host` ports
-`ghsync.sh`'s `--host` normalisation. `branch_protection(project, branch, rules=None)` returns the
+`reposync.sh`'s `--host` normalisation. `branch_protection(project, branch, rules=None)` returns the
 protected-branch rules covering a branch: the rule of that exact name and every `*`
 wildcard rule matching it via `branch_pattern`, combined, since GitLab applies every
 matching rule and an exact name does not override a wildcard (issue #648; a name holding
@@ -137,7 +137,7 @@ _HTTP_STATUS_RE = re.compile(r"\(HTTP (\d{3})\)")
 _STATUS_TEXT_RE = re.compile(
     r"\b(401|403|404|429) (?:Unauthorized|Forbidden|Too Many Requests|[A-Za-z ]*Not Found)")
 
-# ghsync's reachability patterns (ghsync.sh gitlab_preflight).
+# reposync's reachability patterns (reposync.sh gitlab_preflight).
 _UNREACHABLE_RE = re.compile(
     r"no such host|dial tcp|connection refused|timed? ?out|could not resolve"
     r"|network is unreachable|tls handshake|i/o timeout",
@@ -163,7 +163,7 @@ class GitlabProject:
 
 
 def normalize_host(raw: str) -> str:
-    """A host as ``ghsync`` normalises ``--host``: scheme and any path dropped.
+    """A host as ``reposync`` normalises ``--host``: scheme and any path dropped.
 
     ``https://gitlab.example.com/`` and ``gitlab.example.com/x`` both give
     ``gitlab.example.com``; a port is kept. Lower-cased; empty when nothing

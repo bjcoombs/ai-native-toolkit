@@ -314,7 +314,7 @@ def test_empty_repository_with_limit(tmp_path: Path) -> None:
 
 def test_empty_repo_flag_with_a_branch_name_reports_empty(tmp_path: Path) -> None:
     """GitLab can report empty_repo: true while still naming a default
-    branch. ghsync discovery treats that as empty, so ghreport does too:
+    branch. reposync discovery treats that as empty, so ghreport does too:
     no pipeline or protection call, and no false `unprotected` verdict."""
     project = {**_project("grp/alpha"), "default_branch": "main", "empty_repo": True}
     env = Env(tmp_path, {ALPHA: [project]})

@@ -3,13 +3,13 @@
 ``skills/fleet/scripts/fleet.py`` is the command; this module does the work so
 it sits under the lib gates (mypy strict, coverage, the README seam map).
 
-Targets come from a ghsync root (``discover_root``) or a list file
+Targets come from a reposync root (``discover_root``) or a list file
 (``targets_from_list``). Each target runs ``assess_signals.py`` (#545) in its
 own process, counts-only by default (#546), from a worker pool
 (``run_fleet``). A target that cannot be scanned becomes a ``failed`` row with
 a reason token; it never stops the run.
 
-Layout read (``skills/ghsync``): ``<root>/<path>/<repo>-main`` with a sibling
+Layout read (``skills/reposync``): ``<root>/<path>/<repo>-main`` with a sibling
 ``worktree/``, where ``<path>`` is the repo name (GitHub) or the
 ``path_with_namespace`` (GitLab, any depth). A directory ``D`` is a repository
 when it holds ``<D.name>-main``; discovery never descends into one, nor into
@@ -56,7 +56,7 @@ Read only: every git call here and in the scan runs with
 directory, and their output lands in that scratch directory, never in a target.
 
 The core of `skills/fleet/scripts/fleet.py` (issue #567): headless signals across a
-ghsync root or a list, one JSONL row per repository. `discover_root` walks
+reposync root or a list, one JSONL row per repository. `discover_root` walks
 `<root>/<path>/<repo>-main` at any depth (by layout, not by a valid `.git`, so a broken
 checkout is reported rather than skipped), never descending into a found repository,
 `worktree/` or a hidden directory. `targets_from_list` takes a checkout, its repository
@@ -228,7 +228,7 @@ class ScanOptions:
     fleet_config: Path | None = None  # absolute: scans run with the scratch directory as cwd
     platform: bool = False  # set: assess_signals --platform (the platform pass, lib/fleet/fleet_platform.py)
     cache_dir: Path | None = None  # set: the scan's gh/glab response cache (lib/hosting/platform_cli.py)
-    ghsync_root: Path | None = None  # set: assess_signals --ghsync-root (GitLab includes, #766)
+    reposync_root: Path | None = None  # set: assess_signals --reposync-root (GitLab includes, #766)
     units: bool = False  # set: assess_signals --units on the offline scan (monorepo unit rows, #866)
     managed_settings: bool = False  # set: assess_signals --managed-settings (this machine's policy, #1153)
     packs: tuple[Path, ...] = ()  # absolute: assess_signals --pack each, in order, on the offline scan (#1276)
@@ -301,7 +301,7 @@ def layout_id(repo_dir: Path, root: Path) -> str:
 
 
 def discover_root(root: Path) -> list[Target]:
-    """Every ghsync-layout repository under ``root``, sorted by id."""
+    """Every reposync-layout repository under ``root``, sorted by id."""
     root = root.resolve()
     found: list[Target] = []
     for current, dirs, _files in os.walk(root):
@@ -355,7 +355,7 @@ def _locate(entry: str, root: Path | None, base: Path) -> tuple[Path, Path]:
     except RuntimeError as e:  # ~nosuchuser/repo: no such user's home
         raise ValueError(f"list entry {entry!r}: cannot expand {head!r} ({e})") from e
     if not path.is_absolute():
-        # With a root, a relative entry is a root path (ghsync --porcelain)
+        # With a root, a relative entry is a root path (reposync --porcelain)
         # unless it exists only from the working directory; an uncloned one
         # still resolves under the root, so its failed row keeps the layout id.
         from_base = base / path
@@ -366,7 +366,7 @@ def _locate(entry: str, root: Path | None, base: Path) -> tuple[Path, Path]:
         return path.parent, path
     if _is_repo_dir(path) or not (path / ".git").exists():
         return path, path / checkout_name(path)
-    return path, path  # a plain checkout outside the ghsync layout
+    return path, path  # a plain checkout outside the reposync layout
 
 
 def _list_id(repo_dir: Path, checkout: Path, root: Path | None) -> str:
@@ -389,7 +389,7 @@ def targets_from_list(entries: Iterable[str], root: Path | None, base: Path) -> 
 
     An entry is a checkout (``<repo>-main``), its repository directory, a plain
     git checkout, or (with ``root``) a path relative to the root such as
-    ghsync's ``--porcelain`` output.
+    reposync's ``--porcelain`` output.
     """
     resolved_root = root.resolve() if root is not None else None
     targets: dict[str, Target] = {}
@@ -553,8 +553,8 @@ def signals_command(checkout: Path, out: Path, options: ScanOptions) -> list[str
         command += ["--scans", scans]
     if options.fleet_config is not None:
         command += ["--fleet-config", str(options.fleet_config)]
-    if options.ghsync_root is not None:
-        command += ["--ghsync-root", str(options.ghsync_root)]
+    if options.reposync_root is not None:
+        command += ["--reposync-root", str(options.reposync_root)]
     if options.managed_settings:
         command.append("--managed-settings")
     if options.platform:

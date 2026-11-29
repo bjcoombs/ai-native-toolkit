@@ -1,10 +1,10 @@
-"""Fleet coverage: the assessed repositories against what ghsync discovered (issue #745).
+"""Fleet coverage: the assessed repositories against what reposync discovered (issue #745).
 
-``fleet.py --discovered FILE`` reads ghsync's discovery listing: ``--porcelain``
+``fleet.py --discovered FILE`` reads reposync's discovery listing: ``--porcelain``
 output (one path per line) or ``--porcelain-json`` output (one object per line with a
 ``path``; ``archived`` and ``default_branch`` are read, every other key is ignored).
 Blank lines and ``#`` comments are skipped and a repeated path counts once. The
-archived-repos cache ghsync keeps in the root (``ROOT/.gh_archived_repos``, one path
+archived-repos cache reposync keeps in the root (``ROOT/.gh_archived_repos``, one path
 per line) adds the archived repositories its listing leaves out.
 
 Each discovered path lands in exactly one bucket, first match wins:
@@ -12,8 +12,8 @@ Each discovered path lands in exactly one bucket, first match wins:
 1. ``assessed``: a row with ``status`` ``ok``;
 2. ``failed_scan``: a row with ``status`` ``failed`` (cloned, but it could not be scanned),
    except a ``missing_checkout`` row: a ``--from-list`` entry with no clone falls through;
-3. ``archived_or_empty``: ``archived`` true, or an empty ``default_branch`` (ghsync skips both);
-4. ``excluded_by_filters``: a ghsync checkout under ROOT that this run was not given
+3. ``archived_or_empty``: ``archived`` true, or an empty ``default_branch`` (reposync skips both);
+4. ``excluded_by_filters``: a reposync checkout under ROOT that this run was not given
    (a ``--from-list`` run that left it out);
 5. ``not_cloned``: anything else.
 
@@ -27,8 +27,8 @@ Counts only: no repository name is kept, so ``run.json`` and ``report.md`` stay
 counts-only under every output mode. Without a listing the coverage is ``None`` and
 ``coverage_line`` says it is unknown, never that every repository was assessed.
 
-Fleet coverage against ghsync's discovery listing (issue #745). `read_discovery` parses
-`fleet.py --discovered FILE` (`parse_discovery`: ghsync `--porcelain` paths or
+Fleet coverage against reposync's discovery listing (issue #745). `read_discovery` parses
+`fleet.py --discovered FILE` (`parse_discovery`: reposync `--porcelain` paths or
 `--porcelain-json` objects, `archived` and an empty `default_branch` read, a repeated path
 once, a malformed line a `DiscoveryError` naming its number) and adds the paths in the root's
 `.gh_archived_repos` cache as archived. `reconcile` puts each discovered path in one bucket,
@@ -49,7 +49,7 @@ from typing import NamedTuple, TypedDict
 
 from lib.fleet.runner import MISSING_CHECKOUT, STATUS_OK, FleetRow, checkout_name
 
-ARCHIVED_CACHE = ".gh_archived_repos"  # ghsync's archived-repos cache in the root
+ARCHIVED_CACHE = ".gh_archived_repos"  # reposync's archived-repos cache in the root
 
 
 class DiscoveryError(ValueError):
@@ -108,7 +108,7 @@ def parse_discovery(text: str) -> list[Discovered]:
 
 
 def read_discovery(listing: Path, root: Path) -> list[Discovered]:
-    """``listing`` parsed, plus the archived paths in ``root``'s ghsync cache that it lacks."""
+    """``listing`` parsed, plus the archived paths in ``root``'s reposync cache that it lacks."""
     try:
         entries = parse_discovery(listing.read_text(encoding="utf-8"))
     except OSError as e:
@@ -119,7 +119,7 @@ def read_discovery(listing: Path, root: Path) -> list[Discovered]:
         try:
             archived = parse_discovery(cache.read_text(encoding="utf-8", errors="replace"))
         except (OSError, DiscoveryError) as e:
-            raise DiscoveryError(f"ghsync's archived-repos cache {cache}: {e}") from e
+            raise DiscoveryError(f"reposync's archived-repos cache {cache}: {e}") from e
         entries += [Discovered(a.path, True) for a in archived if a.path not in listed]
     return entries
 
@@ -173,7 +173,7 @@ def coverage_line(coverage: Coverage | None, scanned: int) -> str:
     c = coverage
     text = (f"**Coverage:** {c['assessed']} of {c['discoverable']} discoverable repositories were "
             f"assessed. Not yet assessed: {c['archived_or_empty']} archived or empty (skipped by "
-            f"ghsync), {c['not_cloned']} discovered but not cloned, {c['failed_scan']} cloned but "
+            f"reposync), {c['not_cloned']} discovered but not cloned, {c['failed_scan']} cloned but "
             f"could not be scanned, {c['excluded_by_filters']} excluded by filters.")
     if c["not_in_listing"]:
         text += (f" {_repos(c['not_in_listing'])} scanned here "
