@@ -9,8 +9,8 @@ and ``source.<module>.<line>.<column>.<n>``:
 
 - each string constant and f-string that is not a docstring; a replaced field of an f-string
   reads as the one word ``N``;
-- in a literal that holds a script (``(function``), each run of quoted literals joined by ``+``,
-  read as one string;
+- in a literal that holds a script (``(function``), each run of quoted literals (either quote) joined
+  by ``+``, read as one string;
 - each split at the end of a block tag (``</p>``, ``</li>``, a heading, a cell), with tags removed;
 - with leading marks removed, and kept when it holds ``MIN_WORDS`` or more alphabetic words, so
   ids, keys and patterns drop out; a literal that opens a style sheet is left out whole.
@@ -38,9 +38,10 @@ _LIB = Path(__file__).resolve().parent
 _FLEET = _LIB / "fleet"
 _TAG = re.compile(r"<[^>]*>")
 _BLOCK_END = re.compile(r"</(?:p|li|h\d|caption|th|td|summary|button)>")
-_LITERAL = r'"(?:[^"\\\n]|\\.)*"'
+_LITERAL = r"""(?:"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')"""
 _JOINED = re.compile(rf"{_LITERAL}(?:\s*\+\s*{_LITERAL})*")
-_COMMENT = re.compile(r"^[ \t]*//[^\n]*|/\*.*?\*/", re.M | re.S)
+# A literal, kept whole, or a comment, dropped: a quote inside a comment opens no literal.
+_COMMENT = re.compile(rf"({_LITERAL})|(?<![:\\])//[^\n]*|/\*(?s:.*?)\*/")
 _WORD = re.compile(r"[A-Za-z'’]+[.,:;!?]?")
 _STYLE_SHEET = re.compile(r"\s*(?:<style|:root\{)")  # a literal that opens a style sheet holds no prose
 
@@ -71,14 +72,14 @@ def pieces(text: str) -> list[str]:
         return []
     texts = [text]
     if "(function" in text:
-        script = _COMMENT.sub("", text)
+        script = _COMMENT.sub(lambda m: m.group(1) or "", text)
         texts = ["".join(part[1:-1] for part in re.findall(_LITERAL, m.group(0))) for m in _JOINED.finditer(script)]
     out: list[str] = []
     for t in texts:
         for block in _BLOCK_END.split(t):
             # leading marks join a fragment to the value before it ("; change: N")
             piece = " ".join(_TAG.sub(" ", block).replace('\\"', '"').split()).lstrip(";,:. ")
-            if sum(1 for w in piece.split() if _WORD.fullmatch(w)) >= MIN_WORDS:
+            if sum(1 for w in piece.split() if _WORD.fullmatch(w.replace("*", "").strip("_"))) >= MIN_WORDS:
                 out.append(piece)
     return out
 

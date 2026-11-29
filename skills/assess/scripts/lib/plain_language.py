@@ -35,7 +35,8 @@ __all__ = ["RULES_FILE", "PlainFinding", "breaches", "check", "rules_path", "sen
 RULES_FILE = "plain-language-rules.yaml"
 _SKILL = Path(__file__).resolve().parents[2]
 
-_CODE = re.compile(r"`[^`]*`")
+# A code span opens and closes with backtick fences of one length (``a`b`` is one span).
+_CODE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)", re.S)
 _LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 _MASK = "codespan"
 _STRIP = ".,;:!?\"'()[]*"

@@ -69,6 +69,17 @@ def test_a_code_span_is_masked_before_the_joiners_and_counts_as_one_word(rules: 
     assert _rule_ids("Read `docs/a. rubric.md` first.", rules) == []
 
 
+def test_a_double_backtick_span_is_one_span_and_hides_no_later_prose(rules: dict[str, Any]) -> None:
+    assert _rule_ids("Read ``rubric item`name`` first.", rules) == []
+    assert _rule_ids("Read ``a`b`` in the rubric `now`.", rules) == ["glossary"]
+
+
+def test_single_quoted_script_prose_and_bold_words_are_read() -> None:
+    script = "(function () {\n  x = 1; // the page's note\n  return '<p>The rubric names every gate.</p>';\n})();"
+    assert pieces(script) == ["The rubric names every gate."]
+    assert pieces("**The rubric**.") == ["**The rubric**."]
+
+
 def test_markdown_reads_as_its_words(rules: dict[str, Any]) -> None:
     link = "**Start here:** [run the check](https://example.invalid/a/very/long/path) now."
     assert check(link, rules) == []
