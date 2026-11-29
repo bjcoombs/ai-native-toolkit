@@ -100,7 +100,7 @@ def test_a_secrets_guard_behind_an_unread_ci_include_reads_step_3_not_measured()
 
 def test_unresolved_ci_includes_read_step_3_not_measured_never_step_3_or_a_gate_not_held() -> None:
     signals = _step3_signals()
-    signals["ci_checks"] = {"enforced_check_runs": None, "enforced_basis": "ci_includes_unresolved",
+    signals["ci_checks"] = {"enforced_test_runs": None, "test_basis": "ci_includes_unresolved",
                             "lint_runs": None, "lint_basis": "ci_includes_unresolved"}
     signals["secrets_guard"] = {"configured": None, "configured_reason": "ci_includes_unresolved"}
     signals["coverage_gate"] = {"enforced_meets_minimum": None, "enforced_basis": "ci_includes_unresolved"}
@@ -197,7 +197,7 @@ def test_a_profile_reaches_its_step_3_only_with_every_new_gate_met(name: str) ->
     assert level_result(profile, _step3_signals())["step"] == 3
     for path, value in (("agent_environment", {"available": True, "check": {"named_total": 0}}),
                         ("review_evidence", {"present": False}),
-                        ("ci_checks", {"enforced_check_runs": True, "enforced_basis": "required_checks",
+                        ("ci_checks", {"enforced_test_runs": True, "test_basis": "enforced_test",
                                        "lint_runs": False}),
                         ("secrets_guard", {"configured": False, "configured_reason": None})):
         assert level_result(profile, {**_step3_signals(), path: value})["step"] == (1 if path == "agent_environment" else 2), path

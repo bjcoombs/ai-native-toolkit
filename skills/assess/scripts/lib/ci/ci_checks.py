@@ -1,7 +1,7 @@
 """Does the repository's CI run a test or lint command? (issue #698)
 
-Layer 5 level 1 of the default maturity model reads this block, so the CI row
-measures CI rather than the instruction file Layer 0 already scores. The
+Layer 5 level 1 of the default maturity model reads this block (``enforced_test_runs``,
+#1775), so the CI row measures CI rather than the instruction file Layer 0 already scores. The
 evidence is static, read from the files at HEAD:
 
 - The CI configuration files ``lib.instructions.command_index`` indexes: GitHub Actions
@@ -243,6 +243,14 @@ unmasked line of its job runs ``git diff --exit-code`` (``lib.ci.ci_lint_gates``
 - ``no_lint_command`` / ``no_ci`` (false): CI files with no lint or
   may-lint line, or no CI file.
 
+``enforced_test_runs`` (issue #1775) is Layer 5 level 1, the ``ci_runs_tests`` gate:
+``enforced_check_runs`` read over test commands only (``lib.ci.ci_test_command``), so a
+linter or type checker alone no longer holds the gate. ``test_basis`` takes the
+``enforced_basis`` tokens, with ``enforced_test`` and ``no_test_command`` for
+``enforced_check`` and ``no_check_command``. A line that may run tests this scan does not
+read (``make check``, ``npm run foo``, ``sbt test``, ``pre-commit run``) is
+``check_target`` (null), never false.
+
 ``test_or_lint_configured`` and ``enforced_check_runs`` keep their meaning, apart
 from #919: a version-only command and a subfolder workflow count in no signal.
 
@@ -251,13 +259,13 @@ from #919: a version-only command and a subfolder workflow count in no signal.
 changes, so a reader sees why the two signals disagree. ``basis`` describes
 ``test_or_lint_configured``; it reads ``external_ci`` or ``external_ci_marker`` where
 ``enforced_basis`` does, and ``test_or_lint_configured`` keeps its value (as for
-``unread_ci_system``). Layer 5 level 1 reads ``enforced_check_runs``; a stored
+``unread_ci_system``). Layer 5 level 1 reads ``enforced_test_runs``; a stored
 scan without the key reads unknown there.
 
 Does CI run a test or lint command (issue #698), can it fail the job (#775), and does
-it run a linter (#782)?
-Layer 5 level 1 of the default maturity model reads it, so the CI row measures CI, not
-the instruction file; Layer 3 level 1 reads `lint_runs`.
+it run a linter (#782) or tests (#1775)?
+Layer 5 level 1 of the default maturity model reads `enforced_test_runs`, so the CI row
+measures CI, not the instruction file; Layer 3 level 1 reads `lint_runs`.
 `scan_ci_checks(repo_root, reposync_root, merged_ci)` reads the files `command_index.ci_config_files`
 selects (GitHub Actions workflows directly under `.github/workflows/`, never a subfolder,
 which GitHub does not run (#919); `.gitlab-ci.yml`) plus the GitLab include files
@@ -265,7 +273,7 @@ which GitHub does not run (#919); `.gitlab-ci.yml`) plus the GitLab include file
 ci_files, check_commands, included_files, included_check_commands, resolved_includes,
 unresolved_includes, includes[], test_or_lint_configured, basis, enforced_check_runs,
 enforced_basis, masked_check_commands, off_trigger_check_commands, lint_runs,
-lint_basis, unread_ci_files}`. Each line (`\\` continuations joined first and `with:`
+lint_basis, enforced_test_runs, test_basis, unread_ci_files}`. Each line (`\\` continuations joined first and `with:`
 inputs settled, #799: see above), with its `- ` / `run:` / `script:` lead and a trailing `\\` dropped
 (`command_index.ci_line_text`), is split into shell segments by
 `command_resolver.extract_commands` on its own (an apostrophe or fence on one line
@@ -311,8 +319,7 @@ off those triggers are `off_trigger_check_commands`, and an unsettled trigger re
 null with `enforced_basis: unknown_trigger`), else null under the
 same `included_jobs` rule, else null with `enforced_basis: check_target` when an
 unmasked line on ordinary changes runs a target whose recipe is not read
-(`_line_may_check`: `check_command.may_check`, issue #920), else false. Layer 5 level 1 reads
-`enforced_check_runs`; a stored scan without the key reads unknown there. `basis`
+(`_line_may_check`: `check_command.may_check`, issue #920), else false. `basis`
 still describes `test_or_lint_configured`, which keeps its meaning apart from #919's
 version-only and subfolder cases, which count nowhere.
 `lint_runs` (issue #782) is the enforced test for lint lines alone: the same masking
@@ -393,11 +400,12 @@ from lib.ci.ci_lint_gates import line_compiler_gate, line_dotnet_build, lint_gat
 from lib.ci.ci_lint_inputs import NO_INPUTS, LintInputs, read_lint_inputs
 from lib.ci.ci_lines import (
     LINT_ACTIONS as LINT_ACTIONS, MAY_LINT_ACTIONS as MAY_LINT_ACTIONS, LineTest,
-    _line_may_check, _line_may_lint, _line_runs_check, _line_runs_lint, _skipped_check,
+    _line_may_check, _line_may_lint, _line_may_test, _line_runs_check, _line_runs_lint,
+    _line_runs_test, _skipped_check,
     count_check_lines as count_check_lines, lint_action as lint_action)
 from lib.ci.ci_check_state import (
     EnforcedBasis as EnforcedBasis, External as External, LintBasis as LintBasis, Tally,
-    _enforced_state, _lint_state, _max, _sum)
+    TestBasis as TestBasis, _enforced_state, _lint_state, _max, _sum, _test_state)
 from lib.ci.ci_masking import mask_lines, unmasked_lines
 from lib.named_check import instruction_words, named_count
 from lib.ci.ci_triggers import Trigger, gitlab_line_triggers, keep, resolve_workflows, workflow_trigger
@@ -471,6 +479,8 @@ class CiChecksBlock(TypedDict):
     off_trigger_check_commands: int
     lint_runs: bool | None  # Layer 3 level 1 (#782)
     lint_basis: LintBasis
+    enforced_test_runs: bool | None  # Layer 5 level 1 (#1775)
+    test_basis: TestBasis
     unread_ci_files: int  # tracked unread CI files (#787, #928; lib.unread_ci)
 
 
@@ -493,6 +503,11 @@ def enforced_check_commands(text: str) -> tuple[int, int]:
 def _is_lint_test(test: LineTest) -> bool:
     """``_line_runs_lint``, bare or bound to a ``present`` predicate (#937)."""
     return getattr(test, "func", test) is _line_runs_lint
+
+
+def _declared_test(line: str, *, script_item: bool = True) -> bool:
+    """A declared-only ``with:`` input line (#799) that runs or may run tests."""
+    return any(t(line, script_item=script_item) for t in (_line_runs_test, _line_may_test))
 
 
 def _declared_check(line: str, *, script_item: bool = True) -> bool:
@@ -542,12 +557,14 @@ def _trigger_tally(text: str, workflow: Trigger | None,
     for test in tests:
         skip = steps if _is_lint_test(test) else frozenset()
         passing = lint_inputs.may_pass if _is_lint_test(test) else frozenset()
-        extra = (gated if _is_lint_test(test) else unknown if test is _line_may_check
+        may_reader = _declared_check if test is _line_may_check else _declared_test
+        reads_unknown = test in (_line_may_check, _line_may_test)
+        extra = (gated if _is_lint_test(test) else unknown if reads_unknown
                  else lint_inputs.unsure if test is _line_may_lint else frozenset())
         counts = [count_check_lines(_drop(k, skip | (passing if n < 2 else frozenset())), context=lines,
                                     test=test, extra=extra) for n, k in enumerate(kept)]
-        if test is _line_may_check and declared:
-            counts = [c + count_check_lines(h, context=lines, test=_declared_check, extra=unknown)
+        if reads_unknown and declared:
+            counts = [c + count_check_lines(h, context=lines, test=may_reader, extra=unknown)
                       for c, h in zip(counts, held_kept, strict=True)]
         # extra too: an unknown command under a continue-on-error expression is a may-pass line
         may_pass = sum(count_check_lines(_drop(k, skip), context=lines, test=test, extra=extra) for k in may)
@@ -642,7 +659,9 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
         partial(t, present=present) for t in (_line_runs_check, _line_runs_lint,
                                               instruction_words(runs_missing(_line_runs_check)),
                                               runs_missing(_line_runs_lint))
-    ) + (_line_may_lint, _line_may_check, line_compiler_gate, line_dotnet_build)
+    ) + (_line_may_lint, _line_may_check, line_compiler_gate, line_dotnet_build,
+         partial(_line_runs_test, present=present),
+         partial(runs_missing(_line_runs_test), present=present), _line_may_test)
     # GitLab's merge (#1180): jobs whose keys come from several places read as merged.
     config = merged_config(root, reposync_root, renames) if resolution is not None else None
     view = merged_view(config) if config is not None and config.sources[0] == texts.get(".gitlab-ci.yml") else None
@@ -655,14 +674,14 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
     tallies += [_trigger_tally(t, None, tests) for t in
                 (view.texts[1:] if view else (f.text for f in resolution.files) if resolution else ())]
     tallies += [_trigger_tally(view.rendered, None, tests, unsettled=view.unsettled)] if view else []
-    check_t, lint_t, miss_t, lint_miss_t, may_t, may_check_t, gate_t, dotnet_t = (
-        _sum(t[i] for t in tallies) for i in range(len(tests)))
+    (check_t, lint_t, miss_t, lint_miss_t, may_t, may_check_t, gate_t, dotnet_t,
+     test_t, test_miss_t, may_test_t) = (_sum(t[i] for t in tallies) for i in range(len(tests)))
     ordinary, unknown, off, masked, may_pass = check_t
     if merged.read and merged.text is not None:
         # GitLab's merged configuration (#796) repeats the file's own jobs: read it only
         # where the files alone found no enforced check, as basis reads merged_config.
-        m_check, m_lint, m_miss, m_lint_miss, m_may, m_may_check, m_gate, m_dotnet = _trigger_tally(
-            merged.text, None, tests)
+        (m_check, m_lint, m_miss, m_lint_miss, m_may, m_may_check, m_gate, m_dotnet,
+         m_test, m_test_miss, m_may_test) = _trigger_tally(merged.text, None, tests)
         m_ordinary, m_unknown, m_off, m_masked, m_may_pass = m_check
         if not lint_t[0]:
             lint_t, may_t = _max(lint_t, m_lint), _max(may_t, m_may)
@@ -673,6 +692,9 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
             may_check_t, miss_t = _max(may_check_t, m_may_check), _max(miss_t, m_miss)
         if not (checks or included_checks):
             off, masked = m_off, m_masked
+        if not test_t[0]:
+            test_t, may_test_t = _max(test_t, m_test), _max(may_test_t, m_may_test)
+            test_miss_t = _max(test_miss_t, m_test_miss)
     found = bool(checks or included_checks or any(check_t))   # a read script body (#1033)
     runs, basis = _basis(found, bool(merged_checks), elsewhere=bool(elsewhere), partial=partial_merge,
                          unread=bool(unread), files=bool(files), external=external,
@@ -682,6 +704,9 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
         ordinary, unknown, may_check_t, elsewhere=bool(elsewhere), unread=bool(unread),
         any_check=bool(found or merged_checks or named_count(check_commands, texts.values())), has_files=bool(files), external=external,
         missing=miss_t, may_pass=may_pass)
+    test_runs, test_basis = _test_state(
+        test_t, may_test_t, elsewhere=bool(elsewhere), unread=bool(unread), has_files=bool(files),
+        external=external, missing=test_miss_t)
     lint_runs, lint_basis = _lint_state(lint_t, _max(may_t, may_check_t), elsewhere=bool(elsewhere),
                                         partial=partial_merge, unread=bool(unread),
                                         has_files=bool(files), external=external,
@@ -705,4 +730,5 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
             "enforced_check_runs": enforced_runs, "enforced_basis": enforced_basis,
             "masked_check_commands": masked, "off_trigger_check_commands": off,
             "lint_runs": lint_runs, "lint_basis": lint_basis,
+            "enforced_test_runs": test_runs, "test_basis": test_basis,
             "unread_ci_files": unread}

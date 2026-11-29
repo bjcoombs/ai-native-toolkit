@@ -29,7 +29,7 @@ from test_headline import ci2  # noqa: F401 - ci2 is a fixture
 # Run-context blocks that meet every handover practice.
 HANDOVER_MET: dict[str, Any] = {
     "layer_grades": {"instruction_file_present": True},
-    "ci_checks": {"lint_runs": True, "enforced_check_runs": True},
+    "ci_checks": {"lint_runs": True, "enforced_test_runs": True},
     "coverage_gate": {"enforced_meets_minimum": True},
     "review_evidence": {"present": True},
     "doc_staleness": {"summary": {"stale_pct": 10}},
@@ -230,7 +230,7 @@ def test_handover_met_reads_ready_for_handover() -> None:
 
 
 def test_without_ci_running_the_tests_the_one_gap_is_named() -> None:
-    lines = _summary(_blocks(ci_checks={"lint_runs": True, "enforced_check_runs": False}),
+    lines = _summary(_blocks(ci_checks={"lint_runs": True, "enforced_test_runs": False}),
                      resolve("handover", None))
     assert lines[1] == ("Not ready for handover (profile: handover). "
                         "Missing: CI and the agent's local check (not met).")
@@ -291,7 +291,7 @@ def test_the_default_model_adds_no_lines() -> None:
 @pytest.mark.parametrize("name", ["handover", "citizen"])
 def test_the_single_repository_step_is_the_fleet_step(name: str, tmp_path: Path) -> None:
     for choice in (resolve(name, None), single_repo_choice(None, _custom(tmp_path))):
-        for ctx in (_blocks(), _blocks(ci_checks={"enforced_check_runs": False}), {}):
+        for ctx in (_blocks(), _blocks(ci_checks={"enforced_test_runs": False}), {}):
             mine = core_scans.level(*(ctx.get(k) for k in LEVEL_READS), choice)
             fleet = repo_level(choice.model, {"scans": ctx})  # type: ignore[typeddict-item]
             assert mine == fleet

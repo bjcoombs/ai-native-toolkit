@@ -46,8 +46,8 @@ new signal has to be classified on purpose; ``input_class`` raises
 - ``git_history`` and ``execution_artifact``: commit history, and the output of
   running something at the commit. Grade ``measured``.
 - ``ci_executed``: a CI line that CI runs on every change; the pipeline
-  enforces its result. Grade ``verified``. ``ci_checks.enforced_check_runs``
-  (#775) has it: a check line counts only when its exit code can fail the job
+  enforces its result. Grade ``verified``. ``ci_checks.enforced_test_runs``
+  (#775, #1775) has it: a test line counts only when its exit code can fail the job
   (``lib/ci/ci_masking.py``) and its workflow or job runs on ordinary changes
   (``lib/ci/ci_triggers.py``: a GitHub ``push`` / ``pull_request`` /
   ``merge_group`` event, a GitLab job no ``when: manual``, ``only:`` or

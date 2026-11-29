@@ -146,7 +146,7 @@ Every check manifest entry says why it matters to an agent. The loader is
 **Version rule.** `manifest_version = 1` loads with no whys (every accessor returns `""`), and a
 version 1 manifest carrying any why, source or `tags` table is rejected. `manifest_version = 2`
 (the core) requires every why above, whatever the manifest's `owner`; a missing one is a named
-error such as `core/ci_checks.toml entries[4] (core.cond.layer-5-ci.1.enforced_check_runs).why:
+error such as `core/ci_checks.toml entries[4] (core.cond.layer-5-ci.1.enforced_test_runs).why:
 required`. A why is 1 to 300 characters and passes `lib.vocabulary` (no banned word, no layer
 number). A scan's why may be exactly `exempt: plumbing` only when no row or finding reads the
 scan, directly or through another collector's `reads` (a collector's read of its own block does
@@ -197,8 +197,8 @@ lib path that is not a module, comes back.
   Gradle and Maven readers `ci_build_follower`, #845) that the older followers go through, action inputs,
   composite actions, compound and shell statements, masking and its exemptions, scripts a
   step calls, unsure lines, and the check, lint and type-check command classifier with its
-  lint vocabulary. `ci_workflow` emits the gate workflow and moved with the `report` group.
-  Files: `__init__.py`, `agent_evals.py`, `api_compat.py`, `apidiff_reraise.py`, `check_command.py`, `ci_action_inputs.py`, `ci_build_follower.py`, `ci_check_state.py`, `ci_checks.py`, `ci_composite.py`, `ci_compound.py`, `ci_continuations.py`, `ci_exempt.py`, `ci_expressions.py`, `ci_hazards.py`, `ci_include_inputs.py`, `ci_include_items.py`, `ci_includes.py`, `ci_job_commands.py`, `ci_kept_types.py`, `ci_lines.py`, `ci_lint_gates.py`, `ci_lint_inputs.py`, `ci_masking.py`, `ci_matrix.py`, `ci_merged_view.py`, `ci_model_jobs.py`, `ci_path_filters.py`, `ci_scripts.py`, `ci_shell_text.py`, `ci_statements.py`, `ci_step_follower.py`, `ci_step_paths.py`, `ci_triggers.py`, `ci_unsure.py`, `disclosure_reader.py`, `disclosure_script.py`, `disclosure_shell.py`, `disclosure_terms.py`, `docs_kept_true.py`, `lint_vocabulary.py`, `merged_ci.py`, `repo_guards.py`, `review_automation.py`, `review_rules.py`, `shared_tooling.py`, `yaml_tree.py`.
+  lint vocabulary, and the test command classifier. `ci_workflow` emits the gate workflow and moved with the `report` group.
+  Files: `__init__.py`, `agent_evals.py`, `api_compat.py`, `apidiff_reraise.py`, `check_command.py`, `ci_action_inputs.py`, `ci_build_follower.py`, `ci_check_state.py`, `ci_checks.py`, `ci_composite.py`, `ci_compound.py`, `ci_continuations.py`, `ci_exempt.py`, `ci_expressions.py`, `ci_hazards.py`, `ci_include_inputs.py`, `ci_include_items.py`, `ci_includes.py`, `ci_job_commands.py`, `ci_kept_types.py`, `ci_lines.py`, `ci_lint_gates.py`, `ci_lint_inputs.py`, `ci_masking.py`, `ci_matrix.py`, `ci_merged_view.py`, `ci_model_jobs.py`, `ci_path_filters.py`, `ci_scripts.py`, `ci_shell_text.py`, `ci_statements.py`, `ci_step_follower.py`, `ci_step_paths.py`, `ci_test_command.py`, `ci_triggers.py`, `ci_unsure.py`, `disclosure_reader.py`, `disclosure_script.py`, `disclosure_shell.py`, `disclosure_terms.py`, `docs_kept_true.py`, `lint_vocabulary.py`, `merged_ci.py`, `repo_guards.py`, `review_automation.py`, `review_rules.py`, `shared_tooling.py`, `yaml_tree.py`.
 - **`complexity/`**: the complexity treemap renderer, `scc` coverage, the Dart scanner and
   the stats sidecar (its rows, cross-run diff and diff reliability), plus the generated- and
   raw-source exclusions they apply. Files: `__init__.py`, `dart_complexity.py`, `diff_reliability.py`, `generated_files.py`, `raw_source.py`, `scc_coverage.py`, `scc_scan.py`, `stats_diff.py`, `stats_rows.py`, `treemap_render.py`.

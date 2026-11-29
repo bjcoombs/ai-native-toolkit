@@ -105,15 +105,15 @@ aggregation = "min"
 [[rows]]
 id = "layer-5-ci"
 title = "CI and the agent's local check"
-decides = "Whether every change runs an enforced CI check."
-blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working. Runtime evidence from CI outcomes would show that."
+decides = "Whether every change runs tests in CI that can stop the job."
+blind_to = "The scan shows CI runs a test command, not that the tests catch a change that stops the code working. Runtime evidence from CI outcomes would show that."
 scope = "team"
 aggregation = "min"
 
   [[rows.levels]]
   level = 1
   truth = ["behaviour"]
-  criteria = [{ signal = "ci_checks.enforced_check_runs", op = "eq", value = true }]
+  criteria = [{ signal = "ci_checks.enforced_test_runs", op = "eq", value = true }]
 
 [[rows]]
 id = "layer-6-coverage"
@@ -209,7 +209,7 @@ gates = [
 step = 3
 name = "Unattended agent changes"
 decides = "An agent can open a change for review with no person watching. CI runs the tests, merged changes show review, a linter runs and secrets are guarded."
-blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy."
+blind_to = "The scan shows CI runs a test command, not that the tests catch a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy."
 gates = [
   { id = "instructions", row = "layer-0-instructions", level = 2 },
   { id = "ci_runs_tests", row = "layer-5-ci", level = 1 },

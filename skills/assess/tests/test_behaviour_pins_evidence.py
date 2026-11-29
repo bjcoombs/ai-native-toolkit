@@ -44,7 +44,7 @@ def _workflow(on: str, run: str, name: str = "checks") -> str:
 
 
 def _level(pins: Any, ci_runs_tests: bool | None) -> dict[str, Any]:
-    data: dict[str, Any] = {"ci_checks": {"enforced_check_runs": ci_runs_tests},
+    data: dict[str, Any] = {"ci_checks": {"enforced_test_runs": ci_runs_tests},
                             "coverage_gate": {"enforced_meets_minimum": False}}
     if pins is not None:
         data["behaviour_pins"] = pins

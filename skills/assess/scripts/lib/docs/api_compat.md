@@ -51,7 +51,7 @@ Not an invocation: an install (`go install`, `npm i -D`, `cargo install`, `pip i
 - JavaScript and TypeScript: a `*.test.*` or `*.spec.*` file with `expect(Object.keys(<module>))` compared by `toMatchSnapshot` or `toMatchInlineSnapshot`, or by `toEqual` or `toStrictEqual` with a literal array or object (never `.toEqual(Object.keys(other))`, which compares two live surfaces); a `//` comment line is skipped.
 - Files under `fixtures/`, `testdata/`, `vendor/`, `node_modules/` or `third_party/` are set aside.
 
-The arm counts when CI runs tests: `ci_checks.enforced_check_runs` is true, the reading the layer-5 condition uses. The collector reads the `ci_checks` block for that (`reads = ["repo_root", "ci_checks"]`).
+The arm counts when CI runs tests: `ci_checks.enforced_test_runs` is true, the reading the layer-5 condition uses. The collector reads the `ci_checks` block for that (`reads = ["repo_root", "ci_checks"]`).
 
 ## Declared only
 
@@ -70,7 +70,7 @@ A CI run that cannot stop its job (above) is declared. So is a tool token named 
 
 `present` is null with:
 
-- `tests_not_read`: no tool runs, a pinning test is tracked, and `ci_checks.enforced_check_runs` is null or the `ci_checks` block is absent or degraded.
+- `tests_not_read`: no tool runs, a pinning test is tracked, and `ci_checks.enforced_test_runs` is null or the `ci_checks` block is absent or degraded.
 - `ci_not_read`: no tool runs and no pinning test counts, a tool is declared or found in an unsettled form, and a tracked CI file of a system this reader does not parse (`lib.unread_ci`), a `.gitlab-ci.yml` top-level `include:`, or a follower reading with an unsettled part (a remote reusable workflow, an unread Gradle `apply from:`) may run it.
 
 With no tool and no pinning test anywhere in the tree, `present` is false even beside an unread CI system: nothing in the repository names a check that system could run.

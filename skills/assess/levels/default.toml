@@ -173,8 +173,8 @@
 #   review_reality, which needs GitHub or GitLab through gh or glab: a headless
 #   run without --platform makes no network calls, so a repository with an AI
 #   review step reads "at least 1" there, and one without reads unknown.
-# - Layer 5 level 1 reads ci_checks.enforced_check_runs (issue #775): a line
-#   of a GitHub Actions workflow or .gitlab-ci.yml runs a test or lint command
+# - Layer 5 level 1 reads ci_checks.enforced_test_runs (issues #775, #1775): a
+#   line of a GitHub Actions workflow or .gitlab-ci.yml runs a test command
 #   whose exit code can fail the job. A masked check runs but does not count:
 #   pytest || true (or || exit 0, || :), a step or job with
 #   continue-on-error: true, a GitLab job with allow_failure: true, or a
@@ -185,12 +185,13 @@
 #   workflow_dispatch or schedule, or a GitLab job kept off ordinary
 #   pipelines by when: manual, only: or rules:, does not count, and triggers
 #   the reader cannot settle (no on: key, a custom rules: if:) read unknown.
-#   A stored scan from before this signal has no enforced_check_runs and
+#   A stored scan from before this signal has no enforced_test_runs and
 #   reads unknown. The
-#   command test is the one ci_checks.test_or_lint_configured uses (pytest,
-#   make check, npm test, a ./scripts/test.sh, as
-#   check_command.is_check_command classifies an instruction file's
-#   commands, or a lint target or linter: make lint, ruff, eslint). Branch and
+#   command test is lib/ci/ci_test_command.py over the vocabulary of
+#   check_command (pytest, npm test, go test, make test, ./scripts/test.sh).
+#   A linter or type checker alone does not count (#1775). A command the scan
+#   cannot read as tests or not (make check, npm run check, pre-commit run, a
+#   test runner it does not recognise) reads unknown, never unmet. Branch and
 #   path filters are not read: a check in a push-only workflow counts the same
 #   as one on pull requests. Other CI systems are not parsed (issue #787):
 #   with no readable check line, a tracked CI file of a system the scan does
@@ -346,7 +347,7 @@
 #   cargo-semver-checks-action or buf-breaking-action. Or a tracked test pins the public exports
 #   (a Python == comparison of __all__ with a literal list of names, read with ast; Object.keys of a module
 #   against a snapshot or literal in a JS or TS test) and CI runs tests
-#   (ci_checks.enforced_check_runs). An install, --help, a masked line (|| true,
+#   (ci_checks.enforced_test_runs). An install, --help, a masked line (|| true,
 #   continue-on-error, allow_failure), a GitLab after_script, an idle job (when: never or
 #   manual) and a hidden job no running job extends do not count. A tool named only in a build
 #   file is declared, listed and never counted; docs never declare. Unknown with
@@ -616,15 +617,15 @@ aggregation = "min"
 [[rows]]
 id = "layer-5-ci"
 title = "CI and the agent's local check"
-decides = "Whether every change runs an enforced CI check, with the agent's tools pinned so its local check matches CI."
-blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working. Runtime evidence from CI outcomes would show that."
+decides = "Whether every change runs tests in CI that can stop the job, with the agent's tools pinned so its local check matches CI."
+blind_to = "The scan shows CI runs a test command, not that the tests catch a change that stops the code working. Runtime evidence from CI outcomes would show that."
 scope = "team"
 aggregation = "min"
 
   [[rows.levels]]
   level = 1
   truth = ["behaviour"]
-  criteria = [{ signal = "ci_checks.enforced_check_runs", op = "eq", value = true }]
+  criteria = [{ signal = "ci_checks.enforced_test_runs", op = "eq", value = true }]
 
   [[rows.levels]]
   level = 2
@@ -1075,7 +1076,7 @@ gates = [
 step = 3
 name = "Unattended agent changes"
 decides = "An agent can open a change for review with no person watching. CI runs the tests, merged changes show review, a linter runs and secrets are guarded."
-blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy."
+blind_to = "The scan shows CI runs a test command, not that the tests catch a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy."
 gates = [
   { id = "instructions", row = "layer-0-instructions", level = 2 },
   { id = "ci_runs_tests", row = "layer-5-ci", level = 1 },

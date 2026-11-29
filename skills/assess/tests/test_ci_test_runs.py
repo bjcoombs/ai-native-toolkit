@@ -1,0 +1,154 @@
+"""Tests for #1775: the ``ci_runs_tests`` gate needs a CI step that runs tests.
+
+``lib.ci.ci_test_command.test_verdict`` reads one command three ways: true (it runs tests),
+false (it runs none) and null (unread, so it may). ``ci_checks.enforced_test_runs`` carries
+that over the CI files with the masking and trigger rules of ``enforced_check_runs``.
+"""
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from lib.ci.ci_checks import CiChecksBlock, scan_ci_checks
+from lib.ci.ci_test_command import test_verdict as verdict
+from lib.scoring.levels import load_levels
+
+_RUNS = [
+    "pytest", "py.test -q", "uv run pytest", "poetry run pytest", "python -m pytest",
+    "python3.12 -m pytest", "coverage run -m pytest", "uv run coverage run -m pytest",
+    "sudo make test", "env CI=1 pytest", "tox", "nox", "npm test", "npm t", "npm run test:unit",
+    "yarn test", "pnpm -r test", "npx jest", "pnpm exec vitest run", "vendor/bin/phpunit",
+    "playwright test", "npx playwright test", "go test ./...", "cargo test", "bun test",
+    "mvn test", "mvn -B verify", "./mvnw verify", "./gradlew test", "./gradlew check",
+    "./gradlew :app:testReleaseUnitTest", "dotnet test", "swift test", "mix test",
+    "bazel test //...", "rails test", "php artisan test", "xcodebuild test -scheme App",
+    "make test", "make check-tests", "just test", "task test", "rake spec", "turbo run test",
+    "npx nx affected -t test", "hatch run test", "./scripts/test.sh", "bash ci/run-tests.sh",
+    "docker compose run app pytest", "bundle exec rspec", "./build/unit_tests", "xvfb-run -a npm test", "ctest",
+]
+
+_UNREAD = [
+    # A target, script or wrapped program whose recipe is not read.
+    "make check", "make ci", "make", "make foo", "npm run check", "npm run foo",
+    "./scripts/foo.sh", "./scripts/check.sh", "tox -e foo", "uv run foo", "docker compose run app",
+    "pre-commit run --all-files", "yarn check-all", "mvn package", "mvn install",
+    # Test runners the command classification does not recognise.
+    "python -m unittest", "python manage.py test", "node --test", "sbt test", "zig build test",
+    "stack test", "cabal test", "lein test", "julia -e 'using Pkg; Pkg.test()'", "behave",
+    "bats tests/", "prove -l t/", "busted", "karma start --single-run", "cucumber",
+    "robot tests/", "nose2", "nosetests", "ginkgo ./...", "gotestsum ./...", "forge test",
+    "cargo nextest run", "cargo llvm-cov", "meson test -C build", "composer test", "R CMD check .",
+    "Rscript -e 'devtools::test()'", "stestr run", "crystal spec", "elm-test", "wdio run wdio.conf.js",
+    "testcafe chrome tests/",
+    "newman run api.json", "nyc mocha", "scripts/test", "yarn workspaces foreach run test",
+    "docker compose up --exit-code-from tests",
+    "vstest.console app.dll", "dotnet vstest app.dll", "rails test:system", "mix coveralls",
+    "bazel coverage //...", "vendor/bin/codecept run", "ant", "earthly +test",
+    "Invoke-Pester -CI", "go tool gotestsum",
+]
+
+_NO_TESTS = [
+    "ruff check .", "uv run ruff check .", "ruff format --check", "npx eslint src", "mypy src",
+    "uv run mypy tests", "golangci-lint run", "go vet ./...", "cargo clippy", "cargo check",
+    "cargo fmt --check", "make lint", "npm run lint", "pnpm lint", "npm run typecheck",
+    "tsc --noEmit", "npx prettier --check .", "black --check tests", "tox -e lint", "nox -s lint",
+    "./scripts/lint.sh", "hatch run lint", "npm ci", "npm install", "uv sync --extra test",
+    "pip install -r requirements-test.txt", "python -m pip install pytest", "make install",
+    "make build", "npm run build", "mvn compile", "mvn spotless:check", "./gradlew ktlintCheck",
+    "go build ./...", "dotnet build", "echo run tests", "mkdir -p test-results",
+    "git diff --exit-code", "docker build -t test .", "pytest --version", "pytest --collect-only",
+    "make -n test", "python -m build", "npx playwright install", "coverage report",
+    "name: Run tests", "needs: test", "test:", "path: test-results/x.xml", "for f in tests/*; do",
+]
+
+
+@pytest.mark.parametrize("text", _RUNS)
+def test_a_test_command_runs_tests(text: str) -> None:
+    assert verdict(text) is True
+
+
+@pytest.mark.parametrize("text", _UNREAD)
+def test_an_unread_command_is_null_never_false(text: str) -> None:
+    assert verdict(text) is None
+
+
+@pytest.mark.parametrize("text", _NO_TESTS)
+def test_a_command_that_runs_no_tests_is_false(text: str) -> None:
+    assert verdict(text) is False
+
+
+def _write(tmp_path: Path, files: dict[str, str]) -> Path:
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    for rel, text in files.items():
+        path = tmp_path / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", "-A"], check=True)
+    return tmp_path
+
+
+def _workflow(*steps: str) -> dict[str, str]:
+    body = "".join(f"      - {step}\n" for step in steps)
+    return {".github/workflows/ci.yml":
+            f"on: [pull_request]\njobs:\n  ci:\n    runs-on: ubuntu-latest\n    steps:\n{body}"}
+
+
+def _scan(tmp_path: Path, files: dict[str, str]) -> CiChecksBlock:
+    return scan_ci_checks(_write(tmp_path, files))
+
+
+@pytest.mark.parametrize(("steps", "tests", "basis"), [
+    (("uses: actions/checkout@v4", "name: Lint tests", "run: ruff check ."), False, "no_test_command"),
+    (("run: npm ci", "run: npm run lint", "run: npx tsc --noEmit"), False, "no_test_command"),
+    (("uses: astral-sh/ruff-action@v3",), False, "no_test_command"),
+    (("uses: actions/upload-artifact@v4", "uses: dorny/test-reporter@v1", "run: ruff check ."),
+     False, "no_test_command"),
+    (("run: pytest",), True, "enforced_test"),
+    (("run: ruff check .", "run: coverage run -m pytest"), True, "enforced_test"),
+    (("run: pytest || true", "run: ruff check ."), False, "not_enforced"),
+    (("run: pytest || echo failed",), None, "check_may_pass"),
+    (("run: make check",), None, "check_target"),
+    (("run: ruff check .", "run: sbt test"), None, "check_target"),
+    (("uses: cypress-io/github-action@v6", "run: npm run lint"), None, "check_target"),
+    (("uses: pre-commit/action@v3",), None, "check_target"),
+    (("run: mvn -DskipTests verify",), False, "no_test_command"),
+    (("run: ./gradlew check -x test",), None, "check_target"),
+    (("run: ./scripts/test.sh",), None, "script_not_found"),
+])
+def test_enforced_test_runs(tmp_path: Path, steps: tuple[str, ...], tests: bool | None, basis: str) -> None:
+    block = _scan(tmp_path, _workflow(*steps))
+    assert block["enforced_test_runs"] is tests
+    assert block["test_basis"] == basis
+
+
+def test_lint_only_ci_still_runs_a_check(tmp_path: Path) -> None:
+    block = _scan(tmp_path, _workflow("run: ruff check ."))
+    assert (block["enforced_check_runs"], block["enforced_test_runs"]) == (True, False)
+
+
+def test_no_ci_reads_false(tmp_path: Path) -> None:
+    block = _scan(tmp_path, {"README.md": "x\n"})
+    assert (block["enforced_test_runs"], block["test_basis"]) == (False, "no_ci")
+
+
+def test_an_unread_ci_system_reads_null(tmp_path: Path) -> None:
+    block = _scan(tmp_path, {**_workflow("run: ruff check ."), "Jenkinsfile": "pipeline {}\n"})
+    assert (block["enforced_test_runs"], block["test_basis"]) == (None, "unread_ci_system")
+
+
+def test_a_lone_value_under_matrix_is_not_a_run(tmp_path: Path) -> None:
+    text = ("lint:\n  parallel:\n    matrix:\n      - SUITE:\n          - behave\n  script:\n"
+            "    - ruff check .\n")
+    block = _scan(tmp_path, {".gitlab-ci.yml": text})
+    assert block["enforced_test_runs"] is False
+
+
+@pytest.mark.parametrize("model", ["default", "citizen", "handover"])
+def test_the_gate_reads_the_test_signal(model: str) -> None:
+    assess = Path(__file__).resolve().parents[1] / "levels"
+    path = assess / "default.toml" if model == "default" else assess / "profiles" / f"{model}.toml"
+    rows = {r["id"]: r for r in load_levels(path)["rows"]}
+    criteria = rows["layer-5-ci"]["levels"][0]["criteria"]
+    assert [c["signal"] for c in criteria] == ["ci_checks.enforced_test_runs"]

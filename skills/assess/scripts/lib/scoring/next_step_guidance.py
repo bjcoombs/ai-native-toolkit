@@ -396,11 +396,18 @@ _WORDING: dict[str, Wording] = {
     "ci_checks.enforced_check_runs": _flag(
         "Run the test suite or linter in CI on pull requests or pushes, so an error stops the "
         "job. Examples are `make test`, `pytest`, `npm test` and `uv run ruff check`. Remove "
-        "`|| true` / `continue-on-error` / `allow_failure` from the step that runs the tests, or "
+        "`|| true` / `continue-on-error` / `allow_failure` from the step that runs the check, or "
         "re-raise the status after `set +e`.",
         "A workflow in `.github/workflows/` or `.gitlab-ci.yml` has a step that runs a test or "
         "lint command. The step is not masked and runs on ordinary changes. "
         "`ci_checks.masked_check_commands` and `off_trigger_check_commands` count the others."),
+    "ci_checks.enforced_test_runs": _flag(
+        "Run the test suite in CI on pull requests or pushes, so a broken test stops the job. "
+        "Examples are `pytest`, `npm test`, `go test ./...` and `make test`. A linter alone does "
+        "not count. Remove `|| true` and `continue-on-error` from the step that runs the tests. "
+        "Remove `allow_failure` too. After `set +e`, re-raise the status.",
+        "A workflow in `.github/workflows/` or `.gitlab-ci.yml` has a step that runs a test "
+        "command. The step is not masked and runs on ordinary changes."),
     "ci_checks.lint_runs": _flag(
         "Run a linter or type checker in CI on pull requests or pushes, so a finding stops the "
         "job. Call it from a GitHub Actions or `.gitlab-ci.yml` step, such as `ruff check .`, "

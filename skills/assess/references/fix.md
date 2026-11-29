@@ -21,7 +21,7 @@ Each file is built from what the repository already has, read by the existing de
 | Gate | File |
 |------|------|
 | `instructions` | `CLAUDE.md` naming the check command |
-| `ci_runs_tests` | `.github/workflows/tests.yml`, or a `tests` job in `.gitlab-ci.yml` |
+| `ci_runs_tests` | `.github/workflows/tests.yml`, or a `tests` job in `.gitlab-ci.yml`; a manual step when the check command found runs no tests |
 | `coverage_gate` | `.github/workflows/coverage.yml`, or a `coverage` job, at 50 percent (pytest-cov, cargo-llvm-cov, c8) |
 | guardrail | `.claude/settings.json` with the deny rule, when no permission rule is committed |
 | any other gate (`review`, `linters`, `secrets_guard`, `wide_review`, `agent_permissions`, `boundaries`) | no file: the report names the gate's task as a manual step |
