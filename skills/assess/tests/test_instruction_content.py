@@ -142,11 +142,14 @@ def test_stale_path_skips_tree_cells_property_names_and_version_branches(tmp_pat
     (".changeset", True),
     (".codex", True),
     (".continue", True),
+    (".dvc", True),
     (".gemini", True),
+    (".gitlab", True),
     (".kiro", True),
     (".roo", True),
     (".storybook", True),
     (".windsurf", True),
+    (".yarn", True),
     (".env", True),
     (".env.local", True),          # variant of .env
     (".eslintrc.json", True),      # known extension

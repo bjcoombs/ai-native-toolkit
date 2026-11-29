@@ -75,14 +75,14 @@ clj lua r jl ipynb csv tsv png jpg jpeg gif pdf dockerfile tpl j2 nix bzl
 _KNOWN_DOTFILES = frozenset("""
 .agents .aider .amazonq .assess .babelrc .bash_profile .bashrc .browserslistrc .cargo
 .changeset .circleci .clang-format .clang-tidy .claude .clinerules .codex .continue
-.coveragerc .cursor .cursorrules .devcontainer .dockerignore .editorconfig .env .envrc
-.eslintignore .eslintrc .flake8 .gcloudignore .gemini .git .gitattributes .github
-.gitignore .gitkeep .gitleaksignore .gitmodules .helmignore .htaccess .husky .idea
-.java-version .kiro .lintstagedrc .mailmap .mocharc .node-version .npmignore .npmrc
-.nvmrc .nycrc .prettierignore .prettierrc .pylintrc .python-version .releaserc .roo
-.rspec .ruby-version .shellcheckrc .storybook .stylelintrc .swcrc .terraformignore
+.coveragerc .cursor .cursorrules .devcontainer .dockerignore .dvc .editorconfig .env
+.envrc .eslintignore .eslintrc .flake8 .gcloudignore .gemini .git .gitattributes .github
+.gitignore .gitkeep .gitlab .gitleaksignore .gitmodules .helmignore .htaccess .husky
+.idea .java-version .kiro .lintstagedrc .mailmap .mocharc .node-version .npmignore
+.npmrc .nvmrc .nycrc .prettierignore .prettierrc .pylintrc .python-version .releaserc
+.roo .rspec .ruby-version .shellcheckrc .storybook .stylelintrc .swcrc .terraformignore
 .tool-versions .trivyignore .venv .vscode .vscodeignore .watchmanconfig .windsurf
-.windsurfrules .yamllint .yarnrc .zshrc
+.windsurfrules .yamllint .yarn .yarnrc .zshrc
 """.split())
 
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
