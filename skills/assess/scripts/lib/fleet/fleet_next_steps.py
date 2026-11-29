@@ -343,7 +343,7 @@ def _unknown_section(row: Row, result: RowResult, settings_scope: str | None,
                 else f"{IN_PLACE} at least level {floor}, confirmed; higher levels are not measured yet")
         if settings_scope is None:
             return [f"{head}. {gap}", "",
-                    "- No ghreport settings matched this group: pass ghreport's settings to the fleet "
+                    "- No repostate settings matched this group: pass repostate's settings to the fleet "
                     "run with `--settings`."]
         return [f"{head}. {gap}", ""] + [
             f"- {code(signal)}: not measured. {measure_hint(signal)}" for signal in result["missing_signals"]]

@@ -178,9 +178,9 @@ _Diff suppressed: schema version changed 8->9._
 Two changes in how the snapshot is made also separate it from 2026-11-24:
 
 - The maturity model's Steps were rebuilt (`default-2026.11.23` to `default-2026.11.24`). The old Step 4 needed three gates; Step 3 now needs five, including the secrets guard. The fall from Step 4 to Step 2 comes from the new rules. The "gates gained" entries are gates the old model did not have.
-- `scc` was 4.1.0 then and 3.7.0 now. The shell files listed as graduated in `index.md` and `log.md` were not scored, so the status is not a measurement: `reposync.sh` (1,718 lines) is still large, while `ghreport.sh` has since been split.
+- `scc` was 4.1.0 then and 3.7.0 now. The shell files listed as graduated in `index.md` and `log.md` were not scored, so the status is not a measurement: `reposync.sh` (1,718 lines) is still large, while `repostate.sh` has since been split.
 
-The 2026-11-24 Top 3 are carried out in the tree (`noqa: E402` no longer appears in `assess_report.py` or `fleet.py`; `ghreport.sh` is 380 lines) but were not marked done in `actions.json`, so the run counts 0 closed.
+The 2026-11-24 Top 3 are carried out in the tree (`noqa: E402` no longer appears in `assess_report.py` or `fleet.py`; `repostate.sh` is 380 lines) but were not marked done in `actions.json`, so the run counts 0 closed.
 
 </details>
 
@@ -264,7 +264,7 @@ No instruction-file section clearly belongs outside the always-loaded layer.
 - `skills/tm/SKILL.md:37-72` *Phase 0: Detect Capabilities* (36 lines; duplicates_skill) → `existing_skill` `skills/marathon/SKILL.md`
 - `skills/tm/SKILL.md:349-382` *Marathon Mode: Entry Gate (non-removable)* (34 lines; duplicates_skill) → `existing_skill` `skills/issues/SKILL.md`
 
-**Loaded in full (informational):** `skills/ghreport/SKILL.md` (skill, 241 lines, about 3767 tokens, 100% always-on)
+**Loaded in full (informational):** `skills/repostate/SKILL.md` (skill, 241 lines, about 3767 tokens, 100% always-on)
 
 **Skill disclosure**
 
@@ -273,7 +273,7 @@ No instruction-file section clearly belongs outside the always-loaded layer.
 - `skills/assess/SKILL.md` (skill): about 18738 tokens, over 5000
 - `skills/deslop/SKILL.md` (skill): about 6982 tokens, over 5000
 - `skills/fleet/SKILL.md` (skill): about 9791 tokens, over 5000; description of 1116 characters, over 1024; `references/achievements.schema.json` is reached only through another reference; `references/doc_freshness.schema.json` is reached only through another reference; `references/fleet-data.schema.json` is reached only through another reference; `references/groups.schema.json` is reached only through another reference; `references/level.schema.json` is reached only through another reference; `references/repos.schema.json` is reached only through another reference; `references/run.schema.json` is reached only through another reference
-- `skills/ghreport/SKILL.md` (skill): description of 1228 characters, over 1024
+- `skills/repostate/SKILL.md` (skill): description of 1228 characters, over 1024
 - `skills/huddle/SKILL.md` (skill): about 8489 tokens, over 5000
 - `skills/issues/SKILL.md` (skill): about 6901 tokens, over 5000
 - `skills/marathon/SKILL.md` (skill): body over 500 lines (636); about 15615 tokens, over 5000
@@ -289,7 +289,7 @@ No pre-commit or CI secrets guard detected. GitHub secret scanning and push prot
 
 - `skills/doc-contradictions` (4 scripts, no tests in the skill's folder) - tested from outside the skill folder (`tests/test_doc_sync_post.py`, `tests/test_doc_sync_scope.py`); those tests won't ship with the skill. Move or copy the tests into the skill's folder
 - `skills/fleet` (8 scripts, no tests in the skill's folder) - tested from outside the skill folder (`skills/assess/tests/assess_test_support.py`, `skills/assess/tests/test_fleet_cli.py`, `skills/assess/tests/test_fleet_cli_args.py`); those tests won't ship with the skill. Move or copy the tests into the skill's folder
-- `skills/ghreport` (5 scripts, no tests in the skill's folder) - tested from outside the skill folder (`skills/assess/tests/test_assess_actions_render.py`, `tests/ghreport_gitlab_env.py`, `tests/test_ghreport.py`); those tests won't ship with the skill. Move or copy the tests into the skill's folder
+- `skills/repostate` (5 scripts, no tests in the skill's folder) - tested from outside the skill folder (`skills/assess/tests/test_assess_actions_render.py`, `tests/repostate_gitlab_env.py`, `tests/test_repostate.py`); those tests won't ship with the skill. Move or copy the tests into the skill's folder
 - `skills/issues` (1 scripts, no tests in the skill's folder) - tested from outside the skill folder (`tests/test_issues_single_item.py`); those tests won't ship with the skill. Move or copy the tests into the skill's folder
 - `skills/marathon` (2 scripts, no tests in the skill's folder) - tested from outside the skill folder (`tests/test_marathon_flow_metrics.py`, `tests/test_marathon_merge_gate.py`); those tests won't ship with the skill. Move or copy the tests into the skill's folder
 - `skills/refine` (25 scripts, no tests in the skill's folder) - tested from outside the skill folder (`tests/refine_env.py`, `tests/test_issues_definition_of_ready.py`, `tests/test_refine.py`); those tests won't ship with the skill. Move or copy the tests into the skill's folder
@@ -446,7 +446,7 @@ _... 5 more omitted; top 10 ranked rows in `.assess/run-context.json` `attention
 - Record reasons for, or remove, the 75 stale suppressions.
 - Confirm one account (`dependabot[bot]`) in `[identities]`: 1 account awaiting confirmation.
 - Bring the Windows workflow (666s median) under 10 minutes.
-- Shorten the `skills/fleet` and `skills/ghreport` descriptions to 1024 characters.
+- Shorten the `skills/fleet` and `skills/repostate` descriptions to 1024 characters.
 - Run `/doc-contradictions`: this report does not check documents for conflicting meaning.
 
 </details>

@@ -200,8 +200,8 @@ def test_a_skill_folder_scope_reads_that_skill(tmp_path: Path) -> None:
 
 
 def test_a_plugin_skill_folder_scope_reads_that_skill() -> None:
-    scoped = sd.scan_skill_disclosure(REPO_ROOT, scope=Scope.of(REPO_ROOT, Path("skills/ghreport")))
-    assert [f["path"] for f in scoped["files"]] == ["skills/ghreport/SKILL.md"]
+    scoped = sd.scan_skill_disclosure(REPO_ROOT, scope=Scope.of(REPO_ROOT, Path("skills/repostate")))
+    assert [f["path"] for f in scoped["files"]] == ["skills/repostate/SKILL.md"]
 
 
 def test_this_repository_has_no_missing_reference_and_every_file_has_a_description() -> None:

@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# ghreport_settings.sh - org / group settings: the queries and their rendering.
-# Sourced by ghreport.sh, never run on its own: it defines functions and
-# reads the globals ghreport.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
+# repostate_settings.sh - org / group settings: the queries and their rendering.
+# Sourced by repostate.sh, never run on its own: it defines functions and
+# reads the globals repostate.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
 
 # ---- org / group settings ---------------------------------------------------
 # One JSON fragment per org (GitHub) or group (GitLab):

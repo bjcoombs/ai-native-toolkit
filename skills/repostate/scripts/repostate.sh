@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ===================================================================
-# ghreport.sh - read-only org repo state report
+# repostate.sh - read-only org repo state report
 #
 # Reuses reposync's repo discovery (via `reposync --porcelain`) but, instead of
 # cloning, queries each repo's remote GitHub state and rolls it into a report:
@@ -40,7 +40,7 @@ set -euo pipefail
 # file (not *.json, so no fragment reader takes it as a row); replaying a dir
 # without one warns that the fragment set may be partial.
 #
-# Usage: ./ghreport.sh [--provider github|gitlab] [--root DIR] [--limit N]
+# Usage: ./repostate.sh [--provider github|gitlab] [--root DIR] [--limit N]
 #                      [--quiet] [--no-file] [--keep-fragments DIR]
 #                      [--render-dir DIR]
 #                      GitHub: [--org NAME]   GitLab: [--host HOST] [--group PATH]
@@ -133,7 +133,7 @@ case "$PROVIDER" in
             echo "Error: ${github_only_flags[0]} applies to --provider github only" >&2
             exit 1
         fi
-        # Normalise the host as reposync does: ghreport calls `glab api
+        # Normalise the host as reposync does: repostate calls `glab api
         # --hostname` itself, so a URL-form --host must not reach it.
         GITLAB_HOST="${GITLAB_HOST:-gitlab.com}"
         GITLAB_HOST=${GITLAB_HOST#http://}
@@ -174,10 +174,10 @@ fi
 
 # ---- helpers ---------------------------------------------------------------
 # The functions live in files beside this script, one per seam:
-#   ghreport_github.sh    per-repo GitHub worker (query_repo)
-#   ghreport_gitlab.sh    per-project GitLab worker and the glab api helpers
-#   ghreport_settings.sh  org / group settings: the queries and their rendering
-#   ghreport_render.sh    the assembler: tables, attention lists, the report
+#   repostate_github.sh    per-repo GitHub worker (query_repo)
+#   repostate_gitlab.sh    per-project GitLab worker and the glab api helpers
+#   repostate_settings.sh  org / group settings: the queries and their rendering
+#   repostate_render.sh    the assembler: tables, attention lists, the report
 # A replay sources the last two. A live run sources all four once reposync is
 # found, so a missing reposync stays the first error a live run reports.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -195,10 +195,10 @@ if [ -n "$RENDER_DIR" ]; then
     if [ ! -f "$RENDER_DIR/CAPTURE_COMPLETE" ]; then
         echo "Warning: $RENDER_DIR has no CAPTURE_COMPLETE marker: if it is an interrupted --keep-fragments capture, this report may be partial; delete it and capture again." >&2
     fi
-    # shellcheck source=ghreport_settings.sh
-    source "$SCRIPT_DIR/ghreport_settings.sh"
-    # shellcheck source=ghreport_render.sh
-    source "$SCRIPT_DIR/ghreport_render.sh"
+    # shellcheck source=repostate_settings.sh
+    source "$SCRIPT_DIR/repostate_settings.sh"
+    # shellcheck source=repostate_render.sh
+    source "$SCRIPT_DIR/repostate_render.sh"
     assemble "$RENDER_DIR"
     exit 0
 fi
@@ -230,14 +230,14 @@ if [ ! -f "$REPOSYNC_SH" ]; then
     echo "Error: reposync.sh not found (looked next to this script and under CLAUDE_PLUGIN_ROOT / ~/.claude/skills)." >&2
     exit 1
 fi
-# shellcheck source=ghreport_github.sh
-source "$SCRIPT_DIR/ghreport_github.sh"
-# shellcheck source=ghreport_gitlab.sh
-source "$SCRIPT_DIR/ghreport_gitlab.sh"
-# shellcheck source=ghreport_settings.sh
-source "$SCRIPT_DIR/ghreport_settings.sh"
-# shellcheck source=ghreport_render.sh
-source "$SCRIPT_DIR/ghreport_render.sh"
+# shellcheck source=repostate_github.sh
+source "$SCRIPT_DIR/repostate_github.sh"
+# shellcheck source=repostate_gitlab.sh
+source "$SCRIPT_DIR/repostate_gitlab.sh"
+# shellcheck source=repostate_settings.sh
+source "$SCRIPT_DIR/repostate_settings.sh"
+# shellcheck source=repostate_render.sh
+source "$SCRIPT_DIR/repostate_render.sh"
 
 # Temp paths the EXIT trap removes; each stays empty until it is created.
 disc_err=""
@@ -245,19 +245,19 @@ owned_tmp=""
 # Bash 3.2 (macOS /bin/bash) runs an EXIT trap with $? = 0 after a `set -u`
 # abort, and the trap's status then becomes the script's, so an abort exited
 # 0 (#1673). The trap cannot see the abort, so the deliberate successes after
-# this point set ghreport_finished (through exit_ok or at the end of the
+# this point set repostate_finished (through exit_ok or at the end of the
 # script), and the trap turns any other 0 into 1. A bare `exit 0` after this
 # line therefore exits 1: use exit_ok.
-ghreport_finished=false
+repostate_finished=false
 exit_ok() {
-    ghreport_finished=true
+    repostate_finished=true
     exit 0
 }
 on_exit() {
     local rc=$?
     [ -z "$disc_err" ] || rm -f "$disc_err"
     [ -z "$owned_tmp" ] || rm -rf "$owned_tmp"
-    if [ "$rc" -eq 0 ] && [ "$ghreport_finished" != true ]; then
+    if [ "$rc" -eq 0 ] && [ "$repostate_finished" != true ]; then
         rc=1
     fi
     exit "$rc"
@@ -377,4 +377,4 @@ if [ -n "$KEEP_DIR" ]; then
     date -u +%Y-%m-%dT%H:%M:%SZ > "$KEEP_DIR/CAPTURE_COMPLETE"
     echo "Fragments kept in: $KEEP_DIR (replay with --render-dir $KEEP_DIR)" >&2
 fi
-ghreport_finished=true
+repostate_finished=true

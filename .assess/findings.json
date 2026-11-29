@@ -102,7 +102,7 @@
         "skills/assess/tests/test_skill_script_tests.py",
         "skills/assess/tests/test_tool_lookup.py",
         "skills/assess/tests/test_top_card.py",
-        "tests/test_ghreport.py",
+        "tests/test_repostate.py",
         "tests/test_refine_workflows.py"
       ]
     },

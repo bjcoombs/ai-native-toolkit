@@ -1,6 +1,6 @@
-"""Shared fixture for the behavioural contract of ghreport's GitLab provider (`--provider gitlab`).
+"""Shared fixture for the behavioural contract of repostate's GitLab provider (`--provider gitlab`).
 
-Runs the real `ghreport.sh`, which runs the real `reposync.sh` for discovery,
+Runs the real `repostate.sh`, which runs the real `reposync.sh` for discovery,
 offline. `glab` is stubbed on PATH and serves GitLab REST JSON from files
 this module writes: an endpoint maps to a list of pages (a later page is
 served only under `--paginate`) or to an HTTP status code, which the stub
@@ -20,8 +20,8 @@ subgroups `grp/sub`, `grp/sub/deep` and the empty `grp/empty`.
 
 The tests are split over several files so that `--dist loadfile` can run
 them on separate workers and Windows CI shards:
-- `test_ghreport_gitlab.py`
-- `test_ghreport_gitlab_settings.py`
+- `test_repostate_gitlab.py`
+- `test_repostate_gitlab_settings.py`
 """
 import json
 import os
@@ -33,7 +33,7 @@ import pytest
 from gitbash import BASH
 
 REPO = Path(__file__).resolve().parent.parent
-GHREPORT = REPO / "skills" / "ghreport" / "scripts" / "ghreport.sh"
+REPOSTATE = REPO / "skills" / "repostate" / "scripts" / "repostate.sh"
 HOST = "gl.test"
 
 GROUPS = {"grp": 1, "grp/sub": 2, "grp/sub/deep": 3, "grp/empty": 4}
@@ -254,7 +254,7 @@ class Env:
 
     def run(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
-            [BASH, str(GHREPORT), "--provider", "gitlab", "--root", str(self.root), *args],
+            [BASH, str(REPOSTATE), "--provider", "gitlab", "--root", str(self.root), *args],
             capture_output=True,
             check=False,
             text=True,

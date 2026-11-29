@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# ghreport_github.sh - the per-repo GitHub worker.
-# Sourced by ghreport.sh, never run on its own: it defines functions and
-# reads the globals ghreport.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
+# repostate_github.sh - the per-repo GitHub worker.
+# Sourced by repostate.sh, never run on its own: it defines functions and
+# reads the globals repostate.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
 
 # ---- per-repo worker --------------------------------------------------------
 # Queries one repo's remote state and writes a single JSON fragment. Every

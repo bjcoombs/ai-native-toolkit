@@ -21,7 +21,7 @@ result holds the row at its top level, by the same rule as ``opportunities.in_pl
 met, #1474), so a declared-only condition never counts on the radar either. Each
 unit carries ``row -> {met, measured, repos}``, the counts a per-unit practice chart plots as
 met of measured, never a mean across repositories. An unknown or failed repository counts in
-``repos`` only, never as 0. ``org`` rows read a group's ghreport settings, not a repository, so
+``repos`` only, never as 0. ``org`` rows read a group's repostate settings, not a repository, so
 they have no per-repository cell or unit roll-up; their levels stay in
 ``groups.jsonl``.
 

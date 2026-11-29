@@ -7,7 +7,7 @@ changing ``GroupRow`` or ``RowLevel``:
 
     cd skills/assess && uv run --locked python scripts/lib/fleet/fleet_group_schema.py
 
-Objects are strict except ``settings``, whose keys are ghreport's setting
+Objects are strict except ``settings``, whose keys are repostate's setting
 names: each one is ``{value, reason}`` or ``{available: false, reason}``.
 
 Generates `skills/fleet/references/groups.schema.json` from `GroupRow` and
@@ -92,7 +92,7 @@ def build_schema() -> JsonDict:
         "title": "fleet group row",
         "description": (
             "One line of groups.jsonl written by skills/fleet/scripts/fleet.py: a group's "
-            "repository counts, distinct shared CI sources and marketplaces, joined ghreport "
+            "repository counts, distinct shared CI sources and marketplaces, joined repostate "
             "settings and each maturity model row's whole level. Generated from lib/fleet/fleet_groups.py "
             "by lib/fleet/fleet_group_schema.py."
         ),

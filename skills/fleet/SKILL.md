@@ -88,7 +88,7 @@ two agent systems it is `unknown`.
 | `--out DIR` | Output directory (required). The run writes `DIR/repos.jsonl`, `DIR/groups.jsonl`, `DIR/agent_clusters.json`, `DIR/run.json`, `DIR/fleet-data.json`, `DIR/achievements.json`, with `--levels` `DIR/level.json`, `DIR/condition_effect.json` and `DIR/demotions.json`, and the diagrams (`DIR/report.md`) with the fleet page (`DIR/fleet-view.html`); a `DIR` inside any target is refused. |
 | `--levels FILE` | A maturity model in the `lib/scoring/levels.py` TOML format (an invalid maturity model exits 2); its `version` is stamped in `run.json`, with `rules_sha256`, the hash of the rules it holds (#952), so two files under one `version` are told apart. Each group row carries every maturity model row's whole level, or `unknown`, and the aggregation rule used. Signal paths: see [group roll-up](references/groups.md#output-groupsjsonl). |
 | `--profile NAME` | A shipped maturity-model profile instead of a `--levels` file: `handover` (the bar a production team expects before it takes a repository over) or `citizen` (the lighter bar while a citizen developer builds), from `skills/assess/levels/profiles/`. It is that file passed as `--levels`, so everything `--levels` enables applies; with `--levels` too, or an unknown name, the run exits 2. |
-| `--settings PATH` | Group settings from `ghreport`: a JSON file holding one settings fragment or an array of them, or a directory of fragment files (a `ghreport --render-dir`, whose `settings/` subdirectory is read). Each fragment is `{scope, provider, two_factor, push_rules, default_branch_protection, rulesets}` with every setting `{value, reason}`. A GitHub fragment may also carry an optional `teams` list, `[{slug, parent, repos}]` (`parent` a team slug or null, `repos` repository names), which places repositories in the [units tree](references/fleet-data.md#output-fleet-datajson); `ghreport` writes it on a GitHub org fragment. Unreadable input exits 2. |
+| `--settings PATH` | Group settings from `repostate`: a JSON file holding one settings fragment or an array of them, or a directory of fragment files (a `repostate --render-dir`, whose `settings/` subdirectory is read). Each fragment is `{scope, provider, two_factor, push_rules, default_branch_protection, rulesets}` with every setting `{value, reason}`. A GitHub fragment may also carry an optional `teams` list, `[{slug, parent, repos}]` (`parent` a team slug or null, `repos` repository names), which places repositories in the [units tree](references/fleet-data.md#output-fleet-datajson); `repostate` writes it on a GitHub org fragment. Unreadable input exits 2. |
 | `--units FILE` | Org units mapping (TOML): declared units and repository placements for the ownership and system views of [`fleet-data.json`](references/fleet-data.md#output-fleet-datajson). It always overrides the inferred tree. An invalid file, or one naming a parent or unit that does not exist, exits 2 before any scan. |
 | `--fleet-config FILE` | Fleet settings (TOML) passed to every repository scan. Validated before any scan: an unknown section or key, or a value of the wrong kind, exits 2 and names the key. See [Fleet settings](references/fleet-config.md#fleet-settings---fleet-config). |
 | `--platform` | After the offline scan, run a separate platform pass that reads GitHub or GitLab through `gh` or `glab` and joins its blocks into each `ok` row. Off by default: without it no network call is made. See [Platform pass](references/platform.md#platform-pass---platform). |
@@ -156,7 +156,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/fleet.py" --from-list repos.txt --out fleet-
 ```
 <!-- chat-skip:end -->
 
-`reposync` and `ghreport` are bash scripts and need Git Bash on Windows. Without
+`reposync` and `repostate` are bash scripts and need Git Bash on Windows. Without
 it, clone the repositories any other way, write one checkout path per line to a
 list file, and pass it with `--from-list`.
 
@@ -294,7 +294,7 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/fleet_next_steps.py" fleet-out --levels leve
 |------|---------|
 | `OUT` | The run's `--out` directory. Pages go to `OUT/teams.md` (index) and `OUT/teams/<group>.md` (`teams/h-<hex>.md` for a hashed group); the previous run's `*.md` pages there are removed first. |
 | `--levels FILE` | The maturity model the run used (default: the shipped `skills/assess/levels/default.toml`). A different `version` exits 2. |
-| `--settings PATH` | The ghreport settings the run used, in the `fleet.py --settings` forms. |
+| `--settings PATH` | The repostate settings the run used, in the `fleet.py --settings` forms. |
 | `--hash-salt VALUE` | The `--hash-salt` the run used. Needed with `--settings` when the run hashed its group names ([Hashed runs](references/repos.md#hashed-runs)); the recorded `settings_scope` is joined through it. |
 
 Each page holds (every heading opening with an `In place:` line, as in [`report.md`](references/report-and-diagrams.md#output-reportmd-and-diagrams)):
