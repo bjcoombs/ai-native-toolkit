@@ -4,7 +4,7 @@ A report must never show two Steps. ``lib/profiles.py`` lets a run choose its mo
 module keeps the parts of the report that compare or redraw the level on that same model:
 
 - ``model_name(version)`` names the model a ``levels_version`` came from: ``default`` for any
-  ``default-<date>`` version (the default model across releases is one model), the profile
+  ``default-<date>`` version, the profile
   name for ``profile-<name>-<date>``, else the version itself (a custom file).
 - ``model_for_level(level)`` is the model a ``level`` block was computed with when the
   report can reread it: the default model, or the shipped profile of that name. None for
@@ -17,14 +17,16 @@ module keeps the parts of the report that compare or redraw the level on that sa
   a summary on another. The version alone cannot say so: any string is a valid version.
 - ``previous_levels_version(assess_dir, superseded)`` is the ``levels_version`` the previous
   run's level was computed with, read in the order ``since_last_run`` reads its baseline:
-  the superseded same-day run's ``level`` block, then ``prior-level.json`` when it carries a
+  the superseded same-day run's ``previous_levels_version`` (its ``level`` block's before #1773), then ``prior-level.json`` when it carries a
   baseline (its ``levels_version`` was stamped with it), then ``run-context.json``. None
   when none of them names one.
 - ``across_models(block, level, previous)`` is the ``since_last_run`` block unchanged when
-  the two runs used one model (or either is unknown), else with ``gates_gained`` and
+  the two runs used one model version (or either is unknown), else with ``gates_gained`` and
   ``gates_lost`` None and their two lines replaced by ``Model changed since last run
   (default → handover); gates not compared``: a gate is never reported gained or lost across
-  models. Closed actions stay, because they are commits, not gates. ``model_changed_line``
+  models, nor across two versions of one model (#1773), which the line names by version
+  (``default-2026.11.23 → default-2026.11.24``), since a newer version's gates are not ones the
+  repository gained. Closed actions stay, because they are commits, not gates. ``model_changed_line``
   gives that line back for the executive summary (``lib/exec_summary.py``).
 - ``across_packs(block, level, record, packs)`` does the same when a practice pack of the run
   changed content since ``record``, the run's own committed record, was counted (#1316): a
@@ -98,12 +100,14 @@ def _version(level: Any) -> str | None:
 
 
 def previous_levels_version(assess_dir: Path, superseded: Any, level: Any = None) -> str | None:
-    """The previous run's ``levels_version``, read in ``since_last_run``'s baseline order: the
-    committed record of ``level``'s model in ``prior-level.json`` (#1184), then ``run-context.json``."""
+    """The previous run's ``levels_version``, read in ``since_last_run``'s baseline order: a
+    superseded run's own ``previous_levels_version`` (#1773), the committed record of ``level``'s
+    model in ``prior-level.json`` (#1184), then ``run-context.json``."""
     if isinstance(superseded, Mapping):
         inherited = superseded.get("since_last_run")
         if isinstance(inherited, Mapping) and inherited.get("available") is True:
-            return _version(superseded.get("level"))
+            earlier = inherited.get("previous_levels_version")
+            return earlier if isinstance(earlier, str) else _version(superseded.get("level"))
     prior = record_for(load_prior_level(assess_dir), level)
     if prior is not None and "baseline" in prior:
         return _version(prior)
@@ -115,12 +119,16 @@ def previous_levels_version(assess_dir: Path, superseded: Any, level: Any = None
 
 
 def across_models(block: SinceLastRun, level: Any, previous: str | None) -> SinceLastRun:
-    """``block``, with no gate comparison when the previous run used another model."""
+    """``block``, with no gate comparison when the previous run used another model or another
+    version of it (#1773): two versions of one model are named by version."""
     current = _version(level)
     if (block.get("available") is not True or block.get("first_run") or previous is None
-            or current is None or model_name(previous) == model_name(current)):
+            or current is None or previous == current):
         return block
-    return _not_compared(block, [MODEL_CHANGED.format(model_name(previous), model_name(current))])
+    names = (model_name(previous), model_name(current))
+    if names[0] == names[1]:
+        names = (previous, current)
+    return _not_compared(block, [MODEL_CHANGED.format(*names)])
 
 
 def across_packs(block: SinceLastRun, level: Any, record: Any, packs: Any, superseded: Any = None) -> SinceLastRun:
@@ -144,7 +152,9 @@ def across_packs(block: SinceLastRun, level: Any, record: Any, packs: Any, super
 def _not_compared(block: SinceLastRun, added: list[str]) -> SinceLastRun:
     """``block`` with ``gates_gained`` and ``gates_lost`` None and their lines replaced by ``added``."""
     lines = [entry for entry in block["lines"] if not entry.startswith(_GATE_LINES)]
-    at = next((i for i, entry in enumerate(lines) if entry.startswith("Next blocker:")), len(lines))
+    # where the gate lines were, else before the next blocker
+    at = next((i for i, entry in enumerate(block["lines"]) if entry.startswith(_GATE_LINES)),
+              next((i for i, entry in enumerate(lines) if entry.startswith("Next blocker:")), len(lines)))
     lines[at:at] = added
     return cast(SinceLastRun, {**block, "gates_gained": None, "gates_lost": None,
                                "lines": lines, "markdown": _markdown(lines)})

@@ -26,7 +26,8 @@ snapshot should fail a pull request. Two kinds of check, both strictly opt-in:
   (``gate_loss.not_compared``, #1150; or across a practice pack's content, #1316) prints a warn
   line naming why, never "clean snapshot";
   with ``fail_on_gate_loss`` on and a committed baseline, a run whose previous run used another
-  model (the ``since_last_run`` model-changed line names both) fails: "gates not compared: model
+  model (the ``since_last_run`` model-changed line names both; another version of one model
+  is not this case, and its held gates are still checked, #1773) fails: "gates not compared: model
   changed (the default model -> profile handover); cannot confirm no gate was lost". With no
   committed baseline that change came from a ``run-context.json`` left on disk, so it is a warn
   line beside "no baseline yet", as a lost gate read from it is. A profile run compares with its

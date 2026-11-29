@@ -61,9 +61,10 @@ precedes every gate line.
    gate, the line adds ``` `skills/assess` already does this; copy it.```;
 4. what moved since the last run, following the dark-cockpit rule: a run with no committed
    baseline reads ``since_last_run.FIRST_RUN`` ("This run is your baseline; ...") once;
-   otherwise one ``Since last run: ...`` line naming only what is non-zero or changed (actions
+   otherwise one ``Since last run: ...`` line naming only what is non-zero or changed (both
+   Steps when they differ, ``since_last_run.step_words``, #1773; actions
    closed with their commits, gates now in place or no longer in place, each removal the
-   pruning ledger credits, a model change),
+   pruning ledger credits, a model or model-version change),
    and what could not be read, with its reason. Nothing moved: no line. A missing or
    degraded block reads ``Since last run: not known.``;
 5. ``Start here: ...`` and 6. ``Done when: ...``, exactly one each: the first open entry of
@@ -116,7 +117,7 @@ from lib.scoring.headline import (GATE_CHANGE, GATE_NOUN, GLOSSARY_URL, gate_not
 from lib.scoring.step_reading import first_measured, next_unread, step_reading, unread_gap
 from lib.scoring.levels import MaturityModel
 from lib.model_change import model_changed_line
-from lib.since_last_run import FIRST_RUN, UNKNOWN_CLOSED
+from lib.since_last_run import FIRST_RUN, UNKNOWN_CLOSED, step_words
 from lib.vocabulary import IN_PLACE
 
 __all__ = ["FACT_IDS", "GATE_GAP", "GATE_TASK", "PROFILES_URL", "STEP_GATES_URL", "CardAction", "card_facts",
@@ -395,7 +396,9 @@ def since_line(since: Any) -> str | None:
         return FIRST_RUN
     closed, gained, lost = since.get("closed_count"), since.get("gates_gained"), since.get("gates_lost")
     pruned = since.get("pruned")
-    parts: list[str] = []
+    changed = model_changed_line(since)
+    steps = step_words(since, changed is not None)  # both Steps whenever they differ (#1773)
+    parts: list[str] = [steps] if steps is not None else []
     if isinstance(closed, int) and closed:
         shas = [c.get("completed_sha") for c in since.get("closed") or [] if isinstance(c, Mapping)]
         named = ", ".join(f"`{sha[:7]}`" for sha in shas[:3] if isinstance(sha, str))
@@ -408,7 +411,6 @@ def since_line(since: Any) -> str | None:
     for entry in pruned if isinstance(pruned, list) else []:
         if isinstance(entry, Mapping) and isinstance(entry.get("path"), str) and isinstance(entry.get("saved"), int):
             parts.append(f"pruned always-on text in `{entry['path']}`, saved {entry.get('saved')} always-on lines")
-    changed = model_changed_line(since)
     if changed is not None and not isinstance(gained, list):
         parts.append(_lower_first(changed).replace(" since last run", ""))
     elif not isinstance(gained, list) or not isinstance(lost, list):

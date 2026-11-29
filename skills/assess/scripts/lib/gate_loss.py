@@ -7,6 +7,10 @@ reads the run context; nothing writes a file or recomputes ``since_last_run``:
   committed baseline (``.assess/prior-level.json``, ``baseline.held_gates``) held that this
   run does not, in Step order. Empty on a first run, when the block is degraded, or when the
   changes are not known (``gates_lost`` null), so an unknown never reads as a loss.
+- **Another version of one model** (#1773). ``since_last_run`` reports no gate gained or lost
+  across two versions, but the CI gate still checks the committed baseline's held gates against
+  this run's, as it did before: a toolkit upgrade neither hides a loss nor fails the gate by
+  itself.
 - **Unmet or unread.** ``split_lost`` sorts each lost gate by its condition state in this
   run's ``level`` block (``level_tally.gate_blockers`` over the default model's Steps): a gate
   that now reads ``unmet``, is held by a met hazard or reads ``declined`` (#828,
@@ -27,7 +31,7 @@ reads the run context; nothing writes a file or recomputes ``since_last_run``:
   committed baseline for the run's model: there is nothing to compare with, so the gate passes
   and the log says so. A profile run in CI with no committed profile record reads the same.
 - **Not compared.** ``not_compared`` gives the reason no gate was compared across maturity
-  models (#1150): the ``since_last_run`` model-changed line. The gate prints it as a warn line
+  models (#1150): the ``since_last_run`` model-changed line naming two models. The gate prints it as a warn line
   instead of "clean snapshot", or fails under ``fail_on_gate_loss`` with a committed baseline,
   so a check that compared nothing never reads clean. ``pack_change_reason`` does the same for
   the ``since_last_run`` pack-changed and pack-not-recorded lines (#1316): a practice pack edited
@@ -42,9 +46,10 @@ from typing import Any
 
 from lib.scoring.level_tally import default_model, gate_blockers
 from lib.scoring.levels import StepDef
-from lib.model_change import PACK_CHANGED, PACK_NOT_RECORDED, changed_models
+from lib.model_change import PACK_CHANGED, PACK_NOT_RECORDED, changed_models, model_name
 from lib.prior_level import model_key
 from lib.profiles import model_for_level, profile_names
+from lib.since_last_run import baseline_step as step_reached, held_gate_ids
 
 __all__ = ["baseline_step", "held_at_baseline", "lost_gates", "model_change_reason", "no_baseline",
            "not_compared", "pack_change_reason", "split_lost", "step_change"]
@@ -59,9 +64,16 @@ def _model_label(name: str) -> str:
 
 def model_change_reason(ctx: Mapping[str, Any]) -> str | None:
     """``model changed (A -> B)`` when this run compared no gate because the previous run used
-    another model, with the two models named as ``ModelChoice.label`` does; None otherwise."""
+    another model, with the two models named as ``ModelChoice.label`` does; None otherwise, and
+    for another version of one model (``_version_changed``)."""
     models = changed_models(ctx.get("since_last_run"))
-    return None if models is None else f"model changed ({' -> '.join(_model_label(m) for m in models)})"
+    return None if models is None or model_name(models[0]) == model_name(models[1]) else f"model changed ({' -> '.join(_model_label(m) for m in models)})"
+
+
+def _version_changed(ctx: Mapping[str, Any]) -> bool:
+    """True when the run compared no gate only because its model's version moved (#1773)."""
+    models = changed_models(ctx.get("since_last_run"))
+    return models is not None and model_name(models[0]) == model_name(models[1])
 
 
 def pack_change_reason(ctx: Mapping[str, Any]) -> str | None:
@@ -96,11 +108,16 @@ def _steps(level: Any = None) -> list[StepDef]:
 
 
 def lost_gates(ctx: Mapping[str, Any]) -> list[str]:
-    """``since_last_run.gates_lost``, or empty when not known."""
+    """``since_last_run.gates_lost``, or empty when not known. Across two versions of one model,
+    which the block leaves not compared (#1773), the committed baseline's gates not held now."""
     since = ctx.get("since_last_run")
     if not isinstance(since, Mapping) or since.get("available") is False:
         return []
     lost = since.get("gates_lost")
+    if lost is None and _version_changed(ctx) and pack_change_reason(ctx) is None:
+        baseline, now = _baseline(ctx), held_gate_ids(ctx.get("level"))
+        if baseline is not None and now is not None:
+            lost = [g for g in baseline["held_gates"] if g not in now]
     return [g for g in lost if isinstance(g, str)] if isinstance(lost, list) else []
 
 
@@ -149,14 +166,8 @@ def _baseline(ctx: Mapping[str, Any]) -> Mapping[str, Any] | None:
 
 
 def baseline_step(held: Sequence[str], steps: Sequence[StepDef] | None = None) -> int | None:
-    """The highest Step whose gates, and every lower Step's, are all in ``held``."""
-    ordered = sorted(steps, key=lambda s: s["step"]) if steps is not None else _steps()
-    reached: int | None = None
-    for step in ordered:
-        if any(g["id"] not in held for g in step["gates"]):
-            break
-        reached = step["step"]
-    return reached
+    """``since_last_run.baseline_step``, over the default model's Steps when ``steps`` is None."""
+    return step_reached(held, steps if steps is not None else _steps())
 
 
 def step_change(ctx: Mapping[str, Any]) -> tuple[int, int] | None:

@@ -42,9 +42,16 @@ this run's publish step overwrites any of them:
   in the previous run's. ``gates_gained`` and ``gates_lost`` list the ids in Step order;
   ``None`` when the previous run has no level result or one that lacks a gate's
   condition (an older model), so the rest of the block still reads. The scan wrapper
-  (``core_scans.since_last_run``) then drops the gate comparison across maturity models
-  (``model_change.across_models``) and across a practice pack edited since the committed
+  (``core_scans.since_last_run``) then drops the gate comparison across maturity models and
+  model versions (``model_change.across_models``) and across a practice pack edited since the committed
   record (``model_change.across_packs``, #1316).
+
+- **the Step** (#1773): ``previous_step`` and ``step`` (0 below Step 1, None when not stated)
+  and ``previous_levels_version``. When the two Steps differ, a line states both (``step_words``:
+  "Step 4 last run, Step 2 now"), whether or not the model changed. The earlier Step is the
+  baseline's stored ``step``; a record from before it was stored is read on this model's Steps
+  when the version is this run's, else on the Step gates every released model that wrote such a
+  record shared, and a record holding any other gate reads "the Step before not known".
 
 The **pruning ledger** (``lib/pruning_ledger.py``, #1084) runs here too, on a default-model run
 only (a profile run keeps it as stored and credits nothing, since only a default run writes it, #1184): each done removal
@@ -84,14 +91,20 @@ from lib.scoring.level_tally import default_model, gate_blockers
 from lib.scoring.levels import StepDef
 from lib.prior_level import (Baseline, PruningEntry, as_prior_level, build_prior_level, default_level,
                              load_baseline, load_prior_level, load_pruning, model_key)
+from lib.model_change import previous_levels_version
 from lib.profiles import model_for_level
 from lib.pruning_ledger import ledger_lines, removal, update_ledger
 from lib.report.reviewed_findings import action_entries
 from lib.run_context_types_since import ClosedAction, SinceLastRun
 
-__all__ = ["ClosedAction", "SinceLastRun", "closed_actions", "gate_changes", "since_last_run"]
+__all__ = ["ClosedAction", "SinceLastRun", "baseline_step", "closed_actions", "gate_changes", "held_gate_ids",
+           "since_last_run", "step_words"]
 
 _SHA = re.compile(r"[0-9a-f]{7,40}")
+# The gate each Step from 2 added, in every released model that wrote a baseline with no Step
+# (the default model and the shipped profiles, default-2026.11.22 to .24), so such a record's
+# Step is its held gates read on these (#1773). A fixed record of past releases: never edit it.
+_RELEASED_STEP_GATES = ("instructions", "ci_runs_tests", "coverage_gate")
 # #1256: a run with no committed baseline becomes the baseline; the top card states it once (#1252)
 FIRST_RUN = "This run is your baseline; the next `/assess` run reports what moved."
 # Why ``closed`` is unknown, as the line words each ``closed_reason`` code.
@@ -137,16 +150,78 @@ def _held(steps: Sequence[StepDef], level: Any) -> list[str] | None:
     return [g for g in _gate_ids(steps) if g not in blocked]
 
 
+def held_gate_ids(level: Any) -> list[str] | None:
+    """The gates of ``level``'s model the block holds, in Step order; None when it cannot be read."""
+    return _held(_steps(level), level)
+
+
+def baseline_step(held: Sequence[str], steps: Sequence[StepDef]) -> int | None:
+    """The highest Step whose gates, and every lower Step's, are all in ``held``."""
+    reached: int | None = None
+    for step in sorted(steps, key=lambda s: s["step"]):
+        if any(g["id"] not in held for g in step["gates"]):
+            break
+        reached = step["step"]
+    return reached
+
+
+def _step_of(level: Any) -> int | None:
+    """The Step a level block holds, 0 below Step 1; None when it states none."""
+    if not isinstance(level, Mapping) or "step" not in level:
+        return None
+    step = level["step"]
+    if type(step) is int:
+        return step
+    return 0 if step is None and level.get("next_step") else None
+
+
+def _stored_step(record: Mapping[str, Any], version: str | None, level: Any) -> int | None:
+    """The Step of a committed baseline (#1773): as stored; else, under this run's own model
+    version, its held gates read on this model's Steps; else, for a record holding only gates a
+    released model's Steps read, on those. None (not known) otherwise."""
+    if type(record.get("step")) is int:
+        return int(record["step"])
+    held = [g for g in record["held_gates"] if isinstance(g, str)]
+    if isinstance(level, Mapping) and version is not None and version == level.get("levels_version"):
+        steps = _steps(level)
+        reached = baseline_step(held, steps)
+        return reached if reached is not None else 0 if steps else None
+    if not set(held) <= set(_RELEASED_STEP_GATES):
+        return None
+    step = 1
+    for gate in _RELEASED_STEP_GATES:
+        if gate not in held:
+            break
+        step += 1
+    return step
+
+
+def step_words(since: Mapping[str, Any], model_changed: bool) -> str | None:
+    """Both Steps when this run's differs from the baseline's (#1773), as the card and ``log.md``
+    word them; across a model change an earlier Step that cannot be read is said, not skipped."""
+    before, now = since.get("previous_step"), since.get("step")
+    if since.get("first_run") is True or not isinstance(now, int) or before == now:
+        return None
+    after = f"Step {now}" if now else "below Step 1"
+    if not isinstance(before, int):
+        return f"{after} now, the Step before not known" if model_changed else None
+    return f"{f'Step {before}' if before else 'below Step 1'} last run, {after} now"
+
+
 def baseline_record(ctx: Mapping[str, Any]) -> Baseline | None:
     """This run's committed baseline for ``prior-level.json`` (#1122): its id, the commit it
-    measured and the gates it held; None with no measured commit or no level result."""
+    measured, the gates it held and the Step (#1773); None with no measured commit or no level result."""
     commit = ctx.get("measured_commit")
     sha = commit.get("head_sha") if isinstance(commit, Mapping) else None
     held = _held(_steps(ctx.get("level")), ctx.get("level"))
     if not isinstance(sha, str) or not sha or held is None:
         return None
     run_id = ctx.get("run_id")
-    return {"run_id": run_id if isinstance(run_id, str) else None, "head_sha": sha, "held_gates": held}
+    record: Baseline = {"run_id": run_id if isinstance(run_id, str) else None, "head_sha": sha, "held_gates": held}
+    step = _step_of(ctx.get("level"))
+    if step is not None:
+        record["step"] = step
+    return record
 
 
 def gate_changes(steps: Sequence[StepDef], level: Any,
@@ -255,7 +330,7 @@ def _next_blocker(level: Mapping[str, Any]) -> str | None:
     return next((b["gate"] for b in blockers if b.get("kind") == "gate" and b.get("gate")), None)
 
 
-def _words(block: SinceLastRun, kept_run_id: str | None = None) -> list[str]:
+def _words(block: SinceLastRun, kept_run_id: str | None = None, model_changed: bool = False) -> list[str]:
     """The section's lines; a closed action is an indented line under its count."""
     if block["first_run"]:
         lines = [FIRST_RUN]
@@ -269,6 +344,9 @@ def _words(block: SinceLastRun, kept_run_id: str | None = None) -> list[str]:
             if block["unresolved"]:
                 lines.append(f"  {block['unresolved']} more done action(s) name a commit not in this clone, "
                              "so they were not checked")
+        steps = step_words(block, model_changed)
+        if steps is not None:
+            lines.append(steps[0].upper() + steps[1:])
         lines += [_gates_line("gained", block["gates_gained"], block["closed_reason"]),
                   _gates_line("lost", block["gates_lost"], block["closed_reason"])]
     lines += ledger_lines(block["pruning"], block["pruned"])
@@ -319,8 +397,7 @@ def _baseline(assess_dir: Path, superseded: Any, level: Any = None
     prior = load_prior_level(assess_dir)
     stored = load_baseline(assess_dir, level)  # the committed baseline first (#1122)
     if stored is not None:
-        return False, None, {"run_id": stored.get("run_id"), "head_sha": stored["head_sha"],
-                             "held_gates": stored["held_gates"]}, None
+        return False, None, dict(stored), None
     if model_key(level) is not None:  # the default model or a shipped profile: committed record only (#1256)
         if prior is not None and as_prior_level(prior) is None:
             return False, "baseline_unreadable", None, None
@@ -380,7 +457,11 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
             head_sha is None or _held(steps, level) is None or build_prior_level(level) is None):
         first, unknown = False, "baseline_not_recorded"  # "your baseline" only when one is written
     held_before: list[str] | None = None  # the gates held at the previous run, for the ledger
+    version = None if first else previous_levels_version(assess_dir, superseded, level)
+    previous_step: int | None = None
     if inherited is not None:
+        found_step = inherited.get("previous_step")
+        previous_step = found_step if type(found_step) is int else None
         previous_commit, run_id = inherited.get("previous_commit"), inherited.get("previous_run_id")
         gained, lost = inherited.get("gates_gained"), inherited.get("gates_lost")
     elif prev is not None and "held_gates" in prev:  # the committed baseline (#1122)
@@ -388,6 +469,7 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
         now = _held(steps, level)
         then = [g for g in prev["held_gates"] if isinstance(g, str)]
         held_before = then
+        previous_step = _stored_step(prev, version, level)
         gained, lost = ((None, None) if now is None
                         else ([g for g in now if g not in then], [g for g in then if g not in now]))
     else:
@@ -396,6 +478,7 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
         run_id = (prev or {}).get("run_id")
         gained, lost = gate_changes(steps, level, (prev or {}).get("level")) if prev else (None, None)
         held_before = _held(steps, (prev or {}).get("level"))
+        previous_step = _step_of((prev or {}).get("level"))
     previous_commit = previous_commit if isinstance(previous_commit, str) and previous_commit else None
     closed: list[ClosedAction] | None = None
     unresolved: int | None = None
@@ -437,9 +520,11 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
         "gates_gained": gained if isinstance(gained, list) else None,
         "gates_lost": lost if isinstance(lost, list) else None,
         "next_blocker": _next_blocker(current), "pruned": pruned, "pruning": pruning,
+        "previous_levels_version": version, "previous_step": previous_step, "step": _step_of(level),
         "lines": [], "markdown": ""}
     # the line follows the write side's own rule: the file is kept exactly when it is not rebuilt
     kept = build_prior_level(level) is None and stored is not None
-    block["lines"] = _words(block, stored.get("run_id") if kept and stored is not None else None)
+    model_changed = version is not None and version != current.get("levels_version", version)
+    block["lines"] = _words(block, stored.get("run_id") if kept and stored is not None else None, model_changed)
     block["markdown"] = _markdown(block["lines"])
     return block
