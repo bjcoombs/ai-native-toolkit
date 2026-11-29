@@ -190,8 +190,10 @@
 #   command test is lib/ci/ci_test_command.py over the vocabulary of
 #   check_command (pytest, npm test, go test, make test, ./scripts/test.sh).
 #   A linter or type checker alone does not count (#1775). A command the scan
-#   cannot read as tests or not (make check, npm run check, pre-commit run, a
-#   test runner it does not recognise) reads unknown, never unmet. Branch and
+#   cannot read as tests or not (npm run check, pre-commit run, a test runner
+#   it does not recognise) reads unknown, never unmet. A make or just step is
+#   read through the committed Makefile or justfile recipe it runs
+#   (lib/ci/ci_target_tests.py, #1819); one it cannot follow reads unknown. Branch and
 #   path filters are not read: a check in a push-only workflow counts the same
 #   as one on pull requests. Other CI systems are not parsed (issue #787):
 #   with no readable check line, a tracked CI file of a system the scan does

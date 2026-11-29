@@ -15,8 +15,13 @@
   (``make check``, ``npm run foo``, ``./scripts/foo.sh``), a wrapped program this scan does
   not know, ``pre-commit run``, ``mvn package`` / ``install``, a test runner the
   classification does not recognise (``UNREAD_RUNNERS``, ``node --test``,
-  ``python -m unittest``) and any other program or subcommand named for tests. Unknown is
-  never read as no tests.
+  ``python -m unittest``), PowerShell (``pwsh -c``, ``powershell``, a ``.ps1`` script given
+  arguments), a one-word script path with no suffix (``run: scripts/ci``) and any other
+  program or subcommand named for tests. Unknown is never read as no tests (#1819).
+
+A script path with a script suffix (``scripts/run_tests.py``, ``scripts/test.ps1``) reads by
+its name as ``./scripts/test.sh`` does. ``lib.ci.ci_target_tests`` reads a ``make`` / ``just``
+command through its recipe where the scan has the tree (#1819).
 
 A program this module does not know, with nothing test-shaped in its name or its first two
 arguments, reads false, as ``check_command`` reads it. ``may_test_action(name)`` says
@@ -111,6 +116,12 @@ _NOT_THE_RUN = frozenset({
 _GRADLE_ABOUT_TESTS = re.compile(r"(?:Report|Reports|Upload|Publish|Image)$")
 
 
+# Script file suffixes a CI line runs as a program (``scripts/run_tests.py``, ``./build.ps1``).
+_SCRIPT_SUFFIXES = frozenset({".sh", ".bash", ".py", ".ps1", ".rb", ".pl"})
+# PowerShell is not read: what ``pwsh -c`` or a ``.ps1`` script runs stays unread (#1819).
+_POWERSHELL = frozenset({"pwsh", "powershell"})
+
+
 def _parts(name: str) -> set[str]:
     return {p for p in re.split(r"[:_./@=+-]", name.lower()) if p}
 
@@ -127,7 +138,8 @@ def may_test_action(name: str) -> bool:
 
 def _name_verdict(name: str) -> bool | None:
     """What a target, script or environment name says: tests, none, or unread."""
-    stem = PurePosixPath(name).name.removesuffix(".sh").removesuffix(".py")
+    stem = PurePosixPath(name).name
+    stem = stem[:-len(PurePosixPath(stem).suffix)] if PurePosixPath(stem).suffix in _SCRIPT_SUFFIXES else stem
     if re.fullmatch(r"py\d{2,3}", stem):
         return True
     parts = _parts(re.sub(r"type[-_]check", "typecheck", stem, flags=re.IGNORECASE))
@@ -158,10 +170,9 @@ def _other(words: list[str]) -> bool | None:
     """A program no rule above reads."""
     head = words[0]
     if len(words) == 1:
-        if "/" in head:   # run: scripts/test (never a glob, a directory or a data file)
-            path = PurePosixPath(head)
-            plain = "*" not in head and not head.endswith("/") and path.suffix == ""
-            return None if plain and _parts(head) & _TEST_WORDS else False
+        if "/" in head:   # run: scripts/ci may be a script: unread (never a glob or a directory)
+            plain = "*" not in head and not head.endswith("/") and PurePosixPath(head).suffix == ""
+            return None if plain else False
         if re.search(r"[-_]", head) and PurePosixPath(head).suffix == "" and _parts(head) & _TEST_WORDS:
             return None   # run-tests
         return False
@@ -326,6 +337,8 @@ def _verdict(words: list[str]) -> bool | None:
     program = _wrapped(words)
     if program is not None:
         return _wrapper(words, program)
+    if program_name(head).lower().removesuffix(".exe") in _POWERSHELL:
+        return None   # pwsh -c Invoke-Pester, powershell -File build.ps1 (#1819)
     if head in SHELLS and shell_args(words) is None:
         return None   # bash -c "a && b": a plain string is read through _wrapped above
     if head in ("docker", "docker-compose"):   # a default command: what runs is not read
@@ -365,6 +378,8 @@ def _script(words: list[str]) -> bool | None:
     if sourced and sourced_env(" ".join(["source", *words[1:]])):
         return False
     args = words[1:2] if sourced else shell_args(words) if words[0] in SHELLS else [words[0]]
+    if args and args[0].lower().endswith(".ps1") and len(words) > 1:
+        return None   # ./build.ps1 -Task Test: its arguments pick what runs (#1819)
     return _name_verdict(PurePosixPath(args[0]).name) if args else False
 
 
@@ -398,7 +413,7 @@ _PYTEST_LISTS = frozenset({
 _GRADLE_DRY = frozenset({"--dry-run", "-m", "--test-dry-run"})
 _RUNS_NOTHING: dict[str, frozenset[str]] = {
     "pytest": _PYTEST_LISTS, "py.test": _PYTEST_LISTS,
-    "jest": frozenset({"--listTests", "--showConfig", "--clearCache"}),
+    "jest": frozenset({"--listTests", "--showConfig", "--clearCache", "--init"}),
     "mocha": frozenset({"--dry-run", "--list-files", "--list-reporters", "--list-interfaces"}),
     "playwright": frozenset({"--list"}), "rspec": frozenset({"--dry-run"}),
     "phpunit": _PHP_LISTS, "pest": _PHP_LISTS, "php": _PHP_LISTS,
@@ -464,7 +479,8 @@ def _tool(words: list[str]) -> bool | None:
     if read:
         return verdict
     head, name = words[0], program_name(words[0])
-    if head in SHELLS or head in ("source", ".") or head.startswith(("./", "bin/")) or head.endswith(".sh"):
+    if head in SHELLS or head in ("source", ".") or head.startswith(("./", "bin/")) or head.endswith(".sh") \
+            or "/" in head and PurePosixPath(head).suffix.lower() in _SCRIPT_SUFFIXES:
         return _script(words)
     if head in TARGET_RUNNERS:
         return _target(words)
