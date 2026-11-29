@@ -432,7 +432,7 @@ Workflow (personal setup, opt-in - see [Adapting](#adapting-for-your-workflow)):
 | [`/tm`](skills/tm/SKILL.md) | Task Master orchestration - context-aware: starts, reviews, or cleans up tasks based on current state |
 | [`/issues`](skills/issues/SKILL.md) | GitHub-issue marathon - triage open issues (tag `agent-ready` or post clarifying questions), then run agent-ready ones to merge with Agent Teams; mirrors `/tm`'s plan-then-marathon flow |
 | [`/refine [issue]`](skills/refine/SKILL.md) | Backlog refinement on demand - check open issues against the definition of ready, research the ones that need judgement, and apply only the labels, sizes and blocked-by edges you confirm one by one. The same checks run as GitHub workflows: [Use the refiner in your repository](#use-the-refiner-in-your-repository) |
-| [`/tm-marathon-config-example`](skills/tm-marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
+| [`/marathon-config-example`](skills/marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
 | [`/fix-pr`](skills/fix-pr/SKILL.md) | Autonomous PR fixing loop - iterates on CI failures and review comments until green |
 | [`/fix-develop`](skills/fix-develop/SKILL.md) | Autonomous fix loop for failing CI on the repo's default branch |
 
@@ -535,7 +535,7 @@ ai-native-toolkit/
 │   ├── fleet/                         # SKILL.md + scripts/fleet.py, heatmap.py, fleet_labels.py, fleet_next_steps.py, fleet_include_list.py, fleet_targets_import.py + references/{repos,groups,labels}.schema.json
 │   ├── doc-contradictions/            # SKILL.md, tests/fixtures/ (eval inputs)
 │   ├── 6hats/ understand/             # User-invoked framework skills
-│   ├── tm/ issues/ fix-pr/ fix-develop/ tm-marathon-config-example/   # User-invoked workflows
+│   ├── tm/ issues/ fix-pr/ fix-develop/ marathon-config-example/   # User-invoked workflows
 │   └── marathon/ pr-review-merge/ ab-equivalence/   # Library skills
 ├── evals/                             # `claude plugin eval` cases, one directory per skill (doc-contradictions/)
 ├── agents/                            # Six Hats team + assess-layer-scorer + doc-contradictions-comparer (agent files only; catalog in docs/index.md)

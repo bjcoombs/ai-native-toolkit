@@ -2,7 +2,7 @@
 name: issues
 disable-model-invocation: true
 description: GitHub-issue marathon - triage open issues, then run agent-ready ones to merge with Agent Teams
-argument-hint: "[scope-label] (optional - narrows which open issues are considered; default: all open issues)"
+argument-hint: "[scope-label | issue-number] (optional - a label narrows which open issues are considered; a number works that one issue; default: all open issues)"
 ---
 
 <!-- floor:cold-verify-completion -->
@@ -32,6 +32,8 @@ echo $CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS   # set $TEAMS_AVAILABLE (true if "1"
 ```
 
 ## Routing
+
+A bare issue number in `$ARGUMENTS` (`/issues 1234`) is **Single-item mode**: skip the rest of Routing and follow `references/single-item.md` (relative to this skill dir), whose mode script is `${CLAUDE_SKILL_DIR}/scripts/single_item.py`.
 
 ```bash
 ORG=$(gh repo view --json owner --jq '.owner.login')
