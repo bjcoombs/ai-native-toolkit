@@ -196,6 +196,8 @@ holding a gate:
   `next_step.step`); `held_above` lists the ids of the gates above the current Step that already
   hold (not gates of a Step already held), once each, in Step order. Both read gates only, like
   `step`. `ceiling_step` is null and `held_above` empty when `next_step` is null.
+- `instruction_gaps` (#1746, `lib/scoring/instruction_gaps.py`): present only while the next
+  Step's instructions gate is unmet, one entry per unmet criterion with its measured value.
 - `in_place` (#1334, `in_place`): the practices already in place, in model order, each
   `{row, level, top, gates, why?}`. A row is listed when every condition of it holds (`top`, at
   its top `level`; a hazard condition holds when it reads unmet) or when a gate of a Step already
@@ -233,6 +235,7 @@ from typing import Any
 from lib.counts_only.reason_codes import reason_code, reason_token
 from lib.scoring.condition_evidence import EVIDENCE_BLOCKS, attach_evidence
 from lib.scoring.evidence_classes import criteria_classes, evidence_coverage
+from lib.scoring.instruction_gaps import instruction_gaps
 from lib.scoring.level_tags import tag_rows
 from lib.scoring.level_result_types import Blocker, ConditionResult, DeclinedCondition, ExcludedCondition, HazardEntry
 from lib.scoring.level_result_types import InPlace, LevelResult, NextStep
@@ -697,6 +700,8 @@ def level_result(model: MaturityModel, data: Mapping[str, Any] | None,
         result["declined"] = [DeclinedCondition(id=cid, source=src) for cid, src in declined.items()]
     if hazards := _hazards(model, conditions):
         result["hazards"] = hazards
+    if gaps := instruction_gaps(model, data or {}, result):  # #1746: the card names each one
+        result["instruction_gaps"] = gaps
     result["tags"] = tag_rows(result, model)
     result["evidence_coverage"] = evidence_coverage(conditions)  # #1642
     return result

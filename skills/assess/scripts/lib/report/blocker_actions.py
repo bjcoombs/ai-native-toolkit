@@ -12,7 +12,9 @@ turns each gate blocker of ``level.next_step.blockers`` whose condition is **unm
   condition (manifest keys ``<row>.<level>:<signal>``, ``lib.manifest.manifest_whys.condition_fixes``),
   each once, joined by one space, as ``level_tally`` joins a hazard's fix. A condition whose
   criteria the manifest does not list (a caller's own model) reads ``Make the <gate> gate hold.``
-  instead. The report writer never words it;
+  instead. While the level result lists ``instruction_gaps``, the instructions gate's action is
+  one sentence per failing criterion with its measured value, and no other
+  (``lib/scoring/instruction_gaps.py``, #1746). The report writer never words it;
 - ``done_when``: ``<state>; the next `/assess` run reads `<condition>` met, so the <noun> gate
   holds``. ``<state>`` is the gate's end state in the repository's own terms
   (``gate_words.GATE_CHANGE``), so a maintainer without the plugin can check it and the re-run is
@@ -60,6 +62,7 @@ from typing import Any
 
 from lib.run_context_types_blocker import BlockerAction
 from lib.scoring.gate_words import GATE_CHANGE, GATE_NOUN
+from lib.scoring.instruction_gaps import task_words
 from lib.scoring.levels import MaturityModel
 from lib.scoring.step_reading import first_measured
 
@@ -131,8 +134,9 @@ def build_blocker_actions(level: Any, model: MaturityModel | None = None) -> lis
     for b in filter(_unmet, gates):
         cid, gate = str(b["condition"]), str(b["gate"])
         why = whys.get(cid)
+        tasks = " ".join(f"{t}." for t in task_words(level, gate))  # only the failing criteria (#1746)
         out.append({"condition": cid, "gate": gate, "step": step,
-                    "action": _fix(cid, gate, model),
+                    "action": tasks or _fix(cid, gate, model),
                     "done_when": _done_when(cid, gate, model),
                     "why": why if isinstance(why, str) else ""})
     return out

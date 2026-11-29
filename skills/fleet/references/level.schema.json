@@ -489,6 +489,41 @@
             "additionalProperties": false
           }
         },
+        "instruction_gaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "criterion": {
+                "type": "string"
+              },
+              "actual": {
+                "type": [
+                  "integer",
+                  "boolean"
+                ]
+              },
+              "limit": {
+                "type": [
+                  "integer",
+                  "boolean"
+                ]
+              },
+              "file": {
+                "type": "string"
+              },
+              "line": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "actual",
+              "criterion",
+              "limit"
+            ],
+            "additionalProperties": false
+          }
+        },
         "tags": {
           "type": "array",
           "items": {

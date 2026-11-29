@@ -732,6 +732,8 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `level.evidence_coverage.covered` | token |
 | `level.evidence_coverage.not_covered.evidence_class` | token |
 | `level.evidence_coverage.not_covered.reason` | token |
+| `level.instruction_gaps.criterion` | token |
+| `level.instruction_gaps.file` | path (hashed when hashing is on) |
 | `level.next_step.blockers.kind` | token |
 | `level.next_step.blockers.gate` | token |
 | `level.next_step.blockers.condition` | token |
