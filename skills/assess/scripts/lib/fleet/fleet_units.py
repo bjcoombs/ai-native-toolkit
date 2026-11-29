@@ -60,7 +60,7 @@ each a sorted list of `Unit` (`id`, `name`, `kind`, `parent`, `owners`, `source`
 `placement` map, repository id to unit id, so a repository sits once per view.
 `build_trees` infers the ownership view from repository paths (every prefix of a GitLab
 `path_with_namespace` group is a unit), then GitHub teams from an optional `teams` list on
-a GitHub settings fragment (written by `ghreport`; deepest team wins, then the first slug), then, for a
+a GitHub settings fragment (written by `repostate`; deepest team wins, then the first slug), then, for a
 repository in a one-segment group that no team placed, a CODEOWNERS catch-all team handle
 under that group (matched ignoring case, the unit id's team part lower-cased; #733), and
 finally applies the `--units` mapping (`load_units` / `parse_units`, TOML `[[unit]]` and

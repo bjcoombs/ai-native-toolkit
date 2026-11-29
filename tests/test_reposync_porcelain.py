@@ -1,6 +1,6 @@
 """Behavioural contract for `reposync.sh --porcelain`.
 
-The `--porcelain` flag exists so downstream tooling (e.g. /ghreport) can parse
+The `--porcelain` flag exists so downstream tooling (e.g. /repostate) can parse
 the discovered repo list off stdout. The contract that matters: with
 `--porcelain`, stdout carries ONLY repo names (one per line, no prefix, no
 progress chatter); every informational line goes to stderr. Without it, the

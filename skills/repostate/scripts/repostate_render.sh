@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# ghreport_render.sh - the assembler: tables, attention lists and the report.
-# Sourced by ghreport.sh, never run on its own: it defines functions and
-# reads the globals ghreport.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
+# repostate_render.sh - the assembler: tables, attention lists and the report.
+# Sourced by repostate.sh, never run on its own: it defines functions and
+# reads the globals repostate.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
 
 # ---- assembler --------------------------------------------------------------
 # Shared jq helpers, so the headline/table/attention views agree on what
@@ -186,7 +186,7 @@ emit_report() {
         {
             echo "# Org state: $ORG"
             echo ""
-            echo "_Generated $today by ghreport (read-only)._"
+            echo "_Generated $today by repostate (read-only)._"
             echo ""
             echo "$headline"
             echo ""

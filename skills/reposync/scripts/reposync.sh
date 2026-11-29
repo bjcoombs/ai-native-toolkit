@@ -124,7 +124,7 @@ esac
 
 # Names reposync owns directly under the root, lowercase. The archived-repos
 # cache is written on every real sync. The legacy status directory is no
-# longer created, but older versions (named ghsync before #1717) still remove
+# longer created, but versions from before the 5.0.0 rename still remove
 # it at the start and end of each run against the same root, so a checkout
 # there would be lost.
 # gitlab_reject_unsafe_paths skips any path whose first segment is one of
@@ -296,7 +296,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --porcelain)
-      # Machine-readable repo list for downstream tooling (e.g. ghreport).
+      # Machine-readable repo list for downstream tooling (e.g. repostate).
       # Implies the --list-repos early exit, but with a clean stdout: only
       # repo names reach stdout; every progress/status message is routed to
       # stderr by the fd swap below.

@@ -65,7 +65,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --org meridianhub --root ~/dev/gi
 | `--provider github\|gitlab` | Which host type to sync (default: `github`) |
 | `--root DIR` | Directory to clone into; an explicit `--root` must already exist, in every mode (GitHub default: current directory; GitLab default: `~/dev/<host>` with any `:port` dropped, created on the first real sync) |
 | `--list-repos` | List the deduplicated accessible repos and exit |
-| `--porcelain` | Machine-readable repo list: one path per line to stdout (GitHub: the repo name; GitLab: `path_with_namespace`), all chatter to stderr; implies `--list-repos`. Consumed by `/ghreport` and by `--from-list`. |
+| `--porcelain` | Machine-readable repo list: one path per line to stdout (GitHub: the repo name; GitLab: `path_with_namespace`), all chatter to stderr; implies `--list-repos`. Consumed by `/repostate` and by `--from-list`. |
 | `--dry-run` | Show what would be cloned/updated without making changes. On GitLab it creates no directory and writes no `.gh_archived_repos`; on GitHub it still refreshes `.gh_archived_repos` in the root |
 | `--limit N` | Process only the first N repos (useful for a quick test) |
 | `--quiet` | Suppress per-repository chatter, including the `Cloning` / `Cloned` lines; keep failures and the final summary |
@@ -189,7 +189,7 @@ bash "${CLAUDE_SKILL_DIR}/scripts/reposync.sh" --org my-org --dry-run --active-s
   roles); `null` never means "not a mirror". `head_sha` and
   `head_committed_at` are `null` when the head could not be read.
 - **Plain `--porcelain` is unchanged**: one path per line, no extra API
-  calls, so `/ghreport` and `--from-list` keep working. Neither new flag
+  calls, so `/repostate` and `--from-list` keep working. Neither new flag
   works with `--from-list`, which makes no API call to read metadata from.
 
 ## Analysis-only mirrors

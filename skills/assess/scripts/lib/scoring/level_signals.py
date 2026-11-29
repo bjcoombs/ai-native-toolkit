@@ -21,8 +21,8 @@ one. A maturity model row's ``scope`` picks the namespace:
   published as the ``layer_grades`` block (``lib.scoring.layer_grades``), so a maturity model
   names ``layer_grades.instructions_grade`` instead; a typed block, so an
   unknown field under it fails at load.
-- ``org`` paths read one group's settings fragment from ``ghreport``
-  (``skills/ghreport/scripts/ghreport_settings.sh``, "org / group settings"):
+- ``org`` paths read one group's settings fragment from ``repostate``
+  (``skills/repostate/scripts/repostate_settings.sh``, "org / group settings"):
   ``scope``, ``provider``, and ``value`` / ``reason`` under each setting.
 
 ``DEFAULT_LEVELS`` (``skills/assess/levels/default.toml``) is a deterministic
@@ -128,7 +128,7 @@ Every block a default criterion reads is typed (#793), so **a misspelt sub-path 
 `review_reality` or `structure_drift` in a `--levels` file now fails at load**
 (`agent_ops.summary.permissions_encodd`, `coverage_gate.enforcd`) where it used to load
 and evaluate `unknown`; the default model loads unchanged and its results do not move. An
-`org` path must be a field of `ghreport`'s settings fragment (`scope`, `provider`,
+`org` path must be a field of `repostate`'s settings fragment (`scope`, `provider`,
 `<setting>.value` / `.reason`). `load_default_levels` loads
 `skills/assess/levels/default.toml`: one team row per layer 0-8, level 1 for
 Partial and 2 for Present. Layers 2-4 have no deterministic grade, so their rows read
@@ -189,7 +189,7 @@ from lib.scoring.signal_grades import Grade as Grade
 from lib.scoring.signal_grades import InputClass as InputClass
 
 
-# ghreport's settings fragment: {scope, provider, <setting>: {value, reason}}.
+# repostate's settings fragment: {scope, provider, <setting>: {value, reason}}.
 ORG_SETTINGS = ("two_factor", "push_rules", "default_branch_protection", "rulesets")
 ORG_PATHS = frozenset(
     {"scope", "provider"}

@@ -103,7 +103,7 @@ docs/superpowers/specs/2026-06-03-semantic-compress-distillation-design.md
 docs/superpowers/specs/2026-06-03-skill-forge-extraction-verification.md
 docs/superpowers/specs/2026-06-03-skill-forge-hardening-and-ab-extraction-design.md
 docs/superpowers/specs/2026-06-04-assess-feedback-seams-and-archtest-design.md
-docs/superpowers/specs/2026-06-24-ghreport-org-state-design.md
+docs/superpowers/specs/2026-06-24-repostate-org-state-design.md
 docs/testing-a-branch-locally.md
 scripts/build-standalone-skills.sh
 scripts/canaries/drive_interactive.mjs
@@ -284,8 +284,8 @@ skills/assess/tests/test_vault_queries.py
 skills/assess/tests/test_wiki_writer.py
 skills/deslop/SKILL.md
 skills/deslop/references/full-checklist.md
-skills/ghreport/SKILL.md
-skills/ghreport/scripts/ghreport.sh
+skills/repostate/SKILL.md
+skills/repostate/scripts/repostate.sh
 skills/reposync/SKILL.md
 skills/reposync/scripts/reposync.sh
 skills/huddle/SKILL.md
@@ -340,7 +340,7 @@ tests/contract/test_readiness.py
 tests/contract/test_start_gate.py
 tests/contract/test_tiers.py
 tests/contract/test_verifier.py
-tests/test_ghreport.py
+tests/test_repostate.py
 tests/test_reposync_porcelain.py
 tests/test_plugin_contract.py
 tests/test_skill_forge_instruction_files.py

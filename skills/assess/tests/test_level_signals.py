@@ -226,7 +226,7 @@ def test_team_paths_rejected(path: str) -> None:
     assert not team_path_ok(path)
 
 
-def test_org_paths_are_the_ghreport_settings_fragment() -> None:
+def test_org_paths_are_the_repostate_settings_fragment() -> None:
     validate = signal_path_validator()
     assert validate("org", "two_factor.value")
     assert validate("org", "default_branch_protection.reason")

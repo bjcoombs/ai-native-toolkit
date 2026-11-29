@@ -1,7 +1,7 @@
 # shellcheck shell=bash
-# ghreport_gitlab.sh - the per-project GitLab worker and its glab api helpers.
-# Sourced by ghreport.sh, never run on its own: it defines functions and
-# reads the globals ghreport.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
+# repostate_gitlab.sh - the per-project GitLab worker and its glab api helpers.
+# Sourced by repostate.sh, never run on its own: it defines functions and
+# reads the globals repostate.sh sets (ORG, PROVIDER, GITLAB_HOST, ...).
 
 # ---- GitLab per-project worker ----------------------------------------------
 # glab api against the run's host. gitlab_api_all follows every page; a page

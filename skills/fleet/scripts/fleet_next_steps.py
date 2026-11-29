@@ -49,7 +49,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--levels", metavar="FILE", default=str(DEFAULT_LEVELS),
                         help="The maturity model the fleet run used (default: the shipped default maturity model).")
     parser.add_argument("--settings", metavar="PATH",
-                        help="The ghreport settings the fleet run used, if any.")
+                        help="The repostate settings the fleet run used, if any.")
     parser.add_argument("--hash-salt", metavar="VALUE",
                         help="The --hash-salt the fleet run used: joins --settings to its hashed groups.")
     add_renamed_flag(parser)

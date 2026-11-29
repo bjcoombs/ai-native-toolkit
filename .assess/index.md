@@ -20,7 +20,7 @@ Catalog of every hotspot ever flagged by `/assess` in this repo. Status reflects
 | `skills/reposync/scripts/reposync.sh` | 2026-11-24 | 2026-11-29 | graduated | - | - |
 | `skills/assess/scripts/lib/ci_checks.py` | 2026-11-24 | 2026-11-29 | graduated | - | - |
 | `skills/assess/scripts/lib/scan_registry.py` | 2026-11-20 | 2026-11-29 | graduated | - | - |
-| `skills/ghreport/scripts/ghreport.sh` | 2026-11-24 | 2026-11-29 | graduated | - | - |
+| `skills/repostate/scripts/repostate.sh` | 2026-11-24 | 2026-11-29 | graduated | - | - |
 | `skills/assess/scripts/lib/git_churn.py` | 2026-11-20 | 2026-11-29 | graduated | - | - |
 | `skills/assess/scripts/lib/check_command.py` | 2026-11-24 | 2026-11-29 | graduated | - | - |
 | `skills/assess/scripts/lib/keyhole_signals.py` | 2026-06-01 | 2026-11-24 | retired - file deleted | - | - |

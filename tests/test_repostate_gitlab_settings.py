@@ -1,6 +1,6 @@
-"""ghreport's GitLab provider: the group settings section.
+"""repostate's GitLab provider: the group settings section.
 
-The fixture and stubs live in `ghreport_gitlab_env.py`.
+The fixture and stubs live in `repostate_gitlab_env.py`.
 """
 
 import json
@@ -8,8 +8,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ghreport_gitlab_env import (
-    GHREPORT,
+from repostate_gitlab_env import (
+    REPOSTATE,
     HOST,
     SETTINGS,
     Env,
@@ -159,7 +159,7 @@ def test_render_dir_replays_settings_from_their_subdirectory(tmp_path: Path) -> 
         "default_branch_protection": unknown, "rulesets": unknown,
     }), newline="\n")
     res = subprocess.run(
-        [BASH, str(GHREPORT), "--provider", "gitlab", "--render-dir", str(frags), "--no-file"],
+        [BASH, str(REPOSTATE), "--provider", "gitlab", "--render-dir", str(frags), "--no-file"],
         capture_output=True, check=False, text=True, timeout=60,
     )
     assert res.returncode == 0, res.stderr

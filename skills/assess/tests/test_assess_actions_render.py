@@ -14,8 +14,8 @@ ACTIONS = {
     "actions": [
         # Listed out of rank order on purpose: output follows rank, not file order.
         {
-            "rank": 3, "action": "Split ghreport.sh along its seams", "layer": 3, "effort": "medium",
-            "files": ["skills/ghreport/scripts/ghreport.sh"], "first_step": "rg -n \"^[a-z_]+\\(\\)\" ghreport.sh",
+            "rank": 3, "action": "Split repostate.sh along its seams", "layer": 3, "effort": "medium",
+            "files": ["skills/repostate/scripts/repostate.sh"], "first_step": "rg -n \"^[a-z_]+\\(\\)\" repostate.sh",
             "done_when": "tests pass unchanged", "scope_fence": "Move functions only",
             "finding": "accretion_ratchet", "status": "pending", "claimed_by": None,
             "completed_sha": None, "mode": "refactor_safe",
