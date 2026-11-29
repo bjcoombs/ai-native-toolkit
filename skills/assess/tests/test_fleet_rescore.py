@@ -21,6 +21,7 @@ from lib.fleet.fleet_data import FLEET_DATA_FILE, Cell, FleetData, Privacy, buil
 from lib.fleet.fleet_stamp import RUN_FILE, FleetStamp
 from lib.fleet.fleet_units import build_trees, empty_map
 from lib.scoring.levels import MaturityModel, parse_levels
+from lib.signal_meaning import MEANING_CHANGES
 from lib.plain_english import CRITICAL_WORDS
 
 
@@ -53,7 +54,7 @@ def _row(repo: str, lines: int | None, grade: str | None, ci: bool) -> FleetRow:
     docs: dict[str, object] = ({"available": False, "reason": "unavailable"} if lines is None else
                                {"available": True, "lines": lines, "grade": grade})
     return {"fleet_row_version": FLEET_ROW_VERSION, "repo": repo, "group": repo.rsplit("/", 1)[0], "status": "ok",
-            "reason": None, "signals_schema_version": 1, "active": True,
+            "reason": None, "signals_schema_version": max(MEANING_CHANGES), "active": True,
             "scans": {"docs": docs, "ci": {"available": True, "required": ci}}}  # type: ignore[typeddict-item]  # the scans fixture is a partial block map
 
 

@@ -156,23 +156,25 @@ def _step_lifts(levels: MaturityModel | None, data: Mapping[str, Any] | None, re
 
 def _step_movement(levels: MaturityModel | None, data: Mapping[str, Any] | None,
                    earlier: FleetRun | str | None, comparison: Comparison | None, repos: int,
-                   moves: fleet_step_movement.StepMoves | None = None) -> Diagram:
+                   moves: fleet_step_movement.StepMoves | None = None,
+                   rows: Sequence[FleetRow] = ()) -> Diagram:
     entry = _entry(fleet_step_movement.FILE, repos)
     if earlier is None:
         entry["in_place"] = f"{IN_PLACE} this run, the baseline a later comparison starts from."
         entry["skipped"] = "skipped: no earlier run compared (no --compare, or no history entry matched this run)."
     elif _step_ready(entry, levels, data) and levels is not None and data is not None:
         if moves is None:
-            moves = step_moves_for(levels, data, earlier, comparison)
+            moves = step_moves_for(levels, data, earlier, comparison, rows)
         entry["in_place"] = fleet_step_movement.in_place(moves)
         entry["svg"] = fleet_step_movement.render(moves)
     return entry
 
 
 def step_moves_for(levels: MaturityModel, data: Mapping[str, Any], earlier: FleetRun | str,
-                   comparison: Comparison | None) -> fleet_step_movement.StepMoves:
+                   comparison: Comparison | None, rows: Sequence[FleetRow]) -> fleet_step_movement.StepMoves:
     """The Step movement counts, computed once for the grid and the front screen (#1255)."""
-    return fleet_step_movement.step_moves(levels, earlier, data, comparison["reasons"] if comparison else ())
+    reasons = comparison["reasons"] if comparison else ()
+    return fleet_step_movement.step_moves(levels, earlier, data, reasons, rows)
 
 
 def _radar(levels: MaturityModel | None, data: Mapping[str, Any] | None, repos: int,
@@ -365,8 +367,8 @@ def build_diagrams(levels: MaturityModel | None, repos: Sequence[FleetRow], wind
         _guarded(lambda: _tooling(repos), fleet_tooling_map.FILE, count),
         _guarded(lambda: _trend(levels, history, count), fleet_trends.FILE, count),
         _guarded(lambda: _slope(levels, comparison, earlier, repos, data), fleet_slope.FILE, count),
-        _guarded(lambda: _step_movement(levels, data, earlier, comparison, count, moves), fleet_step_movement.FILE,
-                 count),
+        _guarded(lambda: _step_movement(levels, data, earlier, comparison, count, moves, repos),
+                 fleet_step_movement.FILE, count),
     ]
 
 

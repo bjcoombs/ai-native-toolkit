@@ -29,6 +29,7 @@ from lib.profiles import profile_path
 from lib.scoring.headline import GATE_CHANGE, GATE_NOUN, headline, lone_condition
 from lib.scoring.level_tally import default_model, level_result
 from lib.scoring.levels import MaturityModel, load_levels
+from lib.signal_meaning import MEANING_CHANGES
 from lib.scoring.step_reading import step_reading
 from lib.top_card import GATE_GAP, GATE_TASK
 from assess_test_support import TOOLKIT_ROOT
@@ -124,7 +125,7 @@ def test_every_step_3_gate_met_without_a_coverage_gate_reads_step_3() -> None:
 
 def _row(repo: str, scans: dict[str, Any]) -> FleetRow:
     return {"fleet_row_version": FLEET_ROW_VERSION, "repo": repo, "group": repo.rsplit("/", 1)[0],  # type: ignore[typeddict-item]  # a partial block map
-            "status": "ok", "reason": None, "signals_schema_version": 1, "active": True, "scans": scans}
+            "status": "ok", "reason": None, "signals_schema_version": max(MEANING_CHANGES), "active": True, "scans": scans}
 
 
 def _old_model() -> MaturityModel:
