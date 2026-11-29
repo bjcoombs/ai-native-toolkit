@@ -233,7 +233,8 @@ SCRIPT = r"""
     }).join("") + "</ul>";
     return out + "<h3>Practices</h3><ul>" + bundle.rows.map(function (r, i) {
       var p = (u.practice || []).filter(function (x) { return x.row === i; })[0];
-      var line = share(p) === null ? "not measured below this unit"
+      var line = r.hazard ? "a harm, not a practice: the drill-down shows which repositories are free of it"
+        : share(p) === null ? "not measured below this unit"
         : p.met + " of " + p.measured + " measured repositories at the top level";
       return capEntry(r.title, r, line + ".");
     }).join("") + "</ul>";

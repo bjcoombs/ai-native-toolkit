@@ -30,6 +30,7 @@ def test_the_bundle_carries_each_line_and_evidence_class() -> None:
     assert [r["decides"] for r in bundle["rows"]] == [r["decides"] for r in team]
     assert [r["blind_to"] for r in bundle["rows"]] == [r["blind_to"] for r in team]
     assert all(r["evidence"] == [] for r in bundle["rows"])  # fixture signals have no producer class
+    assert [r["hazard"] for r in bundle["rows"]] == [False] * len(team)
     steps = sorted(model["steps"], key=lambda s: s["step"])
     assert [s["decides"] for s in bundle["steps"]] == [s["decides"] for s in steps]
     assert [s["blind_to"] for s in bundle["steps"]] == [s["blind_to"] for s in steps]
@@ -75,6 +76,16 @@ def test_each_step_and_practice_reads_decides_then_evidence_then_limits(name: st
     assert "<li>Evidence: held by every measured repository below this unit" in entries[0][1]
     assert re.search(r"<li>Evidence: (\d+ of \d+ measured repositories at the top level|not measured below this unit)\.</li>",
                      entries[-1][1])
+
+
+def test_a_hazard_row_is_never_read_as_none_at_the_top_level() -> None:
+    if NODE is None:
+        pytest.skip("node is not on PATH")
+    script, bundle = _parts(fx.goldens()["expected-full.html"])
+    bundle["rows"][0]["hazard"] = True
+    section = _section(bundle, script)
+    first = re.findall(r"<li><strong>(.*?)</strong><ul>(.*?)</ul></li>", section)[len(bundle["steps"])][1]
+    assert "a harm, not a practice" in first and "at the top level" not in first
 
 
 def test_an_evidence_class_reaches_the_page() -> None:

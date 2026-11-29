@@ -51,7 +51,9 @@ sets for ``radar.svg``. ``radar_axes`` picks them, the one count the bundle work
 
 **Capability lines** (#1644): each team row and Step carries its ``decides`` and ``blind_to``
 lines (None when the model has none) and ``evidence``, the evidence classes its criteria read
-(``lib/scoring/evidence_classes.py``; a Step's through its gates' rows up to each gate's level):
+(``lib/scoring/evidence_classes.py``; a Step's through its gates' rows up to each gate's level);
+a row also carries ``hazard``, true when every level marks a harm (#828), since its ``practice``
+counts (repositories at the top level) never count a harm absent:
 model text and class tokens, never a repository's content, so every output mode keeps them.
 
 **Front screen** (#1255, ``lib/fleet/fleet_front.py``): copied as computed, counts and gate ids
@@ -299,8 +301,8 @@ def page_bundle(data: Mapping[str, Any], achievements: Mapping[str, Any] | None,
         "page_version": PAGE_VERSION, "mode": mode,
         "scan_date": (data.get("run") or {}).get("scan_date"),
         "levels_version": (data.get("run") or {}).get("levels_version"),
-        "rows": [{"title": r["title"], "top_level": len(r["levels"]), **_lines(r), "evidence": row_classes(r)}
-                 for r in team],
+        "rows": [{"title": r["title"], "top_level": len(r["levels"]), **_lines(r), "evidence": row_classes(r),
+                  "hazard": all(lv.get("polarity") == "hazard" for lv in r["levels"])} for r in team],
         "steps": [{"step": s["step"], "name": s["name"], "gates": [g["id"] for g in s["gates"]], **_lines(s),
                    "evidence": step_classes(s, model)}
                   for s in sorted(model.get("steps", []), key=lambda s: s["step"])],
