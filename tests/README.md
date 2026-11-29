@@ -29,6 +29,7 @@ rule in `CLAUDE.md`, this file is usually the one that fails.
 | `test_windows_docs.py`, `test_windows_smoke_check_svg.py`, `test_windows_smoke_longpath.py` | The Windows setup guide, the SVG check in the Windows smoke step, and the long-path fixture and scanner check |
 | `test_issue_forms.py` | The issue forms, the machine-readable block in `docs/contributing/definition-of-ready.md` and the `needs-triage` workflow's trigger and permissions |
 | `test_landing_page.py` | The skill index on the GitHub Pages landing page |
+| `test_pdlc_page.py` | The PDLC toy on the GitHub Pages site: linked both ways, and marked as an illustration |
 | `test_marathon_flow_metrics.py` | The marathon flow metrics script |
 | `test_refine.py`, `test_refine_platform.py`, `refine_env.py` | The backlog refinement script in `skills/refine/scripts/`, replaying recorded `gh` output from `fixtures/refine/` |
 | `test_refine_workflows.py`, `test_refine_write.py`, `test_refine_apply.py`, `test_refine_should_fix.py`, `refine_write_env.py`, `refine_workflow_expr.py` | The refiner workflows' triggers, permissions, tool limits, call caps and `workflow_call` inputs, and the write scripts' guardrails in `skills/refine/scripts/`, replaying recorded `gh` output from `fixtures/refine_write/` |

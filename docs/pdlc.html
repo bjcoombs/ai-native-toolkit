@@ -1,0 +1,1032 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The PDLC</title>
+<meta name="description" content="An illustration, not a measurement: a toy of the product development life cycle, where gates take checks off one person's desk.">
+<meta name="color-scheme" content="light dark">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Native Toolkit">
+<meta property="og:title" content="The PDLC">
+<meta property="og:description" content="An illustration, not a measurement: a toy of the product development life cycle, where gates take checks off one person's desk.">
+<meta property="og:url" content="https://bjcoombs.github.io/ai-native-toolkit/pdlc.html">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap">
+<style>
+/* layout: phone runs the line top to bottom with return paths on its left; wide screens run it left to right with return paths below. */
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --ink:#152238; --soft:#53627a; --line:#c3ccdb; --belt:#dde3ee;
+  --gate:#0b6e75; --gate-bg:#d9f0ef; --bad:#b4235a; --judge:#6a4bb8; --warn:#9a5200;
+  --display:"Bricolage Grotesque","Avenir Next",system-ui,sans-serif;
+  --body:"Atkinson Hyperlegible",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101725; --panel:#1a2335; --ink:#e8edf7; --soft:#a3b0c8; --line:#35425c; --belt:#1d2840;
+  --gate:#5fd3cf; --gate-bg:#123b42; --bad:#ff7aa8; --judge:#bba4ff; --warn:#ffb35c; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101725; --panel:#1a2335; --ink:#e8edf7; --soft:#a3b0c8; --line:#35425c; --belt:#1d2840;
+  --gate:#5fd3cf; --gate-bg:#123b42; --bad:#ff7aa8; --judge:#bba4ff; --warn:#ffb35c; color-scheme:dark}
+*{box-sizing:border-box}
+:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.25;overflow:hidden;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--judge);outline-offset:2px}
+#app{max-width:460px;height:100%;margin:0 auto;display:flex;flex-direction:column;padding-block:8px;gap:5px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-family:var(--display);font-weight:800;font-size:18px;margin:0;white-space:nowrap}
+h1 span{font-weight:600;font-size:12.5px;color:var(--soft)}
+#speedo{display:grid;grid-template-columns:66px minmax(0,1fr) auto auto;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:2px 8px}
+#dial{width:66px;height:37px}
+#ticks path{stroke:var(--line);stroke-width:7;fill:none}
+#ticks path.lit{stroke:var(--gate)}
+#needle{stroke:var(--ink);stroke-width:3;stroke-linecap:round;transform-origin:50px 50px;transition:transform .6s ease}
+#dial circle{fill:var(--ink)}
+@media (prefers-reduced-motion:reduce){#needle{transition:none}}
+#dialtext{line-height:1.05;font-size:10.5px;color:var(--soft);min-width:0}
+#dialtext b{font-family:var(--display);font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
+#dialtext small{display:block;font-size:9px;font-style:italic}
+.tally{font-size:9.5px;color:var(--soft);text-align:center;line-height:1.05;max-width:42px}
+.tally b{display:block;font-family:var(--display);font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.tally.esc b{color:var(--bad)}
+#coach{margin:0;min-height:34px;font-size:14px;line-height:1.2;display:flex;align-items:center}
+#coach.slip{color:var(--bad);font-weight:700;font-size:13px}
+#stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+#belt{position:absolute;left:0;top:0;width:76px;height:100%;touch-action:manipulation}
+.in{margin-left:80px}
+#band{display:none}
+#gates{display:flex;flex-direction:column;gap:3px;flex:0 1 270px;min-height:0}
+.gate{flex:1;min-height:29px;max-height:40px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px;align-items:center;text-align:left;
+  border:2px dashed var(--gate);border-radius:10px;background:transparent;padding:0 8px;touch-action:none;overflow:hidden}
+.gate b{font-size:12.5px;line-height:1.05;display:block}
+.gate small{display:block;font-size:10.5px;line-height:1.15;color:var(--soft);white-space:nowrap}
+.unchecked{display:inline-block;vertical-align:top;font-size:9px;line-height:1;border:1px dotted var(--ink);border-radius:4px;padding:0 3px;color:var(--ink)}
+.gate em{font-style:normal;font-weight:700;font-size:11px;color:var(--gate);white-space:nowrap}
+.gate.on{border-style:solid;background:var(--gate-bg)}
+.gate.later{border-color:var(--line);color:var(--soft)}
+.gate.later b{font-weight:400}
+svg.ico{width:13px;height:13px;flex:none}
+#you{border:2px solid var(--judge);border-radius:10px;background:var(--panel);padding:4px 6px;display:flex;flex-direction:column;gap:3px}
+#youhead{display:grid;grid-template-columns:40px minmax(0,1fr);gap:6px;align-items:center}
+#face{width:40px;height:46px}
+.title{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:11px;color:var(--soft)}
+#loadword{font-family:var(--display);font-weight:800;font-size:12.5px;color:var(--ink);text-align:right}
+.over #loadword,.over #face{color:var(--warn)}
+.over #loadword{color:var(--warn)}
+#meterbox{position:relative;margin:2px 0 0}
+#meter{height:11px;border:1.5px solid var(--ink);border-radius:4px;display:flex;overflow:hidden}
+#limit{position:absolute;left:43.5%;top:-2px;height:15px;border-left:3px solid var(--bad)}
+#m-judge{background:repeating-linear-gradient(135deg,var(--judge) 0 4px,transparent 4px 6px)}
+#m-hand{display:flex;gap:2px;padding-left:2px}
+#m-hand i{flex:1;background:var(--ink)}
+#m-loop{background:radial-gradient(circle,var(--ink) 1.3px,transparent 1.6px) 0 0/5px 5px}
+.over #m-hand i{background:var(--warn)}
+.over #m-loop{background-image:radial-gradient(circle,var(--warn) 1.3px,transparent 1.6px)}
+.unused{display:flex;flex-wrap:wrap;column-gap:7px;font-size:10px;color:var(--soft);white-space:nowrap}
+.key i{display:inline-block;width:8px;height:8px;margin-right:3px;background:var(--ink)}
+.key i.j{background:var(--judge)}
+.key i.l{background:radial-gradient(circle,var(--ink) 1.2px,transparent 1.5px) 0 0/4px 4px}
+.key i.m{width:3px;background:var(--bad)}
+#waitline{font-size:11px;color:var(--soft);margin-top:2px;white-space:nowrap}
+#waitline b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:12px}
+#duties{display:grid;grid-template-columns:1fr 1fr;gap:2px 3px}
+.duty{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:4px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:1px 4px;min-height:26px}
+.duty b{font-size:10.5px;line-height:1.1;white-space:nowrap}
+.duty small{grid-column:2;font-size:9.5px;line-height:1.1;color:var(--soft);white-space:nowrap}
+.duty>svg{grid-row:1/3;width:11px;height:11px;color:var(--soft)}
+.duty.moved{border:1px dashed var(--gate);background:transparent}
+.duty.moved b{font-weight:400;color:var(--soft)}
+.duty.moved small,.duty.moved>svg{color:var(--gate)}
+#judge{display:flex;align-items:center;gap:6px;text-align:left;border:2px solid var(--judge);border-radius:7px;background:transparent;padding:2px 6px;min-height:32px}
+#judge>span{flex:1;min-width:0}
+#judge b{display:block;font-size:12px;line-height:1.15}
+#judge small{display:block;font-size:10px;line-height:1.15;color:var(--soft)}
+#judge em{font-style:normal;white-space:nowrap;color:var(--judge);letter-spacing:1px;font-size:11px}
+#judge strong{color:var(--judge)}
+#customers{border-top:3px solid var(--ink);padding-top:1px}
+#customers>strong{font-family:var(--display);font-size:12px;line-height:1.1}
+.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:10px;color:var(--soft);line-height:1.15;white-space:nowrap}
+.counts b{margin-right:3px;font-family:var(--display);font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.05}
+.counts .esc b{color:var(--bad)}
+#loops{font-size:10.5px;color:var(--soft)}
+#loops>span{display:block}
+#loops .counts b{display:inline-flex;align-items:center;gap:3px;font-size:14px}
+#loops svg{width:18px;height:8px;flex:none}
+#speedbox{display:grid;grid-template-columns:auto 1fr 70px;gap:10px;align-items:center}
+#speedbox label{font-family:var(--display);font-weight:800}
+#speed{width:100%;height:28px;margin:0;accent-color:var(--gate)}
+#speedname{font-size:12.5px;text-align:right}
+.note{margin:0;font-size:9.5px;line-height:1.2;color:var(--soft);text-align:center}
+.note a{color:var(--gate)}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:492px;margin:0 auto;max-height:56%;overflow:auto;background:var(--panel);
+  border:2px solid var(--ink);border-bottom:0;border-radius:16px 16px 0 0;
+  padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));font-size:13px}
+#sheet h2{font-family:var(--display);font-size:18px;margin:0 0 6px;text-wrap:balance}
+#sheet p{margin:0 0 6px}
+.close{border:2px solid var(--ink);background:var(--panel);border-radius:999px;padding:4px 12px;font-weight:700;float:right;margin-left:8px}
+#reset{float:none;margin:0;padding:2px 12px;font-size:12px;border-width:1.5px}
+.off-line{float:none;margin:0}
+.again,.keep{border:2px solid var(--ink);border-radius:999px;padding:9px 24px;font-weight:700}
+.keep{background:var(--ink);color:var(--bg)}
+.again{background:var(--panel);color:var(--ink);margin-left:8px}
+#sheet.end{text-align:center;padding-top:18px}
+#sheet.end h2{font-size:24px}
+#ghost,.travel{position:fixed;z-index:8;pointer-events:none;background:var(--gate-bg);border:2px solid var(--gate);border-radius:10px;padding:5px 10px;font-weight:700;font-size:12px;white-space:nowrap}
+#ghost{transform:translate(-50%,-130%)}
+@media (max-width:899px) and (max-height:690px){#app{gap:3px;padding-block:5px}#coach{min-height:32px;font-size:13px}h1{font-size:16px}#stage{gap:2px}#gates{gap:2px}#you{gap:2px;padding-block:2px}#face{height:40px}#judge{min-height:30px}#speed{height:24px}}
+@media (min-width:900px){
+  #app{max-width:1240px}
+  #belt{width:100%}
+  #stage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.9fr) minmax(0,.9fr);grid-template-rows:auto minmax(170px,230px) auto;align-content:center;column-gap:8px;row-gap:8px}
+  #stage>*{pointer-events:none}
+  #stage button{pointer-events:auto}
+  #stage>#belt{pointer-events:auto}
+  .in{margin-left:0}
+  #gates{grid-area:1/1/2/8;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:8px;align-self:end;position:relative}
+  .gate{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-height:128px;max-height:none;padding:6px 8px}
+  .gate b{font-size:13px}
+  .gate small{font-size:11px;white-space:normal}
+  .unchecked{white-space:normal;font-size:10px}
+  .gate em{white-space:normal}
+  #you{grid-area:1/8/2/9;align-self:end;position:relative}
+  #duties{grid-template-columns:1fr}
+  #band{display:block;grid-area:2/1/3/10}
+  #loops{grid-area:3/1/4/7;align-self:start}
+  #customers{grid-area:3/8/4/10;align-self:start;justify-self:stretch;text-align:right}
+  #speedo{align-self:center;width:min(520px,100%);grid-template-columns:96px minmax(0,1fr) auto auto}
+  #dial{width:96px;height:54px}
+  #sheet{max-height:44%}
+  #waitline{white-space:normal}
+}
+@media (min-width:1300px) and (max-height:900px){
+  .duty{display:flex;gap:4px;white-space:nowrap;overflow:hidden}
+  .duty>svg{flex:none}
+}
+@media (min-width:900px) and (max-height:900px){
+  #coach{min-height:22px}
+  #speedo{padding-block:0}
+  #dial{height:40px;width:72px}
+  #face{height:36px}
+  .duty{min-height:20px}
+  .duty small{display:inline}
+  .duty b{font-size:10px}
+  #duties{gap:2px}
+  #judge{min-height:28px}
+  .gate{min-height:112px}
+  #app{gap:3px}
+  #stage{row-gap:4px}
+}
+</style>
+</head>
+<body>
+<main id="app">
+  <header><h1>PDLC<span>, product development life cycle</span></h1><button type="button" id="reset" class="close">Again</button></header>
+  <div id="speedo">
+    <svg id="dial" viewBox="0 0 100 56" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M50 50L50 14"/><circle cx="50" cy="50" r="4"/></svg>
+    <div id="dialtext"><b id="rate">0</b> <span>good features shipped a minute</span><small>illustration</small></div>
+    <div class="tally esc"><b id="c-escaped">0</b>bad escaped</div>
+    <div class="tally"><b id="c-caught">0</b>bad caught</div>
+  </div>
+  <p id="coach" role="status"></p>
+  <div id="stage">
+    <canvas id="belt" tabindex="0" role="button" aria-label="The PDLC: requests, changes and the paths that send work back. Press Enter to look at a bad one."></canvas>
+    <div class="in" id="gates"></div>
+    <div id="band" aria-hidden="true"></div>
+    <section class="in" id="you" aria-label="You, a gate in the PDLC">
+      <div id="youhead">
+        <svg id="face" viewBox="0 0 84 96" role="img" aria-label="You"></svg>
+        <div style="min-width:0">
+          <div class="title"><span><b style="color:var(--judge)">You</b></span><span id="loadword"></span></div>
+          <div id="meterbox"><div id="meter" role="meter" aria-label="Your cognitive load, as a share of what one person can hold" aria-valuemin="0" aria-valuemax="230"><span id="m-judge"></span><span id="m-hand"></span><span id="m-loop"></span></div><i id="limit"></i></div>
+          <div id="waitline">Waiting for you: <b id="w-count">0</b> · typical wait <b id="w-time">0s</b></div>
+        </div>
+      </div>
+      <div id="duties"></div>
+      <button type="button" id="judge"></button>
+    </section>
+    <div class="in" id="customers"><strong>To your customers</strong></div>
+    <div class="in" id="loops">
+      <span>Loops back, by who handled them</span>
+      <div class="counts">
+        <div><b><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24" style="stroke:var(--ink)" stroke-width="5"/></svg><span id="l-you">0</span></b>by you</div>
+        <div><b><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24" style="stroke:var(--gate)" stroke-width="2" stroke-dasharray="5 3"/></svg><span id="l-without">0</span></b>without you</div>
+        <div><b><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24" style="stroke:var(--bad)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.1 7"/></svg><span id="l-cust">0</span></b>from customers</div>
+      </div>
+    </div>
+  </div>
+  <div id="speedbox">
+    <label for="speed">Speed</label>
+    <input id="speed" type="range" min="1" max="5" step="1" value="1">
+    <span id="speedname"></span>
+  </div>
+  <p class="note">Illustration: every number is made up, and fixes depend on the team's setup. /assess is the assessment tool this toy draws on. <a href="./">AI Native Toolkit</a></p>
+</main>
+<div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>
+<div id="ghost" hidden></div>
+
+<script id="model">
+// Pure rules, no page access.
+const Line = (() => {
+  // what can move off the person's desk, in line order; judging the right change is not in this list and never moves
+  const KINDS = ['instr','tests','lint','secret','read','asked'];          // checks on the code
+  const DUTIES = ['refine', ...KINDS];                                     // 'refine': sorting the backlog, before any code
+  const REQUESTS = ['dup','big','done','vague'];                           // ways a request arrives messy
+  const UNCHECKED = ['refine','asked'];                                    // /assess does not check these
+  const FIRST = KINDS.slice(0,4), LATER = KINDS.slice(4);
+  const RATE = [1, 1.7, 2.5, 3.3, 4];          // changes arriving, by speed 1..5
+  const HAND = 1, REFINE = 2, JUDGE = 3.3, CAPACITY = 30;   // effort per look
+  // the share of the limit up to which the person keeps pace: past PACE work waits at review, past SORT at the backlog too
+  const PACE = .48, SORT = .56;
+  // fixed mix of requests: 'ok' builds cleanly, a code kind goes wrong in the code, a request kind is messy before any code
+  const DECK = ['ok','tests','dup','secret','lint','ok','read','instr','big','ok','tests','ok','done','lint','asked','ok','vague','ok','ok','ok'];
+  const fresh = () => ({speed:1, gates:{}, revealed:false, shipped:0, caught:0, escaped:0, wrongPast:0, tidied:0, doubt:0, doubtB:0, owed:0,
+    dealt:0, seen:{}, loops:{ai:0, gate:0, you:0, cust:0}});
+  // the one way a check leaves the person is a gate going in
+  function install(s,k){
+    if (!DUTIES.includes(k) || s.gates[k] || (LATER.includes(k) && !s.revealed)) return false;
+    s.gates[k] = true;
+    if (FIRST.every(j => s.gates[j])) s.revealed = true;
+    return true;
+  }
+  function remove(s,k){
+    if (!s.gates[k]) return false;
+    delete s.gates[k]; return true;
+  }
+  const owner = (s,k) => s.gates[k] ? 'gate' : 'you';
+  const held = s => DUTIES.filter(k => !s.gates[k]);
+  const setSpeed = (s,v) => (s.speed = Math.min(5, Math.max(1, Math.round(v) || 1)));
+  const share = kind => DECK.filter(d => d === kind).length / DECK.length;
+  // share of changes the person has to send back: anything no gate covers, plus the wrong change
+  const sendBack = s => held(s).reduce((n,k) => n + share(k), .05);   // .05: wrong work found at review
+  function load(s){
+    const r = RATE[s.speed-1] / CAPACITY;
+    const hand = r * HAND * held(s).filter(k => k !== 'refine').length, judge = r * JUDGE;
+    const backlog = s.gates.refine ? 0 : r * REFINE;      // sorting requests by hand
+    const loops = (hand + backlog + judge) * sendBack(s);   // each send-back is a second look
+    return {hand, backlog, judge, loops, total: hand + backlog + judge + loops};
+  }
+  // share of not-the-right-change problems the person misses when they do look: the fuller the desk, the thinner the attention
+  const missJudge = s => Math.min(.9, Math.max(0, load(s).total - 1) * .75);   // quality holds until overloaded
+  // two different troubles. Slow: work waits, quality holds. Overloaded: it waits and some is waved through.
+  function flow(s){
+    const total = load(s).total, arrive = .75 * rate(s);          // new requests a second
+    const through = arrive * Math.min(1, PACE / total);           // what gets past the person
+    const waiting = (arrive - through) * 20;                      // piled up after 20 seconds
+    const checkTime = total / (PACE * arrive * (1 + sendBack(s)));
+    return {arrive, through, waiting, wait: waiting / through + checkTime, perMinute: through * 60,
+      waved: Math.max(0, 1 - 1/total), checkTime, sortTime: total / (SORT * arrive)};
+  }
+  const rate = s => RATE[s.speed-1];
+  function speedo(s){
+    const n = 2000, f = forecast(s, n), per = flow(s).perMinute;
+    const features = 1 - DECK.filter(d => d === 'dup' || d === 'done').length / DECK.length;
+    return {good: per * Math.max(0, features - f.escaped / n), escaped: per * f.escaped / n};
+  }
+  const deal = s => {
+    const kind = DECK[s.dealt++ % DECK.length];
+    return REQUESTS.includes(kind) ? {kind:'req', req:kind, slipped:false} : {kind, slipped:false};
+  };
+  // the start of the PDLC: is this the right work? Sorted by the person, or by the AI helper.
+  function atBacklog(s,c){
+    if (c.kind !== 'req') return 'pass';
+    let missed = false;
+    if (s.gates.refine) { const n = s.seen.refine = (s.seen.refine || 0) + 1; missed = n % 8 === 3; }   // the helper is not perfect
+    else {
+      s.owed += Math.max(0, 1 - 1/load(s).total);
+      if (s.owed >= 1) { s.owed -= 1; missed = true; }     // too busy to look
+      else { s.doubtB += missJudge(s); if (s.doubtB >= 1) { s.doubtB -= 1; missed = true; } }
+    }
+    if (missed) { c.kind = 'wrong'; return 'built'; }      // it gets built
+    s.tidied++;
+    if (c.req === 'dup' || c.req === 'done') return 'dropped';
+    c.kind = 'ok'; return 'sharpened';
+  }
+  // a change passes the gate for kind k
+  function atGate(s,c,k){
+    if (c.kind !== k) return 'pass';
+    if (!s.gates[k]) { c.ungated = true; return 'pass'; }   // still yours to check
+    const n = s.seen[k] = (s.seen[k] || 0) + 1;
+    if (n % 8 === 3) { c.slipped = true; return 'slipped'; }
+    if (k === 'instr') { s.loops.ai++; return 'fixed'; }   // the AI checks itself; nothing reaches the line
+    s.caught++; s.loops.gate++; return 'stopped';
+  }
+  // a change reaches the person; waved means it was not looked at
+  function atPerson(s,c,waved){
+    if (c.kind === 'ok') { s.shipped++; return 'shipped'; }
+    let looked = !waved;
+    if (c.kind === 'wrong') {
+      if (looked) { s.doubt += missJudge(s); if (s.doubt >= 1) { s.doubt -= 1; looked = false; } }
+      if (!looked) s.wrongPast++;
+    } else if (looked && !c.ungated && s.gates[c.kind]) {
+      // the person no longer looks for this; a gate miss is noticed every other time, anything else is trusted
+      looked = c.slipped && (s.turn = !s.turn);
+    }
+    if (looked) { s.caught++; s.loops.you++; return 'caught'; }
+    s.escaped++; s.loops.cust++; return 'escaped';
+  }
+  // which return path an outcome takes, and what comes back down it
+  const ROUTES = {fixed:'ai', stopped:'gate', caught:'you', escaped:'cust'};
+  const route = outcome => ROUTES[outcome] || null;
+  // wrong work goes all the way back to the backlog; a code fault only back to the AI
+  const backTo = c => c.kind === 'wrong' ? 'backlog' : 'writer';
+  const fixed = () => ({kind:'ok', slipped:false, again:true});
+  const tally = l => ({you: l.you, without: l.ai + l.gate, cust: l.cust});
+  // expected counts over n new requests at the current setting, for the still picture
+  function forecast(s,n){
+    const waved = Math.max(0, 1 - 1/load(s).total), mj = missJudge(s);
+    let escaped = 0, caught = 0, wrongPast = 0, tidied = 0, dropped = 0; const l = {ai:0, gate:0, you:0, cust:0};
+    for (const kind of DECK){
+      if (kind === 'ok') continue;
+      const one = n / DECK.length;
+      if (REQUESTS.includes(kind)) {
+        const slip = s.gates.refine ? 1/8 : waved + (1 - waved) * mj;
+        const built = one * slip, past = built * (waved + (1 - waved) * mj);
+        tidied += one - built;
+        if (kind === 'dup' || kind === 'done') dropped += one - built;
+        wrongPast += past; escaped += past; caught += built - past; l.you += built - past;
+        continue;
+      }
+      let reach = one, slipped = false;
+      if (s.gates[kind]) {
+        slipped = true; reach = one / 8;
+        if (kind === 'instr') l.ai += one - reach; else { l.gate += one - reach; caught += one - reach; }
+      }
+      const missed = slipped ? waved + (1 - waved)/2 : waved;
+      escaped += reach * missed; caught += reach * (1 - missed); l.you += reach * (1 - missed);
+    }
+    l.cust = escaped;
+    for (const k in l) l[k] = Math.round(l[k]);
+    return {shipped: Math.round(n - escaped - dropped), caught: Math.round(caught), escaped: Math.round(escaped), wrongPast: Math.round(wrongPast), tidied: Math.round(tidied), loops: l};
+  }
+  return {speedo, flow, PACE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
+})();
+if (typeof module !== 'undefined') module.exports = Line;
+</script>
+
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const TRUST = 'You can only rely on it if it actually fails when it should.';
+const INFO = {
+  refine:{short:'AI helper', gate:'AI backlog refinement', card:'Backlog: AI refinement', duty:'Sort the backlog', takes:'sorting', bad:'Messy request', from:'building work that is duplicated, too big, already done or vague',
+    why:'Wrong work that gets built passes every code gate, because tests cannot tell it was the wrong thing. It is only caught at your review or by customers, the longest way back.',
+    how:'/assess does not check this. Its "Backlog kept agent-ready" practice reads issue forms, triage labels, response times and close rates and holds no Step. It does not check merging duplicates, splitting big work or dropping finished work.',
+    miss:'The AI sorts and proposes, and it can get a request wrong. Whether it is the right change stays with you.',
+    trust:'You can only rely on it if you have seen it get one wrong and could say no.',
+    slip:'The AI refinement let a messy request through. It will be built.'},
+  instr:{short:'instructions', gate:'Written instructions', card:'Written instructions', duty:'Tell AI how to check', bad:'Skips its check', from:'changes the AI never checked',
+    why:'Without them the AI starts each task guessing how to check its own work.',
+    how:'A committed instruction file names a check command, the claims in it that can be tested hold, and what Claude Code always loads fits in 200 lines.',
+    miss:'Instructions guide the AI. They do not force it, so it can still skip a step.',
+    trust:'You can only rely on them if the check they name actually fails when it should.',
+    slip:'Slipped past the instructions: the AI does not always follow them.'},
+  tests:{short:'tests', gate:'Automatic tests', card:'Automatic tests', duty:'Run the tests', bad:'Breaks things', from:'changes that break things',
+    why:'A change that breaks a test or a code rule turns red where everyone can see it, instead of resting on the AI saying it works.',
+    how:'An automatic step runs a test or a code checker on ordinary changes, and an error fails that step. A code checker alone meets this, so it does not show that any tests exist, or how good they are.',
+    miss:'Tests catch only what someone wrote a test for. Stopping the change also needs the project to require a pass.',
+    trust:TRUST, slip:'Slipped past the tests: nobody had written a test for that.'},
+  lint:{short:'checker', gate:'Code checker', card:'Code checker', duty:'Check code rules', bad:'Sloppy code', from:'sloppy code',
+    why:'It catches mechanical mistakes before a person spends attention on them.',
+    how:'An automatic step runs a code checker (a linter or type checker) on ordinary changes, and an error fails that step.',
+    miss:'It knows only the rules it was given, and a rule can be silenced line by line.',
+    trust:TRUST, slip:'Slipped past the code checker: it had no rule for that.'},
+  secret:{short:'guard', gate:'Secrets guard', card:'Secrets guard', duty:'Look for secrets', bad:'Holds a password', from:'passwords and keys left in the code',
+    why:'A password or access key that gets into shared code has to be treated as leaked.',
+    how:'A password scan set up before code is saved or among the automatic checks, or switched on at the code host, meets this. It does not show that the scan can stop a change.',
+    miss:'A scan on one machine can be skipped, and a password that looks like ordinary text can pass.',
+    trust:TRUST, slip:'Slipped past the secrets guard: that password looked like ordinary text.'},
+  read:{short:'AI review', gate:'AI code review', card:'AI code review', duty:'Read the code', bad:'Flaw in the code', from:'flaws you would find by reading the code',
+    why:'A second reader can catch what you would miss, so less rests on you reading each line.',
+    how:'An AI review step set up among the automatic checks meets this. So does a review on at least one recently merged change. Neither shows that every change is reviewed.',
+    miss:'An AI reviewer can miss a flaw or pass what it should not. It takes on the reading, never the judgement.',
+    trust:TRUST, slip:'Slipped past the AI review: it read the flaw and let it through.'},
+  asked:{short:'acceptance', gate:'Automated acceptance tests', card:'Acceptance tests', duty:'Check it does the ask', bad:'Misses the ask', from:'changes that do not do what was asked',
+    why:'They walk through what was asked for and fail when the change does not do it.',
+    takes:'the ask', how:'/assess does not require these tests or check for them. They are good practice this toy includes.',
+    miss:'They test only what someone wrote down. Whether that was the right thing to ask for stays with you.',
+    trust:TRUST, slip:'Slipped past the acceptance tests: part of the request was never written down.'},
+  wrong:{gate:'Is it the right change?', duty:'Is it the right change?', bad:'Wrong change', from:'building the wrong thing',
+    why:'Tests, checkers and reviewers can pass a change that should never have been made.',
+    how:'It starts at the backlog and ends at your review. No gate or AI in this PDLC decides it.',
+    miss:'You can miss it too, more often when your desk is full. The more you can trust the gates before you, the more attention this gets.'}
+};
+// each kind of bad change has its own mark: shape first, colour second
+const MARKS = {
+  instr:'M-2.4-2.2C-2.2-5 3-4.6 2.6-2C2.4-.4 0-.2 0 1.6M0 3.8v.2',
+  tests:'M1.2-4.5L-2 .2H1.8L-1.2 4.5',
+  lint:'M-4.2 1.5Q-2.4-3 0 0T4.2-1.5',
+  secret:'M-1.6-3.6a2.3 2.3 0 1 0 .1 0M-1.6 1V4.4M-1.6 4.4H1.6M-1.6 2.6H1',
+  read:'M-4.6 0Q0-5.5 4.6 0Q0 5.5-4.6 0M-.2 0h.4',
+  asked:'M-3.6-1.6H3.6M-3.6 1.8H3.6M2.4-4.4L-2.4 4.6',
+  wrong:'M3.5 3.5V-1Q3.5-3.5 0-3.5H-3.5M-1-5.8L-3.5-3.5L-1-1.2',
+  // a request is a square card; a messy one says how
+  refine:'M-4-4H1.5V1.5H-4ZM-1.5-1.5H4V4H-1.5Z', dup:'M-4-4H1.5V1.5H-4ZM-1.5-1.5H4V4H-1.5Z', big:'M-4.5-4.5H4.5V4.5H-4.5ZM-1.5 1.5L2-2M2-2h-2.5M2-2v2.5',
+  done:'M-3.5.2L-1 2.8L3.8-2.8', vague:'M-3.6 0h.2M-.1 0h.2M3.4 0h.2'
+};
+const icon = k => `<svg class="ico" viewBox="-7 -7 14 14" aria-hidden="true"><circle r="7" style="fill:var(--bad)"/><path d="${MARKS[k]}" fill="none" style="stroke:var(--panel)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const REQ = {dup:'a duplicate', big:'too big and needs splitting', done:'already done', vague:'vague'};
+const UNCHECKED = '<span class="unchecked">not checked by /assess</span>';
+const LOCK = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 5V3.5a2.5 2.5 0 0 1 5 0V5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="2" y="5" width="8" height="6" rx="1" fill="currentColor"/></svg>';
+const UP = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M6 11V2M2 6l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+const PATHS = {}; for (const k in MARKS) PATHS[k] = new Path2D(MARKS[k]);
+const SPEEDS = ['Slow','Brisker','Fast','Faster','Top speed'];
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+const QMAX = 4, CAP = 60;
+let trimT = 0;
+let sorting = [], sortT = 0, owedW = 0, waits = [], stillQ = {review:0, sort:0};
+let free, wide, pace = 1, note = false, S, items, queue, spawnT, serveT, endT, ended, slipMsg, slipT, waveT, colours, geo, opener;
+const canvas = $('belt'), ctx = canvas.getContext('2d');
+
+$('ticks').innerHTML = Array.from({length:15}, (_,i) => {
+  const p = (a, r) => `${(50 - r*Math.cos(a)).toFixed(1)} ${(50 - r*Math.sin(a)).toFixed(1)}`;
+  return `<path d="M${p((i+.12)*Math.PI/15, 42)}A42 42 0 0 1 ${p((i+.88)*Math.PI/15, 42)}"/>`;
+}).join('');
+$('speedo').setAttribute('role', 'img');
+$('gates').innerHTML = Line.DUTIES.map(k => `<button type="button" class="gate" id="gate-${k}"></button>`).join('');
+$('duties').innerHTML = Line.DUTIES.map(k => `<button type="button" class="duty" id="duty-${k}"></button>`).join('');
+
+/* ---------- controls ---------- */
+function ui(){
+  for (const k of Line.DUTIES){
+    const g = $('gate-'+k), d = $('duty-'+k), I = INFO[k], on = !!S.gates[k];
+    const later = Line.LATER.includes(k) && !S.revealed;
+    g.className = 'gate' + (on ? ' on' : '') + (later ? ' later' : '');
+    g.setAttribute('aria-disabled', String(later));
+    const unchecked = Line.UNCHECKED.includes(k);
+    const takes = k === 'refine' && !on ? 'Waiting: <b id="q-sort" style="display:inline">0</b>' : `${on ? 'Holds' : 'Takes'}: ${unchecked ? I.takes : I.duty[0].toLowerCase() + I.duty.slice(1)}`;
+    g.innerHTML = later
+      ? `${icon(k)}<span><b>Another gate comes later</b><small>after the first four are in ${unchecked ? UNCHECKED : ''}</small></span><em></em>`
+      : `${icon(k)}<span><b>${I.card}</b><small>${takes} ${unchecked ? UNCHECKED : ''}</small></span><em>${on ? 'In place' : '+ Add'}</em>`;
+    d.className = 'duty' + (on ? ' moved' : ' locked');
+    d.setAttribute('aria-label', on ? `${I.duty}: moved to ${I.gate}` : `${I.duty}: yours, locked until ${I.gate} is in`);
+    d.innerHTML = `${on ? UP : LOCK}<b>${I.duty}</b><small>${on ? 'moved to ' : 'needs '}${I.short}</small>`;
+  }
+  const L = Line.load(S), t = L.total;
+  const level = t > 1 ? 3 : t > .9 ? 2 : t > .6 ? 1 : 0;
+  const words = ['Calm','Busy','Stretched','Overloaded'];
+  wording(level);
+  $('you').classList.toggle('over', level === 3);
+  const scale = 100 / 2.3;   // full bar is the most this toy can pile on
+  $('m-judge').style.width = (L.judge * scale) + '%';
+  $('m-loop').style.width = (L.loops * scale) + '%';
+  $('m-hand').style.width = ((L.hand + L.backlog) * scale) + '%';
+  $('m-hand').innerHTML = '<i></i>'.repeat(Line.held(S).length);
+  $('meter').setAttribute('aria-valuenow', Math.round(t*100));
+  $('meter').setAttribute('aria-valuetext', `${words[level]}, ${Line.held(S).length} checks and the judgement on you`);
+  face(level);
+  judgeRow(still.matches ? Line.forecast(S, 20*S.speed).wrongPast : S.wrongPast);
+  queues();
+  $('speedname').textContent = SPEEDS[S.speed-1];
+  $('speed').value = S.speed;
+  $('speed').setAttribute('aria-valuetext', SPEEDS[S.speed-1]);
+  coach();
+}
+// calm-but-slow and overloaded have to read differently
+function wording(level){
+  const slow = Line.load(S).total > Line.PACE;
+  $('loadword').textContent = level === 3 ? 'Overloaded: waving through' : ['Calm','Busy','Stretched'][level] + (slow ? (level ? ' and slow' : ', but slow') : '');
+}
+const seconds = t => t < 10 ? Math.max(.1, t).toFixed(1) + 's' : Math.round(t) + 's';
+function queues(){
+  const review = still.matches ? stillQ.review : queue.length, sort = still.matches ? stillQ.sort : sorting.length;
+  const f = Line.flow(S);
+  const typical = still.matches ? f.wait : waits.length ? waits.reduce((a,b) => a+b, 0) / waits.length : f.checkTime;
+  $('w-count').textContent = review >= CAP ? CAP + '+' : review;
+  $('w-time').textContent = seconds(typical);
+  dial();
+  const q = $('q-sort');
+  if (q) q.textContent = sort >= CAP ? CAP + '+' : sort;
+}
+const DIAL_MAX = 180;
+function dial(){
+  const v = Line.speedo(S), share = Math.min(1, v.good / DIAL_MAX);
+  $('rate').textContent = Math.round(v.good);
+  $('needle').style.transform = `rotate(${share * 180 - 90}deg)`;
+  [...$('ticks').children].forEach((t,i) => t.classList.toggle('lit', (i + .5) / 15 <= share));
+  $('speedo').setAttribute('aria-label', `About ${Math.round(v.good)} good features shipped a minute, illustration. Bad changes escaping do not count.`);
+}
+function judgeRow(past){
+  const miss = Line.missJudge(S);
+  const pips = Math.max(1, Math.round(5 * (1 - miss)));
+  const word = miss === 0 ? 'full' : miss <= .25 ? 'fading' : miss <= .6 ? 'thin' : 'scant';
+  $('judge').innerHTML = `${icon('wrong')}<span><b>Is it the right change?</b><small>Never moves. Attention: <strong>${word}</strong>. Past you: <span id="past">${past}</span></small></span><em id="pips" aria-hidden="true">${'●'.repeat(pips)}${'○'.repeat(5-pips)}</em>`;
+}
+function coach(){
+  const L = Line.load(S).total, n = Line.held(S).length;
+  const code = Line.KINDS.filter(k => !S.gates[k]).length;
+  const text = slipT > 0 ? slipMsg
+    : L > 1 ? (S.escaped ? 'Overloaded: bad work is being waved through to customers. Add a gate.' : 'Overloaded. Bad work will be waved through. Add a gate.')
+    : n === 7 && S.speed === 1 ? 'Nothing gets through, because you are catching it. But work waits for you.'
+    : n === 7 ? 'Slow: quality holds, but work queues for you. Add a gate to ship more.'
+    : !S.revealed ? 'Add another gate: a shorter queue, and more shipped.'
+    : code > 0 ? 'Two more gates can go in: one reads the code, one checks what was asked.'
+    : n > 0 ? 'Now the start: requests still wait for you to sort them.'
+    : S.speed < 5 ? 'Only judgement is left with you. Turn the speed right up.'
+    : 'Some wait remains: is it the right change? Only you decide.';
+  if ($('coach').textContent !== text) $('coach').textContent = text;
+  $('coach').classList.toggle('slip', slipT > 0 && !note);
+}
+function face(level){
+  // posture: upright, leaning, hunched, head down with a hand to the brow
+  const head = [[42,28],[42,32],[39,37],[34,46]][level];
+  const [x,y] = head, sh = [52,55,60,66][level];
+  const mouth = [`M${x-6} ${y+6}q6 5 12 0`,`M${x-5} ${y+7}h10`,`M${x-6} ${y+9}q6-4 12 0`,`M${x-5} ${y+9}q2.500-3 5 0t5 0`][level];
+  const eyes = level === 3
+    ? `<path d="M${x-8} ${y-3}l5 2M${x+3} ${y-1}l5-2" />`
+    : `<path d="M${x-5} ${y-3}v${level===2?1.5:3}M${x+5} ${y-3}v${level===2?1.5:3}"/>`;
+  const extra = [
+    '', '',
+    `<path d="M${x+18} ${y-8}q5 7 0 9q-5-2 0-9" />`,
+    `<path d="M66 84Q72 58 ${x+11} ${y-7}" stroke-width="7"/><path d="M${x-14} ${y-19}l-4-6M${x-3} ${y-21}v-7M${x+9} ${y-19}l4-6"/>`
+  ][level];
+  $('face').innerHTML = `<g fill="none" style="stroke:var(${level===3?'--warn':'--ink'})" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M14 84Q14 ${sh} 42 ${sh}T70 84"/><circle cx="${x}" cy="${y}" r="15" style="fill:var(--panel)"/>${eyes}<path d="${mouth}"/>${extra}
+    <path d="M3 85h78M12 85v9M72 85v9"/></g>`;
+  $('face').setAttribute('aria-label', 'You, ' + ['sitting upright','leaning in','hunched','head down, overloaded'][level]);
+}
+
+// the responsibility is seen to travel between your desk and its gate
+function travel(k, toGate){
+  if (still.matches) return;
+  const a = $('duty-'+k).getBoundingClientRect(), b = $('gate-'+k).getBoundingClientRect();
+  const [from, to] = toGate ? [a,b] : [b,a];
+  const chip = document.createElement('div');
+  chip.className = 'travel'; chip.textContent = INFO[k].duty;
+  document.body.appendChild(chip);
+  const at = r => `translate(${Math.max(8, Math.min(innerWidth - chip.offsetWidth - 8, r.left + r.width/2 - chip.offsetWidth/2))}px,${r.top + r.height/2 - chip.offsetHeight/2}px)`;
+  chip.style.left = chip.style.top = '0';
+  chip.animate([{transform:at(from)}, {transform:at(from) + ' scale(1.12)', offset:.18}, {transform:at(to)}], {duration:1100, easing:'ease-in-out', fill:'forwards'})
+    .finished.then(() => chip.remove(), () => chip.remove());
+}
+function say(text){ note = true; slipMsg = text; slipT = 4; coach(); }
+function addGate(k){
+  const before = S.revealed, was = Line.flow(S).checkTime;
+  if (!Line.install(S,k)) return false;
+  shorten(was);
+  $('sheet').hidden = true;
+  changed(); travel(k, true);
+  say(S.revealed && !before ? 'Four moved off your desk. Two new gates are ready to add.'
+    : `"${INFO[k].duty}" moved to ${INFO[k].card.toLowerCase().replace('ai ','AI ')}. Your load fell. Tap the gate to see why.`);
+  return true;
+}
+// the new gate or helper takes its share of what is waiting
+function shorten(was){
+  waits = []; trimT = 8;
+  const f = Line.flow(S), keep = Math.ceil(Math.min(queue.length * f.checkTime / was, f.waiting + 3));
+  while (queue.length > keep){
+    const it = queue.pop(), r = Line.atPerson(S, it.c, false);
+    if (Line.route(r) === 'you') sendBack(it, 'you'); else { it.state = 'go'; it.esc = r === 'escaped'; it.d = 0; }
+  }
+  counts();
+}
+function removeGate(k){
+  if (!Line.remove(S,k)) return;
+  $('sheet').hidden = true;
+  changed(); travel(k, false);
+  say(`"${INFO[k].duty}" is back on your desk.`);
+  $('gate-'+k).focus();
+}
+function changed(){ endT = 0; slipT = 0; note = false; ui(); if (still.matches) stillFrame(); }
+
+/* ---------- sheet ---------- */
+function openSheet(k, from, lead){
+  if (ended) return;
+  const I = INFO[k], sh = $('sheet'), wrong = k === 'wrong';
+  opener = from;
+  sh.className = '';
+  const later = Line.LATER.includes(k) && !S.revealed;
+  sh.innerHTML = `<button type="button" class="close">Close</button><h2 id="sheet-title">${wrong ? 'This one stays with you' : I.gate}</h2>
+    ${Line.UNCHECKED.includes(k) ? `<p>${UNCHECKED}</p>` : ''}
+    ${lead ? `<p><b>${lead}</b></p>` : ''}
+    <p>${icon(k)} <b>Protects you from:</b> ${I.from}.${wrong ? '' : ` It takes on "${I.duty}".`}</p>
+    <p><b>Why it matters:</b> ${I.why}</p>
+    <p><b>How it is checked:</b> ${I.how}</p>
+    <p><b>${wrong ? 'What stays:' : 'What can still slip:'}</b> ${I.miss}</p>
+    ${wrong ? '' : `<p><b>Trust is earned:</b> ${I.trust}</p>`}
+    ${S.gates[k] ? '<p><button type="button" class="close off-line">Take this gate out</button> The check comes back to you.</p>' : ''}
+    ${!wrong && !S.gates[k] && !later ? '<p><button type="button" class="close off-line add">Add this gate</button></p>' : ''}`;
+  sh.hidden = false;
+  sh.querySelector('.close').onclick = closeSheet;
+  const act = sh.querySelector('.off-line');
+  if (act) act.onclick = () => act.classList.contains('add') ? addGate(k) : removeGate(k);
+}
+function closeSheet(){
+  if (ended) return;
+  $('sheet').hidden = true;
+  if (opener && $('sheet').contains(document.activeElement)) opener.focus();
+}
+// carry on with the same gates, speed and counts; the end card stays away until Again
+function keepRunning(){
+  ended = false; free = true; endT = 0;
+  clearTimeout(stillFrame.end);
+  $('sheet').hidden = true;
+  $('speed').focus();
+}
+function showEnd(){
+  ended = true;
+  const sh = $('sheet');
+  sh.className = 'end';
+  sh.innerHTML = `<h2 id="sheet-title">Speed is only as safe as what checks it.</h2>
+    <p>Gates and AI helpers now hold the sorting, the routine checks and the reading, though a rare mistake still slips. Judging whether it is the right change never moved. No gate replaces it.</p>
+    <p>A gate shows that a check exists, not that it is good.</p>
+    <p><button type="button" class="keep">Keep running</button><button type="button" class="again">Again</button></p>`;
+  sh.hidden = false;
+  sh.querySelector('.again').onclick = () => { start(); $('speed').focus(); };
+  sh.querySelector('.keep').onclick = keepRunning;
+  sh.querySelector('.keep').focus({preventScroll:true});
+}
+const LATER_TEXT = 'This gate appears once the first four are in.';
+const complete = () => !ended && !free && S.speed === 5 && Line.held(S).length === 0;
+
+for (const k of Line.DUTIES){
+  const g = $('gate-'+k);
+  let drag = null, dragged = false;
+  const usable = () => !S.gates[k] && !(Line.LATER.includes(k) && !S.revealed) && !ended;
+  g.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, moved:false}; dragged = false; try{ g.setPointerCapture(e.pointerId) }catch(_){} });
+  g.addEventListener('pointermove', e => {
+    if (!drag || !usable()) return;
+    if (Math.hypot(e.clientX-drag.x, e.clientY-drag.y) > 10) drag.moved = true;
+    if (drag.moved){ const gh = $('ghost'); gh.hidden = false; gh.textContent = INFO[k].card; gh.style.left = e.clientX+'px'; gh.style.top = e.clientY+'px'; }
+  });
+  g.addEventListener('pointerup', e => {
+    if (drag && drag.moved){
+      dragged = true;
+      const p = toLine(e);
+      if (Math.abs(p.d) < 60 && p.a > geo.gates.refine - 40 && p.a < geo.end + 40) addGate(k);
+    }
+    drag = null; $('ghost').hidden = true;
+  });
+  g.addEventListener('pointercancel', () => { drag = null; $('ghost').hidden = true; });
+  // first tap adds the gate, so the move off your desk is in view; a tap on a gate in place explains it
+  g.addEventListener('click', () => {
+    if (dragged){ dragged = false; return; }
+    if (Line.LATER.includes(k) && !S.revealed) return say(LATER_TEXT);
+    if (!addGate(k)) openSheet(k, g);
+  });
+  $('duty-'+k).addEventListener('click', e => openSheet(k, e.currentTarget,
+    S.gates[k] ? `Moved to ${INFO[k].card.toLowerCase().replace('ai ','AI ')}. It is no longer on your desk.`
+    : Line.LATER.includes(k) && !S.revealed ? `Locked. ${LATER_TEXT}`
+    : `Locked. This stays on your desk until the gate is in, or nothing would be doing it.`));
+}
+$('judge').onclick = e => openSheet('wrong', e.currentTarget);
+$('speed').addEventListener('input', e => { Line.setSpeed(S, +e.target.value); if (!ended) $('sheet').hidden = true; changed(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') ended ? keepRunning() : closeSheet(); });
+$('reset').onclick = () => { start(); $('speed').focus(); };
+canvas.addEventListener('click', e => {
+  const p = toLine(e);
+  let best = null, dist = e.detail === 0 ? Infinity : 26;   // detail 0: keyboard
+  for (const it of items){
+    if (it.c.kind === 'ok') continue;
+    if (it.a < geo.from && it.c.kind !== 'req' && it.c.kind !== 'wrong') continue;   // no code yet
+    const near = e.detail === 0 ? Math.abs(it.a - geo.desk) : Math.hypot(it.a - p.a, it.d - p.d);
+    if (near < dist){ dist = near; best = it; }
+  }
+  if (best && best.c.kind === 'req') return openSheet('refine', canvas, `This request is ${REQ[best.c.req]}.`);
+  if (best) return openSheet(best.c.kind, canvas, best.c.kind === 'wrong' ? `Built from a request that was ${REQ[best.c.req] || 'wrong'}. Every code gate passes it.` : 'This change: ' + INFO[best.c.kind].bad.toLowerCase() + '.');
+  if (Math.abs(p.a - geo.desk) < 14) return openSheet('wrong', canvas);
+  const k = Line.DUTIES.find(k => Math.abs(p.a - geo.gates[k]) < 15);
+  if (k) openSheet(k, canvas);
+});
+canvas.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); canvas.dispatchEvent(new MouseEvent('click', {detail:0})); }
+});
+
+/* ---------- the line ----------
+   Everything is placed by a (distance along the line) and d (distance towards the return side),
+   so one set of rules draws the phone (top to bottom) and the wide screen (left to right). */
+const xy = (a,d) => wide ? [a, geo.main + d] : [geo.main - d, a];
+function toLine(e){
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  return wide ? {a:x, d:y - geo.main} : {a:y, d:geo.main - x};
+}
+function measure(){
+  wide = matchMedia('(min-width:900px)').matches;
+  const st = $('stage').getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const w = wide ? st.width : 76;
+  canvas.width = Math.round(w*dpr); canvas.height = Math.round(st.height*dpr);
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const mid = el => { const r = el.getBoundingClientRect(); return wide ? r.left - st.left + r.width/2 : r.top - st.top + r.height/2; };
+  const gates = {}; for (const k of Line.DUTIES) gates[k] = mid($('gate-'+k));
+  const end = wide ? st.width - 30 : mid($('customers'));
+  geo = {w, h: st.height, gates, backlog: gates.refine, from: gates.instr, desk: mid(wide ? $('you') : $('youhead')), end, main: 56,
+    lane: {gate:20, you:34, cust:48}};
+  if (wide){
+    const band = $('band').getBoundingClientRect();
+    geo.lane = {gate:46, you:88, cust:130};
+    geo.main = band.top - st.top + Math.max(38, (band.height - 150)/2 + 26);
+  }
+  const cs = getComputedStyle(document.documentElement), c = n => cs.getPropertyValue(n).trim();
+  colours = {ink:c('--ink'), soft:c('--soft'), belt:c('--belt'), gate:c('--gate'), judge:c('--judge'), bad:c('--bad'), panel:c('--panel'), line:c('--line')};
+}
+const slot = i => geo.desk - 16 - i * (wide ? 15 : 11);   // the queue backs up from your gate
+const zig = i => i ? (i % 2 ? 6 : -6) : 0;
+const make = (c, a) => ({c, a, d:0, state:'run', next:0, t:0});
+const spawn = () => items.push(make(Line.deal(S), geo.backlog - 14));
+// send an item back to the AI along one of the return paths
+function sendBack(it, path){
+  const d = geo.lane[path], to = Line.backTo(it.c) === 'backlog' ? geo.backlog : geo.from;
+  it.state = 'back'; it.path = path; it.way = [[it.a, d], [to, d], [to, 0]];
+}
+function toward(it, a, d, dist){
+  const da = a - it.a, dd = d - it.d, len = Math.hypot(da, dd);
+  if (len <= dist){ it.a = a; it.d = d; return true; }
+  it.a += da/len*dist; it.d += dd/len*dist; return false;
+}
+const resubmit = (it, at = geo.from) => Object.assign(it, make(Line.fixed(), at), {path:null, esc:false, sorted: at >= geo.from});
+
+const level = () => { const t = Line.load(S).total; return t > 1 ? 3 : t > .9 ? 2 : t > .6 ? 1 : 0; };
+// a request reaches the backlog station and is sorted, by you or by the helper
+function sort(it){
+  it.sorted = true;
+  const r = Line.atBacklog(S, it.c);
+  if (r === 'built'){ slipMsg = S.gates.refine ? INFO.refine.slip : 'A messy request got past you at the backlog. It will be built.'; slipT = 3; note = false; }
+  if (r === 'dropped'){ it.state = 'drop'; it.t = 0; it.a = geo.backlog; }
+  if (r !== 'pass') counts();
+}
+function step(dt){
+  const lam = .75 * Line.RATE[S.speed-1], load = Line.load(S).total, v = (wide ? 150 : 95) + 30*S.speed;
+  spawnT -= dt;
+  if (spawnT <= 0 && queue.length + sorting.length < CAP){ spawn(); spawnT = 1/lam; }
+  for (const it of items){
+    if (it.state === 'run'){
+      it.a += v*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
+      if (!it.sorted && it.a >= geo.backlog){
+        it.a = geo.backlog;
+        if (!S.gates.refine){ it.state = 'sort'; it.waited = 0; sorting.push(it); continue; }
+        sort(it); if (it.state !== 'run') continue;
+      }
+      while (it.next < Line.KINDS.length && it.a >= geo.gates[Line.KINDS[it.next]]){
+        const k = Line.KINDS[it.next++], r = Line.atGate(S, it.c, k);
+        if (r === 'slipped'){ slipMsg = INFO[k].slip; slipT = 4; note = false; }
+        if (r !== 'pass') counts();
+        if (Line.route(r) === 'gate'){ it.a = geo.gates[k]; sendBack(it, 'gate'); break; }
+        if (Line.route(r) === 'ai'){ it.state = 'self'; it.t = 0; break; }
+      }
+      if (it.state === 'run' && it.a >= slot(Math.min(queue.length, QMAX))){ it.state = 'queue'; queue.push(it); }
+    } else if (it.state === 'sort'){
+      it.waited += dt;
+      const i = sorting.indexOf(it);
+      toward(it, geo.backlog - (i > 1 ? 7 : 0), i % 2 ? -8 : 8, v*dt);
+    } else if (it.state === 'queue'){
+      it.waited = (it.waited || 0) + dt;
+      const i = queue.indexOf(it);
+      toward(it, slot(Math.min(i, QMAX)), zig(i), v*dt);
+    } else if (it.state === 'go'){
+      it.a += v*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
+      if (it.a >= geo.end){ it.a = geo.end; if (it.esc) sendBack(it, 'cust'); else it.state = 'done'; }
+    } else if (it.state === 'drop'){
+      it.t += dt; it.d = -16 * Math.min(1, it.t*2.5);   // merged or closed: set aside
+      if (it.t > .9) it.state = 'done';
+    } else if (it.state === 'back'){
+      if (toward(it, it.way[0][0], it.way[0][1], v*1.4*dt)){ it.way.shift(); if (!it.way.length) resubmit(it, it.a); }
+    } else if (it.state === 'self'){
+      // once round the AI's own loop, then out as a fixed change
+      it.t += dt/.7;
+      const turn = Math.min(1, it.t) * Math.PI*2;
+      it.a = geo.from + Math.sin(turn)*10; it.d = -12 + Math.cos(turn)*10;
+      if (it.t >= 1) resubmit(it);
+    }
+  }
+  const f = Line.flow(S);
+  // sorting the backlog by hand takes your time; the helper clears what was waiting
+  sortT += dt;
+  if (sorting.length && (S.gates.refine || sortT >= f.sortTime)){
+    const it = sorting.shift(); sortT = 0;
+    it.state = 'run'; sort(it);
+  }
+  if (!sorting.length) sortT = Math.min(sortT, f.sortTime);
+  // your gate: one at a time, however many are waiting
+  serveT += dt;
+  if (queue.length && serveT >= f.checkTime * pace){
+    serveT = 0; pace = .8 + Math.random()*.4;
+    owedW += f.waved;
+    const waved = owedW >= 1; if (waved) owedW -= 1;
+    const it = queue.shift(), r = Line.atPerson(S, it.c, waved);
+    waits.push((it.waited || 0) + f.checkTime); if (waits.length > 8) waits.shift();
+    if (Line.route(r) === 'you') sendBack(it, 'you');
+    else { it.state = 'go'; it.esc = r === 'escaped'; it.d = 0; }
+    if (it.c.kind === 'wrong' && !waved){ slipMsg = r === 'escaped' ? 'Wrong thing built: every code gate passed it. It comes back the longest way.' : 'Every code gate passed this one. It was the wrong thing to build.'; slipT = 3.5; note = false; }
+    else if (it.esc && it.c.slipped){ slipMsg = 'A change a gate missed has reached your customers.'; slipT = 4; note = false; }
+    if (waved) waveT = .4;
+    counts();
+  }
+  if (!queue.length) serveT = Math.min(serveT, f.checkTime);
+  if (trimT > 0){
+    trimT -= dt;
+    if (queue.length > Math.ceil(f.waiting) + 3){
+      const it = queue.pop(), r = Line.atPerson(S, it.c, false);
+      if (Line.route(r) === 'you') sendBack(it, 'you'); else { it.state = 'go'; it.esc = r === 'escaped'; it.d = 0; }
+      counts();
+    }
+  }
+  wording(level());
+  queues();
+  items = items.filter(it => it.state !== 'done');
+  waveT = Math.max(0, waveT - dt);
+  if (slipT > 0) slipT -= dt;
+  coach();
+  if (complete()){ endT += dt; if (endT > 9) showEnd(); }
+}
+function showCounts(t, loops){
+  for (const n of ['caught','escaped']) $('c-'+n).textContent = t[n];
+  const l = Line.tally(loops);
+  for (const n in l) $('l-'+n).textContent = l[n];
+  $('past').textContent = t.wrongPast;
+}
+const counts = () => showCounts(S, S.loops);
+function stroke(points){
+  ctx.beginPath();
+  points.forEach(([a,d], i) => ctx[i ? 'lineTo' : 'moveTo'](...xy(a,d)));
+  ctx.stroke();
+}
+function box(a0,a1,d0,d1,radius){
+  const p = xy(a0,d0), q = xy(a1,d1);
+  ctx.beginPath(); ctx.roundRect(Math.min(p[0],q[0]), Math.min(p[1],q[1]), Math.abs(q[0]-p[0]), Math.abs(q[1]-p[1]), radius); ctx.fill();
+}
+const chevron = (a,d) => stroke([[a+5, d-4],[a, d],[a+5, d+4]]);   // points back towards the AI
+function words(text, a, d, colour){
+  ctx.save(); ctx.translate(...xy(a,d)); if (!wide) ctx.rotate(-Math.PI/2);
+  ctx.font = `700 ${wide ? 12 : 9.5}px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const w = ctx.measureText(text).width + 6;
+  ctx.fillStyle = getComputedStyle(document.body).backgroundColor; ctx.fillRect(-w/2, -6, w, 12);
+  ctx.fillStyle = colour; ctx.fillText(text, 0, 0); ctx.restore();
+}
+// line style says who carries the loop: thick solid is you, thin dashes is a gate, round dots is the customers
+const STYLE = {gate:{c:'gate', w:1.8, dash:[5,4]}, you:{c:'ink', w:4.5, dash:[]}, cust:{c:'bad', w:3.6, dash:[.1,7]}};
+function paths(){
+  const on = Line.KINDS.filter(k => k !== 'instr' && S.gates[k]);
+  const from = {gate: on.length ? geo.gates[on[on.length-1]] : geo.gates.asked, you: geo.desk, cust: geo.end};
+  const live = {gate: on.length > 0, you: true, cust: S.escaped > 0 || items.some(i => i.esc || i.path === 'cust')};
+  for (const p of ['cust','you','gate']){
+    const d = geo.lane[p], st = STYLE[p];
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = live[p] ? colours[st.c] : colours.line;
+    ctx.lineWidth = live[p] ? st.w : 1; ctx.setLineDash(live[p] ? st.dash : [2,4]);
+    const to = p === 'gate' ? geo.from : geo.backlog;
+    stroke([[from[p], 0], [from[p], d], [to, d], [to, 9]]);
+    if (p !== 'gate') stroke([[geo.from, d], [geo.from, 9]]);   // code faults turn off at the AI
+    if (p === 'gate') for (const k of on) stroke([[geo.gates[k], 0], [geo.gates[k], d]]);
+    ctx.setLineDash([]);
+    if (!live[p]) continue;
+    ctx.lineWidth = 2;
+    for (const f of [.3,.72]) chevron(geo.from + (from[p]-geo.from)*f, d);
+  }
+  const g = geo.gates;
+  const at = wide ? {gate:(geo.from + g.tests)/2 + 30, you:(g.lint + g.secret)/2, cust:(g.secret + g.asked)/2}
+                  : {gate:(g.tests + g.lint)/2, you:(g.secret + g.read)/2, cust:(g.secret + g.read)/2};
+  const text = wide ? {gate:'a gate sends it back', you:'you find it and send it back', cust:'customers send it back: the longest way round'}
+                    : {gate:'gate', you:'through you', cust:'from customers'};
+  for (const p in at) if (live[p]) words(text[p], at[p], geo.lane[p] - (wide ? 13 : 0), colours[STYLE[p].c]);
+}
+// two posts and a mesh: changes pass between, flagged ones are turned back. You are drawn the same way.
+function station(a, colour){
+  ctx.fillStyle = colour; box(a-7, a+7, -15, -10, 2.5); box(a-7, a+7, 10, 15, 2.5);
+  ctx.strokeStyle = colour; ctx.lineWidth = 1.4; ctx.setLineDash([2,3]);
+  for (const o of [-3,3]) stroke([[a+o,-10],[a+o,10]]);
+  ctx.setLineDash([]);
+}
+function mark(it){
+  const [x,y] = xy(it.a, it.d), c = it.c;
+  if (c.kind === 'req' || (it.state !== 'back' && it.a < geo.from - 4 && c.kind !== 'wrong')){
+    // before any code: a request is a square card, and a messy one says how
+    ctx.save(); ctx.translate(x,y); ctx.globalAlpha = it.state === 'drop' ? Math.max(0, 1 - it.t/.9) : 1;
+    ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (c.kind === 'req'){ ctx.fillStyle = colours.bad; ctx.beginPath(); ctx.roundRect(-7,-7,14,14,2.5); ctx.fill(); ctx.strokeStyle = colours.panel; ctx.stroke(PATHS[c.req]); }
+    else { ctx.strokeStyle = colours.ink; ctx.strokeRect(-3.5,-3.5,7,7); }
+    ctx.restore(); return;
+  }
+  if (c.kind === 'ok'){
+    ctx.strokeStyle = colours.ink; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x-2.5, y-3.5); ctx.lineTo(x+2.5, y+3.5); ctx.stroke();
+    if (c.again){ ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x,y,7,0,7); ctx.stroke(); }  // second visit
+    return;
+  }
+  ctx.save(); ctx.translate(x,y);
+  ctx.fillStyle = colours.bad; ctx.beginPath(); ctx.arc(0,0,7,0,7); ctx.fill();
+  ctx.strokeStyle = colours.panel; ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.stroke(PATHS[c.kind]);
+  if (it.path === 'you'){ ctx.strokeStyle = colours.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0,0,10,0,7); ctx.stroke(); }
+  ctx.restore();
+}
+function draw(time){
+  ctx.clearRect(0,0,geo.w,geo.h);
+  ctx.fillStyle = colours.belt; box(geo.backlog - 16, geo.end, -9, 9, 9);
+  ctx.strokeStyle = colours.soft; ctx.lineWidth = 1; ctx.setLineDash([3,9]);
+  ctx.lineDashOffset = -(time * (95 + 28*S.speed)) % 12;
+  stroke([[geo.backlog,0],[geo.end,0]]);
+  ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  paths();
+  for (const k of Line.KINDS.slice(1)){
+    if (S.gates[k]) station(geo.gates[k], colours.gate);
+    else if (S.revealed || !Line.LATER.includes(k)){
+      ctx.strokeStyle = colours.line; ctx.lineWidth = 2.5; ctx.setLineDash([3,4]); stroke([[geo.gates[k],-15],[geo.gates[k],15]]); ctx.setLineDash([]);
+    }
+  }
+  // the backlog station: yours, until the AI helper is in
+  station(geo.backlog, S.gates.refine ? colours.gate : colours.judge);
+  station(geo.desk, colours.judge);
+  // the AI, with its own small loop once written instructions are in place
+  if (S.gates.instr){
+    const [x,y] = xy(geo.from, -12);
+    ctx.strokeStyle = colours.gate; ctx.lineWidth = 1.8; ctx.setLineDash([4,3]);
+    ctx.beginPath(); ctx.arc(x,y,10,0,7); ctx.stroke(); ctx.setLineDash([]);
+  }
+  ctx.fillStyle = colours.panel; ctx.strokeStyle = colours.ink; ctx.lineWidth = 2;
+  { const [x,y] = xy(geo.from,0); ctx.beginPath(); ctx.roundRect(x-11,y-9,22,18,5); ctx.fill(); ctx.stroke(); }
+  ctx.strokeStyle = colours.ink; ctx.lineWidth = 2; stroke([[geo.end,-13],[geo.end,13]]);
+  for (const it of items){
+    if (it.state === 'done' || (it.state === 'queue' && queue.indexOf(it) > QMAX) || (it.state === 'sort' && sorting.indexOf(it) > 3)) continue;
+    mark(it);
+  }
+  const more = (n, a) => {
+    if (n <= 0) return;
+    ctx.fillStyle = colours.ink; ctx.font = '700 10px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('+' + n, ...xy(a, wide ? -20 : -17));
+  };
+  more((still.matches ? stillQ.review : queue.length) - QMAX - 1, slot(QMAX - 1));
+  more((still.matches ? stillQ.sort : sorting.length) - 4, geo.backlog + (wide ? 22 : 12));
+  ctx.fillStyle = colours.ink; ctx.font = '700 11px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('AI', ...xy(geo.from,0));
+  if (wide){
+    ctx.font = '700 12px "Atkinson Hyperlegible",system-ui';
+    ctx.fillText('You', ...xy(geo.desk,-24)); ctx.fillText('Backlog', ...xy(geo.backlog,-24)); ctx.textAlign = 'right'; ctx.fillText('Customers', ...xy(geo.end+28,-24));
+  }
+  if (waveT > 0){ ctx.strokeStyle = colours.ink; ctx.lineWidth = 2; const [x,y] = xy(geo.desk+14, -6); for (const r of [6,11]){ ctx.beginPath(); ctx.arc(x,y,r,.2,1.9); ctx.stroke(); } }
+}
+
+/* ---------- reduced motion: one still picture per setting ---------- */
+function stillFrame(){
+  const load = Line.load(S).total, N = 20 * S.speed, t = Line.forecast(S, N);
+  const f = Line.flow(S), held = !S.gates.refine;
+  stillQ = {sort: held ? Math.round(f.waiting * .6) + 1 : 0, review: Math.round(f.waiting * (held ? .4 : 1)) + 1};
+  const missed = Line.KINDS.filter(k => S.gates[k]).pop();
+  judgeRow(t.wrongPast);
+  showCounts(t, t.loops);
+  queues();
+  const waiting = Math.min(QMAX + 1, stillQ.review);
+  items = []; const deck = ['ok','tests','ok','secret','wrong'];
+  const put = (kind, a, d, more) => items.push(Object.assign(make({kind}, a), {d, state:'queue'}, more));
+  for (let i=0;i<waiting;i++) put(deck[i], slot(i), zig(i));
+  const top = ['ok','instr','ok','tests','ok','secret','read','lint'];
+  for (let i=0;i<Math.min(4, stillQ.sort);i++) put('ok', geo.backlog - (i>1?7:0), i%2 ? -8 : 8, i ? {} : {c:{kind:'req', req:'dup'}});
+  const first = geo.from + 22, room = Math.max(40, slot(5) - first);
+  for (let i=0;i<Math.min(8, S.speed*2);i++) put(S.gates[top[i]] ? 'ok' : top[i], first + room*(i+.5)/8, 0);
+  // a few marks on each return path that is in use, more where more work loops
+  const line = (path, from, kind, n) => { for (let i=0;i<Math.min(3, Math.ceil(n*8/N));i++) put(kind, geo.from + (from-geo.from)*(.2 + .22*i + (path === 'cust' ? .06 : 0)), geo.lane[path], {path}); };
+  const gated = Line.KINDS.slice(1).filter(k => S.gates[k]);
+  if (gated.length) line('gate', geo.gates[gated[0]], gated[0], t.loops.gate);
+  line('you', geo.desk, 'wrong', t.loops.you);
+  line('cust', geo.end, 'wrong', t.loops.cust);
+  if (t.loops.ai) put('instr', geo.from, -22);
+  draw(0);
+  if (missed && !note && load <= 1){ slipT = 1; slipMsg = INFO[missed].slip; } else if (!note) slipT = 0;
+  coach();
+  clearTimeout(stillFrame.end);
+  if (complete()) stillFrame.end = setTimeout(showEnd, 6000);
+}
+let last = null, raf = 0;
+function loop(ts){
+  if (still.matches) return;
+  const dt = last === null ? 0 : Math.min(.05, (ts - last)/1000); last = ts;
+  if (dt) step(dt);
+  draw(ts/1000);
+  raf = requestAnimationFrame(loop);
+}
+function run(){
+  cancelAnimationFrame(raf); last = null;
+  measure();
+  if (still.matches) stillFrame();
+  else { counts(); raf = requestAnimationFrame(loop); }
+}
+function start(){
+  S = Line.fresh(); items = []; queue = []; sorting = []; waits = []; sortT = 0; owedW = 0; spawnT = 0; serveT = 0; endT = 0; ended = false; free = false; note = false; slipT = 0; waveT = 0;
+  clearTimeout(stillFrame.end);
+  document.querySelectorAll('.travel').forEach(e => e.remove());
+  $('sheet').hidden = true;
+  ui(); counts(); measure();
+  // a few changes already on the way, so the line is never empty
+  for (let i=3;i>0;i--){ spawn(); const it = items[items.length-1]; Object.assign(it, {a: geo.from + i*44, sorted:true}); if (it.c.kind === 'req') it.c = {kind:'ok'}; }
+  items.sort((x,y) => y.a - x.a);
+  if (!still.matches) for (let i=0;i<6;i++){ const it = make({kind: i === 1 ? 'tests' : 'ok', slipped:false}, slot(Math.min(i, QMAX))); Object.assign(it, {state:'queue', sorted:true, next:Line.KINDS.length, d:zig(i), waited:2}); items.push(it); queue.push(it); }
+  queues();
+  run();
+}
+addEventListener('resize', () => { const was = [geo.w, geo.h].join(); measure(); if (was !== [geo.w, geo.h].join()){ items = []; queue = []; sorting = []; } if (still.matches) stillFrame(); });
+still.addEventListener('change', () => { items = []; queue = []; sorting = []; run(); });
+const retheme = () => { measure(); if (still.matches) stillFrame(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', retheme);
+new MutationObserver(retheme).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
+start();
+document.fonts && document.fonts.ready.then(retheme);
+})();
+</script>
+</body>
+</html>
