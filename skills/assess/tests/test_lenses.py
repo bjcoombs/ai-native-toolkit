@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -200,11 +201,23 @@ def _lens_run(repo: Path, *argv: str) -> int:
     return main([str(repo), *argv])
 
 
+def _git_config(repo: Path, key: str) -> str:
+    return subprocess.run(["git", "-C", str(repo), "config", "--get", key], check=True, capture_output=True,
+                          encoding="utf-8", errors="replace").stdout.strip()
+
+
+def test_fixture_repositories_turn_off_git_auto_maintenance(ci2: Path, git_repo: tuple[Path, Any]) -> None:  # noqa: F811
+    # git commit otherwise starts a detached `git maintenance run --auto` that holds
+    # .git/objects/maintenance.lock after commit returns, and a copy taken next races it (#1731)
+    for repo in (ci2, git_repo[0]):
+        assert (_git_config(repo, "maintenance.auto"), _git_config(repo, "gc.auto")) == ("false", "0")
+
+
 def test_handover_as_a_lens_renders_the_profile_report_byte_for_byte(ci2: Path, tmp_path: Path) -> None:  # noqa: F811
     from assess_report import render_report
 
     twin = tmp_path / "twin" / "ci2"
-    shutil.copytree(ci2, twin)
+    shutil.copytree(ci2, twin, ignore=shutil.ignore_patterns("*.lock"))  # a stray git lock never fails the copy
     # today's report: a --profile handover run over every scan
     profile = render_report(_core(ci2, "--profile", "handover", "--all-scans"), "ci2", ci2 / ".assess")
     # the lens: one full default run, then the handover lens scored over it
