@@ -193,7 +193,9 @@
 #   cannot read as tests or not (npm run check, pre-commit run, a test runner
 #   it does not recognise) reads unknown, never unmet. A make or just step is
 #   read through the committed Makefile or justfile recipe it runs
-#   (lib/ci/ci_target_tests.py, #1819); one it cannot follow reads unknown. Branch and
+#   (lib/ci/ci_target_tests.py, #1819). One it cannot follow reads unknown,
+#   apart from a test-named target (make test), which keeps its name's
+#   reading. Branch and
 #   path filters are not read: a check in a push-only workflow counts the same
 #   as one on pull requests. Other CI systems are not parsed (issue #787):
 #   with no readable check line, a tracked CI file of a system the scan does

@@ -9,8 +9,11 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
 ``UNRESOLVED``, so a recipe line whose program is one reads unread, never "no tests".
 
 - **make**: ``include`` / ``-include`` of a literal path is read in place (four levels);
-  ``$(VAR)`` takes the value the files set (``=``, ``:=``, ``?=``, ``+=``) or a ``make VAR=x``
-  override, never one set inside a conditional, by ``define``, ``!=`` or per target.
+  ``$(VAR)`` takes the value the files set (``=``, ``:=`` expanded where it is set, ``?=``,
+  ``+=``) or a ``make VAR=x`` override; prerequisites expand where the rule is read. An include
+  resolves from the directory make runs in (``RecipeFile.cwd``, kept by ``make -f``), and a
+  file ``local_reader`` cannot read (it returns an empty text) is unread. A variable set
+  inside a conditional, by ``define``, by ``!=`` or per target is never used.
   ``.ONESHELL``, ``.IGNORE``, ``.RECIPEPREFIX``, ``.SHELLFLAGS`` without ``-c``, a ``SHELL``
   that is not a POSIX shell, ``MAKEFLAGS`` with ``-i`` and an include the reader cannot
   read make the file unread; a rule or recipe line inside a conditional makes that rule unread.
@@ -60,6 +63,8 @@ class RecipeFile:
 
     path: str
     kind: str
+    cwd: str = ""   # the directory recipes run in and includes resolve from
+    readings: dict[str, bool | None] = field(default_factory=dict)   # a walk's settled targets
     recipes: dict[str, list[Recipe]] = field(default_factory=dict)
     default: str | None = None
     patterns: list[str] = field(default_factory=list)
@@ -82,9 +87,10 @@ _TARGET_VAR = re.compile(r"^[^\t#=:][^:=#]*:\s*(?:(?:override|export|private)\s+
 _REF = re.compile(r"\$(?:\(([^()$]*)\)|\{([^{}$]*)\}|([^({$]))")
 
 
-def expand_make(text: str, values: dict[str, str], target: str) -> str:
+def expand_make(text: str, values: dict[str, str], target: str, *, keep: bool = False) -> str:
     """``text`` with ``$(VAR)``, ``${VAR}``, ``$(MAKE)`` and ``$@`` expanded, ``$$`` read as
-    ``$``, and anything else as ``UNRESOLVED``."""
+    ``$`` (kept as ``$$`` with ``keep``, for a value expanded again later), and anything else
+    as ``UNRESOLVED``."""
     text = text.replace("$$", "\0")
     for _ in range(200):
         match = _REF.search(text)
@@ -100,7 +106,7 @@ def expand_make(text: str, values: dict[str, str], target: str) -> str:
         text = text[:match.start()] + rep + text[match.end():]
     else:
         text = _REF.sub(UNRESOLVED, text)
-    return text.replace("\0", "$")
+    return text.replace("\0", "$$" if keep else "$")
 
 
 def _include_lines(words: list[str], optional: bool, directory: str, read: ReadLocal,
@@ -109,7 +115,7 @@ def _include_lines(words: list[str], optional: bool, directory: str, read: ReadL
     for word in words:
         rel = posixpath.normpath(posixpath.join(directory, word))
         text = read(rel) if not re.search(r"[$*?\[]", word) and not rel.startswith("../") else None
-        if text is None:
+        if not text:   # local_reader gives "" for a file it cannot read (too large)
             if optional and "$" not in word:
                 continue
             return None
@@ -171,10 +177,18 @@ class _MakeReader:
             self.ambiguous.add(name)
         elif op == "+" and name in self.values:
             self.values[name] += " " + value
+        elif op in (":", "::", ":::"):   # simply expanded: the values set so far, now
+            self.values[name] = expand_make(value, self.known(), "", keep=True)
         elif op != "?" or name not in self.values:
             self.values[name] = value
 
+    def known(self) -> dict[str, str]:
+        """The variables the reader trusts at this point of the file."""
+        return {k: v for k, v in self.values.items() if k not in self.ambiguous} | self.overrides
+
     def rule(self, targets: list[str], prereqs: list[str], inline: str, double: bool = False) -> None:
+        # make expands a rule's prerequisites when it reads the rule
+        prereqs = [w for p in prereqs for w in expand_make(p, self.known(), targets[0]).split()]
         recipe = Recipe(prereqs=prereqs, unread=bool(self.depth))
         if inline:
             recipe.lines.append(_strip_prefix(inline))
@@ -241,24 +255,26 @@ class _MakeReader:
 
     def finish(self) -> RecipeFile:
         self._merge()
-        values = {k: v for k, v in self.values.items() if k not in self.ambiguous} | self.overrides
+        values = self.known()
         for target, recipes in self.file.recipes.items():
             for recipe in recipes:
                 recipe.lines = [(expand_make(c, values, target), ignored) for c, ignored in recipe.lines]
-                recipe.prereqs = [w for p in recipe.prereqs for w in expand_make(p, values, target).split()]
-        self.file.phony = {w for p in self.phony for w in expand_make(p, values, "").split()}
+        self.file.phony = set(self.phony)
         if self.goal:
             self.file.default = expand_make(self.goal, values, "")
         return self.file
 
 
-def parse_makefile(path: str, read: ReadLocal, overrides: dict[str, str] | None = None) -> RecipeFile | None:
-    """The Makefile at ``path`` (module docstring), or None when it is not read."""
+def parse_makefile(path: str, read: ReadLocal, overrides: dict[str, str] | None = None,
+                   cwd: str | None = None) -> RecipeFile | None:
+    """The Makefile at ``path`` run from ``cwd`` (its own directory by default; ``make -f``
+    keeps the invocation directory), or None when it is not read (module docstring)."""
     text = read(path)
     if text is None:
         return None
     reader = _MakeReader(path, overrides or {})
-    lines = _make_lines(text, posixpath.dirname(path), read)
+    reader.file.cwd = posixpath.dirname(path) if cwd is None else cwd
+    lines = _make_lines(text, reader.file.cwd, read)
     if lines is None:
         reader.file.unread = "include"
         return reader.file
@@ -333,10 +349,12 @@ def _just_lines(text: str, directory: str, read: ReadLocal, depth: int = 0) -> l
         if imported is None:
             out.append(line)
             continue
-        inner_text = read(posixpath.normpath(posixpath.join(directory, imported.group(3))))
+        rel = posixpath.normpath(posixpath.join(directory, imported.group(3)))
+        inner_text = read(rel) or None   # "" is a file local_reader could not read
         if inner_text is None and imported.group(1):
             continue
-        inner = _just_lines(inner_text, directory, read, depth + 1) if inner_text is not None else None
+        # a nested import resolves from the importing file's directory
+        inner = _just_lines(inner_text, posixpath.dirname(rel), read, depth + 1) if inner_text is not None else None
         if inner is None:
             return None
         out += inner
@@ -361,7 +379,7 @@ def _just_body(recipe: Recipe, body: list[str], values: dict[str, str]) -> None:
 
 class _JustReader:
     def __init__(self, path: str) -> None:
-        self.file = RecipeFile(path, "just")
+        self.file = RecipeFile(path, "just", posixpath.dirname(path))
         self.values: dict[str, str] = {}
         self.aliases: dict[str, str] = {}
         self.bodies: list[tuple[Recipe, list[str]]] = []
@@ -377,7 +395,7 @@ class _JustReader:
                         unread=bool(self.attrs - _SAFE_ATTRIBUTES) or "script" in self.attrs)
         _deps(match.group(4), recipe)
         name = match.group(2)
-        self.file.recipes.setdefault(name, []).append(recipe)
+        self.file.recipes[name] = [recipe]   # a later definition replaces an earlier one
         if "default" in self.attrs or self.file.default is None:
             self.file.default = name
         body: list[str] = []

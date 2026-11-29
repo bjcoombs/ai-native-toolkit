@@ -300,3 +300,54 @@ def test_dune_runtest_is_unread() -> None:
 def test_a_candidate_with_a_pattern_or_unnamed_rule_is_kept(root: str) -> None:
     files = {"Makefile": root, "sub/Makefile": ".PHONY: test\ntest:\n\tpytest\n"}
     assert _target("make test", files) is None
+
+
+# Review of #1832, fourth round: readings that could credit tests make would not run.
+def test_cd_on_the_ci_line_picks_the_makefile(tmp_path: Path) -> None:
+    files = {"Makefile": "check:\n\tpytest\n", "svc/Makefile": _LINT_ONLY}
+    assert _scan(tmp_path, files, "run: cd svc && make check")["enforced_test_runs"] is False
+
+
+def test_an_unsettled_cd_is_not_followed(tmp_path: Path) -> None:
+    files = {"Makefile": "check:\n\tpytest\n"}
+    block = _scan(tmp_path, files, 'run: cd "$WORKDIR" && make check')
+    assert block["enforced_test_runs"] is None
+
+
+def test_cd_in_a_recipe_picks_the_nested_makefile() -> None:
+    files = {"Makefile": "check:\n\tcd svc && $(MAKE) test\ntest:\n\tpytest\n", "svc/Makefile": "test:\n\truff check .\n"}
+    assert _target("make check", files) is False
+
+
+def test_make_f_keeps_the_invocation_directory() -> None:
+    files = {"ci/wrapper.mk": "check:\n\t$(MAKE) test\n", "Makefile": "test:\n\truff check .\n",
+             "ci/Makefile": "test:\n\tpytest\n"}
+    assert _target("make -f ci/wrapper.mk check", files) is False
+
+
+def test_simple_expansion_and_prerequisites_take_the_value_set_so_far() -> None:
+    simple = "RUNNER = ruff check\nCMD := $(RUNNER)\nRUNNER = pytest\ncheck:\n\t$(CMD) .\n"
+    assert _target("make check", {"Makefile": simple}) is False
+    prereq = "DEP = lint\ncheck: $(DEP)\nDEP = unit\nlint:\n\truff check .\nunit:\n\tpytest\n"
+    assert _target("make check", {"Makefile": prereq}) is False
+
+
+def test_an_include_the_reader_returns_empty_is_unread() -> None:
+    files = {"Makefile": "include mk/ignore.mk\ncheck:\n\tpytest\n", "mk/ignore.mk": ""}
+    assert _target("make check", files) is None
+
+
+def test_just_nested_imports_and_duplicates() -> None:
+    nested = {"justfile": "import 'mk/entry.just'\n", "mk/entry.just": "import 'common.just'\n",
+              "mk/common.just": "check:\n  ruff check .\n", "common.just": "check:\n  pytest\n"}
+    assert _target("just check", nested) is False
+    duplicate = {"justfile": "set allow-duplicate-recipes\n\ncheck:\n  pytest\n\ncheck:\n  ruff check .\n"}
+    assert _target("just check", duplicate) is False
+
+
+def test_a_shared_prerequisite_graph_is_read_once_per_target() -> None:
+    lines = ["check: a0 b0"]
+    for i in range(30):
+        lines += [f"a{i}: a{i + 1} b{i + 1}", f"b{i}: a{i + 1} b{i + 1}"]
+    lines += ["a30:\n\truff check .", "b30:\n\truff check ."]
+    assert _target("make check", {"Makefile": "\n".join(lines) + "\n"}) is False

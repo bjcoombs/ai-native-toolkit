@@ -30,7 +30,7 @@ from lib.ci.check_command import (
 from lib.ci.ci_compound import compound_core
 from lib.ci.ci_lint_gates import line_commands
 from lib.ci.ci_scripts import Present, ScriptTree, committed, runs_missing, script_runs
-from lib.ci.ci_target_tests import next_cwd
+from lib.ci.ci_target_tests import UNSETTLED_CD
 from lib.ci.ci_test_command import is_test_command, may_test_action, test_verdict
 from lib.command_flags import maven_skips_tests
 from lib.instructions.command_index import ci_line_text
@@ -141,13 +141,12 @@ def _line_may_check(line: str, *, script_item: bool = True) -> bool:
 def _test_readings(line: str, present: Present | None) -> list[tuple[str, bool | None, bool]]:
     """``(command, reading, followed)`` per command of one CI line: ``test_verdict``, or the
     recipe a ``make`` / ``just`` command runs where ``present`` can read it (#1819,
-    ``ScriptTree.target``), with the directory an earlier ``cd`` on the line sets."""
+    ``ScriptTree.target``), from the directory an earlier ``cd`` on the line sets (``Command.cwd``);
+after a ``cd`` the reader cannot settle no recipe is followed."""
     out: list[tuple[str, bool | None, bool]] = []
-    cwd: str | None = ""
+    unsettled = UNSETTLED_CD.search(ci_line_text(line)) is not None   # cd "$DIR", cd /x
     for c in line_commands(line):
-        words = command_words(c.text)
-        if words[:1] == ["cd"]:
-            cwd = next_cwd(cwd, words)
+        cwd = None if unsettled else c.cwd
         reading = test_verdict(c.text)
         followed = (present.target(c.text, cwd) if isinstance(present, ScriptTree) and cwd is not None
                     else None)

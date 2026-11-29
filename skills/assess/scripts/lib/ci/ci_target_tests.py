@@ -11,13 +11,15 @@ read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest
 line (its failure ignored) never does. A line is classified with
 ``lib.ci.ci_test_command.test_verdict``; a compound line (``for``, ``if``), a program the
 reader cannot expand (``$(PYTEST)`` unset, a shell ``$$PYTEST``), a target that is not
-``.PHONY`` and names a tracked file or directory (make may find it up to date and run
+``.PHONY`` and names a tracked file or directory, a walk past ``_MAX_VISITS`` targets (each
+target is read once per walk, so shared prerequisites cost no more) (make may find it up to date and run
 nothing), a prerequisite with no rule in a file with rules the reader cannot name
 (``$(TESTS):``, ``$(eval ...)``) and anything ``ci_recipe_files`` leaves unread make
 the reading null, never false.
 
 Which file is read: the step's ``cd <dir>`` (``cwd``), ``make -C`` / ``-f`` and ``just -d`` /
-``-f`` pick it. The working directory a ``working-directory:`` key or an earlier line sets is
+``-f`` pick it; a recipe's ``cd sub && $(MAKE) test`` reads ``sub/``, and ``make -f`` keeps
+the directory make runs in for includes, nested runs and the up-to-date check. The working directory a ``working-directory:`` key or an earlier line sets is
 not on the line, so every tracked build file the step may use (the path itself, or the same
 path under any directory) is read, and the readings must agree; a file read in full with no
 recipe for an asked target is not one the step uses. A run that lists, dry-runs,
@@ -49,10 +51,13 @@ from lib.command_flags import make_args
 from lib.instructions.command_resolver import command_words
 from lib.script_body import body_runs
 
-__all__ = ["next_cwd", "target_tests"]
+__all__ = ["UNSETTLED_CD", "next_cwd", "target_tests"]
 
 _MAX_CANDIDATES = 16
 _MAX_DEPTH = 8
+_MAX_VISITS = 2000   # targets read per command; past it the reading is null
+# A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
+UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
 # make options that run nothing, ignore a failure or let the environment override the files.
 _MAKE_NOT_FOLLOWED = frozenset({
@@ -92,6 +97,7 @@ def _runner(words: list[str]) -> str:
 class _Walk:
     def __init__(self, read: ReadLocal, tracked: frozenset[str]) -> None:
         self.read, self.tracked = read, tracked
+        self.visits = 0   # targets walked: a shared-prerequisite graph is read once per target
 
     # --- which file ---------------------------------------------------------------------
 
@@ -137,11 +143,15 @@ class _Walk:
         if named:
             rel = posixpath.normpath(posixpath.join(base, named))
             paths = self._candidates(posixpath.dirname(rel), (posixpath.basename(rel),), exact)
+            # make -f keeps the directory make runs in: the part of the path above the -f name
+            dirs = [posixpath.normpath(posixpath.join(p[:len(p) - len(rel)], base or ".")) for p in paths or []]
         else:
             paths = self._candidates(base, _MAKEFILES, exact)
+            dirs = [posixpath.dirname(p) for p in paths or []]
         if not paths:
             return None
-        files = _plausible([parse_makefile(p, self.read, overrides) for p in paths], targets, exact)
+        files = _plausible([parse_makefile(p, self.read, overrides, "" if d == "." else d)
+                            for p, d in zip(paths, dirs, strict=True)], targets, exact)
         return _agree([self._file(f, targets, stack) for f in files])
 
     def _just(self, args: list[str], cwd: str, exact: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
@@ -207,13 +217,17 @@ class _Walk:
     def _target(self, file: RecipeFile, name: str, stack: frozenset[tuple[str, str]]) -> Verdict:
         key = (file.path, name)
         recipes = file.recipes.get(name)
-        if key in stack or not recipes or self._up_to_date(file, name):
+        if name in file.readings:
+            return file.readings[name]
+        self.visits += 1
+        if key in stack or not recipes or self._up_to_date(file, name) or self.visits > _MAX_VISITS:
             return None
         inner = stack | {key}
         verdicts: list[Verdict] = []
         for recipe in recipes:
             verdicts += self._recipe(file, recipe, inner)
-        return _combine(verdicts)
+        file.readings[name] = _combine(verdicts)
+        return file.readings[name]
 
     def _recipe(self, file: RecipeFile, recipe: Recipe, stack: frozenset[tuple[str, str]]) -> list[Verdict]:
         if recipe.unread:
@@ -227,7 +241,7 @@ class _Walk:
         report it up to date and run nothing (``test:`` beside a ``test/`` directory)."""
         if file.kind != "make" or name in file.phony:
             return False
-        path = posixpath.normpath(posixpath.join(posixpath.dirname(file.path), name))
+        path = posixpath.normpath(posixpath.join(file.cwd, name))
         return path in self.tracked or any(p.startswith(path + "/") for p in self.tracked)
 
     def _prereq(self, file: RecipeFile, name: str, stack: frozenset[tuple[str, str]]) -> Verdict:
@@ -239,20 +253,22 @@ class _Walk:
 
     def _line(self, file: RecipeFile, text: str, ignored: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
         """One recipe line, run in its own shell from the build file's directory."""
-        directory = posixpath.dirname(file.path)
-        commands = [command_words(c.text) for c in line_commands(text)]
+        parsed = line_commands(text)
+        commands = [command_words(c.text) for c in parsed]
         if any(UNRESOLVED in w[0] or w[0].startswith("$") for w in commands if w):
             return None   # $(PYTEST) unset, $$PYTEST: the program is not read
-        nested = [w for w in commands if w and _runner(w)]
-        if nested and any(w[:1] == ["cd"] for w in commands):
-            return None   # cd x && make: which file is not followed
+        if any(w and _runner(w) for w in commands) and UNSETTLED_CD.search(text):
+            return None   # cd "$DIR" && make: which file is not followed
+        where = {c.text: posixpath.normpath(posixpath.join(file.cwd, c.cwd)) for c in reversed(parsed)}
         cache: dict[str, tuple[bool, Verdict]] = {}
 
         def inner(command: str) -> tuple[bool, Verdict]:
-            """``(is a make / just run, its reading)``; a plain command reads as ``test_verdict``."""
+            """``(is a make / just run, its reading)``; a plain command reads as ``test_verdict``.
+            A nested run starts in the directory make (or just) runs in, after the line's ``cd``."""
             if command not in cache:
                 words = command_words(command)
-                cache[command] = ((True, self.invoke(words, directory, True, stack))
+                directory = where.get(command, file.cwd)
+                cache[command] = ((True, self.invoke(words, "" if directory == "." else directory, True, stack))
                                   if words and _runner(words) else (False, test_verdict(command)))
             return cache[command]
 
