@@ -10,7 +10,8 @@ finalize, from the run alone; a ``scope`` in the finalize input is replaced, nev
 3. a file finding (``finding``, or a file that is a ``prescribed_actions`` path) is ``unit``;
 4. an entry that moves a maturity-model condition (``condition``) or is a ``gap_actions`` proposal
    (its ``action`` text, spacing aside) is ``root``: the files it names show where to look, and
-   the practice is the repository's;
+   the practice is the repository's. A reworded proposal is not recognised and reads ``unit``
+   unless it carries a ``condition``;
 5. anything else names its own files: ``unit``.
 
 ``action_owners(entry, repo_root)`` reads the checkout's CODEOWNERS file

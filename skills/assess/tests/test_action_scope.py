@@ -130,6 +130,14 @@ def test_codeowners_owners_reads_the_last_matching_line_and_gitlab_sections() ->
     assert codeowners_owners("* @a\n/src/ @b  # comment\n", "src/x.py") == ["@b"]
     assert codeowners_owners("* @a\n/src/\n", "src/x.py") == []  # a later ownerless line takes it back
     sections = "* @all\n\n[Docs] @docs\n*.md\n\n^[Optional] @maybe\n*.md\n\n[CI][2] @ci\n.github/\n!.github/x.md\n"
-    assert codeowners_owners(sections, "a.md") == ["@all", "@docs"]
+    assert codeowners_owners(sections, "a.md") == ["@all", "@docs", "@maybe"]  # approval is optional, ownership is not
     assert codeowners_owners(sections, ".github/ci.yml") == ["@all", "@ci"]
-    assert codeowners_owners(sections, ".github/x.md") == ["@all", "@docs"]
+    assert codeowners_owners(sections, ".github/x.md") == ["@all", "@docs", "@maybe"]
+
+
+def test_codeowners_owners_merges_same_named_sections_and_keeps_an_exclusion() -> None:
+    merged = "[Docs] @a\n*.md\n[CI]\n.github/ @ci\n[DOCS] @b\n/a.md\n"
+    assert codeowners_owners(merged, "a.md") == ["@b"]  # one section: the later line wins
+    assert codeowners_owners(merged, "z.md") == ["@a"]  # each line keeps its own header's default
+    excluded = "[Docs] @a\n*.md\n!a.md\n/a.md @c\n[docs]\na.md @d\n"
+    assert codeowners_owners(excluded, "a.md") == []  # no later line of the section brings it back
