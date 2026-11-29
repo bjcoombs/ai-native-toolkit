@@ -132,6 +132,12 @@ _RUNS += [
 ]
 
 
+# A capital in a path or a Windows program name never reads as "no tests".
+_RUNS += ["./Scripts/run-tests.sh", "./Tools/Build/test.sh", "bash Scripts/test.sh"]
+_UNREAD += ["./Build/check.sh", "VSTest.Console.exe app.dll"]
+_NO_TESTS += ["Run tests", "./Scripts/lint.sh"]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True
@@ -242,6 +248,14 @@ _LINT_ENV = "[testenv:lint]\ncommands = ruff check .\n"
              "    session.run('pytest')\n"}, True),
     ("nox", {"noxfile.py": "import nox\nnox.options.sessions = ['lint']\n\n@nox.session\ndef lint(session):\n"
              "    session.run('ruff', 'check')\n\n@nox.session\ndef tests(session):\n    session.run('pytest')\n"}, False),
+    # TOXENV / NOXSESSION in the CI file change what a bare run selects: unread.
+    ("TOXENV=py tox", {"tox.ini": "[tox]\nenvlist = lint\n" + _PY + _LINT_ENV}, None),
+    ("NOXSESSION=lint nox", {"noxfile.py": "import nox\n\n@nox.session\ndef tests(session):\n    session.run('pytest')\n"}, None),
+    # nox skips a default=False session on a bare run.
+    ("nox", {"noxfile.py": "import nox\n\n@nox.session\ndef lint(session):\n    session.run('ruff', 'check')\n\n"
+             "@nox.session(default=False)\ndef tests(session):\n    session.run('pytest')\n"}, False),
+    ("nox", {"noxfile.py": "import nox\nX = False\n\n@nox.session(default=X)\ndef tests(session):\n    session.run('pytest')\n"}, None),
+    ("nox -s tests", {"noxfile.py": "import nox\n\n@nox.session(default=False)\ndef tests(session):\n    session.run('pytest')\n"}, True),
     ("nox", {"noxfile.py": "import nox\n\n@nox.session\ndef lint(session):\n    if session.posargs:\n"
              "        session.run('pytest')\n"}, None),
 ])

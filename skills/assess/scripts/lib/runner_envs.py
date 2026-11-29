@@ -28,7 +28,9 @@ command or environment that is not read gives nothing, so the line keeps its nul
 ``selected_commands(words)`` (#1775) is the test reading: the named environments, else the
 default selection (``env_list`` in ``tox.ini``, else ``py``; ``nox.options.sessions``, else
 every session), each with ``[testenv]``'s commands where it has none of its own, and whether
-every command was read. A partly read selection never settles "runs no tests".
+every command was read. A partly read selection never settles "runs no tests". A
+``@nox.session(default=False)`` is skipped by a bare run, and a CI file naming ``TOXENV`` or
+``NOXSESSION`` leaves the default unread.
 
 A command that itself runs tox or nox is not returned (no loop). Inward-only imports: stdlib
 and ``lib.instructions.command_index``. Tests: ``tests/test_runner_envs.py``.
@@ -43,11 +45,11 @@ import shlex
 import tomllib
 from collections.abc import Callable, Sequence
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import ParamSpec, TypeVar
 
-from lib.instructions.command_index import read_config, repo_files
+from lib.instructions.command_index import ci_config_files, read_config, repo_files
 
 _TOX_CONFIGS = frozenset({"tox.ini", "tox.toml"})
 _TOX_RUN = frozenset({"run", "r"})
@@ -252,13 +254,14 @@ def _nox_selection(text: str) -> Selection | None:
     envs: dict[str, Env] = {}
     chosen: tuple[str, ...] | None = None
     unread_choice = False
+    skipped: set[str] = set()   # @nox.session(default=False): a bare run skips it
     for node in tree.body:
         if isinstance(node, ast.Assign) and any(
                 ast.unparse(t) == "nox.options.sessions" for t in node.targets):
             try:
                 chosen = tuple(str(n) for n in ast.literal_eval(node.value))
             except (ValueError, TypeError, SyntaxError):
-                unread_choice = True
+                return Selection({}, None, None)
         if not isinstance(node, ast.FunctionDef) or not node.args.args:
             continue
         name = _session_name(node)
@@ -276,7 +279,14 @@ def _nox_selection(text: str) -> Selection | None:
                     or ast.unparse(stmt.value).startswith(f"{param}.install("))):
                 whole = False
         envs[name] = Env(tuple(commands), whole)
-    default = None if unread_choice else chosen if chosen is not None else tuple(envs)
+        for kw in (k for d in node.decorator_list if isinstance(d, ast.Call) for k in d.keywords):
+            if kw.arg == "default":
+                if not isinstance(kw.value, ast.Constant):
+                    unread_choice = True
+                elif kw.value.value is False:
+                    skipped.add(name)
+    default = (None if unread_choice and chosen is None else chosen if chosen is not None
+               else tuple(n for n in envs if n not in skipped))
     return Selection(envs, None, default)
 
 
@@ -311,6 +321,11 @@ def selected_commands(words: Sequence[str]) -> tuple[tuple[str, ...], bool] | No
     return tuple(commands), whole
 
 
+def _chosen_by_ci(selection: Selection | None, overridden: bool) -> Selection | None:
+    """``selection`` with no default where a CI file names ``TOXENV`` / ``NOXSESSION``."""
+    return replace(selection, default=None) if selection is not None and overridden else selection
+
+
 def read_envs(root: Path) -> RunnerEnvs:
     """``root``'s tox environments and nox sessions (module docstring)."""
     files = repo_files(root)
@@ -328,7 +343,9 @@ def read_envs(root: Path) -> RunnerEnvs:
     noxfiles = [f for f in files if PurePosixPath(f).name == "noxfile.py"]
     nox = _noxfile(read_config(root, "noxfile.py")) if noxfiles == ["noxfile.py"] else None
     nox_runs = _nox_selection(read_config(root, "noxfile.py")) if nox is not None else None
-    return RunnerEnvs(tox, nox, tox_runs, nox_runs)
+    ci = "".join(read_config(root, f) for f in ci_config_files(files))
+    return RunnerEnvs(tox, nox, _chosen_by_ci(tox_runs, "TOXENV" in ci),
+                      _chosen_by_ci(nox_runs, "NOXSESSION" in ci))
 
 
 def _tox_names(args: Sequence[str]) -> list[str] | None:

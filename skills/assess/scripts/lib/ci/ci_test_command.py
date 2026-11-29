@@ -77,6 +77,8 @@ _NO_TESTS = (_PLAIN_PROGRAMS | _DEPLOY_TOOLS | LINT_PROGRAMS | TYPE_PROGRAMS | A
                 "trap", "which", "command", "type", "kubectl", "helm", "head", "tail", "tee",
                 "sort", "uniq", "wc", "diff", "xargs", "exit", "return", "eval", "echo"})
 _PROGRAM_SHAPE = re.compile(r"^[a-z0-9_./$+-]+$|^(?:R|Rscript|Invoke-Pester)$")
+# A capital is allowed in a path (``./Scripts/run-tests.sh``) or a Windows ``.exe``.
+_PATH_SHAPE = re.compile(r"^[\w.$+-]*/[\w./$+-]*$|^[\w.+-]+\.[eE][xX][eE]$")
 _PREFIXES = {"sudo": frozenset({"-u", "-g"}), "env": frozenset({"-u", "-C", "--chdir"}),
              "time": frozenset(), "nice": frozenset({"-n"})}
 _GRADLE_TEST = re.compile(
@@ -480,7 +482,8 @@ def test_verdict(text: str) -> bool | None:
     words = command_words(text)
     while words and words[0].startswith("-"):   # sudo -E make test: the wrapper's own options
         words = words[2:] if words[0] in ("-u", "-g", "-n") else words[1:]
-    if not words or not _PROGRAM_SHAPE.match(words[0]) or is_info_invocation(text):
+    if not words or not (_PROGRAM_SHAPE.match(words[0]) or _PATH_SHAPE.match(words[0])) \
+            or is_info_invocation(text):
         return False   # a YAML key, an expression or prose; or only a version or test list
     return _verdict(words)
 
