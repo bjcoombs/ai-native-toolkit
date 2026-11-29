@@ -1,0 +1,11 @@
+# The handover lens (#1698): the --profile handover report, recast as a lens. It composes the
+# handover profile, no practice pack, the readiness headline, every report section in the
+# default order and the disclosures the readiness kind carries. Format and rules:
+# skills/assess/scripts/lib/lenses.py. Raise lens_version by hand when the layout changes.
+lens_version = "lens-handover-1"
+model = "handover"
+packs = []
+headline_kind = "readiness"
+sections = ["card", "in_place", "catalogue_coverage", "diagrams", "metrics", "keyhole", "structure_drift",
+            "changes", "measured"]
+disclosures = ["unmeasured_not_met", "model_scope"]
