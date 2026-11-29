@@ -11,9 +11,9 @@ from __future__ import annotations
 
 HOOK_FLAGS: dict[str, tuple[str, str]] = {
     "agent_ops.summary.hooks_present": (
-        "Commit an agent hook: a `hooks` entry in `.claude/settings.json` or `.gemini/settings.json`, "
-        "a script in `.claude/hooks/`, a `.cursor/hooks.json`, or a Copilot hook file in "
-        "`.github/hooks/`.",
+        "Commit an agent hook. It can be a `hooks` entry in `.claude/settings.json` or "
+        "`.gemini/settings.json`, or a script in `.claude/hooks/`. A `.cursor/hooks.json` or a "
+        "Copilot hook file in `.github/hooks/` also counts.",
         "`git ls-files` lists one of those files with a hook that runs a command, or a script under "
         "`.claude/hooks/`."),
 }

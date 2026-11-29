@@ -353,7 +353,7 @@ def _credit(kind: str, subject: Subject, ev: Evidence, titles: Mapping[str, str]
         line = f"{_who(subject)} reached level {ev['to_level']} of {tops[row or '']} on {title}"
         if subject.kind == "repo":
             met = ev["moves"][0]["criterion"] if ev["moves"] else None
-            return f"{line} by meeting {code(met)}." if met else f"{line}."
+            return f"{line}; the condition it met: {code(met)}." if met else f"{line}."
         return f"{line}: {_moved(ev['moves'])}."
     if kind == FIRST:
         what = "repository" if subject.kind == "repo" else subject.kind

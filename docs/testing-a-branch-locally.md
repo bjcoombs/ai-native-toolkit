@@ -98,7 +98,7 @@ environment variable in the Bash tool calls a skill makes. A shell-expansion for
 `${CLAUDE_PLUGIN_ROOT:-...}` is not the literal token, so it is left for the shell, which
 sees an unset variable: that is why the old two-line bootstrap resolved to nothing. A skill that runs a sibling skill's script
 goes through the sibling directory (`${CLAUDE_SKILL_DIR}/../assess/scripts/...` in
-`skills/assess-pr/SKILL.md`). Reference files under `references/` are read on demand, and
+`skills/assess-followup/SKILL.md`). Reference files under `references/` are read on demand, and
 the documentation does not say whether they are substituted, so they name the directory
 with a placeholder and the model uses the path the skill text gave it.
 

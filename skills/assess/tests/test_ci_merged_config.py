@@ -34,8 +34,8 @@ def _repo(root: Path, files: dict[str, str]) -> Path:
     return root
 
 
-def _lint(tmp_path: Path, files: dict[str, str], ghsync_root: Path | None = None) -> tuple[object, object]:
-    block = scan_ci_checks(_repo(tmp_path / "repo", files), ghsync_root)
+def _lint(tmp_path: Path, files: dict[str, str], reposync_root: Path | None = None) -> tuple[object, object]:
+    block = scan_ci_checks(_repo(tmp_path / "repo", files), reposync_root)
     return block["lint_runs"], block["lint_basis"]
 
 
@@ -89,10 +89,10 @@ def test_a_file_overrides_what_it_includes(tmp_path: Path) -> None:
 
 
 def test_a_project_include_override_is_read_from_the_clone(tmp_path: Path) -> None:
-    ghsync = tmp_path / "ghsync"
-    _repo(ghsync / "grp" / "tpl" / "tpl-main", {"lint.yml": LINT})
+    reposync = tmp_path / "reposync"
+    _repo(reposync / "grp" / "tpl" / "tpl-main", {"lint.yml": LINT})
     files = {".gitlab-ci.yml": "include:\n  - project: grp/tpl\n    file: /lint.yml\nlint:\n  when: manual\n"}
-    assert _lint(tmp_path, files, ghsync) == (False, "not_enforced")
+    assert _lint(tmp_path, files, reposync) == (False, "not_enforced")
 
 
 def test_maps_deep_merge_and_lists_replace(tmp_path: Path) -> None:

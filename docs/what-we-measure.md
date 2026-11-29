@@ -575,7 +575,7 @@ It reads whether CI runs tests or linters on ordinary changes in a way that can 
 
 Whether a GitHub Actions or GitLab CI line runs a test or lint command. Whether such a line can fail its job on ordinary changes: not masked, and not outside the ordinary triggers. Whether such a line runs a linter. The value is null when no check is found but a CI file pulls its jobs from elsewhere. It is also null when no check is found and the tree tracks a CI file the scan does not parse. It is null under --platform when most sampled merged pull requests carry an external CI check. It is null when a root Prow OWNERS_ALIASES is the only CI evidence.
 
-- Collector: `core.ci_checks`, reading `repo_root`, `ghsync_root`, `gitlab_merged_ci`, `external_ci`, `gitlab_include_renames`.
+- Collector: `core.ci_checks`, reading `repo_root`, `reposync_root`, `gitlab_merged_ci`, `external_ci`, `gitlab_include_renames`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
 - Counts-only: numbers, booleans and nulls kept; strings by field: `ci_checks.basis` token, `ci_checks.enforced_basis` token, `ci_checks.includes.id` id, `ci_checks.includes.kind` token, `ci_checks.includes.ref_basis` token, `ci_checks.includes.rename` token, `ci_checks.includes.status` token, `ci_checks.lint_basis` token, `ci_checks.merged_config` token, `ci_checks.merged_config_reason` token, `ci_checks.reason` drop.
@@ -627,7 +627,7 @@ A CI job that calls a model costs money on every run. If it runs on every merge 
 
 Each GitHub Actions or GitLab CI job that calls a model API. Signs are an eval harness, an agent action, the Claude Code CLI, a model-provider secret, pytest -m eval or an evals/ path. For each job, whether a gate stops it running on every push or pull request update. Gates are a paths filter, a schedule or manual trigger only, a label, or GitLab rules:changes. Also each agent eval suite folder, whether a CI file runs it and whether it holds a committed baseline.
 
-- Collector: `core.ci_model_jobs`, reading `repo_root`, `ghsync_root`.
+- Collector: `core.ci_model_jobs`, reading `repo_root`, `reposync_root`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
 - Counts-only: numbers, booleans and nulls kept; strings by field: `ci_model_jobs.agent_evals.dirs.baseline` token, `ci_model_jobs.agent_evals.dirs.path` path, `ci_model_jobs.agent_evals.present_reason` token, `ci_model_jobs.jobs.gates` token, `ci_model_jobs.jobs.job` drop, `ci_model_jobs.jobs.path` path, `ci_model_jobs.jobs.platform` token, `ci_model_jobs.jobs.reason` token, `ci_model_jobs.jobs.signs` token, `ci_model_jobs.jobs.state` token, `ci_model_jobs.jobs.triggers` token, `ci_model_jobs.ungated_reason` token.
@@ -1092,7 +1092,7 @@ Why the signals named here matter:
 
 A review step committed in CI reviews every change it runs on, and is evidence a headless run can read without platform access.
 
-- Collector: `core.review_automation`, reading `repo_root`, `fleet_config`, `ghsync_root`, `gitlab_merged_ci`.
+- Collector: `core.review_automation`, reading `repo_root`, `fleet_config`, `reposync_root`, `gitlab_merged_ci`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
 - Counts-only: numbers, booleans and nulls kept; strings by field: `review_automation.kinds` token, `review_automation.matches.kind` token, `review_automation.matches.path` path, `review_automation.matches.reviewer` token, `review_automation.matches.rule` token, `review_automation.reason` drop.
@@ -1176,7 +1176,7 @@ A token committed once stays in the history of every clone; a guard that scans e
 
 A secrets hook in the pre-commit config and a secrets scan in CI, such as gitleaks, trufflehog or GitLab Secret-Detection. Each is recorded with its own evidence grade.
 
-- Collector: `core.secrets_guard`, reading `repo_root`, `scope`, `ghsync_root`, `github_secret_scanning`.
+- Collector: `core.secrets_guard`, reading `repo_root`, `scope`, `reposync_root`, `github_secret_scanning`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
 - Counts-only: numbers, booleans and nulls kept; strings by field: `secrets_guard.ci.files` path, `secrets_guard.ci.rules_unevaluated` token, `secrets_guard.ci.tools` token, `secrets_guard.configured_reason` token, `secrets_guard.enforcement.reason` reason, `secrets_guard.enforcement.source` token, `secrets_guard.pre_commit.file` path, `secrets_guard.pre_commit.tools` token, `secrets_guard.sources.grade` token, `secrets_guard.sources.source` token.
@@ -1185,7 +1185,7 @@ A secrets hook in the pre-commit config and a secrets scan in CI, such as gitlea
 - Not measured when:
   - `secret_scanning_not_read`: No secrets scan runs in CI, and the repository is on GitHub, whose own secret scanning and push protection were not read. Run /assess with gh signed in as a repository admin, organization owner or security manager, or a headless run with --platform. Or add a secrets scan step to CI (gitleaks or trufflehog).
   - `gitlab_rules_unevaluated`: A GitLab job holds a secrets scan but runs under rules, only/except or a when that is not evaluated. Or its merged definitions could not be settled. So it is not known whether the scan runs on each change. Nothing to change for the reading: a plain job with no rules, or a GitHub workflow, is read in full.
-  - `ci_includes_unresolved`: No secrets scan was found in the CI read. A GitLab include that could hold one, a local, project or remote file, was not read. Clone the included project beside this one (/ghsync), or add the secrets scan to the repository's own .gitlab-ci.yml.
+  - `ci_includes_unresolved`: No secrets scan was found in the CI read. A GitLab include that could hold one, a local, project or remote file, was not read. Clone the included project beside this one (/reposync), or add the secrets scan to the repository's own .gitlab-ci.yml.
 
 ### `shared_tooling`: Shared tooling
 
@@ -1348,6 +1348,30 @@ Why the signals named here matter:
 
 - `test_pressure.mutation_run` feeds `layer-6-coverage.2:test_pressure.mutation_run`: Coverage shows tests run the code; a mutation run shows whether they notice it changing. A completed run names the surviving mutants, which are the tests an agent cannot yet rely on.
 
+### `tracker_evidence`: Outside tracker evidence
+
+A team that plans in an outside tracker reads as having no backlog practice when only the code host's issues are read; this records where the team's tickets live and how many merged changes carry their keys, so an agent knows which tracker a change belongs to.
+
+Outside issue trackers, such as Jira or Linear, that the repository shows evidence of. The evidence is a client library, tracker configuration, a CI step or an MCP server. Merged changes that carry a project key such as ABC-123 are counted too. Commit history is read offline, and pull request titles and branches on the platform.
+
+- Collector: `core.tracker_evidence`, reading `repo_root`, `history_window`, `agent_building`, `merged_sample`.
+- Network: no.
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `tracker_evidence.history.families.family` drop, `tracker_evidence.history.families.tracker` token, `tracker_evidence.history.reason` token, `tracker_evidence.history.source` token, `tracker_evidence.platform.families.family` drop, `tracker_evidence.platform.families.tracker` token, `tracker_evidence.platform.reason` token, `tracker_evidence.platform.source` token, `tracker_evidence.reason` reason, `tracker_evidence.trackers.evidence` token, `tracker_evidence.trackers.kind` token.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when:
+  - `not_a_repo`: The path is not a git checkout, or git failed, so neither the history nor the tracked files were read. Nothing to change: there is no history to read.
+  - `no_commits`: The repository has no commits yet, so there is no history to read. Nothing to change: the history counts read once there are commits.
+  - `shallow_unknown`: Git could not confirm the checkout is a full clone, so the history counts are not taken. Nothing to change in the repository; run the scan on a full clone.
+  - `no_git`: git is not installed where the scan ran. Install git where the scan runs.
+  - `git_timeout`: A git read of the history took longer than the scan allows. Nothing to change in the repository; a shorter --window reads less history.
+  - `network`: In platform.reason: the merged-change sample was not read, because a headless run reads it only with --platform. Run /assess with gh or glab signed in, or a headless run with --platform.
+  - `offline`: In platform.reason: an --offline run makes no network call, so the merged-change sample was not read. Nothing to change; run without --offline to read the platform counts.
+  - `no_remote`: In platform.reason: the repository has no remote the scan recognises as GitHub or GitLab, so no merged changes were read there. Nothing to change if the repository is local only; the history counts still read.
+  - `unsupported_host`: In platform.reason: the remote's host is not GitHub or a GitLab that glab reaches, so its merged changes were not read. Nothing to change if the host is neither; for a self-managed GitLab, sign glab in to the host.
+  - `shallow_clone`: The checkout is a shallow clone, so the history counts would be cut short and are not taken. Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it.
+
 ### `understanding`: Keyhole blocks: understanding
 
 For each complex module it reads whether a person authored it and whether a doc states its intent, so an agent knows whether there is anyone or anything to check its reading against.
@@ -1396,7 +1420,7 @@ Sorted by name.
 | Finding | Reads | Why it matters | Next step | Mode | Rules |
 |---|---|---|---|---|---|
 | `accretion_ratchet` Accretion ratchet | `accretion_ratchet` | A file that has only ever grown gets harder to read whole with each change, and each agent addition makes the next one harder. | make the file smaller: move code out, delete dead code, or split the file | `refactor_safe` | - |
-| `candidate_dead_weight` Candidate dead weight | `dead_code` | Code nothing in the repository calls costs an agent reading time and can be maintained by mistake; it needs a person to confirm no outside caller uses it. | check that the code is used, and delete it if it is not | `verify_then_retire` | - |
+| `candidate_dead_weight` Candidate dead weight | `dead_code` | Code nothing in the repository calls costs an agent reading time and can be maintained by mistake; it needs a person to confirm no outside caller uses it. | delete the code only if your check shows nothing uses it | `verify_then_retire` | - |
 | `hidden_coupling` Hidden coupling | `behaviour.hidden_coupling_findings`, `structure_drift.tier_1` | These files change together in history with no import between them, so an agent changing one has nothing in the code telling it to change the other. | check why these files change together | `characterize_first` | emptied when `doc_staleness.churn_degenerate == true`; deleted paths pruned; thresholds `high_front_door_ratio` 0.7, `high_modularity_q` 0.3, `low_containment` 0.3 |
 | `lying_map` Stale doc over complex code | `documentation.stale_doc_on_complexity` | The doc has fallen behind complex code it describes, which is where an agent leans on a doc most. | fix or delete the doc | `verify_then_retire` | emptied when `doc_staleness.churn_degenerate == true` |
 | `orphaned_understanding` Orphaned understanding | `understanding.orphaned_understanding` | Complex code with no human author and no doc of its intent has nobody to ask and nothing to check an agent's reading against. | name a person who owns this code before it changes again | `characterize_first` | - |
@@ -1432,13 +1456,14 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `backlog_outcomes` | Issue tracker read (backlog-ready level 2) | `repo_root` | private input | yes |
 | `backlog_ready` | Backlog kept agent-ready (intake configuration) | `repo_root`, `backlog_outcomes` | `backlog_ready` | no |
 | `behaviour_pins` | Tests that pin behaviour beyond coverage | `repo_root` | `behaviour_pins` | no |
+| `blocker_actions` | Blocker actions | `level`, `maturity_model` | `blocker_actions` | no |
 | `broken_instruction_refs` | Broken instruction references | `doc_graph`, `instruction_grading` | `broken_instruction_refs` | no |
 | `change_census` | Merged changes in a period | `merged_census`, `fleet_config`, `commit_reconciliation` | `change_census` | yes |
 | `change_controls` | Branch change controls | `repo_root` | `change_controls` | yes |
 | `churn_degenerate` | Degenerate churn history | `doc_staleness` | `churn_degenerate` | no |
-| `ci_checks` | CI runs a test or lint command | `repo_root`, `ghsync_root`, `gitlab_merged_ci`, `external_ci`, `gitlab_include_renames` | `ci_checks` | no |
+| `ci_checks` | CI runs a test or lint command | `repo_root`, `reposync_root`, `gitlab_merged_ci`, `external_ci`, `gitlab_include_renames` | `ci_checks` | no |
 | `ci_hazards` | CI that can be told not to fail | `repo_root` | `ci_hazards` | no |
-| `ci_model_jobs` | Model-backed CI jobs | `repo_root`, `ghsync_root` | `ci_model_jobs` | no |
+| `ci_model_jobs` | Model-backed CI jobs | `repo_root`, `reposync_root` | `ci_model_jobs` | no |
 | `claude_config` | Claude Code configuration | `repo_root`, `scope`, `excludes` | `claude_config` | no |
 | `commit_reconciliation` | Default-branch commits matched to changes | `repo_root`, `merged_census`, `fleet_config` | private input | yes |
 | `concurrency` | Concurrency readiness | `repo_root`, `scope`, `history_window` | `concurrency` | no |
@@ -1465,10 +1490,9 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `fleet_config` | Fleet settings sections | `repo_root` | private input | no |
 | `gap_actions` | Gap actions | `coverage_report`, `doc_graph`, `current`, `archetype`, `layer_grades`, `nested_instructions`, `instruction_placement` | `gap_actions` | no |
 | `gate_cost_estimate` | Gate cost estimate | `repo_root` | `gate_cost_estimate` | yes |
-| `ghsync_root` | ghsync root for GitLab includes | `repo_root` | private input | no |
 | `github_secret_scanning` | GitHub secret scanning | `repo_root` | `github_secret_scanning` | yes |
-| `gitlab_include_renames` | GitLab CI include projects looked up across a rename | `repo_root`, `ghsync_root` | private input | yes |
-| `gitlab_merged_ci` | GitLab merged CI configuration | `repo_root`, `ghsync_root` | private input | yes |
+| `gitlab_include_renames` | GitLab CI include projects looked up across a rename | `repo_root`, `reposync_root` | private input | yes |
+| `gitlab_merged_ci` | GitLab merged CI configuration | `repo_root`, `reposync_root` | private input | yes |
 | `gitlab_note_facts` | GitLab merge request notes | `merged_sample`, `fleet_config` | private input | yes |
 | `guardrails` | Guardrails stated | `repo_root`, `instruction_files`, `coverage_gate`, `excludes`, `scope` | `guardrails` | no |
 | `headline` | Deterministic headline | `level`, `since_last_run`, `maturity_model`, `unit_rollup`, `measured_commit`, `assess_dir`, `owner_exclusions` | `headline` | no |
@@ -1500,7 +1524,8 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `promissory_markers` | Promissory markers | `promissory` | `promissory_markers` | no |
 | `rename_map` | Git rename map | `repo_root` | private input | no |
 | `repo_guards` | Ratchets and repo-owned guards | `repo_root` | `repo_guards` | no |
-| `review_automation` | AI review committed in CI | `repo_root`, `fleet_config`, `ghsync_root`, `gitlab_merged_ci` | `review_automation` | no |
+| `reposync_root` | reposync root for GitLab includes | `repo_root` | private input | no |
+| `review_automation` | AI review committed in CI | `repo_root`, `fleet_config`, `reposync_root`, `gitlab_merged_ci` | `review_automation` | no |
 | `review_evidence` | Review evidence | `review_automation`, `review_reality` | `review_evidence` | no |
 | `review_reality` | Review on merged changes | `merged_sample`, `gitlab_note_facts`, `review_rules`, `fleet_config` | `review_reality` | yes |
 | `review_rules` | Merge and review rules kept as code | `repo_root` | `review_rules` | no |
@@ -1509,7 +1534,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `run_scope` | Run scope | `repo_root`, `requested_scope` | private input | no |
 | `scan_plan_stamp` | Scan plan | `plan` | `scan_plan` | no |
 | `scope` | Scope root | `run_scope` | private input | no |
-| `secrets_guard` | Secrets guard | `repo_root`, `scope`, `ghsync_root`, `github_secret_scanning` | `secrets_guard` | no |
+| `secrets_guard` | Secrets guard | `repo_root`, `scope`, `reposync_root`, `github_secret_scanning` | `secrets_guard` | no |
 | `sensitive_instruction_content` | Sensitive instruction content | `instruction_grading` | `sensitive_instruction_content` | no |
 | `shared_tooling` | Shared tooling | `repo_root` | `shared_tooling` | no |
 | `since_last_run` | Since last run | `level`, `assess_dir`, `repo_root`, `superseded`, `instruction_placement`, `packs` | `since_last_run` | no |
@@ -1525,6 +1550,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `test_focus` | Test focus | `repo_root`, `current`, `coverage_data`, `test_pressure`, `hot_test_index` | `test_focus` | no |
 | `test_pressure` | Test pressure | `test_pressure_scan` | `test_pressure` | no |
 | `test_pressure_scan` | Test pressure scan | `repo_root`, `current`, `coverage_data` | private input | no |
+| `tracker_evidence` | Outside tracker evidence | `repo_root`, `history_window`, `agent_building`, `merged_sample` | `tracker_evidence` | no |
 | `unfinalized` | Unfinalized exclusions | `assess_dir`, `superseded`, `first_flagged`, `current`, `diff`, `excludes` | private input | no |
 | `uninstall_instructions_path` | Uninstall instructions path | - | `uninstall_instructions_path` | no |
 | `unit_levels` | Monorepo unit Steps | `unit_readings`, `agent_consistency`, `agent_environment`, `agent_ops`, `ai_governance`, `api_compat`, `backlog_ready`, `ci_checks`, `ci_hazards`, `ci_model_jobs`, `contributor_files`, `coverage_gate`, `doc_staleness`, `guardrails`, `instruction_claims`, `layer_grades`, `nested_instructions`, `observability`, `promissory_markers`, `repo_guards`, `review_evidence`, `review_reality`, `secrets_guard`, `skill_disclosure`, `skill_library`, `skill_personal_data`, `skill_script_tests`, `stats_summary`, `structure`, `structure_drift`, `test_pressure`, `behaviour_pins`, `review_rules`, `owner_exclusions` | `unit_levels` | no |

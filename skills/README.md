@@ -20,9 +20,9 @@ Claude Code only; not in the standalone-ZIP build.
 
 | Skill | Base doc | Description |
 |-------|----------|-------------|
-| `/ghsync` | [`ghsync/SKILL.md`](./ghsync/SKILL.md) | Bulk-clone and fast-forward sync every GitHub repo you can access across an org, or every GitLab project across your groups, skipping archived and empty ones; partial and shallow clones for analysis-only mirrors |
-| `/ghreport` | [`ghreport/SKILL.md`](./ghreport/SKILL.md) | Read-only org repo state report - open PRs, default-branch CI, security alerts and branch protection per repo, reusing `/ghsync`'s repo discovery, plus org or group settings (two-factor, push rules, default-branch protection, rulesets) |
-| `/fleet` | [`fleet/SKILL.md`](./fleet/SKILL.md) | Headless `/assess` signals across every repository under a `/ghsync` root or in a list: one counts-only JSON line per repository, then one per group with maturity model levels and joined group settings, and per-team next-steps pages in Markdown, a leadership heat map SVG, a dated run history that `--compare` reads, and `--delete-after` to remove each clone once scanned; byte-identical on rerun, failures isolated as rows; optional model labels in a separate `labels.jsonl`; a `run.json` stamp per run. Bundled scripts: `fleet.py` (the run), `fleet_compare.py` (compare two runs without rescanning), `fleet_next_steps.py` (team pages), `heatmap.py` (the heat map, from `groups.jsonl`, no rescan), `fleet_labels.py` (the labels step), `fleet_include_list.py` (a ghsync `--from-list` file of the reachable CI include projects a run could not read) and `fleet_targets_import.py` (page-written Step targets back into a targets file) |
+| `/reposync` | [`reposync/SKILL.md`](./reposync/SKILL.md) | Bulk-clone and fast-forward sync every GitHub repo you can access across an org, or every GitLab project across your groups, skipping archived and empty ones; partial and shallow clones for analysis-only mirrors |
+| `/ghreport` | [`ghreport/SKILL.md`](./ghreport/SKILL.md) | Read-only org repo state report - open PRs, default-branch CI, security alerts and branch protection per repo, reusing `/reposync`'s repo discovery, plus org or group settings (two-factor, push rules, default-branch protection, rulesets) |
+| `/fleet` | [`fleet/SKILL.md`](./fleet/SKILL.md) | Headless `/assess` signals across every repository under a `/reposync` root or in a list: one counts-only JSON line per repository, then one per group with maturity model levels and joined group settings, and per-team next-steps pages in Markdown, a leadership heat map SVG, a dated run history that `--compare` reads, and `--delete-after` to remove each clone once scanned; byte-identical on rerun, failures isolated as rows; optional model labels in a separate `labels.jsonl`; a `run.json` stamp per run. Bundled scripts: `fleet.py` (the run), `fleet_compare.py` (compare two runs without rescanning), `fleet_next_steps.py` (team pages), `heatmap.py` (the heat map, from `groups.jsonl`, no rescan), `fleet_labels.py` (the labels step), `fleet_include_list.py` (a reposync `--from-list` file of the reachable CI include projects a run could not read) and `fleet_targets_import.py` (page-written Step targets back into a targets file) |
 | `/doc-contradictions` | [`doc-contradictions/SKILL.md`](./doc-contradictions/SKILL.md) | Find documents that contradict each other or the code they describe; one read-only Haiku comparer per doc cluster, a Markdown report citing both sides as `path:line`. Ships [evals](../evals/doc-contradictions/README.md) |
 
 ## User-invoked
@@ -45,7 +45,7 @@ Workflow (personal setup, opt-in - see [Adapting for your workflow](../README.md
 | `/refine` | [`refine/SKILL.md`](./refine/SKILL.md) | Backlog refinement on demand - the refiner workflows' checks and guarded writes from the command line, read-only until you confirm each write. Bundled: `scripts/refine.py` (the verdict), `scripts/refine_apply.py` and the write scripts, `scripts/refine_project.py` (the project sync) and the workflow prompts under `commands/` |
 | `/fix-pr` | [`fix-pr/SKILL.md`](./fix-pr/SKILL.md) | Autonomous PR fixing loop - iterates on CI failures and review comments until green |
 | `/fix-develop` | [`fix-develop/SKILL.md`](./fix-develop/SKILL.md) | Autonomous fix loop for failing CI on the repo's default branch |
-| `/tm-marathon-config-example` | [`tm-marathon-config-example/SKILL.md`](./tm-marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
+| `/marathon-config-example` | [`marathon-config-example/SKILL.md`](./marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
 
 `/tm`, `/issues`, `/fix-pr`, and `/fix-develop` share the [`marathon`](./marathon/SKILL.md) and [`pr-review-merge`](./pr-review-merge/SKILL.md) library skills as their single source of truth. Each workflow supplies a thin work-source adapter; the library skills own the execution.
 
@@ -56,7 +56,7 @@ Workflow (personal setup, opt-in - see [Adapting for your workflow](../README.md
 | Skill | Base doc | Description |
 |-------|----------|-------------|
 | `assess-findings` | [`assess-findings/SKILL.md`](./assess-findings/SKILL.md) | Renders the report from the deterministic `run-context.json` and the layer scorecard |
-| `assess-pr` | [`assess-pr/SKILL.md`](./assess-pr/SKILL.md) | The end-of-run offers - open a PR, track the Top 3 Actions, freeze a CI gate |
+| `assess-followup` | [`assess-followup/SKILL.md`](./assess-followup/SKILL.md) | The end-of-run offers - open a PR, track the Top 3 Actions, freeze a CI gate |
 
 ## Team-orchestration library skills
 

@@ -60,7 +60,7 @@ query_project_gitlab() {
     # way there is no branch to judge, so pipeline and protection read
     # "empty" and no per-branch call is made: guessing "main" would report a
     # verdict for a branch that does not exist. This is the same predicate
-    # ghsync discovery uses to drop empty projects.
+    # reposync discovery uses to drop empty projects.
     local branch empty=false
     branch=$(jq -r 'if .empty_repo == true then "" else (.default_branch // "") end' <<< "$proj_json")
     [ -z "$branch" ] && empty=true

@@ -142,7 +142,7 @@
   },
   "top_hotspots": [
     {
-      "path": "skills/ghsync/scripts/ghsync.sh",
+      "path": "skills/reposync/scripts/reposync.sh",
       "loc": 1134,
       "est_tokens": 16221,
       "ccn": 224.0,
@@ -309,7 +309,7 @@
       "source": "lizard"
     },
     {
-      "path": "skills/ghsync/scripts/ghsync.sh",
+      "path": "skills/reposync/scripts/reposync.sh",
       "loc": 1134,
       "est_tokens": 16221,
       "ccn": 224.0,
@@ -432,7 +432,7 @@
       "source": "scc"
     },
     {
-      "path": "skills/ghsync/scripts/ghsync.sh",
+      "path": "skills/reposync/scripts/reposync.sh",
       "loc": 1134,
       "est_tokens": 16221,
       "ccn": 224.0,
@@ -1114,7 +1114,7 @@
       "ccn": 0.0
     },
     {
-      "path": "skills/assess-pr/SKILL.md",
+      "path": "skills/assess-followup/SKILL.md",
       "ccn": 0.0
     },
     {
@@ -1602,7 +1602,7 @@
       "ccn": 0.0
     },
     {
-      "path": "skills/assess/checks/core/ghsync_root.toml",
+      "path": "skills/assess/checks/core/reposync_root.toml",
       "ccn": 0.0
     },
     {
@@ -5438,11 +5438,11 @@
       "ccn": 102.0
     },
     {
-      "path": "skills/ghsync/SKILL.md",
+      "path": "skills/reposync/SKILL.md",
       "ccn": 0.0
     },
     {
-      "path": "skills/ghsync/scripts/ghsync.sh",
+      "path": "skills/reposync/scripts/reposync.sh",
       "ccn": 224.0
     },
     {
@@ -5718,19 +5718,19 @@
       "ccn": 133.0
     },
     {
-      "path": "tests/test_ghsync_activity.py",
+      "path": "tests/test_reposync_activity.py",
       "ccn": 61.0
     },
     {
-      "path": "tests/test_ghsync_clone.py",
+      "path": "tests/test_reposync_clone.py",
       "ccn": 50.0
     },
     {
-      "path": "tests/test_ghsync_gitlab.py",
+      "path": "tests/test_reposync_gitlab.py",
       "ccn": 117.0
     },
     {
-      "path": "tests/test_ghsync_porcelain.py",
+      "path": "tests/test_reposync_porcelain.py",
       "ccn": 5.0
     },
     {

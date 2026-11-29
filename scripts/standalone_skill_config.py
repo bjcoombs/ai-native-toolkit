@@ -158,7 +158,7 @@ SKILLS: dict[str, dict[str, Any]] = {
                 "Actions - is a reusable, mostly-deterministic procedure."
             ),
             "uv-emit-workflow": 'uv run scripts/assess_emit_workflow.py "$REPO_ROOT"',
-            # assess-pr Steps 5 and 6 render the Top 3 from actions.json (#1251).
+            # assess-followup Steps 5 and 6 render the Top 3 from actions.json (#1251).
             "uv-actions-render": 'RENDER="scripts/assess_actions_render.py"',
             # The bundled layer scorer points plugin users at /doc-contradictions,
             # a plugin-only skill; the standalone ZIP keeps the generic advice.
@@ -203,7 +203,7 @@ SKILLS: dict[str, dict[str, Any]] = {
                 "findings section, the findings where the repository says one thing and does another, and the mandatory Top 3 Actions."
             ),
             "pr-delegate": (
-                "Read the bundled `references/assess-pr.md` and follow it inline for "
+                "Read the bundled `references/assess-followup.md` and follow it inline for "
                 "the end-of-run offers (PR, issue tracking, freeze-into-CI) and the "
                 "tool-feedback prompt, reading the written `.assess/assess-report.md`."
             ),
@@ -217,12 +217,14 @@ SKILLS: dict[str, dict[str, Any]] = {
         "bundle_files": {
             "references/assess-layer-scorer.md": "agents/assess-layer-scorer.md",
             "references/assess-findings.md": "skills/assess-findings/SKILL.md",
-            "references/assess-pr.md": "skills/assess-pr/SKILL.md",
+            "references/assess-followup.md": "skills/assess-followup/SKILL.md",
+            # lib/plain_language.py reads the rules beside this skill first (#1735).
+            "references/plain-language-rules.yaml": "skills/deslop/references/plain-language-rules.yaml",
             # The two sub-skills point at their own references/ files (#1408). Each
             # lands beside its sub-skill body, so the pointer resolves unchanged.
             **_sub_skill_references(
-                ("assess-findings", "assess-pr"), host="assess",
-                reserved=("assess-layer-scorer.md", "assess-findings.md", "assess-pr.md"),
+                ("assess-findings", "assess-followup"), host="assess",
+                reserved=("assess-layer-scorer.md", "assess-findings.md", "assess-followup.md"),
             ),
         },
     },
@@ -332,7 +334,9 @@ SKILLS: dict[str, dict[str, Any]] = {
             "or anything meant to read as if a thoughtful human wrote it. TRIGGER when asked "
             "to 'make this sound less like AI', 'remove the AI tells', 'de-slop this', 'check "
             "if this reads as AI-written', 'make it sound human', 'edit out the ChatGPT voice', "
-            "or when a draft is critiqued as generic, puffy, or robotic. Also apply as a silent "
+            "or when a draft is critiqued as generic, puffy, or robotic, or when plain-language "
+            "English is asked for, for second-language readers or machine translation. "
+            "Also apply as a silent "
             "quality gate before finalizing substantial prose. Based on Wikipedia's 'Signs of "
             "AI writing' field guide."
             + VERSION_SUFFIX

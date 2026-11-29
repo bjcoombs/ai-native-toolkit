@@ -39,6 +39,16 @@ def test_a_name_clash_is_refused(tmp_path, monkeypatch, clash_with):
 
 def test_the_assess_bundle_carries_every_sub_skill_reference():
     bundle = cfg.SKILLS["assess"]["bundle_files"]
-    for sub in ("assess-findings", "assess-pr"):
+    for sub in ("assess-findings", "assess-followup"):
         for ref in (cfg._REPO / "skills" / sub / "references").glob("*.md"):
             assert bundle[f"references/{ref.name}"] == f"skills/{sub}/references/{ref.name}"
+
+
+def test_the_assess_bundle_names_the_follow_up_skill_not_the_old_name():
+    # #1716 renamed the end-of-run offers skill, with no stub left under the old name.
+    # The old name is built, not written, so the rename's repo-wide search stays empty.
+    old_name = "-".join(("assess", "pr"))
+    bundle = cfg.SKILLS["assess"]["bundle_files"]
+    assert bundle["references/assess-followup.md"] == "skills/assess-followup/SKILL.md"
+    assert f"references/{old_name}.md" not in bundle
+    assert not (cfg._REPO / "skills" / old_name).exists()

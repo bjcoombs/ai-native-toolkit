@@ -44,7 +44,7 @@ def _old_commit(path: Path) -> Path:
 
 
 def _pushed_repo(root: Path, slug: str) -> Path:
-    """A ghsync-layout clone of a bare remote, everything pushed: safe to delete."""
+    """A reposync-layout clone of a bare remote, everything pushed: safe to delete."""
     origin = root.parent / "remotes" / f"{slug.replace('/', '_')}.git"
     seed = make_checkout(root.parent / "seeds" / slug.replace("/", "_"))
     subprocess.run(["git", "init", "-q", "--bare", str(origin)], check=True)

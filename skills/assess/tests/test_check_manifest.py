@@ -123,16 +123,14 @@ def test_callables_resolve_to_the_registered_functions(manifest: cm.CheckManifes
         if "derive" in f:
             assert callable(_resolve(f["derive"])), f["name"]
     # Every "lib.x:attr" string in core.toml or a checks/core/ fragment, in any
-    # table, names the module that holds attr: a #917 alias shim (another
-    # __name__) or a package __getattr__ forward (attr not in the module's
-    # namespace) still resolves, so a stale path would otherwise pass.
+    # table, names the module that holds attr, under that module's own name.
     files = [cm.CORE_MANIFEST, *sorted(cm.CORE_MANIFEST.with_suffix("").glob("*.toml"))]
     refs = [ref for path in files
             for ref in re.findall(r"""["'](lib(?:\.\w+)+):(\w+)["']""", path.read_text(encoding="utf-8"))]
     assert len(refs) >= 90, refs
     for module_name, attr in refs:
         module = importlib.import_module(module_name)
-        assert module.__name__ == module_name, f"{module_name}:{attr} resolves through a shim"
+        assert module.__name__ == module_name, f"{module_name}:{attr} resolves through an alias"
         assert attr in vars(module), f"{module_name}:{attr} is not defined in {module_name}"
         # A re-export (``from lib.nested.worker import scan`` in lib.worker) is in
         # the namespace too: a callable must be defined by the module it names.

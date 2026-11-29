@@ -33,6 +33,14 @@ def _repo(tmp_path: Path, lines: int) -> Path:
     return repo
 
 
+def _blocker(ctx: dict[str, Any]) -> dict[str, Any]:
+    """Rank 1: the next-Step blocker (#1646), here the failing 200-line launch budget."""
+    blocker = ctx["blocker_actions"][0]
+    assert blocker["condition"] == "layer-0-instructions.2"
+    return {"rank": 1, "action": blocker["action"], "done_when": blocker["done_when"],
+            "condition": blocker["condition"], "scope_fence": "instruction files only"}
+
+
 def test_an_oversized_always_on_instruction_file_gets_a_remove_action(tmp_path: Path) -> None:
     repo = _repo(tmp_path, ALWAYS_ON_FLAG_LINES + 60)
     ctx = _run(repo, "2026-11-21")
@@ -46,14 +54,14 @@ def test_an_oversized_always_on_instruction_file_gets_a_remove_action(tmp_path: 
     cache.mkdir(exist_ok=True)
     (cache / "finalize-input.json").write_text(json.dumps({
         "run_id": ctx["run_id"], "top_action": gap["action"],
-        "actions": [{"rank": 1, "action": gap["action"], "done_when": "always_on_lines <= 200",
+        "actions": [_blocker(ctx), {"rank": 2, "action": gap["action"], "done_when": "always_on_lines <= 200",
                      "scope_fence": "CLAUDE.md only", "finding": gap["finding"], "files": gap["paths"],
                      "cost": gap["cost"]}],
     }), encoding="utf-8")
     done = subprocess.run([sys.executable, str(SCRIPTS / "assess_finalize.py"), str(repo)],
                           capture_output=True, encoding="utf-8", errors="replace")
     assert done.returncode == 0, done.stderr
-    (action,) = json.loads((repo / ".assess" / "actions.json").read_text(encoding="utf-8"))["actions"]
+    (_, action) = json.loads((repo / ".assess" / "actions.json").read_text(encoding="utf-8"))["actions"]
     assert (action["mode"], action["cost"]) == (REMOVE_MODE, gap["cost"])
 
 
@@ -73,18 +81,18 @@ def test_a_shrinking_removal_keeps_its_lifecycle_by_finding_and_files(tmp_path: 
         cache.mkdir(exist_ok=True)
         (cache / "finalize-input.json").write_text(json.dumps({
             "run_id": run_id, "top_action": action_text,
-            "actions": [{"rank": 1, "action": action_text, "done_when": "always_on_lines <= 200",
+            "actions": [_blocker(ctx), {"rank": 2, "action": action_text, "done_when": "always_on_lines <= 200",
                          "scope_fence": "CLAUDE.md only", "finding": gap["finding"], "files": gap["paths"],
                          "cost": gap["cost"]}]}), encoding="utf-8")
         done = subprocess.run([sys.executable, str(SCRIPTS / "assess_finalize.py"), str(repo)],
                               capture_output=True, encoding="utf-8", errors="replace")
         assert done.returncode == 0, done.stderr
-        entry: dict[str, Any] = json.loads((repo / ".assess" / "actions.json").read_text(encoding="utf-8"))["actions"][0]
+        entry: dict[str, Any] = json.loads((repo / ".assess" / "actions.json").read_text(encoding="utf-8"))["actions"][1]
         return entry
 
     finalize(gap["action"], ctx["run_id"])
     contract = json.loads((repo / ".assess" / "actions.json").read_text(encoding="utf-8"))
-    contract["actions"][0].update({"status": "done", "completed_sha": "a" * 40})
+    contract["actions"][1].update({"status": "done", "completed_sha": "a" * 40})
     (repo / ".assess" / "actions.json").write_text(json.dumps(contract), encoding="utf-8")
     again = _run(repo, "2026-11-22")
     kept = finalize(gap["action"].replace(str(gap["cost"]["value"]), "999"), again["run_id"])

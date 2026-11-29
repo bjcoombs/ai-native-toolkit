@@ -8,7 +8,8 @@ here: ``ai_usage`` (#547, #695), ``ci_checks`` (#698), ``coverage_gate`` (#781),
 ``delivery`` (#715), ``review_reality`` (#943), ``guardrails`` (#767), ``agent_consistency`` (#768),
 ``agent_outcome`` (#1085), ``concurrency`` (#985), ``change_census`` (#1668),
 ``deploy_controls`` (#1666),
-``change_controls`` (#1665, described in ``scan_block_schemas_controls.py``) and
+``change_controls`` (#1665, described in ``scan_block_schemas_controls.py``),
+``tracker_evidence`` (#1710, in ``scan_block_schemas_tracker.py``) and
 ``layer_grades`` (#620, #821).
 Both generators read :data:`BLOCK_SCHEMAS`, so the two files describe the same
 fields in the same words.
@@ -23,7 +24,7 @@ a field of the block's TypedDict, and that real documents validate.
 `BLOCK_SCHEMAS` (`dict[str, JsonDict]`): hand-written field descriptions (with units: delivery durations are hours)
 of the blocks a fleet reader compares, `ai_usage`, `ci_checks`, `coverage_gate` (#781),
 `delivery` (#779), `review_reality` (#943), `guardrails` (#767), `agent_consistency` (#768) and
-`agent_outcome` (#1085), `concurrency` (#985), `change_census` (#1668), `deploy_controls` (#1666) and `change_controls` (#1665), read
+`agent_outcome` (#1085), `concurrency` (#985), `change_census` (#1668), `deploy_controls` (#1666), `change_controls` (#1665) and `tracker_evidence` (#1710), read
 by both `signals_schema` and `fleet_schema` so `signals.schema.json` and `repos.schema.json`
 describe them alike. Tests: `tests/test_scan_block_schemas.py` (every described field is a
 TypedDict field and every TypedDict field is described; real full and counts-only blocks
@@ -36,6 +37,7 @@ from __future__ import annotations
 from lib.ci.ci_includes import KINDS, RENAME_BASES, STATUSES
 from lib.ci.merged_ci import MERGED_STATUSES
 from lib.run.scan_block_schemas_controls import CHANGE_CONTROLS
+from lib.run.scan_block_schemas_tracker import TRACKER_EVIDENCE
 from lib.run_context_types import JsonDict
 
 _NUM_OR_NULL: JsonDict = {"type": ["number", "null"]}
@@ -187,7 +189,7 @@ CI_CHECKS: JsonDict = {
     "description": (
         "Does CI run a test or lint check (lib/ci/ci_checks.py), read from the git-tracked CI "
         "files and the GitLab includes resolved offline (lib/ci/ci_includes.py: local files, and "
-        "project or component files of clones in the --ghsync-root). test_or_lint_configured is true "
+        "project or component files of clones in the --reposync-root). test_or_lint_configured is true "
         "when an own or included CI line runs one, false when none does and every include "
         "resolved, and null (unknown) when a CI file pulls jobs from a file this run could not "
         "read (an unresolved GitLab include, a reusable workflow in another repository); basis "
@@ -717,7 +719,7 @@ CHANGE_CENSUS: JsonDict = {
         "reconciliation_complete": _field(
             {"type": "boolean"},
             "True only when every first-parent default-branch commit in the period was matched to a "
-            "change, excluded as a bot's, or found unlinked (lib/hosting/commit_reconcile.py, #1670)."),
+            "change or found unlinked (lib/hosting/commit_reconcile.py, #1670)."),
         "reconciliation_incomplete_reason": _field(
             {"type": "string"},
             "Why the reconciliation is incomplete: census_incomplete, truncated (the lookup ceiling "
@@ -789,5 +791,6 @@ BLOCK_SCHEMAS: dict[str, JsonDict] = {
     "deploy_controls": DEPLOY_CONTROLS,
     "guardrails": GUARDRAILS,
     "review_reality": REVIEW_REALITY,
+    "tracker_evidence": TRACKER_EVIDENCE,
     "layer_grades": LAYER_GRADES,
 }

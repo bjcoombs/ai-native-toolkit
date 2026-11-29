@@ -1,7 +1,7 @@
 """Diff a run of the calibration corpus against its expected-state files (issue #842).
 
 Run by hand, against local clones of the corpus repositories at their pinned commits in a
-ghsync layout (``<root>/<path>/<repo>/<repo>-main``). The logic is in
+reposync layout (``<root>/<path>/<repo>/<repo>-main``). The logic is in
 ``lib/fleet/calibration_corpus.py``.
 
     uv run --locked scripts/calibration_corpus.py diff CLONE_ROOT [--corpus DIR] [--jobs N] [--platform]
@@ -49,7 +49,7 @@ def _parse(argv: list[str] | None) -> argparse.Namespace:
     for name in ("diff", "seed", "report"):
         p = sub.add_parser(name)
         if name != "report":
-            p.add_argument("clone_root", type=Path, help="The ghsync root holding the corpus clones.")
+            p.add_argument("clone_root", type=Path, help="The reposync root holding the corpus clones.")
             p.add_argument("--jobs", type=int, default=4, help="Clones scanned at a time (default: %(default)s).")
             p.add_argument("--platform", action="store_true",
                            help="Also read the issue tracker for backlog_ready (network, gh or glab).")
@@ -112,7 +112,7 @@ def main(argv: list[str] | None = None, scan: ScanFn = scan_target,
         platform = None
     if args.command == "seed":
         if not targets:
-            print(f"error: no clones under {args.clone_root} (ghsync layout <path>/<repo>/<repo>-main)",
+            print(f"error: no clones under {args.clone_root} (reposync layout <path>/<repo>/<repo>-main)",
                   file=sys.stderr)
             return 2
         observed, refused = cc.observe(targets, model, args.jobs, scan, platform)

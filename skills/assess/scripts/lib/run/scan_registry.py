@@ -125,6 +125,7 @@ from lib.scoring.layer_grades import scan_layer_grades
 from lib.hosting.merged_census import change_census, merged_census, offline_merged_census
 from lib.hosting.commit_reconcile import commit_reconciliation
 from lib.hosting.merged_sample import merged_sample, offline_merged_sample
+from lib.tracker_evidence import scan_tracker_evidence
 from lib.hosting.gitlab_ci_lint import no_merged_ci, read_merged_ci
 from lib.hosting.gitlab_include_renames import no_include_renames, read_include_renames
 from lib.instructions.guardrails import scan_guardrails
@@ -339,9 +340,9 @@ SCANS: tuple[ScanSpec, ...] = (
     # The fleet settings sections (#706): the repository's own `.assess/config.toml`
     # sections here; the headless signals run provides them merged with `--fleet-config`.
     _spec("fleet_config", rs.fleet_config),
-    # The ghsync root GitLab includes resolve against (#766, lib/ci/ci_includes.py):
-    # None here; the headless signals run provides `--ghsync-root`.
-    _spec("ghsync_root", rs.ghsync_root),
+    # The reposync root GitLab includes resolve against (#766, lib/ci/ci_includes.py):
+    # None here; the headless signals run provides `--reposync-root`.
+    _spec("reposync_root", rs.reposync_root),
     _spec("measured_commit", rs.measured_commit),
     _spec("superseded", rs.superseded_run),
     # Files first flagged only by a never-finalized run and now excluded (#356).
@@ -530,7 +531,7 @@ SCANS: tuple[ScanSpec, ...] = (
     # test or lint command (check_command.is_check_command); null when no
     # check is found but a CI file pulls jobs this run cannot read (an unresolved
     # include:, a remote reusable workflow; GitLab includes resolve offline against
-    # `ghsync_root`, #766; under --platform, GitLab's merged configuration where one did
+    # `reposync_root`, #766; under --platform, GitLab's merged configuration where one did
     # not, #796). enforced_check_runs (#775) leaves out masked
     # checks and checks off the ordinary triggers (lib/ci/ci_masking.py,
     # lib/ci/ci_triggers.py); Layer 5 level 1 of the default maturity model reads it.
@@ -618,6 +619,9 @@ SCANS: tuple[ScanSpec, ...] = (
     # closes ready issues. Committed files only; the row waits in a test model for #1324.
     # Level 2 (#1323, lib/backlog_ready_outcomes.py) adds three outcome metrics from backlog_outcomes.
     _spec("backlog_ready", scan_backlog_ready_outcomes),
+    # Outside tracker evidence (issue #1710): tracker kinds from clients, config, CI and MCP, and
+    # merged changes carrying their keys, from history offline and from the sample on the platform.
+    _spec("tracker_evidence", scan_tracker_evidence),
     # Top 3 candidates read from measured gaps. Post-offers since #821: the
     # root-instructions gap reads layer_grades; the removal proposal (#1084)
     # reads instruction_placement, so it runs after it.
@@ -666,6 +670,9 @@ SCANS: tuple[ScanSpec, ...] = (
 # core_scans.level zips its blocks with LEVEL_READS, so checks/core/level.toml must list
 # exactly those reads in that order, then maturity_model: checked here, at import, on every run.
 SCANS = (*SCANS, pinned_reads(_spec("level", cs.level), cs.LEVEL_ENTRY_READS))
+# The next Step's unmet gates as ready Top 3 actions (lib/report/blocker_actions.py, #1646): the
+# first holds slot 1, which assess_finalize enforces. Reads the level block and the run's model.
+SCANS = (*SCANS, _spec("blocker_actions", cs.blocker_actions))
 # What changed since the previous run (lib/since_last_run.py, #1083): actions closed with their
 # commits, gates gained or lost, the next blocker. Reads the run-context the previous run left,
 # so it runs before the publish step overwrites it; the report and the log.md entry open with it.

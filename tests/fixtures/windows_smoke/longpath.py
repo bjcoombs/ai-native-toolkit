@@ -1,8 +1,8 @@
 """The long-path smoke run in .github/workflows/windows.yml (#1405).
 
-A GitLab layout from ghsync nests the full project path and then
+A GitLab layout from reposync nests the full project path and then
 ``<repo>/<repo>-main``, so a deep source tree passes Windows' 260-character
-path limit. ghsync clones with ``core.longpaths=true`` (#1269); this checks
+path limit. reposync clones with ``core.longpaths=true`` (#1269); this checks
 that the scanners then read a file at such a path.
 
 Usage:
@@ -10,7 +10,7 @@ Usage:
   python longpath.py check [--require-all] CHECKOUT SIGNALS_JSON RUN_CONTEXT_JSON
 
 ``build`` makes a git repository at CHECKOUT, with ``core.longpaths=true`` in
-its own config as a ghsync clone has it, holding one Python module whose
+its own config as a reposync clone has it, holding one Python module whose
 absolute path is longer than 260 characters (``LONG_MODULE`` under a chain of
 packages). The module's file-aggregate cyclomatic complexity is
 ``FILE_COMPLEXITY``, which no other file in the repository reaches; it holds a

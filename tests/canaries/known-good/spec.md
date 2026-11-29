@@ -2,8 +2,8 @@
 
 ## Provenance
 
-Derived from this repo's real, completed `ghsync --porcelain` capability and its
-behavioural contract in `tests/test_ghsync_porcelain.py`. The `--porcelain` flag
+Derived from this repo's real, completed `reposync --porcelain` capability and its
+behavioural contract in `tests/test_reposync_porcelain.py`. The `--porcelain` flag
 exists so downstream tooling (e.g. `/ghreport`) can parse the discovered repo
 list off stdout: with it, stdout carries *only* repo names (one per line, no
 prefix, no progress chatter) and every informational line goes to stderr. This

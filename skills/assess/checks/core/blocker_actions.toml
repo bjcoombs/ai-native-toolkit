@@ -1,0 +1,23 @@
+# Check manifest fragment: the blocker_actions collector and the signals, conditions and
+# findings it owns. Layout and merge order: skills/assess/checks/core.toml.
+
+[[entries]]
+id = "core.blocker_actions"
+kind = "collector"
+title = "Blocker actions"
+summary = "Each unmet gate of the next Step as a ready Top 3 action, in Step order. Its words come from the check manifest's fix of the condition. Finalize requires rank 1 to carry the first condition. A prescribed action that moves that condition may take rank 1 instead. A gate not measured or excluded gives no action. So does a declined gate, or one held by a hazard. None is listed while the first measured gate is declined or held by a hazard."
+issues = [1646]
+callable = "lib.run.core_scans:blocker_actions"
+publishes = ["blocker_actions"]
+reads = ["level", "maturity_model"]
+stage = "post_offers"
+shapes = [
+  { path = "blocker_actions", type = "lib.run_context_types_blocker:BlockerAction" },
+]
+revision = 1
+  [entries.privacy]
+  "blocker_actions.condition" = "token"
+  "blocker_actions.gate" = "token"
+  "blocker_actions.action" = "drop"
+  "blocker_actions.done_when" = "drop"
+  "blocker_actions.why" = "drop"

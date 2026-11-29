@@ -175,7 +175,7 @@ def test_scan_passes_a_stripped_or_unrelated_line(snippet: str) -> None:
 def test_scan_covers_the_skill_docs() -> None:
     names = {p.relative_to(REPO).as_posix() for p in _skill_docs()}
     assert "skills/pr-review-merge/SKILL.md" in names
-    assert "skills/assess-pr/references/offer-pr-checks.md" in names
+    assert "skills/assess-followup/references/offer-pr-checks.md" in names
 
 
 def test_every_jq_r_capture_strips_cr() -> None:

@@ -210,3 +210,20 @@ def test_finalize_passes_a_report_holding_every_disclosure(tmp_assess_dir: Path)
     _seed(tmp_assess_dir, "rollup", _report("rollup"))
     finalize_run(assess_dir=tmp_assess_dir)
     assert "(LLM fills in)" not in (tmp_assess_dir / "log.md").read_text(encoding="utf-8")
+
+
+def test_rollup_names_not_applicable_declined_and_waiting_apart_from_not_held() -> None:
+    # #1698: "not held" counts only measured conditions that do not hold; the rest are named
+    conds = [_cond("a.1"), _cond("b.1", "unmet"), _cond("c.1", "not_applicable"), _cond("d.1", "declined"),
+             {**_cond("e.1", "not_applicable"), "reason": "requires:a.1"},
+             {**_cond("f.1", "not_measured"), "reason": "requires:c.1"}, _cond("g.1", "not_measured")]
+    lead = card_lines(_level(1, None, conds), MODEL, KNOWN, kind="rollup")[0]  # type: ignore[arg-type]
+    assert lead == ("Roll-up of 7 conditions: held 1, not held 1, not measured 1, excluded by the owner 0, "
+                    "not applicable 1, declined 1, waiting on another condition 2.")
+
+
+def test_a_lens_disclosure_list_replaces_the_kinds_in_its_order() -> None:
+    conds = [_cond("a.1")]
+    ids = ("not_attestation", "unmeasured_not_met", "token_scope", "plan_gates", "model_scope")
+    lines = card_lines(_level(1, None, conds), MODEL, KNOWN, kind="rollup", disclosures=ids)  # type: ignore[arg-type]
+    assert lines[-5:] == [DISCLOSURES[d] for d in ids]

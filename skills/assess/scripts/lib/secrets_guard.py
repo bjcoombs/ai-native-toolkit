@@ -123,7 +123,7 @@ Block (``secrets_guard`` in run-context.json)::
 Counts-only output drops the file paths, or hashes them under ``--hash-paths``, and keeps the
 booleans and tool tokens.
 
-Secrets guard (#1173), no model. `scan_secrets_guard(repo_root, scope, ghsync_root)` reads the root pre-commit
+Secrets guard (#1173), no model. `scan_secrets_guard(repo_root, scope, reposync_root)` reads the root pre-commit
 config for a `SECRET_TOOLS` hook and the GitHub workflows and `.gitlab-ci.yml` for a secrets action,
 command, the GitLab `Secret-Detection` template or a `secret_detection` job (a masked `|| true` line
 does not count). Tests: `tests/test_secrets_guard.py`, `tests/test_secrets_guard_resolved.py`.
@@ -506,7 +506,7 @@ def _reader(root: Path, tracked: frozenset[str]) -> ReadLocal:
     return read
 
 
-def ci_guard(root: Path, ghsync_root: Path | None = None, hooks: HookStages | None = None,
+def ci_guard(root: Path, reposync_root: Path | None = None, hooks: HookStages | None = None,
              tracked: frozenset[str] | None = None) -> CiGuard:
     """The CI files with a secrets scan step, and the tools they use. ``hooks`` are the pre-commit
     secrets hooks, which a CI ``pre-commit run`` runs; ``tracked`` the files at the assessed commit."""
@@ -526,9 +526,9 @@ def ci_guard(root: Path, ghsync_root: Path | None = None, hooks: HookStages | No
             files.append(rel)
             tools.update(found)
     unresolved = 0
-    config = merged_config(root, ghsync_root) if GITLAB_CI in tracked else None
+    config = merged_config(root, reposync_root) if GITLAB_CI in tracked else None
     if config is not None:  # .gitlab-ci.yml and its includes, as GitLab merges them (lib.ci.ci_includes)
-        resolution = resolve_includes(root, ghsync_root)  # a project include resolves from a ghsync clone
+        resolution = resolve_includes(root, reposync_root)  # a project include resolves from a reposync clone
         # GitLab's own secret-detection component is the scan, read by its path; it hides nothing.
         unresolved = sum(r["status"] not in SETTLED and r["kind"] in _HIDING_KINDS
                          and "/secret-detection" not in (r["id"] or "") for r in resolution.includes)
@@ -613,14 +613,14 @@ def _enforcement(root: Path, ci: CiGuard, platform: tuple[bool, bool] | None) ->
     return {"available": True, "present": False, "source": None}
 
 
-def scan_secrets_guard(repo_root: Path, scope: Scope | None = None, ghsync_root: Path | None = None,
+def scan_secrets_guard(repo_root: Path, scope: Scope | None = None, reposync_root: Path | None = None,
                        github_secret_scanning: Mapping[str, object] | None = None) -> SecretsGuardBlock:
     """Build the ``secrets_guard`` block (see the module doc). The pre-commit config and CI are the
     repository's, so a ``scope`` reads the root's, as ``guardrails`` reads the root pre-commit config."""
     root = repo_root.resolve()
     tracked = repo_files(root)
     hook = pre_commit_guard(root, tracked)
-    ci = ci_guard(root, ghsync_root, secret_hooks(root, hook["file"]), tracked)
+    ci = ci_guard(root, reposync_root, secret_hooks(root, hook["file"]), tracked)
     platform = _platform(github_secret_scanning)
     sources = [SourceGrade(source=name, grade=_GRADES[name])
                for name, found in (("pre_commit", hook["present"]), ("ci", ci["present"]),

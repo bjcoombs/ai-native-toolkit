@@ -1,0 +1,143 @@
+# Plain-language rules for `/deslop --plain`. Data only: no code, no anchors, no
+# tags, so a linter can apply the file with no model. The /assess test suite applies
+# it to the text /assess code renders.
+#
+# Each rule has an `id` that findings cite, a `statement` a writer follows, and
+# `applies_to`, which maps a sentence kind to a severity: `breach` must be fixed,
+# `advice` is reported and may stay. `detect` holds the word lists a deterministic
+# checker needs. The detection is a heuristic: a model applying the rules reads the
+# statement, and uses the lists only as examples.
+version: 1
+source: >-
+  Generic plain-language rules common to many technical-writing style guides,
+  written for this toolkit. No rule text, numbering or dictionary entry is copied
+  from any published standard.
+
+sentences:
+  # A sentence ends at one of these marks followed by a space or the end of the text.
+  end_marks: [".", "!", "?"]
+  # In a description, a semicolon separates the items of a list, and the length
+  # rule measures each item as its own sentence. In an instruction, it joins two
+  # instructions (see `one-instruction`).
+  description_item_marks: [";"]
+  # A backticked span (a command, a path, an id) counts as one word.
+  code_span_is_one_word: true
+  # A sentence is an instruction when its first word is one of these verbs, or it
+  # opens with one of these phrases. Every other sentence is a description.
+  # Many of the verbs are nouns too ("Test coverage is measured"). The first word
+  # is a noun, and the sentence a description, when a be form from the
+  # active-voice rule comes within `noun_opener_window` words after it.
+  instruction:
+    verbs: [add, apply, ask, change, check, choose, click, close, commit, copy, create,
+            cut, delete, edit, enter, find, fix, give, install, keep, list, make,
+            merge, move, name, open, pass, press, push, put, read, record, remove,
+            rename, replace, report, return, run, say, see, select, send, set, show,
+            start, stop, tell, test, type, update, use, wait, write]
+    phrases: [do not, don't, never, always]
+    noun_opener_window: 2
+
+rules:
+  - id: instruction-length
+    statement: Keep an instruction to 20 words or fewer.
+    max_words: 20
+    applies_to: {instruction: breach}
+
+  - id: description-length
+    statement: Keep a description to 25 words or fewer.
+    max_words: 25
+    applies_to: {description: breach}
+
+  - id: one-instruction
+    statement: >-
+      Give one instruction per sentence. Write a second action as its own
+      sentence, in the order the reader does it.
+    applies_to: {instruction: breach}
+    detect:
+      # A joiner followed straight away by an instruction verb starts a second
+      # instruction inside the same sentence.
+      joiners: ["and then", "then", "and", ";", ", then"]
+
+  - id: active-voice
+    statement: >-
+      Use the active voice. Name who or what does the action. A description may
+      use the passive when no one knows the actor, or the actor does not matter.
+    applies_to: {instruction: breach, description: advice}
+    detect:
+      be_forms: [am, is, are, was, were, be, been, being, get, gets, got,
+                 "isn't", "aren't", "wasn't", "weren't", "isn’t", "aren’t", "wasn’t", "weren’t"]
+      # One of these words may stand between the be form and the participle.
+      may_come_between: [not, then, also, always, never, now, only, first, still]
+      participle_endings: [ed, en]
+      # Participles the ending check misses: irregular forms, and short regular
+      # ones such as "used" that the length guard skips ("is used" is passive).
+      irregular_participles: [built, done, found, given, held, kept, known, led,
+                              left, made, met, put, read, run, said, seen, sent,
+                              set, shown, taken, told, used, written]
+      # Words with a participle ending that are not participles.
+      not_participles: [open, often, even, seven, ten, then, red, need, seed,
+                        speed, hundred, token, green, between, indeed,
+                        sudden, golden, linen, queen, screen]
+
+  - id: no-ing-nouns
+    statement: >-
+      Do not use an -ing form as a noun. Use a noun or a verb: "after the merge"
+      or "after you merge", not "after merging".
+    applies_to: {instruction: breach, description: breach}
+    detect:
+      # An -ing word after a preposition is a noun use.
+      after_prepositions: [about, after, before, by, for, from, in, of, on,
+                           through, with, without]
+      # After a determiner, it is a noun use only when the sentence ends or one of
+      # `determiner_then` follows ("the testing of", "the merging is").
+      after_determiners: [a, an, its, our, the, their, these, this, those, your]
+      determiner_then: [of, is, are, was, were]
+      # These -ing words are adjectives when a noun follows them ("a list of
+      # existing files", "the check for missing tests"). One is a noun use only
+      # when the sentence ends, or a determiner or preposition follows it, or it
+      # follows one of `gerund_prepositions` ("after matching files").
+      gerund_prepositions: [after, before, by, through, without]
+      participial_adjectives: [existing, failing, following, matching, missing,
+                               pending, remaining]
+      not_ing_forms: [anything, bring, ceiling, during, evening, everything,
+                      king, morning, nothing, ring, sibling, something, spring,
+                      string, strings, thing, things, wing]
+
+  - id: glossary
+    statement: >-
+      Use each glossary term for its one meaning, and use no other word for that
+      meaning.
+    applies_to: {instruction: breach, description: breach}
+
+# The project's fixed terms. `avoid` lists the words or phrases a writer reaches for
+# in place of the term, in the term's meaning. Where a word has an everyday sense
+# too ("unknown", "satisfied"), the entry lists a phrase that ties it to the term's
+# meaning instead of the bare word. A checker flags an `avoid` entry as a whole word
+# or phrase, case-insensitively.
+glossary:
+  - term: gate
+    means: A condition that must hold before a repository reaches a Step.
+    avoid: [Step checkpoint, quality bar]
+  - term: Step
+    means: >-
+      One stage of agent autonomy in the maturity model. Written with a capital S
+      and a number, such as Step 3.
+    avoid: [autonomy tier, autonomy stage]
+  - term: condition
+    means: One thing the maturity model checks, with one state per run.
+    avoid: [criterion, criteria]
+  - term: met
+    means: The state of a condition verified at this commit.
+    avoid: [condition is satisfied, conditions are satisfied, condition is fulfilled]
+  - term: unmet
+    means: The state of a condition that was checked and found absent.
+    avoid: [condition is unsatisfied, unsatisfied condition, unfulfilled condition]
+  - term: not measured
+    means: The state of a condition the run could not see, shown with its reason.
+    avoid: [reads unknown, read unknown, shows unknown, state is unknown,
+            unknown state, unmeasured]
+  - term: hazard
+    means: A harmful practice that can hold a gate while it is met.
+    avoid: [anti-pattern, antipattern, red flag]
+  - term: maturity model
+    means: The set of conditions, levels and Steps a run is scored against.
+    avoid: [rubric, scorecard model]

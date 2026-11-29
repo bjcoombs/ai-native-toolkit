@@ -117,6 +117,14 @@ agent) trusts the boundary deliberately rather than being surprised by the seam:
   counts and the identities awaiting confirmation. `account_discovery` imports only
   public names from `agent_identity` (#1031).
 
+- **`tracker_evidence.py` <-> `agents/agent_building_vocab.py` and `hosting/merged_sample.py`.**
+  The outside-tracker scan (#1710) takes its tracker slugs from the vocabulary's `tracker` kind
+  and its client evidence from the `agent_building` block, so a tracker added to `PACKAGES`
+  becomes a tracker kind here too; its platform counts read the sample's `title` and
+  `headRefName` (`PR_FIELDS`) or GitLab's `title` and `source_branch`, so dropping either from
+  the sample's read misses the keys only that field carries and lowers those counts. It types the sample structurally and never
+  imports the platform clients, which keeps it an offline scan.
+
 None of these is a refactor task. They are recorded here so the seam is owned: if any is
 ever cut, this note is where the intended boundary is written down.
 
@@ -153,31 +161,29 @@ joined by one space (`level_tally.condition_why`), absent for a criterion with n
 `/fleet` writes the same in `level.json`. `headline.next_why` holds, for each blocking gate, the
 `why` of every condition of the gate's row up to its level that is not met, joined the same way
 (`""` with no gate blocker). Each `gap_actions` entry carries the `why` of the scan its `signal`
-names. All are static manifest text; counts-only output drops them, since a reader rejoins
+names, and each `blocker_actions` entry its condition's `why`, with the manifest `fix` of the
+condition's criteria as its `action` (#1646), or `Make the <gate> gate hold.` for a condition
+whose criteria the manifest does not list. All are static text; counts-only output drops them, since a reader rejoins
 them from `measures.json` by id.
 
 ---
 
 ## Modules by subpackage
 
-Issue #917 moves `lib/` modules into subpackages, one group per pull request. A package
+Issue #917 moved `lib/` modules into subpackages, one group per pull request. A package
 `__init__.py` holds only its docstring, so importing a package imports none of its modules;
-`tests/test_self_architecture.py` enforces it. Three exceptions: `fleet/__init__.py` and
-`counts_only/__init__.py` also hold a lazy forward until 5.0.0 (to `fleet.runner` and
-`counts_only.content_free`), and `test_pressure/__init__.py`, which predates the rule, is a
-facade that re-exports its package's names. The shared core (`run_context_types`,
-`assess_config`, `artifact_schema`, `assess_method`, `tool_lookup`, `vocabulary`, `agent_identity` and
-`fleet_config`) stays at the root of `lib/`, and so does every module whose group has not
-moved yet. A moved module keeps its filename.
+`tests/test_self_architecture.py` enforces it. One exception: `test_pressure/__init__.py`,
+which predates the rule, is a facade that re-exports its package's names. The shared core
+(`run_context_types`, `assess_config`, `artifact_schema`, `assess_method`, `tool_lookup`,
+`vocabulary`, `agent_identity` and `fleet_config`) and the modules no group claimed stay at
+the root of `lib/`. A moved module keeps its filename.
 
-Each old path `lib/<stem>.py` is a shim until 5.0.0: it sets `sys.modules[__name__]` to the
-moved module, so the old and new dotted paths name one module object, and a module that runs
-as a script gets a `runpy` `__main__` branch. Run as `python scripts/lib/<stem>.py`, Python
-puts `lib/` first on `sys.path`, not `scripts/`, so such a shim first inserts `scripts/`
-(`Path(__file__).resolve().parents[1]`) and the old path keeps running. Running a shim as
-`__main__` imports the moved module before `runpy` runs it, so Python prints a
-`RuntimeWarning`; the moved file (`python scripts/lib/<pkg>/<stem>.py`) runs without it.
-New code imports the new path.
+5.0.0 removed the old-path shims #917 left at `lib/<stem>.py`, and the lazy forwards in
+`fleet/__init__.py` and `counts_only/__init__.py` (#1399). Import a module by its package
+path (`lib.ci.ci_includes`, `lib.fleet.runner`, `lib.counts_only.content_free`) and run a
+script by its file in the package (`python scripts/lib/<pkg>/<stem>.py`).
+`tests/test_self_architecture.py` fails if a shim, or an import or patch string that names a
+lib path that is not a module, comes back.
 
 - **`agents/`**: what a repository builds with agents and how an agent runs in it, the
   Layer 8 inputs. `agent_identity` is shared core and stays at the root; `agent_consistency`,
@@ -199,9 +205,7 @@ New code imports the new path.
 - **`counts_only/`**: the content-free copy of a run-context and its allow-list: the engine,
   the field rules and their schema, the reason codes it keeps and the typed block shapes a
   default criterion reads. `lib/counts_only.py` became `counts_only/content_free.py`, because
-  the package now holds that name; until 5.0.0 the package `__init__.py` forwards each old
-  name (`lib.counts_only.render_doc`) to `lib.counts_only.content_free` on first use, without
-  importing it eagerly. Files: `__init__.py`, `block_shapes.py`, `content_free.py`, `counts_only_rules.py`, `counts_only_schema.py`, `reason_codes.py`.
+  the package now holds that name. Files: `__init__.py`, `block_shapes.py`, `content_free.py`, `counts_only_rules.py`, `counts_only_schema.py`, `reason_codes.py`.
 - **`docs/`** ([README](docs/README.md)): the doc graph and the Layer 0 doc signals: links, claims, ownership,
   provenance, staleness and its generator directives, the doc-to-complexity join and the
   vault queries. `doc_graph` imports `ownership_parser` inside a function, because
@@ -210,8 +214,7 @@ New code imports the new path.
   Files: `__init__.py`, `doc_adoc.py`, `doc_claims.py`, `doc_complexity_join.py`, `doc_directives.py`, `doc_graph.py`, `doc_graph_layout.py`, `doc_graph_rows.py`, `doc_links.py`, `doc_ownership.py`, `doc_provenance.py`, `doc_rst.py`, `doc_staleness.py`, `doc_staleness_scale.py`, `ownership_parser.py`, `parallel_docs.py`, `vault_queries.py`.
 - **`fleet/`** ([README](fleet/README.md)): the `/fleet` runner, roll-ups, run history, published fleet schemas and
   diagrams. `lib/fleet.py` became `fleet/runner.py`, because the package now holds that
-  name; until 5.0.0 the package `__init__.py` forwards each runner name (`lib.fleet.FleetRow`)
-  to `lib.fleet.runner` on first use, without importing it eagerly. `fleet_config` and
+  name. `fleet_config` and
   `fleet_activity` keep their prefix but are not fleet modules: `fleet_config` is shared core,
   and `fleet_activity` moved with the `history` group. Files: `__init__.py`, `calibration_corpus.py`, `condition_demotion.py`, `condition_effect.py`, `fleet_achievements.py`, `fleet_achievements_runs.py`, `fleet_achievements_schema.py`, `fleet_agent_building.py`, `fleet_cleanup.py`, `fleet_cli_args.py`, `fleet_compare.py`, `fleet_coverage.py`, `fleet_credit.py`, `fleet_data.py`, `fleet_data_schema.py`, `fleet_data_steps.py`, `fleet_data_tags.py`, `fleet_data_units.py`, `fleet_diagrams.py`, `fleet_doc_freshness.py`, `fleet_front.py`, `fleet_group_schema.py`, `fleet_groups.py`, `fleet_hashed.py`, `fleet_heatmap.py`, `fleet_history.py`, `fleet_include_list.py`, `fleet_includes.py`, `fleet_labels.py`, `fleet_learn_from.py`, `fleet_legacy.py`, `fleet_level.py`, `fleet_level_schema.py`, `fleet_maturity.py`, `fleet_method.py`, `fleet_not_measured.py`, `fleet_next_steps.py`, `fleet_opportunities.py`, `fleet_opportunities_section.py`, `fleet_packs.py`, `fleet_page.py`, `fleet_page_assets.py`, `fleet_page_data.py`, `fleet_page_live.py`, `fleet_platform.py`, `fleet_publish.py`, `fleet_publish_session.py`, `fleet_publish_shards.py`, `fleet_radar.py`, `fleet_repo_facts.py`, `fleet_rescore.py`, `fleet_scanner_diff.py`, `fleet_shard.py`, `fleet_shard_index.py`, `fleet_schema.py`, `fleet_slope.py`, `fleet_stamp.py`, `fleet_step_funnel.py`, `fleet_step_lifts.py`, `fleet_step_movement.py`, `fleet_step_targets.py`, `fleet_svg.py`, `fleet_tag_heatmap.py`, `fleet_tag_profile.py`, `fleet_targets.py`, `fleet_targets_import.py`, `fleet_tooling_map.py`, `fleet_trends.py`, `fleet_units.py`, `fleet_view.py`, `fleet_why.py`, `runner.py`.
 - **`graph/`**: language import graphs and the static dependency structure built from
@@ -252,7 +255,7 @@ New code imports the new path.
   Actions cost estimate, and the measures catalog with its Markdown, HTML, configure and
   truth-tag views. `wiki_writer` and `ci_workflow` locate `templates/` from their own path
   (`parents[3]`). `evidence_check` also runs as a script: run the moved file,
-  `python scripts/lib/report/evidence_check.py`. Files: `__init__.py`, `anomaly_detector.py`, `backlog_items.py`, `backlog_reconcile.py`, `backlog_schedule.py`, `backlog_wip.py`, `badge.py`, `catalog.py`, `catalog_configure.py`, `catalog_html.py`, `catalog_md.py`, `catalog_tags.py`, `ci_workflow.py`, `evidence_check.py`, `evidence_header.py`, `findings_snapshot.py`, `gap_actions.py`, `gate_cost.py`, `measured_appendix.py`, `reviewed_findings.py`, `run_wiki.py`, `wiki_state.py`, `wiki_writer.py`.
+  `python scripts/lib/report/evidence_check.py`. Files: `__init__.py`, `anomaly_detector.py`, `backlog_items.py`, `backlog_reconcile.py`, `backlog_schedule.py`, `backlog_wip.py`, `badge.py`, `blocker_actions.py`, `capability_section.py`, `catalog.py`, `catalog_configure.py`, `catalog_html.py`, `catalog_md.py`, `catalog_tags.py`, `ci_workflow.py`, `evidence_check.py`, `evidence_header.py`, `findings_snapshot.py`, `gap_actions.py`, `gate_cost.py`, `measured_appendix.py`, `reviewed_findings.py`, `run_wiki.py`, `structure_drift_report.py`, `wiki_state.py`, `wiki_writer.py`.
 - **`run/`**: the scan table and the run around it, the `run` group (#1398): the declared
   scan registry, the scan plan a `--profile` or `--levels` run executes, the bounded scan
   pool and the per-scan timings, the setup and read-side adapters and the publish step, the
@@ -265,13 +268,13 @@ New code imports the new path.
   and `spec_from_manifest`, re-exported there. `run_setup` and `signals` locate the repository root from their own path
   (`parents[5]`). `signals_schema` also runs as a script: run the moved file,
   `python scripts/lib/run/signals_schema.py`. The `run_context_types*` modules are shared
-  core and stay at the root. Files: `__init__.py`, `context_blocks.py`, `core_scans.py`, `decline_markers.py`, `degrade.py`, `headless_layers.py`, `headless_static.py`, `interactivity.py`, `offline.py`, `run_publish.py`, `run_scope.py`, `run_setup.py`, `scan_binding.py`, `scan_block_schemas.py`, `scan_block_schemas_controls.py`, `scan_plan.py`, `scan_pool.py`, `scan_registry.py`, `scan_spec.py`, `scan_timings.py`, `signals.py`, `signals_schema.py`, `unit_pass.py`.
+  core and stay at the root. Files: `__init__.py`, `context_blocks.py`, `core_scans.py`, `decline_markers.py`, `degrade.py`, `headless_layers.py`, `headless_static.py`, `interactivity.py`, `offline.py`, `run_publish.py`, `run_scope.py`, `run_setup.py`, `scan_binding.py`, `scan_block_schemas.py`, `scan_block_schemas_controls.py`, `scan_block_schemas_tracker.py`, `scan_plan.py`, `scan_pool.py`, `scan_registry.py`, `scan_spec.py`, `scan_timings.py`, `signals.py`, `signals_schema.py`, `unit_pass.py`.
 - **`scoring/`**: maturity models and how a run is scored against them, the `scoring` group
   (#1395): the model loader with its condition fields, unknown-path hints and starter copy,
   the input class and grade of each signal a condition reads, the verified tally with its
   per-tag rows and result types, the layer and signal grades, the headline, the action
   conditions and the next-step guidance. `signal_grades` locates `levels/default.toml` from
-  its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `decision_lines.py`, `evidence_classes.py`, `gate_words.py`, `headline.py`, `layer_grades.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
+  its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `decision_lines.py`, `evidence_classes.py`, `gate_words.py`, `headline.py`, `layer_grades.py`, `lead_decisions.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_measure.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
 - **`test_pressure/`** (predates #917): write-side truth pressure, with a facade
   `__init__.py` that re-exports the package's names. Files: `__init__.py`, `aggregate.py`, `common.py`, `heuristics.py`, `mutation.py`, `mutmut3.py`, `reason_paths.py`.
 - **`testing/`** ([README](testing/README.md)): the Layer 6 test signals outside `test_pressure/`: the coverage gate and

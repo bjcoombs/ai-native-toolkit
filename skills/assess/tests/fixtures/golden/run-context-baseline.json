@@ -891,7 +891,7 @@
         "doc": "README.md"
       },
       {
-        "code": "skills/ghsync/scripts/ghsync.sh",
+        "code": "skills/reposync/scripts/reposync.sh",
         "doc": "README.md"
       }
     ],
@@ -1082,7 +1082,7 @@
       "docs/superpowers/specs/2026-05-29-issues-marathon-shared-skills-design.md",
       "skills/assess/SKILL.md",
       "skills/deslop/SKILL.md",
-      "skills/ghsync/SKILL.md",
+      "skills/reposync/SKILL.md",
       "skills/huddle/SKILL.md",
       "skills/marathon/SKILL.md",
       "skills/pr-review-merge/SKILL.md"
@@ -1119,7 +1119,7 @@
       "docs/superpowers/specs/2026-05-29-issues-marathon-shared-skills-design.md",
       "skills/assess/SKILL.md",
       "skills/deslop/SKILL.md",
-      "skills/ghsync/SKILL.md",
+      "skills/reposync/SKILL.md",
       "skills/huddle/SKILL.md",
       "skills/marathon/SKILL.md",
       "skills/pr-review-merge/SKILL.md"
@@ -1307,7 +1307,7 @@
         "confidence": "low",
         "doc_churn_in_window": 1,
         "last_commit_days": 0,
-        "path": "skills/ghsync/SKILL.md",
+        "path": "skills/reposync/SKILL.md",
         "ratio": 177.0,
         "subject_code_count": 57,
         "subject_method": "repo-baseline"
@@ -1690,7 +1690,7 @@
         "doc_value": -0.0,
         "subject_code_count": 0
       },
-      "skills/ghsync/SKILL.md": {
+      "skills/reposync/SKILL.md": {
         "complexity_summarised": 0.0,
         "doc_value": -0.0,
         "subject_code_count": 0
@@ -1745,7 +1745,7 @@
       "skills/assess/SKILL.md": -1.0,
       "skills/deslop/SKILL.md": -1.0,
       "skills/deslop/references/full-checklist.md": -1.0,
-      "skills/ghsync/SKILL.md": -1.0,
+      "skills/reposync/SKILL.md": -1.0,
       "skills/huddle/SKILL.md": -1.0,
       "skills/marathon/SKILL.md": -1.0,
       "skills/pr-review-merge/SKILL.md": -1.0
@@ -1860,7 +1860,7 @@
   "sensitive_instruction_content": {},
   "skill_files": [
     "skills/pr-review-merge/SKILL.md",
-    "skills/ghsync/SKILL.md",
+    "skills/reposync/SKILL.md",
     "skills/marathon/SKILL.md",
     "skills/huddle/SKILL.md",
     "skills/assess/SKILL.md",
@@ -2641,7 +2641,7 @@
           "owners": []
         },
         {
-          "pattern": "./assess-pr/SKILL.md",
+          "pattern": "./assess-followup/SKILL.md",
           "declared_in": "skills/README.md::Assessment helpers",
           "owners": []
         },
@@ -2671,7 +2671,7 @@
           "owners": []
         },
         {
-          "pattern": "./ghsync/SKILL.md",
+          "pattern": "./reposync/SKILL.md",
           "declared_in": "skills/README.md::Portable",
           "owners": []
         },
@@ -3126,12 +3126,12 @@
           "owners": []
         },
         {
-          "pattern": "/ghsync",
+          "pattern": "/reposync",
           "declared_in": "README.md::Skills (auto-discovered by Claude Code)",
           "owners": []
         },
         {
-          "pattern": "/ghsync",
+          "pattern": "/reposync",
           "declared_in": "skills/README.md::Portable",
           "owners": []
         },
@@ -3591,7 +3591,7 @@
           "owners": []
         },
         {
-          "pattern": "assess-pr/SKILL.md",
+          "pattern": "assess-followup/SKILL.md",
           "declared_in": "skills/README.md::Assessment helpers",
           "owners": []
         },
@@ -3656,7 +3656,7 @@
           "owners": []
         },
         {
-          "pattern": "ghsync/SKILL.md",
+          "pattern": "reposync/SKILL.md",
           "declared_in": "skills/README.md::Portable",
           "owners": []
         },

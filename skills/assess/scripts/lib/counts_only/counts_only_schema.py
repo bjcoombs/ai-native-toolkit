@@ -76,6 +76,7 @@ from lib.contributor_files import ContributorFilesBlock
 from lib.hosting.org_security_policy import OrgSecurityPolicyBlock
 from lib.hosting.merged_census import ChangeCensusBlock
 from lib.hosting.deploy_controls import DeployControlsBlock
+from lib.run_context_types_tracker import TrackerEvidenceBlock
 from lib.hosting.change_controls import ChangeControlsBlock
 from lib.hosting.github_secret_scanning import GithubSecretScanningBlock
 from lib.keyhole.liveness_scan import ObservabilityBlock
@@ -107,6 +108,7 @@ from lib.run_context_types import (
 from lib.scoring.layer_grades import LayerGradesBlock
 from lib.scoring.level_result_types import Headline, LevelResult, OwnerExclusionsBlock
 from lib.run_context_types_since import SinceLastRun
+from lib.run_context_types_blocker import BlockerAction
 from lib.prior_level import PriorLevelBlock
 from lib.complexity.scc_coverage import UnreliableCcnRow
 from lib.ci.review_automation import ReviewAutomationBlock, ReviewEvidenceBlock
@@ -186,6 +188,7 @@ ROOTS: tuple[tuple[str, Any], ...] = (
     ("org_security_policy", OrgSecurityPolicyBlock),
     ("github_secret_scanning", GithubSecretScanningBlock),
     ("deploy_controls", DeployControlsBlock),
+    ("tracker_evidence", TrackerEvidenceBlock),
     ("change_controls", ChangeControlsBlock),
     ("delivery", DeliveryBlock),
     ("change_census", ChangeCensusBlock),
@@ -207,6 +210,7 @@ ROOTS: tuple[tuple[str, Any], ...] = (
     ("units", UnitsBlock),
     ("headline", Headline),
     ("since_last_run", SinceLastRun),
+    ("blocker_actions", BlockerAction),
     ("unit_readings", UnitReadingsBlock),
     ("unit_levels", UnitLevelsBlock),
     ("unit_rollup", UnitRollUpBlock),

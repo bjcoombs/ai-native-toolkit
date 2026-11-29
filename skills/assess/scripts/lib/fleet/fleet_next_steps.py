@@ -105,9 +105,9 @@ INDEX_FILE = "teams.md"
 
 _OPS = {"eq": "=", "ne": "!=", "lt": "<", "lte": "<=", "gt": ">", "gte": ">=",
         "in": "in", "not_in": "not in"}
-FULL_RUN_HINT = ("Only a full `/assess` run measures it: the headless fleet run reports its block "
-                 "unavailable (`not_registered`, or `network` outside the `--platform` scans), so "
-                 "this is not a gap a scan option closes.")
+FULL_RUN_HINT = ("Only a full `/assess` run measures it. The headless fleet run reports its block "
+                 "unavailable (`not_registered`, or `network` outside the `--platform` scans). So "
+                 "no scan option closes this gap.")
 PLATFORM_HINT = ("Measured with `fleet --platform`: the run made no network calls, so its block "
                  "reads `network` (or, for `delivery`, is absent); this is a gap a scan option "
                  "does close, with no full `/assess` needed.")
@@ -299,7 +299,7 @@ def _team_steps(row: Row, result: RowResult, target: int, failed: Mapping[str, s
             else:
                 missing = sorted({o["signal"] for o in per_repo[name].values() if o["status"] == "unknown"})
                 parts.append(f"{code(name)} (not measured: {', '.join(code(s) for s in missing)})")
-        lines += ["", f"Below level {target} with no unmet criterion found, because a signal was "
+        lines += ["", f"Below level {target} with no unmet condition found, because a signal was "
                       f"not measured ({len(unmeasured)}): {', '.join(parts)}."]
     return lines
 
@@ -371,7 +371,7 @@ def _unknown_section(row: Row, result: RowResult, settings_scope: str | None,
     if evaluations and high < top:
         steps = _team_steps(row, result, high + 1, failed, signals, report_unmeasured=False)
         if steps:
-            lines += ["", f"Measured unmet criteria already cap the group at level {high}, whatever the "
+            lines += ["", f"Measured unmet conditions already cap the group at level {high}, whatever the "
                           f"signals not measured yet show. Toward level {high + 1}:", ""] + steps
     return lines
 

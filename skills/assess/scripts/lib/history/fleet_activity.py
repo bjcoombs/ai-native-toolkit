@@ -6,7 +6,7 @@ counts back from the run's UTC scan date in whole days, with months and years
 by calendar (clamped to the month end), so the answer is fixed for a day and a
 rerun on the same day is byte-identical.
 
-This is close to, but not the same as, ``ghsync --active-since``: ghsync reads
+This is close to, but not the same as, ``reposync --active-since``: reposync reads
 the platform's activity and head-commit dates and counts 30-day months and
 365-day years back from the current time, so the two cutoffs can differ by a
 few days. The window grammar itself is the shared one in lib/history/history_window.py
@@ -18,8 +18,8 @@ Whether a fleet repository is active (issue #569): `is_active` compares the chec
 from git with optional locks off) with `window_start(window, today)`, which counts back
 in whole days, months and years by calendar (clamped to month end), validating the
 window with `history_window.split_window`; a window reaching back before year 1 starts at
-`date.min`. Close to `ghsync --active-since`, not identical:
-ghsync counts 30-day months from now on platform dates. `scan_target` sets
+`date.min`. Close to `reposync --active-since`, not identical:
+reposync counts 30-day months from now on platform dates. `scan_target` sets
 each ok row's `active` from `ScanOptions.active_since`, so it is read before
 `--delete-after` can remove the clone. An unreadable `HEAD` is not active.
 """

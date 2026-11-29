@@ -58,6 +58,7 @@ from lib.docs.doc_complexity_join import analyze_doc_complexity_join
 from lib.docs.doc_graph import build_doc_graph
 from lib.ci.docs_kept_true import apply_kept_true, kept_true_or_unknown
 from lib.docs.doc_staleness import analyze_doc_staleness
+from lib.report.blocker_actions import build_blocker_actions
 from lib.report.gap_actions import build_gap_actions
 from lib.instructions.instruction_files import (
     broken_instruction_refs,
@@ -74,7 +75,7 @@ from lib.keyhole.liveness_scan import scan_liveness
 from lib.owner_exclusions import owner_exclusions_block
 from lib.model_change import across_models, across_packs, previous_levels_version, units_label
 from lib.prior_level import load_prior_level, record_for
-from lib.profiles import ModelChoice, run_level
+from lib.profiles import ModelChoice, chosen_model, run_level
 from lib.unit_discovery import UnitsBlock, scan_units
 from lib.unit_levels import UnitLevelsBlock, unit_levels as unit_levels_block
 from lib.unit_rollup import UnitRollUpBlock, unit_rollup as unit_rollup_block
@@ -82,6 +83,7 @@ from lib.unit_readings import UnitReadingsBlock, read_units, split_reads
 from lib.testing.mutation_cap import mutation_not_run_cap, normalize_test_pressure
 from lib.keyhole.promissory_markers import scan_promissory_markers
 from lib.run_context_types import DocGraphBlock, KeyholeIntegration
+from lib.run_context_types_blocker import BlockerAction
 from lib.testing.sibling_tests import TestIndex, build_test_index
 from lib.graph.structure_graph import StructureBlock, analyze_structure
 from lib.testing.test_focus import compute_test_focus
@@ -429,6 +431,13 @@ def level(*reads: Any) -> LevelResult:
     if pack is not None:
         data["pack"] = pack
     return run_level(data, choice)
+
+
+def blocker_actions(level_block: Any, choice: ModelChoice | None) -> list[BlockerAction]:
+    """The run context's ``blocker_actions`` block (#1646): each unmet gate of the next Step as a
+    ready Top 3 action under the run's model, the first holding slot 1; ``[]`` at the top Step
+    or when none is unmet."""
+    return build_blocker_actions(level_block, chosen_model(choice))
 
 
 def headline(level_block: Any, since_block: Any, choice: ModelChoice | None, rollup: Any = None,

@@ -919,7 +919,7 @@ aggregation = "min"
 [[rows]]
 id = "ci-test-failures-ignored"
 title = "CI ignores test failures"
-decides = "Whether CI lets a test step end red without stopping the change; while it does, the CI test gate does not hold."
+decides = "Whether CI lets a test step end red while the change goes on. While it does, the CI test gate does not hold."
 blind_to = "Static evidence shows the setting that ignores a red step, not how often it hid one. Runtime evidence from CI runs would show that."
 scope = "team"
 aggregation = "min"
@@ -1075,7 +1075,7 @@ gates = [
 step = 3
 name = "Unattended agent changes"
 decides = "An agent can open a change for review with no person watching. CI runs the tests, merged changes show review, a linter runs and secrets are guarded."
-blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read its Step as a check on files, not earned autonomy."
+blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy."
 gates = [
   { id = "instructions", row = "layer-0-instructions", level = 2 },
   { id = "ci_runs_tests", row = "layer-5-ci", level = 1 },
@@ -1088,7 +1088,7 @@ gates = [
 step = 4
 name = "Autonomous loops"
 decides = "Agents can run in loops that start work and carry it to merge. Coverage is gated, most changes are reviewed and approved, agent permissions are committed and boundaries are stated."
-blind_to = "Static evidence shows most gates are in place, and practice evidence shows the review gates. Neither shows how agent loops behave over time; runtime evidence from CI outcomes on agent changes would show that."
+blind_to = "Static evidence can show most of these gates, and practice evidence the review gates. Neither shows how agent loops behave over time; runtime evidence from CI outcomes on agent changes would show that."
 gates = [
   { id = "instructions", row = "layer-0-instructions", level = 2 },
   { id = "ci_runs_tests", row = "layer-5-ci", level = 1 },

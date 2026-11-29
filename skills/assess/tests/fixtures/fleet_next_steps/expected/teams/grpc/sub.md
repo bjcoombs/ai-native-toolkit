@@ -50,7 +50,7 @@ In place: level 2 of 2, the top level. No next step.
 
 In place: nothing confirmed for this practice yet; the level is not measured (between 0 and 1 of 1 once measured). This is a measurement gap: the run could not measure every signal the level depends on.
 
-- `observability.rung`: not measured in 1 of 1 repository. Read from committed files by a full `/assess` run and a headless scan alike; unavailable when the scan raised (`scan_failed`) or the scan came from an older toolkit, which measured it in a full run only.
+- `observability.rung`: not measured in 1 of 1 repository. A full `/assess` run and a headless scan both read it from committed files. It is unavailable when the scan raised (`scan_failed`). It is also unavailable for a scan from an older toolkit, which measured it in a full run only.
 - Repositories whose own level is undetermined (1): `grpc/sub/app`.
 
 ## Agent permissions

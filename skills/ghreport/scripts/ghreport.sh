@@ -4,7 +4,7 @@ set -euo pipefail
 # ===================================================================
 # ghreport.sh - read-only org repo state report
 #
-# Reuses ghsync's repo discovery (via `ghsync --porcelain`) but, instead of
+# Reuses reposync's repo discovery (via `reposync --porcelain`) but, instead of
 # cloning, queries each repo's remote GitHub state and rolls it into a report:
 #   - open PRs (count, drafts noted)
 #   - CI on the default branch (latest completed run per workflow: pass/fail/none)
@@ -15,9 +15,9 @@ set -euo pipefail
 # A denied (403/404) call is reported as "no-access" / "unknown", NEVER as a
 # clean zero - reporting denied access as "no problems" would be a lie.
 #
-# Org detection mirrors ghsync: defaults to the basename of --root / cwd.
+# Org detection mirrors reposync: defaults to the basename of --root / cwd.
 #
-# GitLab (--provider gitlab): discovery runs through ghsync's GitLab provider
+# GitLab (--provider gitlab): discovery runs through reposync's GitLab provider
 # (every group you belong to on --host, nested subgroups, shared projects and
 # your direct project memberships, or --group's subtree). Per project, through
 # `glab api`: open merge requests, the latest finished (success or failed)
@@ -119,7 +119,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Reject flags that belong to the other provider rather than ignoring them,
-# matching ghsync.
+# matching reposync.
 case "$PROVIDER" in
     github)
         if [ ${#gitlab_only_flags[@]} -gt 0 ]; then
@@ -133,7 +133,7 @@ case "$PROVIDER" in
             echo "Error: ${github_only_flags[0]} applies to --provider github only" >&2
             exit 1
         fi
-        # Normalise the host as ghsync does: ghreport calls `glab api
+        # Normalise the host as reposync does: ghreport calls `glab api
         # --hostname` itself, so a URL-form --host must not reach it.
         GITLAB_HOST="${GITLAB_HOST:-gitlab.com}"
         GITLAB_HOST=${GITLAB_HOST#http://}
@@ -143,7 +143,7 @@ case "$PROVIDER" in
             echo "Error: --host is empty" >&2
             exit 1
         fi
-        # glab itself is checked, with auth, by ghsync's preflight.
+        # glab itself is checked, with auth, by reposync's preflight.
         required_cmds=(jq)
         ;;
     *)
@@ -178,8 +178,8 @@ fi
 #   ghreport_gitlab.sh    per-project GitLab worker and the glab api helpers
 #   ghreport_settings.sh  org / group settings: the queries and their rendering
 #   ghreport_render.sh    the assembler: tables, attention lists, the report
-# A replay sources the last two. A live run sources all four once ghsync is
-# found, so a missing ghsync stays the first error a live run reports.
+# A replay sources the last two. A live run sources all four once reposync is
+# found, so a missing reposync stays the first error a live run reports.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # ---- render-only (replay / testing) ----------------------------------------
@@ -221,13 +221,13 @@ if [ -n "$KEEP_DIR" ]; then
     }
 fi
 
-# ---- discovery (delegated to ghsync --porcelain) ---------------------------
-GHSYNC_SH="$SCRIPT_DIR/../../ghsync/scripts/ghsync.sh"
-if [ ! -f "$GHSYNC_SH" ]; then
-    GHSYNC_SH="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills}/ghsync/scripts/ghsync.sh"
+# ---- discovery (delegated to reposync --porcelain) ---------------------------
+REPOSYNC_SH="$SCRIPT_DIR/../../reposync/scripts/reposync.sh"
+if [ ! -f "$REPOSYNC_SH" ]; then
+    REPOSYNC_SH="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/skills}/reposync/scripts/reposync.sh"
 fi
-if [ ! -f "$GHSYNC_SH" ]; then
-    echo "Error: ghsync.sh not found (looked next to this script and under CLAUDE_PLUGIN_ROOT / ~/.claude/skills)." >&2
+if [ ! -f "$REPOSYNC_SH" ]; then
+    echo "Error: reposync.sh not found (looked next to this script and under CLAUDE_PLUGIN_ROOT / ~/.claude/skills)." >&2
     exit 1
 fi
 # shellcheck source=ghreport_github.sh
@@ -269,30 +269,30 @@ discover() {
     if [ "$PROVIDER" = gitlab ]; then
         gl_args=(--provider gitlab --host "$GITLAB_HOST" --porcelain)
         [ -n "$GITLAB_GROUP" ] && gl_args+=(--group "$GITLAB_GROUP")
-        bash "$GHSYNC_SH" "${gl_args[@]}"
+        bash "$REPOSYNC_SH" "${gl_args[@]}"
     else
-        bash "$GHSYNC_SH" --porcelain --org "$ORG" --root "$ROOT"
+        bash "$REPOSYNC_SH" --porcelain --org "$ORG" --root "$ROOT"
     fi
 }
 # Capture discovery output and exit status separately. Process substitution
-# would discard ghsync's exit code (it is not a pipeline, so pipefail does not
+# would discard reposync's exit code (it is not a pipeline, so pipefail does not
 # apply), masking an auth/deps failure as "no repositories". Capturing lets us
-# distinguish a genuine empty org from a failed discovery. ghsync's stderr
+# distinguish a genuine empty org from a failed discovery. reposync's stderr
 # still reaches ours as it runs, and a copy goes to disc_err: --porcelain sends
 # its progress lines there, so stderr alone is no failure, but a line the
-# shell itself wrote (`ghsync.sh: line N: ...`, an unbound variable or a
+# shell itself wrote (`reposync.sh: line N: ...`, an unbound variable or a
 # syntax error) is, even when the exit status says 0 (#1673).
 disc_err=$(mktemp)
 disc_rc=0
 disc_out=$( { discover 2>&1 1>&4 4>&- | tee "$disc_err" >&2 4>&-; } 4>&1 ) || disc_rc=$?
-if grep -Eq 'ghsync\.sh: line [0-9]+: ' "$disc_err"; then
-    echo "Error: repo discovery via ghsync failed (see its output above)." >&2
+if grep -Eq 'reposync\.sh: line [0-9]+: ' "$disc_err"; then
+    echo "Error: repo discovery via reposync failed (see its output above)." >&2
     exit 1
 fi
 if [ "$disc_rc" -ne 0 ]; then
-    # On GitLab, ghsync's preflight checks glab and its auth for the host, and
+    # On GitLab, reposync's preflight checks glab and its auth for the host, and
     # its one error line already names the host, so a failure adds nothing.
-    [ "$PROVIDER" = gitlab ] || echo "Error: repo discovery via ghsync failed (see its output above)." >&2
+    [ "$PROVIDER" = gitlab ] || echo "Error: repo discovery via reposync failed (see its output above)." >&2
     exit 1
 fi
 repos=()
@@ -308,8 +308,8 @@ if [ ${#repos[@]} -eq 0 ]; then
 fi
 
 # --limit caps the expensive querying (~5 API calls per repo), so apply it
-# here rather than passing it to ghsync: ghsync's --porcelain implies
-# --list-repos, which exits before ghsync applies its own --limit, so a
+# here rather than passing it to reposync: reposync's --porcelain implies
+# --list-repos, which exits before reposync applies its own --limit, so a
 # passed-through limit would be silently ignored.
 if [ "$LIMIT" -gt 0 ] && [ "$LIMIT" -lt ${#repos[@]} ]; then
     echo "Limiting to the first $LIMIT of ${#repos[@]} discovered repo(s)." >&2

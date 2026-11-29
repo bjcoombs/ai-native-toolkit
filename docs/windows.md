@@ -1,6 +1,6 @@
 # Windows setup
 
-How to run the toolkit on Windows: the skills (`/assess`, `/fleet`, `/ghsync`,
+How to run the toolkit on Windows: the skills (`/assess`, `/fleet`, `/reposync`,
 `/ghreport` and the rest) and the test suites, without `make`.
 
 ## The baseline
@@ -37,8 +37,8 @@ What each one is for:
 - **ripgrep** feeds the `/assess` and `/fleet` lint-suppression and
   promissory-marker scans. Without it those blocks read `no_rg`; the rest of
   the run still works.
-- **jq** is needed by `/ghsync` and `/ghreport`. Git Bash does not include it.
-- **gh** is needed by `/ghsync`, `/ghreport` and the workflow skills (`/tm`,
+- **jq** is needed by `/reposync` and `/ghreport`. Git Bash does not include it.
+- **gh** is needed by `/reposync`, `/ghreport` and the workflow skills (`/tm`,
   `/issues`, `/fix-pr`, `/fix-develop`); **glab** only for GitLab hosts. Run
   `gh auth login` (or `glab auth login --hostname <host>`) once after install.
 
@@ -98,9 +98,9 @@ scripts by hand:
 - `/assess`: [Running /assess on Windows](../skills/assess/references/windows.md)
   has the PowerShell run sequence and the ripgrep lookup.
 - `/fleet`: the [Windows section of the fleet skill](../skills/fleet/SKILL.md#windows)
-  has the PowerShell forms for a ghsync root and for `--from-list`.
-- `/ghsync` and `/ghreport`: run the scripts from Git Bash, with `jq` and `gh`
-  (or `glab`) installed as above. `/ghsync` clones with
+  has the PowerShell forms for a reposync root and for `--from-list`.
+- `/reposync` and `/ghreport`: run the scripts from Git Bash, with `jq` and `gh`
+  (or `glab`) installed as above. `/reposync` clones with
   `-c core.longpaths=true` and sets the same value on every sync, because a
   GitLab layout nests the full project path and can pass Windows' 260-character
   path limit. A clone that still fails with "Filename too long" is listed under
@@ -136,10 +136,10 @@ need it.
 
 ```bash
 uv --directory skills/assess run --locked ruff check .
-uv --directory skills/assess run --locked ruff check ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts
+uv --directory skills/assess run --locked ruff check ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts
 uv --directory scripts run --locked ruff check .
 uv --directory skills/assess run --locked mypy
-uv --directory skills/assess run --locked mypy ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts
+uv --directory skills/assess run --locked mypy ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts
 uv --directory scripts run --locked mypy
 ```
 

@@ -1,6 +1,6 @@
 """The CI include projects a fleet run could not read because they are not cloned (issue #1355).
 
-Fleet resolves GitLab CI includes offline from the ghsync root (``lib/ci_includes.py``), and
+Fleet resolves GitLab CI includes offline from the reposync root (``lib/ci/ci_includes.py``), and
 ``scans.ci_checks.includes`` records each item per repository. An item whose ``kind`` is
 ``project`` or ``component`` and whose ``status`` is ``not_cloned`` names a project the root
 holds no clone of, so the CI jobs it carries were not read. ``not_cloned_includes`` rolls
@@ -20,7 +20,7 @@ kept in every mode, so a counts-only ``run.json`` or ``report.md`` names no incl
 ``includes_section`` renders the ``report.md`` section from that list, or None when the run
 found no such include, so a fleet without GitLab includes writes the report it wrote before.
 
-CI include projects not cloned under the ghsync root (#1355). `not_cloned_includes(rows,
+CI include projects not cloned under the reposync root (#1355). `not_cloned_includes(rows,
 counts_only=, paths_hashed=)` rolls each ok row's `scans.ci_checks.includes` records with kind
 `project` or `component` and status `not_cloned` into one `NotClonedInclude` per project
 (`project`, `kind`, `repositories`; a component's project is its path without the name),
@@ -41,7 +41,7 @@ from lib.vocabulary import IN_PLACE
 
 INCLUDE_PROJECT_KINDS = ("project", "component")
 NOT_CLONED = "not_cloned"
-_PREFIXES = ("gitlab_project:", "gitlab_component:")  # lib/ci_includes.py include ids
+_PREFIXES = ("gitlab_project:", "gitlab_component:")  # lib/ci/ci_includes.py include ids
 
 
 class NotClonedInclude(TypedDict):
@@ -104,7 +104,7 @@ def includes_section(entries: Sequence[NotClonedInclude] | None) -> str | None:
              f"{IN_PLACE} every CI include project cloned under the root was looked up. "
              f"{len(entries)} include {'project is' if len(entries) == 1 else 'projects are'} "
              "not cloned under the root, so the CI jobs they hold were not read. Clone them "
-             "(ghsync `--from-list`) and run again to measure that CI.", ""]
+             "(reposync `--from-list`) and run again to measure that CI.", ""]
     if not named:
         lines += ["Counts-only output leaves out the project paths. Run with `--full` to name them, "
                   "or with `--hash-paths` to join them with `repos.jsonl`.", ""]

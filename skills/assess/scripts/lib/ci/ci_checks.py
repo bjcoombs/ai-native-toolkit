@@ -89,8 +89,8 @@ evidence is static, read from the files at HEAD:
 
 GitLab includes are resolved offline where the included file is on disk
 (``lib/ci/ci_includes.py``, #766): ``local:`` files of the checkout, and
-``project:`` / ``component:`` files of a clone in the ghsync root passed as
-``ghsync_root`` (``assess_signals --ghsync-root``; ``fleet.py`` passes its
+``project:`` / ``component:`` files of a clone in the reposync root passed as
+``reposync_root`` (``assess_signals --reposync-root``; ``fleet.py`` passes its
 ROOT). Each resolved file's lines are classified the same way and counted in
 ``included_check_commands``. ``includes`` lists one record per include item
 (kind, id, status, ref_basis, depth, rename; never a file name or text), with the
@@ -258,7 +258,7 @@ Does CI run a test or lint command (issue #698), can it fail the job (#775), and
 it run a linter (#782)?
 Layer 5 level 1 of the default maturity model reads it, so the CI row measures CI, not
 the instruction file; Layer 3 level 1 reads `lint_runs`.
-`scan_ci_checks(repo_root, ghsync_root, merged_ci)` reads the files `command_index.ci_config_files`
+`scan_ci_checks(repo_root, reposync_root, merged_ci)` reads the files `command_index.ci_config_files`
 selects (GitHub Actions workflows directly under `.github/workflows/`, never a subfolder,
 which GitHub does not run (#919); `.gitlab-ci.yml`) plus the GitLab include files
 `ci_includes.resolve_includes` read (#766), and writes `{available,
@@ -586,7 +586,7 @@ def _basis(found: bool, merged: bool, *, elsewhere: bool, partial: bool, unread:
 @dot_as_source()   # . ./test.sh reads as source ./test.sh on a CI line (#1033)
 @reads_pdm_scripts   # a [tool.pdm.scripts] name is a script, not a program (#1046)
 @reads_runner_envs   # tox -e lint / nox -s lint read through to their commands (#1180)
-def scan_ci_checks(repo_root: Path, ghsync_root: Path | None = None,
+def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
                    merged_ci: object = None, external_ci: object = None,
                    include_renames: object = None) -> CiChecksBlock:
     """Build the ``ci_checks`` block for the repository at ``repo_root``. ``merged_ci`` is the
@@ -608,7 +608,7 @@ def scan_ci_checks(repo_root: Path, ghsync_root: Path | None = None,
     included = 0
     elsewhere = 0  # files whose pulled jobs this run cannot read
     partial_merge = False  # the merged configuration may lack jobs (a rules: include, a child pipeline)
-    resolution = resolve_includes(root, ghsync_root, renames) if any(f in CI_CONFIG_FILES for f in files) else None
+    resolution = resolve_includes(root, reposync_root, renames) if any(f in CI_CONFIG_FILES for f in files) else None
     reader = local_reader(root, tracked)   # the shared CI-step follower's reader (#845)
     followed = {rel: follow_workflow(read_config(root, rel), reader)
                 for rel in files if rel not in CI_CONFIG_FILES}   # #923, #1164, #1165
@@ -644,7 +644,7 @@ def scan_ci_checks(repo_root: Path, ghsync_root: Path | None = None,
                                               runs_missing(_line_runs_lint))
     ) + (_line_may_lint, _line_may_check, line_compiler_gate, line_dotnet_build)
     # GitLab's merge (#1180): jobs whose keys come from several places read as merged.
-    config = merged_config(root, ghsync_root, renames) if resolution is not None else None
+    config = merged_config(root, reposync_root, renames) if resolution is not None else None
     view = merged_view(config) if config is not None and config.sources[0] == texts.get(".gitlab-ci.yml") else None
     tallies = [_trigger_tally(view.texts[0] if view and rel in CI_CONFIG_FILES else texts[rel],
                               workflows.get(rel), tests, inputs[rel].declared,

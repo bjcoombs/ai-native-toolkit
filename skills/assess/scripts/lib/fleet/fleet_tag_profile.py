@@ -134,7 +134,7 @@ def in_place(rows: Sequence[FleetTagRow]) -> str:
 
 def caption() -> str:
     return ("Each dot is the median share of a tag's measured conditions met across the repositories "
-            "measured on it, and the whisker spans the middle half of them. A dashed row was not "
+            "measured on it. The whisker spans the middle half of them. A dashed row was not "
             "measured on any repository, never read as zero.")
 
 

@@ -183,7 +183,7 @@ def test_parse_remote_rejects(url: str) -> None:
     ("GitLab.Example.com:8443", "gitlab.example.com:8443"),
     ("", ""),
 ])
-def test_normalize_host_ports_ghsync(raw: str, expected: str) -> None:
+def test_normalize_host_ports_reposync(raw: str, expected: str) -> None:
     assert normalize_host(raw) == expected
 
 

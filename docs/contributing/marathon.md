@@ -14,7 +14,11 @@ Required approvals are 0 because this is a solo-maintainer repo with no second r
 
 ### CodeRabbit (`coderabbitai[bot]`)
 
-On this repo CodeRabbit is rate-limited and its check often reports neutral or `null`, so waiting on it would stall every PR. It comments only, is not a required status check, and never gates merge. Fix the code and push: CodeRabbit re-reviews and resolves its own threads. Never reply in CodeRabbit threads; it ignores replies from other bots.
+On this repo CodeRabbit is rate-limited and its check often reports neutral or `null`, so waiting on it would stall every PR. It comments only, is not a required status check, and never gates merge. Its threads follow the `pr-review-merge` review stop rule: fix the code, push, then resolve the thread via GraphQL rather than waiting for a rate-limited re-review to resolve it. Never reply in CodeRabbit threads; it ignores replies from other bots.
+
+### cubic (`cubic-dev-ai[bot]`)
+
+An advisory AI reviewer; its check is `cubic · AI code reviewer`. Same handling as CodeRabbit: the review stop rule, fix and push, resolve its threads via GraphQL, never reply in them. Its check is not required, so a merge never waits on it.
 
 ### claude-review (`claude[bot]`)
 
@@ -38,6 +42,7 @@ Required (merge-gating) checks, enforced by branch protection (see [CI and merge
 Non-blocking checks:
 
 - `CodeRabbit` - rate-limited bot.
+- `cubic · AI code reviewer` - advisory AI reviewer.
 - `Auto-label from PR title` - convenience automation.
 - `canary suite (semantic layer)` - runs only on PRs that touch a floor-protected path.
 - `canary path filter` - classifies the PR's changed paths for the canary and sign-off jobs.

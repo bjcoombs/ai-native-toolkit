@@ -100,13 +100,13 @@ def _in_place(opps: Opportunities) -> str:
 def _lift(opps: Opportunities) -> list[str]:
     lift = opps["biggest_lift"]
     if lift is None:
-        return ["**Biggest lift.** No single change would lift a measured repository this run: each one "
+        return ["**Biggest lift.** No single change would lift a measured repository this run. Each one "
                 "is at the top level, needs more than one change, or was not measured."]
     line = f"**Biggest lift.** {lift['text']} Applies to {_names(lift['repos'])}."
     if lift["change"] is not None:
         line += f" {lift['change']}"
     else:  # no wording for this signal: name the criterion so the change is still clear
-        line += f" The criterion to meet: {code(lift['signal'])}."
+        line += f" The condition to meet: {code(lift['signal'])}."
     if lift["done_when"] is not None:
         line += f" Done when: {lift['done_when']}"
     return [line]

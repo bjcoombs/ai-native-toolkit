@@ -1856,7 +1856,7 @@
 109 est. tokens · 12 loc · ccn 0 · commits (last 12mo) 1</title></rect>
 <rect x="1015.92" y="961.49" width="6.96" height="7.83" fill="#d3d2d5" stroke="white" stroke-width="0.5"><title>skills/assess/checks/core/instruction_grading.toml
 109 est. tokens · 12 loc · ccn 0 · commits (last 12mo) 1</title></rect>
-<rect x="1022.88" y="961.49" width="6.89" height="7.83" fill="#d3d2d5" stroke="white" stroke-width="0.5"><title>skills/assess/checks/core/ghsync_root.toml
+<rect x="1022.88" y="961.49" width="6.89" height="7.83" fill="#d3d2d5" stroke="white" stroke-width="0.5"><title>skills/assess/checks/core/reposync_root.toml
 108 est. tokens · 13 loc · ccn 0 · commits (last 12mo) 1</title></rect>
 <rect x="1029.77" y="961.49" width="6.83" height="7.83" fill="#d3d2d5" stroke="white" stroke-width="0.5"><title>skills/assess/checks/core/coverage_data.toml
 107 est. tokens · 12 loc · ccn 0 · commits (last 12mo) 1</title></rect>
@@ -2156,9 +2156,9 @@
 1,343 est. tokens · 22 loc · ccn 0 · commits (last 12mo) 3</title></rect>
 <rect x="1292.54" y="469.99" width="37.67" height="78.34" fill="#e7dcd0" stroke="white" stroke-width="0.5"><title>skills/semantic-compress/SKILL.md
 5,904 est. tokens · 150 loc · ccn 0 · commits (last 12mo) 8</title></rect>
-<rect x="1188.43" y="548.33" width="112.56" height="72.04" fill="#cf5047" stroke="white" stroke-width="0.5"><title>skills/ghsync/scripts/ghsync.sh
+<rect x="1188.43" y="548.33" width="112.56" height="72.04" fill="#cf5047" stroke="white" stroke-width="0.5"><title>skills/reposync/scripts/reposync.sh
 16,221 est. tokens · 1134 loc · ccn 224 · commits (last 12mo) 12</title></rect>
-<rect x="1300.99" y="548.33" width="29.22" height="72.04" fill="#f5e4cc" stroke="white" stroke-width="0.5"><title>skills/ghsync/SKILL.md
+<rect x="1300.99" y="548.33" width="29.22" height="72.04" fill="#f5e4cc" stroke="white" stroke-width="0.5"><title>skills/reposync/SKILL.md
 4,211 est. tokens · 232 loc · ccn 0 · commits (last 12mo) 13</title></rect>
 <rect x="1188.43" y="620.37" width="38.86" height="32.31" fill="#dcd7d3" stroke="white" stroke-width="0.5"><title>skills/skill-forge/references/judge-lenses.md
 2,512 est. tokens · 52 loc · ccn 0 · commits (last 12mo) 4</title></rect>
@@ -2190,7 +2190,7 @@
 7,098 est. tokens · 131 loc · ccn 0 · commits (last 12mo) 4</title></rect>
 <rect x="1188.43" y="787.58" width="77.09" height="42.03" fill="#dfd8d2" stroke="white" stroke-width="0.5"><title>skills/deslop/SKILL.md
 6,481 est. tokens · 114 loc · ccn 0 · commits (last 12mo) 5</title></rect>
-<rect x="1265.52" y="741.55" width="64.70" height="88.06" fill="#fee8ca" stroke="white" stroke-width="0.5"><title>skills/assess-pr/SKILL.md
+<rect x="1265.52" y="741.55" width="64.70" height="88.06" fill="#fee8ca" stroke="white" stroke-width="0.5"><title>skills/assess-followup/SKILL.md
 11,396 est. tokens · 317 loc · ccn 0 · commits (last 12mo) 21</title></rect>
 <rect x="1188.43" y="829.61" width="48.42" height="27.06" fill="#e4dbd0" stroke="white" stroke-width="0.5"><title>skills/ab-equivalence/references/runner-prompt.md
 2,621 est. tokens · 113 loc · ccn 0 · commits (last 12mo) 7</title></rect>
@@ -2510,15 +2510,15 @@
 268 est. tokens · 20 loc · ccn 0 · commits (last 12mo) 1</title></rect>
 <rect x="1416.11" y="752.32" width="81.13" height="60.03" fill="#e6ad96" stroke="white" stroke-width="0.5"><title>tests/test_ghreport_gitlab.py
 9,742 est. tokens · 612 loc · ccn 133 · commits (last 12mo) 8</title></rect>
-<rect x="1416.11" y="812.35" width="81.13" height="59.33" fill="#e1bcac" stroke="white" stroke-width="0.5"><title>tests/test_ghsync_gitlab.py
+<rect x="1416.11" y="812.35" width="81.13" height="59.33" fill="#e1bcac" stroke="white" stroke-width="0.5"><title>tests/test_reposync_gitlab.py
 9,629 est. tokens · 786 loc · ccn 117 · commits (last 12mo) 6</title></rect>
 <rect x="1497.24" y="689.64" width="57.21" height="66.22" fill="#e4c9b4" stroke="white" stroke-width="0.5"><title>tests/test_ghreport.py
 7,579 est. tokens · 505 loc · ccn 80 · commits (last 12mo) 7</title></rect>
 <rect x="1554.45" y="689.64" width="45.55" height="66.22" fill="#ecb090" stroke="white" stroke-width="0.5"><title>tests/test_plugin_contract.py
 6,034 est. tokens · 321 loc · ccn 115 · commits (last 12mo) 10</title></rect>
-<rect x="1497.24" y="755.86" width="51.84" height="37.26" fill="#d6d0cd" stroke="white" stroke-width="0.5"><title>tests/test_ghsync_activity.py
+<rect x="1497.24" y="755.86" width="51.84" height="37.26" fill="#d6d0cd" stroke="white" stroke-width="0.5"><title>tests/test_reposync_activity.py
 3,864 est. tokens · 269 loc · ccn 61 · commits (last 12mo) 2</title></rect>
-<rect x="1549.07" y="755.86" width="50.93" height="37.26" fill="#dcd0c7" stroke="white" stroke-width="0.5"><title>tests/test_ghsync_clone.py
+<rect x="1549.07" y="755.86" width="50.93" height="37.26" fill="#dcd0c7" stroke="white" stroke-width="0.5"><title>tests/test_reposync_clone.py
 3,796 est. tokens · 286 loc · ccn 50 · commits (last 12mo) 4</title></rect>
 <rect x="1497.24" y="793.12" width="27.38" height="41.35" fill="#dcd3ca" stroke="white" stroke-width="0.5"><title>tests/test_windows_workflow.py
 2,265 est. tokens · 154 loc · ccn 34 · commits (last 12mo) 4</title></rect>
@@ -2534,7 +2534,7 @@
 1,137 est. tokens · 77 loc · ccn 27 · commits (last 12mo) 2</title></rect>
 <rect x="1549.16" y="818.20" width="27.54" height="18.73" fill="#d3d2d4" stroke="white" stroke-width="0.5"><title>tests/test_landing_page.py
 1,032 est. tokens · 73 loc · ccn 20 · commits (last 12mo) 1</title></rect>
-<rect x="1576.70" y="818.20" width="23.30" height="18.73" fill="#d6d3d4" stroke="white" stroke-width="0.5"><title>tests/test_ghsync_porcelain.py
+<rect x="1576.70" y="818.20" width="23.30" height="18.73" fill="#d6d3d4" stroke="white" stroke-width="0.5"><title>tests/test_reposync_porcelain.py
 873 est. tokens · 68 loc · ccn 5 · commits (last 12mo) 2</title></rect>
 <rect x="1549.16" y="836.93" width="21.65" height="19.01" fill="#d3d2d4" stroke="white" stroke-width="0.5"><title>tests/test_make_regen.py
 823 est. tokens · 56 loc · ccn 14 · commits (last 12mo) 1</title></rect>

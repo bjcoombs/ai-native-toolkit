@@ -196,7 +196,7 @@ def caption(view: RadarView) -> str:
             "or overlaid. A hatched mark at the rim was not measured in that unit, never read as 0, "
             "and the outline breaks there.")
     if _nested(view):
-        text += (" Units nest: a unit counts every repository below it, so a parent's radar redraws "
+        text += (" Units nest: a unit counts every repository below it. So a parent's radar redraws "
                  "its children's repositories, and a nested unit names the unit it sits in.")
     if view["dropped"]:
         names = ", ".join(a["title"] for a in view["dropped"])

@@ -167,10 +167,10 @@ def glab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def test_platform_ci_checks_follows_the_rename_and_offline_does_not(tmp_path, glab):
     root, app = _root(tmp_path)
-    offline = collect(app, ["ci_checks"], ghsync_root=root)["ci_checks"]
+    offline = collect(app, ["ci_checks"], reposync_root=root)["ci_checks"]
     assert [(r["status"], r["rename"]) for r in offline["includes"]] == [("not_cloned", "not_checked")]
     assert not (glab / "log").exists() or "old-templates" not in (glab / "log").read_text(encoding="utf-8")
-    online = collect(app, ["ci_checks"], ghsync_root=root, platform=True)["ci_checks"]
+    online = collect(app, ["ci_checks"], reposync_root=root, platform=True)["ci_checks"]
     assert [(r["status"], r["rename"]) for r in online["includes"]] == [("resolved", "followed")]
     assert online["test_or_lint_configured"] is True
     assert "pytest" not in json.dumps(online["includes"])

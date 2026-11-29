@@ -15,7 +15,7 @@ from skill_text import read_skill
 from assess_test_support import TOOLKIT_ROOT
 
 REPO_ROOT = TOOLKIT_ROOT
-PR_SKILL = REPO_ROOT / "skills" / "assess-pr" / "SKILL.md"
+PR_SKILL = REPO_ROOT / "skills" / "assess-followup" / "SKILL.md"
 FINDINGS_SKILL = REPO_ROOT / "skills" / "assess-findings" / "SKILL.md"
 GOLDEN_REPORT = Path(__file__).resolve().parent / "fixtures" / "golden" / "assess-report-baseline.md"
 

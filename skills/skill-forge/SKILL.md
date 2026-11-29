@@ -172,7 +172,7 @@ What "promote" *does* depends on where the document lives, **not on its type** -
 
 | Context | Promote action |
 |---------|----------------|
-| **Tracked git repo** (the skill or instruction file is a tracked file in a git repo) | Write the hardened files on a **branch**, never the pristine default branch, and **offer a PR** - the same PR-offering pattern `assess-pr` uses for its report (see [assess-pr](../assess-pr/SKILL.md)). The user reviews the diff and merges; the forge does not self-merge. |
+| **Tracked git repo** (the skill or instruction file is a tracked file in a git repo) | Write the hardened files on a **branch**, never the pristine default branch, and **offer a PR** - the same PR-offering pattern `assess-followup` uses for its report (see [assess-followup](../assess-followup/SKILL.md)). The user reviews the diff and merges; the forge does not self-merge. |
 | **Home-directory file** (`~/.claude/skills/<name>/` or `~/.claude/CLAUDE.md`, path relative to the user's home directory) | **Update in place** and **state what was written** - which files changed, so the user can see the promotion landed in their live directory. A home directory has no shared base anyone branches from, so in-place is correct here; when it is git-tracked the edit still lands as a reviewable `git diff`. |
 | **Chat / standalone** (no on-disk target, e.g. Claude Desktop or the standalone ZIP) | **Output the hardened artifact** for the user to copy manually - there is no file to write, so the report carries the full hardened document text. |
 

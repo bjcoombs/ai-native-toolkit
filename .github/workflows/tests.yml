@@ -182,10 +182,10 @@ jobs:
         working-directory: skills/assess
 
       # The fleet, marathon, refine and doc-contradictions skill scripts (#1208, #1320, #1453) run on skills/assess's
-      # locked ruff; skills/fleet/ruff.toml, skills/marathon/ruff.toml, skills/refine/ruff.toml and skills/doc-contradictions/ruff.toml extend
+      # locked ruff; skills/fleet/ruff.toml, skills/marathon/ruff.toml, skills/refine/ruff.toml, skills/doc-contradictions/ruff.toml and skills/issues/ruff.toml extend
       # its rules, so the gate is the same one.
       - name: Ruff lint + complexity gate (skills/fleet, skills/marathon, skills/refine, skills/doc-contradictions)
-        run: uv run --locked ruff check ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts
+        run: uv run --locked ruff check ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts
         working-directory: skills/assess
 
       - name: Ruff lint + complexity gate (scripts)
@@ -204,7 +204,7 @@ jobs:
       # config: run from skills/assess, its mypy_path resolves the lib/ the
       # fleet scripts import, so those calls are checked, not Any.
       - name: Mypy type gate (skills/fleet, skills/marathon, skills/refine, skills/doc-contradictions)
-        run: uv run --locked mypy ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts
+        run: uv run --locked mypy ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts
         working-directory: skills/assess
 
       # Same gate, full strict, for the build pipeline and contract tooling;

@@ -1,6 +1,6 @@
 """The calibration corpus: expected condition states per repository, a diff and the discrimination rule (#842).
 
-The corpus is a set of public repositories, cloned by hand at pinned commits in a ghsync
+The corpus is a set of public repositories, cloned by hand at pinned commits in a reposync
 layout (``<root>/<path>/<repo>/<repo>-main``, the layout ``lib/fleet/runner.py``
 ``discover_root`` reads). The clones stay out of this repository; one expected-state file per
 clone is in it, under ``skills/assess/calibration/corpus/`` (``CORPUS_DIR``).

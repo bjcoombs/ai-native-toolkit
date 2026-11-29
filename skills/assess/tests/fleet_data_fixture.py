@@ -31,6 +31,8 @@ version = "fleet-data-1"
 id = "org2fa"
 title = "Two-factor"
 scope = "org"
+decides = "Whether every member signs in with a second factor."
+blind_to = "The setting is practice evidence; it cannot show shared accounts."
 
   [[rows.levels]]
   level = 1
@@ -42,6 +44,8 @@ id = "docs"
 title = "Instruction docs"
 scope = "team"
 aggregation = "min"
+decides = "Whether an agent can start from the repository's own docs."
+blind_to = "Static evidence shows the docs, not that agents read them."
 
   [[rows.levels]]
   level = 1
@@ -58,6 +62,8 @@ id = "ci"
 title = "CI gate"
 scope = "team"
 aggregation = "min"
+decides = "Whether every change runs a required CI check."
+blind_to = "Static evidence shows the check, not its results; runtime evidence would."
 
   [[rows.levels]]
   level = 1
@@ -69,15 +75,21 @@ aggregation = "min"
 [[steps]]
 step = 1
 name = "Assisted"
+decides = "A person writes each change."
+blind_to = "Step 1 has no gates, so it rests on no evidence."
 
 [[steps]]
 step = 2
 name = "Docs"
+decides = "An agent can make a change while a person watches."
+blind_to = "Static evidence shows the docs, not that an agent follows them."
 gates = [{ id = "docs", row = "docs", level = 1 }]
 
 [[steps]]
 step = 3
 name = "Docs and CI"
+decides = "An agent can open a change for review."
+blind_to = "The scan shows a CI check exists, not that it catches a change."
 gates = [{ id = "docs", row = "docs", level = 1 }, { id = "ci", row = "ci", level = 1 }]
 """
 

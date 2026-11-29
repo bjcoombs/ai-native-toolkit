@@ -38,9 +38,9 @@
 <text x="16.0" y="330.0" font-size="11" text-anchor="start" class="t-muted">describes tests/canaries</text>
 <rect x="312.0" y="310.0" width="34.8" height="12.0" class="f-dr-current" data-ratio="1" data-behind="false"><title>tests/canaries/README.md: 1</title></rect>
 <text x="352.8" y="320.0" font-size="11" text-anchor="start" class="t-fg">1</text>
-<text x="16.0" y="351.0" font-size="12" text-anchor="start" class="t-fg">skills/ghsync/SKILL.md</text>
-<text x="16.0" y="366.0" font-size="11" text-anchor="start" class="t-muted">describes skills/ghsync</text>
-<rect x="312.0" y="346.0" width="32.0" height="12.0" class="f-dr-current" data-ratio="0.92" data-behind="false"><title>skills/ghsync/SKILL.md: 0.92</title></rect>
+<text x="16.0" y="351.0" font-size="12" text-anchor="start" class="t-fg">skills/reposync/SKILL.md</text>
+<text x="16.0" y="366.0" font-size="11" text-anchor="start" class="t-muted">describes skills/reposync</text>
+<rect x="312.0" y="346.0" width="32.0" height="12.0" class="f-dr-current" data-ratio="0.92" data-behind="false"><title>skills/reposync/SKILL.md: 0.92</title></rect>
 <text x="350.0" y="356.0" font-size="11" text-anchor="start" class="t-fg">0.92</text>
 <text x="16.0" y="387.0" font-size="12" text-anchor="start" class="t-fg">…ns/edge-clean-set-no-findings/README.md<title>evals/doc-contradictions/edge-clean-set-no-findings/README.md</title></text>
 <text x="16.0" y="402.0" font-size="11" text-anchor="start" class="t-muted">describes …ns/edge-clean-set-no-findings</text>

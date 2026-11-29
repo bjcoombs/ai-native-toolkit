@@ -1,6 +1,6 @@
 """The work-in-progress limit on filed backlog items, and the order new items take (#812).
 
-``assess-pr`` Step 6 files each Top 3 action and sub-action as a tracker item. Without a
+``assess-followup`` Step 6 files each Top 3 action and sub-action as a tracker item. Without a
 limit each run can add items while earlier ones stay open. ``.assess/config.toml``
 ``[backlog] wip`` (``assess_config.load_backlog_wip``, default 3) caps how many are open at
 once. ``apply_wip(items, steps, existing, level, wip)`` takes the rendered items with their
@@ -17,7 +17,7 @@ once. ``apply_wip(items, steps, existing, level, wip)`` takes the rendered items
   item: the condition was done once and reads unmet again), then ``gain`` (anything else,
   an item without a condition included). Within a tier the Top 3 order stands.
 
-An action filed split (``assess-pr`` "One concern per item") is passed as ``parts``: its index
+An action filed split (``assess-followup`` "One concern per item") is passed as ``parts``: its index
 mapped to the number of its parts that need a slot (created or reopened; a part that reuses
 an open item is already in the open count). Its ``plan_filing`` step is ignored, each part
 takes a slot in the item's tier, and its ``WipStep`` carries ``parts``, one ``file`` or
