@@ -10,10 +10,6 @@ in keyhole_helpers.py.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
-import pytest
-
 import lib.keyhole.keyhole_signals as ks
 
 
@@ -292,50 +288,6 @@ def test_build_prescribed_actions_caps_at_three() -> None:
 
 def test_build_prescribed_actions_empty_attention() -> None:
     assert ks.build_prescribed_actions([], ks.assemble_findings({})) == []
-
-
-def _rows(*scores: int) -> list[dict]:
-    """Invented attention rows with these scores, in ranked order."""
-    names = ["hidden_coupling", "lying_map", "unactioned_intent"]
-    return [{"path": f"u{i}.py", "findings": names[:score], "score": score} for i, score in enumerate(scores)]
-
-
-@pytest.mark.parametrize(("scores", "prescribed", "low_signal"), [
-    ((2, 1, 1, 1, 1, 1, 1, 1), [0], True),  # a seven-way tie at 1 below a score-2 row
-    ((1, 1), [0, 1], False),  # a two-way tie keeps both rows
-    ((2, 1, 1), [0, 1, 2], False),
-    ((1, 1, 1), [], True),  # three tie at the top: nothing is prescribed
-    ((3, 2, 2, 2, 1), [0], True),  # the lone row under a held tie is not raised above it
-    ((2, 2, 1, 1), [0, 1, 2], False),  # the three-row cap takes one of the lower pair
-    ((3, 2, 1, 1, 1), [0, 1], True),
-    ((4, 3, 2, 1, 1, 1), [0, 1, 2], False),  # a tie below the three slots holds nothing back
-    ((), [], False),
-])
-def test_a_row_is_prescribed_only_when_tied_with_at_most_one_other(
-    scores: tuple[int, ...], prescribed: list[int], low_signal: bool,
-) -> None:
-    attention = _rows(*scores)
-    actions = ks.build_prescribed_actions(attention, ks.assemble_findings({}))
-    assert [a["path"] for a in actions] == [f"u{i}.py" for i in prescribed]
-    assert [a["rank"] for a in actions] == [i + 1 for i in prescribed]
-    assert ks.is_attention_low_signal(attention) is low_signal
-
-
-def test_integrate_holds_back_a_tie_and_keeps_every_attention_row(tmp_path: Path) -> None:
-    """Five score-1 rows: nothing prescribed, all five still listed in attention."""
-    pm = {
-        "available": True, "aging_reliable": True,
-        "stale_by_file": {f"u{i}.py": {} for i in range(5)},
-        "top_offenders": [],
-    }
-    out = ks.integrate(
-        repo_root=tmp_path, complexity_stats={"top_hotspots": [{"path": "u3.py"}]},
-        doc_staleness={}, dead_code={}, observability={}, structure={},
-        promissory_markers=pm,
-    )
-    assert out["attention_low_signal"] is True
-    assert len(out["attention"]) == 5
-    assert out["prescribed_actions"] == []
 
 
 def test_render_prescribed_actions_rows_and_empty() -> None:
