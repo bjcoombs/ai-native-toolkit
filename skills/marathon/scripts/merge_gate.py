@@ -19,20 +19,23 @@ under a file it touches. Steps, in order, stopping at the first hold:
    the set given by `--closes` (`--no-closes` for a `Part of` PR).
 7. Each `--review-check` (the review gate's check run, such as `claude-review`) has
    completed on the head with `success` or `skipped`. While it runs, or before it
-   starts, the gate holds until `--review-wait` minutes after the green test run
-   started; a run that settles on any other conclusion, or the wait expiring,
+   starts, the gate holds until `--review-wait` minutes after the push (the head's
+   earliest check suite). The latest run decides; one that settles on any other
+   conclusion, or the wait expiring,
    passes with a `WARNING` line for the merge record (pr-review-merge Ready
    Criterion 6).
 
-Before merging, the base is fetched again: if it moved during the gate, the gate
-holds so it can run again on the new base.
+Before the review checks the PR is read again, and before merging the base is
+fetched again: a head or base that moved during the gate is a hold, so the gate
+runs again. A PR whose head is in a fork is held unless `--allow-fork` is given,
+because the gate runs the PR's own lint and regeneration commands.
 
 With `--merge` the gate then squash-merges through the REST API, pinned to the
 gated head SHA, and deletes the head branch only once GitHub confirms the merge
 (never for a fork's branch). Without it the gate only reports.
 
-    python3 merge_gate.py <pr> --closes <issue> [--closes <issue>] [--merge]
-    python3 merge_gate.py <pr> --no-closes --merge --body "Part of #<issue>"
+    python3 merge_gate.py <pr> --closes <issue> --review-check claude-review --review-wait 20 --merge
+    python3 merge_gate.py <pr> --no-closes --no-review-check --merge --body "Part of #<issue>"
 
 Run it from the integration checkout (or pass `--checkout`). The repository comes
 from the `origin` remote unless `--repo owner/name` is given. One gate runs at a
@@ -52,10 +55,9 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 HOLD = 2
 REFUSED = 3
@@ -71,8 +73,7 @@ PR_FIELDS = ("number,state,title,headRefName,headRefOid,isCrossRepository,"
 REVIEW_OK = ("success", "skipped")
 
 
-@dataclass
-class GhResult:
+class GhResult(NamedTuple):
     returncode: int
     stdout: str
 
@@ -146,6 +147,9 @@ class Gate:
             self.gh, ["pr", "view", self.n, "--repo", self.repo, "--json", PR_FIELDS], "the PR")
         if pr.get("state") != "OPEN":
             raise Held(f"the PR is {pr.get('state')}, not open")
+        if pr.get("isCrossRepository") and not self.args.allow_fork:
+            raise Held("the head is in a fork; the gate runs the PR's own lint and regen "
+                       "commands, so pass --allow-fork only after reading the diff")
         return pr
 
     def fetch(self, head: str) -> None:
@@ -242,7 +246,13 @@ class Gate:
             raise Held(f"required checks not green: {', '.join(failing)}")
 
     def closing_references(self, pr: dict[str, Any]) -> None:
-        closes = {int(r["number"]) for r in pr.get("closingIssuesReferences") or []}
+        refs = pr.get("closingIssuesReferences") or []
+        foreign = sorted(f"{r['repository']['owner']['login']}/{r['repository']['name']}#{r['number']}"
+                         for r in refs
+                         if f"{r['repository']['owner']['login']}/{r['repository']['name']}" != self.repo)
+        if foreign:
+            raise Held(f"closing references in another repository: {', '.join(foreign)}")
+        closes = {int(r["number"]) for r in refs}
         wanted = set(self.args.closes)
         if closes != wanted:
             extra = ", ".join(f"#{n}" for n in sorted(closes - wanted)) or "none"
@@ -253,19 +263,26 @@ class Gate:
         head = str(pr["headRefOid"])
         data = gh_json(self.gh, ["api", f"repos/{self.repo}/commits/{head}/check-runs?per_page=100"],
                        f"the {check} check run")
-        runs = [r for r in data["check_runs"] if r.get("name") == check]
-        settled = [str(r.get("conclusion")) for r in runs if r.get("status") == "completed"]
-        if any(c in REVIEW_OK for c in settled):
-            return []
-        if settled:
-            return [f"WARNING #{self.n}: {check} settled on {settled[-1]} on head {head[:7]}; "
+        runs = sorted((r for r in data["check_runs"] if r.get("name") == check), key=lambda r: int(r["id"]))
+        latest = runs[-1] if runs else None
+        if latest is not None and latest.get("status") == "completed":
+            if latest.get("conclusion") in REVIEW_OK:
+                return []
+            return [f"WARNING #{self.n}: {check} settled on {latest.get('conclusion')} on head {head[:7]}; "
                     f"it did not complete a green pass"]
-        waited = utcnow() - parse_time(self.started)
+        waited = utcnow() - self.pushed_at(head)
         if waited < timedelta(minutes=self.args.review_wait):
             raise Held(f"{check} has not completed on head {head[:7]} "
                        f"({int(waited.total_seconds() // 60)} of {self.args.review_wait} min waited)")
         return [f"WARNING #{self.n}: {check} did not complete on head {head[:7]} within "
                 f"{self.args.review_wait} min; it did not complete a green pass"]
+
+    def pushed_at(self, head: str) -> datetime:
+        # GitHub creates check suites on push: the earliest one dates the push (Ready Criterion 6).
+        data = gh_json(self.gh, ["api", f"repos/{self.repo}/commits/{head}/check-suites?per_page=100"],
+                       "the check suites")
+        stamps = [str(c["created_at"]) for c in data["check_suites"]]
+        return parse_time(min(stamps)) if stamps else parse_time(self.started)
 
     def base_unmoved(self) -> None:
         git(self.checkout, "fetch", "-q", "origin", self.args.base)
@@ -300,6 +317,9 @@ class Gate:
             self.tree_checks(head)
         finally:
             git(self.checkout, "update-ref", "-d", self.ref, check=False)
+        pr = self.pr_view()
+        if str(pr["headRefOid"]) != head:
+            raise Held(f"head moved during the gate ({head[:7]} to {str(pr['headRefOid'])[:7]}); run it again")
         warnings = self.review_state(pr)
         self.base_unmoved()
         for line in warnings:
@@ -325,13 +345,21 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--no-closes", action="store_true", help="the PR must close no issue (a Part of PR)")
     p.add_argument("--review-check", action="append", default=[], metavar="NAME",
                    help="the review gate's check-run name (Ready Criterion 6); repeatable")
-    p.add_argument("--review-wait", type=int, default=15, metavar="MIN",
-                   help="minutes to hold for a --review-check run (default: 15)")
+    p.add_argument("--review-wait", type=int, metavar="MIN",
+                   help="the review gate's max wait in minutes, from the push (required with --review-check)")
+    p.add_argument("--no-review-check", action="store_true",
+                   help="the project has no review gate to wait for")
+    p.add_argument("--allow-fork", action="store_true",
+                   help="gate a PR whose head is in a fork (runs its lint and regen commands)")
     p.add_argument("--merge", action="store_true", help="squash-merge when the gate passes")
     p.add_argument("--body", default="", help="the squash commit message")
     args = p.parse_args(list(argv))
     if bool(args.closes) == args.no_closes:
         p.error("state the closing intent: --closes <issue> (repeatable) or --no-closes")
+    if bool(args.review_check) == args.no_review_check:
+        p.error("state the review gate: --review-check <name> --review-wait <min>, or --no-review-check")
+    if args.review_check and args.review_wait is None:
+        p.error("--review-check needs --review-wait <min>, the project's max wait for re-review")
     return args
 
 
