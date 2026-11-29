@@ -111,7 +111,8 @@ def test_text_after_the_block_and_a_fenced_heading_before_it_pass(
         tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     repo = _repo(tmp_path, _handover())
     block = _copied(_printed(repo, capsys))
-    report = _written("```\n## not a heading\n```", f"{SECTION}\n\n{block}\n\nTranslation (Polish): ...", TOP3)
+    report = _written("```\n## not a heading\n```", "~~~\n## nor this\n~~~", "Folds use `<details>` here.",
+                      f"{SECTION}\n\n{block}\n\nTranslation (Polish): ...", TOP3)
     (repo / ".assess" / "assess-report.md").write_text(report, encoding="utf-8", newline="\r\n")
     ctx = json.loads((repo / ".assess" / "run-context.json").read_text(encoding="utf-8"))
     assert lead_errors(ctx, repo / ".assess" / "assess-report.md") == []

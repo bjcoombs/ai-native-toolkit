@@ -12,7 +12,8 @@ opens that way, else one error that ends with the section to paste, so a run who
 ``--stdout`` cannot read (a ``--scope`` run) still has it. The section passes only byte for byte:
 missing, below another ``## `` section, inside a ``<details>`` fold, reordered, short of an entry,
 or with prose above the entries, it is refused. Text after the entries is the writer's. A heading
-inside a code fence is not read as a section.
+inside a code fence (backticks or tildes) is not read as a section, and only a line that opens
+with ``<details>`` or ``</details>`` opens or closes a fold.
 
 A model that names no lead decisions, the default model among them, and a custom ``--levels`` run,
 whose model the run context does not hold, are not checked: the deterministic report names no
@@ -36,11 +37,12 @@ def _opens_with(text: str, entries: str) -> bool:
     fenced = False
     folds = 0
     for i, line in enumerate(lines):
-        if line.lstrip().startswith("```"):
+        if line.lstrip().startswith(("```", "~~~")):
             fenced = not fenced
         if fenced:
             continue
-        folds += line.count("<details") - line.count("</details>")
+        opening = line.lstrip()
+        folds += opening.startswith("<details") - opening.startswith("</details>")
         if line.startswith("## "):
             body = "\n".join(lines[i + 1:]).lstrip("\n")
             return line.rstrip() == SECTION and folds <= 0 and f"{body}\n".startswith(f"{entries}\n")
