@@ -10,8 +10,8 @@ The deterministic half of ``assess_fix.py``. Three moves:
   An override (``--language``, ``--check-command``, ``--ci``) wins and is recorded as one.
 - ``plan_files`` turns the gate ids to fix into files (``lib/starter_templates.py``):
   ``instructions`` a ``CLAUDE.md``; ``ci_runs_tests`` a CI job running the check command (a
-  manual step when that command is not read as running tests, ``lib.ci.ci_test_command``,
-  #1775);
+  manual step when that command is not read as running tests and is no ``--check-command``
+  override, ``lib.ci.ci_test_command``, #1775);
   ``coverage_gate`` a CI job running it under a coverage threshold; the ``guardrail`` a
   ``.claude/settings.json`` deny rule (#1153). Where the CI system keeps one file
   (``.gitlab-ci.yml``) and it exists, the job goes in ``.gitlab/ci/<name>.yml`` and the manual
@@ -164,7 +164,8 @@ def plan_files(root: Path, gates: Iterable[str], facts: RepoFacts, guardrail: bo
                 planned[-1]["manual"] = f"name the command that runs the tests in `{INSTRUCTION_PATH}`"
         elif gate in ("ci_runs_tests", "coverage_gate") and command is None:
             planned.append(_manual(gate, "no test command was found; rerun with `--check-command \"<command>\"`"))
-        elif gate == "ci_runs_tests" and command is not None and test_verdict(command) is not True:
+        elif (gate == "ci_runs_tests" and command is not None and facts["check_source"] != "override"
+              and test_verdict(command) is not True):
             planned.append(_manual(gate, f"`{command}` is not read as running tests; rerun with "
                                          "`--check-command \"<command>\"`"))
         elif gate == "ci_runs_tests" and command is not None:

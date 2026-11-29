@@ -92,6 +92,19 @@ def test_no_check_command_names_the_manual_step(tmp_path: Path) -> None:
     assert planned[1]["path"] == "" and "--check-command" in (planned[1]["manual"] or "")
 
 
+@pytest.mark.parametrize(("command", "source", "written"), [
+    ("make ci", "Makefile", False),        # unread: the gate would read not measured
+    ("ruff check .", "pyproject", False),  # runs no tests
+    ("make ci", "override", True),         # the user's own --check-command wins (#1775)
+])
+def test_a_command_not_read_as_tests_writes_no_ci_job_unless_overridden(
+        tmp_path: Path, command: str, source: str, written: bool) -> None:
+    facts = _facts(check_command=command, check_source=source)
+    planned = plan_files(tmp_path, ["ci_runs_tests"], facts, guardrail=False)
+    assert bool(planned[0]["path"]) is written
+    assert ("--check-command" in (planned[0]["manual"] or "")) is not written
+
+
 @pytest.mark.parametrize(("facts", "expected"), [
     (_facts(), "pytest --cov --cov-fail-under=50"),
     (_facts(files=["uv.lock"]), "uv run --with pytest-cov pytest --cov --cov-fail-under=50"),
