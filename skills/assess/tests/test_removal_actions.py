@@ -96,7 +96,9 @@ def test_a_shrinking_removal_keeps_its_lifecycle_by_finding_and_files(tmp_path: 
     (repo / ".assess" / "actions.json").write_text(json.dumps(contract), encoding="utf-8")
     again = _run(repo, "2026-11-22")
     kept = finalize(gap["action"].replace(str(gap["cost"]["value"]), "999"), again["run_id"])
-    assert (kept["status"], kept["completed_sha"], kept["mode"]) == ("done", "a" * 40, REMOVE_MODE)
+    # the lifecycle carried (completed_sha); the 200-line gate still reads unmet, so the rank-1
+    # blocker action reopens rather than staying done (#1646)
+    assert (kept["status"], kept["completed_sha"], kept["mode"]) == ("reopened", "a" * 40, REMOVE_MODE)
 
 
 def test_a_removal_that_keeps_every_gate_for_two_runs_is_credited_in_the_ledger(tmp_path: Path) -> None:

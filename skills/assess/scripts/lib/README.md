@@ -162,8 +162,8 @@ joined by one space (`level_tally.condition_why`), absent for a criterion with n
 `why` of every condition of the gate's row up to its level that is not met, joined the same way
 (`""` with no gate blocker). Each `gap_actions` entry carries the `why` of the scan its `signal`
 names, and each `blocker_actions` entry its condition's `why`, with the manifest `fix` of the
-condition's criteria as its `action` (#1646), or the gate's fixed task (`gate_words.GATE_TASK`)
-for a condition the manifest does not list. All are static text; counts-only output drops them, since a reader rejoins
+condition's criteria as its `action` (#1646), or `Make the <gate> gate hold.` for a condition
+whose criteria the manifest does not list. All are static text; counts-only output drops them, since a reader rejoins
 them from `measures.json` by id.
 
 ---

@@ -11,12 +11,13 @@ turns each gate blocker of ``level.next_step.blockers`` whose condition is **unm
 - ``action``: the check manifest's ``fix`` of each criterion the run's model lists for that
   condition (manifest keys ``<row>.<level>:<signal>``, ``lib.manifest.manifest_whys.condition_fixes``),
   each once, joined by one space, as ``level_tally`` joins a hazard's fix. A condition whose
-  criteria the manifest does not list (a caller's own model) reads the gate's fixed task
-  (``gate_words.GATE_TASK``) as a sentence instead. The report writer never words it;
+  criteria the manifest does not list (a caller's own model) reads ``Make the <gate> gate hold.``
+  instead. The report writer never words it;
 - ``done_when``: ``<state>; the next `/assess` run reads `<condition>` met, so the <noun> gate
   holds``. ``<state>`` is the gate's end state in the repository's own terms
   (``gate_words.GATE_CHANGE``), so a maintainer without the plugin can check it and the re-run is
-  never the only criterion; a caller's own gate has none. The gate is named (``GATE_NOUN``) so
+  never the only criterion; a caller's own gate, or a shipped gate id whose row, level or criteria
+  the run's model changes, has none. The gate is named (``GATE_NOUN``) so
   the card's Done when line names the gate Blocks names;
 - ``why``: the condition's ``why`` in the level result, ``""`` when it has none.
 
@@ -36,7 +37,11 @@ or a prescribed action that already moves the condition and so takes rank 1 in i
 way the card's Start here, rewritten from rank 1, names the gate. That entry must also hold
 every key finalize keeps an action by (``ACTION_KEYS``), or finalize would drop it and the card
 would read rank 2. It returns one message on a breach, ``[]`` otherwise, including for no
-actions and a degraded block. With rank 1 on the blocker, ``lib/card_refresh.py`` rewrites Start here and Done when from
+actions and a degraded block. ``blocker_status`` reopens a rank-1 blocker action that ``assess_finalize`` would carry forward as
+``done`` from the previous ``actions.json``: the gate still reads unmet, and a done rank 1 would
+leave the card reading rank 2.
+
+With rank 1 on the blocker, ``lib/card_refresh.py`` rewrites Start here and Done when from
 that action, so the card's Blocks, Start here and Done when lines name one gate after finalize.
 The run context's ``blocker_actions`` comes from ``lib.run.core_scans.blocker_actions``, after
 ``level`` and under the run's model (a narrowed ``--profile`` or ``--levels`` plan keeps it,
@@ -49,11 +54,12 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from lib.run_context_types_blocker import BlockerAction
-from lib.scoring.gate_words import GATE_CHANGE, GATE_NOUN, GATE_TASK
+from lib.scoring.gate_words import GATE_CHANGE, GATE_NOUN
 from lib.scoring.levels import MaturityModel
 from lib.scoring.step_reading import first_measured
 
-__all__ = ["ACTION_KEYS", "BLOCKER_KEY", "build_blocker_actions", "slot_one_errors"]
+__all__ = ["ACTION_KEYS", "BLOCKER_KEY", "blocker_status", "build_blocker_actions", "slot_one_condition",
+           "slot_one_errors"]
 
 BLOCKER_KEY = "blocker_actions"
 # The keys finalize needs to keep an action (``assess_finalize.ACTION_REQUIRED_KEYS``; a test pins the copy).
@@ -70,8 +76,7 @@ def _fix(cid: str, gate: str, model: MaturityModel) -> str:
              if (f := known.get(condition_key(row_id, lv["level"], c["signal"]), ""))]
     if fixes:
         return " ".join(dict.fromkeys(fixes))
-    task = GATE_TASK.get(gate, f"make the {gate} gate hold")
-    return f"{task[:1].upper()}{task[1:]}."
+    return f"Make the {gate} gate hold."
 
 
 def _gate_name(gate: str) -> str:
@@ -85,8 +90,20 @@ def _unmet(b: Any) -> bool:
         and bool(b.get("condition")) and bool(b.get("gate"))
 
 
-def _done_when(cid: str, gate: str) -> str:
-    state = f"{GATE_CHANGE[gate]}; " if gate in GATE_CHANGE else ""
+def _gate_criteria(model: MaturityModel, gate: str) -> object:
+    """What ``gate`` reads under ``model``: its row, level and the criteria up to that level."""
+    found = next((g for s in model.get("steps", []) for g in s["gates"] if g["id"] == gate), None)
+    if found is None:
+        return None
+    return (found["row"], found["level"], [lv["criteria"] for r in model["rows"] if r["id"] == found["row"]
+                                           for lv in r["levels"] if lv["level"] <= found["level"]])
+
+
+def _done_when(cid: str, gate: str, model: MaturityModel) -> str:
+    from lib.scoring.level_tally import default_model
+    # the shipped words describe the shipped criteria: a model that changes them does not read them
+    shipped = gate in GATE_CHANGE and _gate_criteria(model, gate) == _gate_criteria(default_model(), gate)
+    state = f"{GATE_CHANGE[gate]}; " if shipped else ""
     return f"{state}the next `/assess` run reads `{cid}` met, so the {_gate_name(gate)} holds"
 
 
@@ -111,28 +128,43 @@ def build_blocker_actions(level: Any, model: MaturityModel | None = None) -> lis
         why = whys.get(cid)
         out.append({"condition": cid, "gate": gate, "step": step,
                     "action": _fix(cid, gate, model),
-                    "done_when": _done_when(cid, gate),
+                    "done_when": _done_when(cid, gate, model),
                     "why": why if isinstance(why, str) else ""})
     return out
 
 
-def slot_one_errors(actions: Any, ctx: Mapping[str, Any]) -> list[str]:
-    """One message when rank 1 of ``actions`` skips the first blocker action; ``[]`` otherwise."""
+def slot_one_condition(ctx: Mapping[str, Any]) -> str | None:
+    """The condition rank 1 must carry: the first blocker action's; None with none or a degraded block."""
     blockers = ctx.get(BLOCKER_KEY)
     if not isinstance(blockers, list) or not blockers or not isinstance(blockers[0], Mapping):
+        return None
+    cid = blockers[0].get("condition")
+    return cid if isinstance(cid, str) else None
+
+
+def blocker_status(entry: Mapping[str, Any], status: str, held: str | None) -> str:
+    """``reopened`` for a rank-1 action carried ``done`` while this run still reads ``held``, its
+    blocker condition, unmet; else ``status``. Left ``done``, the card would read rank 2."""
+    still_open = held is not None and entry.get("rank") == 1 and entry.get("condition") == held
+    return "reopened" if still_open and status == "done" else status
+
+
+def slot_one_errors(actions: Any, ctx: Mapping[str, Any]) -> list[str]:
+    """One message when rank 1 of ``actions`` skips the first blocker action; ``[]`` otherwise."""
+    cid = slot_one_condition(ctx)
+    if cid is None:
         return []
     entries = [a for a in actions if isinstance(a, Mapping)] \
         if isinstance(actions, Sequence) and not isinstance(actions, str) else []
     ranked = sorted((a for a in entries if isinstance(a.get("rank"), int)), key=lambda a: a["rank"])
     if not ranked:
         return []
-    cid = blockers[0].get("condition")
     if ranked[0].get("condition") == cid:
         missing = sorted(ACTION_KEYS - set(ranked[0]))
         # finalize drops an entry without these, and the card would then read rank 2
         return [f"action rank 1 holds the blocker condition {cid!r} but lacks {', '.join(missing)}"] \
             if missing else []
     return [f"action rank 1 must be the blocker action for condition {cid!r} (blocker_actions[0], the "
-            f"gate that holds Step {blockers[0].get('step')} back): copy its action and condition into "
+            f"gate that holds Step {ctx[BLOCKER_KEY][0].get('step')} back): copy its action and condition into "
             f"rank 1, or put the prescribed action that moves {cid!r} at rank 1 with that condition; "
             f"rank 1 names condition {ranked[0].get('condition')!r}"]

@@ -122,7 +122,7 @@ An action filed split takes `--parts <rank or label>=<n>`, `n` its parts that ne
 | `done` | Completed; `completed_sha` records the commit that satisfied `done_when`. |
 | `reopened` | A later run re-flagged work a prior run had marked done. |
 
-**Carry-forward across runs.** Each `/assess` run recomputes `rank`, `mode`, `done_when`, and `scope_fence` from the freshest findings, but preserves `status`, `claimed_by`, and `completed_sha` for any action that matches an entry in the existing `actions.json`. A done action therefore stays done, with its completed SHA and claimant intact, when the assessment is re-run. An action that no longer appears in the new Top 3 drops out of `actions`; if it was a `done` `self_referential_tests` action, it moves to `completed`, and an action that matches a `completed` entry again is `reopened`.
+**Carry-forward across runs.** Each `/assess` run recomputes `rank`, `mode`, `done_when`, and `scope_fence` from the freshest findings, but preserves `status`, `claimed_by`, and `completed_sha` for any action that matches an entry in the existing `actions.json`. A done action therefore stays done, with its completed SHA and claimant intact, when the assessment is re-run. An action that no longer appears in the new Top 3 drops out of `actions`; if it was a `done` `self_referential_tests` action, it moves to `completed`, and an action that matches a `completed` entry again is `reopened`. One exception keeps the next Step in view (#1646): a rank-1 action that carries the first `blocker_actions` condition is `reopened` rather than carried as `done`, because this run still reads that gate unmet.
 
 **How an action is matched.** Two keys, tried in order:
 

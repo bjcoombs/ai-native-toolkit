@@ -103,7 +103,33 @@ def test_the_fix_follows_the_runs_model_criteria() -> None:
     row = next(r for r in own["rows"] if r["id"] == "layer-5-ci")
     row["levels"][0]["criteria"] = [{**row["levels"][0]["criteria"][0], "signal": "own_block.value"}]
     [action] = build_blocker_actions(_no_ci_test_step(), own)
-    assert action["action"] == "Make CI turn red when a check breaks."
+    assert action["action"] == "Make the ci_runs_tests gate hold."
+
+
+def test_the_shipped_gate_state_is_worded_only_for_the_shipped_criteria() -> None:
+    own = copy.deepcopy(MODEL)
+    row = next(r for r in own["rows"] if r["id"] == "layer-5-ci")
+    row["levels"][0]["criteria"] = [{**row["levels"][0]["criteria"][0], "signal": "own_block.value"}]
+    [changed] = build_blocker_actions(_no_ci_test_step(), own)
+    assert changed["done_when"] == ("the next `/assess` run reads `layer-5-ci.1` met, "
+                                    "so the CI runs tests gate holds")
+    [kept] = build_blocker_actions(_no_ci_test_step(), copy.deepcopy(MODEL))
+    assert kept["done_when"].startswith("CI turns red on a broken check; ")
+
+
+@pytest.mark.parametrize("prior_key", ["actions", "completed"])
+def test_a_done_blocker_action_reopens_while_the_gate_still_reads_unmet(tmp_assess_dir: Path, prior_key: str) -> None:
+    level = _no_ci_test_step()
+    first = _as_action(build_blocker_actions(level)[0])
+    done = {"rank": 1, **first, "status": "done", "completed_sha": "a" * 40}
+    (tmp_assess_dir / "actions.json").write_text(
+        json.dumps({"schema": 2, "actions": [], prior_key: [done]}), encoding="utf-8")
+    _seed(tmp_assess_dir, level, first)
+    finalize_run(assess_dir=tmp_assess_dir)
+    written = json.loads((tmp_assess_dir / "actions.json").read_text(encoding="utf-8"))["actions"]
+    assert next(a for a in written if a["rank"] == 1)["status"] == "reopened"
+    card = json.loads((tmp_assess_dir / "run-context.json").read_text(encoding="utf-8"))["headline"]
+    assert card["call_to_action"] == f"Start here: {CI_FIX}"
 
 
 def test_action_keys_match_finalize() -> None:
