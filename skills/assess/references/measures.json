@@ -5172,7 +5172,7 @@
     {
       "name": "guardrails",
       "title": "Guardrails stated",
-      "summary": "Lists the gates the repository configures: a ruff or flake8 complexity limit, the coverage floor, pre-commit hooks and mypy strict. It checks whether a graded instruction file states each gate's rule and threshold. An unstated gate carries a ready one-line snippet.",
+      "summary": "Lists the gates the repository configures: a ruff or flake8 complexity limit, the coverage floor, pre-commit hooks that can fail and mypy strict. It checks whether a graded instruction file states each gate's rule and threshold. An unstated gate carries a ready one-line snippet.",
       "collector": "core.guardrails",
       "reads": [
         "repo_root",
@@ -5193,6 +5193,7 @@
           "guardrails.gates.snippet": "drop",
           "guardrails.gates.stated_in": "path",
           "guardrails.gates.tool": "token",
+          "guardrails.masked_hooks": "drop",
           "guardrails.not_read": "drop",
           "guardrails.stated_pct_reason": "token"
         }

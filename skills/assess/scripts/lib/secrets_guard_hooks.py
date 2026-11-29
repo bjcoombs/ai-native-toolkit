@@ -5,7 +5,9 @@ only when git tracks it (``tracked``, the files at the assessed commit, as the o
 read), for a hook that names a secrets tool by its ``repo:`` URL or its ``id:``. A hook whose
 ``stages:`` (or, with none, the top-level ``default_stages:``) holds only ``manual`` never runs on
 commit, so it is not a guard and does not count toward level 1 (#1204); a repository entry counts
-by its URL while any of its hooks runs on commit, or when none of its hooks could be read.
+by its URL while any of its hooks runs on commit, or when none of its hooks could be read. A hook
+that discards its own failure (``|| true``, ``lib.pre_commit_hooks``, #1751) counts as one that
+does not run: it is no guard, and ``secret_hooks`` leaves it out.
 
 ``secret_hooks(root, file)`` maps each secrets hook id (lower case, quotes stripped:
 ``id: "gitleaks"`` is ``gitleaks``) to its stages, or None for every stage. CI that runs the
@@ -15,7 +17,7 @@ runs a ``stages: [manual]`` hook. The legacy stage names (``commit``, ``push``) 
 current ones. ``hook_tool(id)`` is the tool an id runs (``gitleaks-docker`` runs gitleaks);
 ``hook_id(tokens)`` and ``hook_stage(tokens)`` read a ``pre-commit run`` argument list.
 
-Inward-only: ``lib.secrets_guard_lines``. Tests: ``tests/test_secrets_guard.py``,
+Inward-only: ``lib.secrets_guard_lines``, ``lib.pre_commit_hooks``. Tests: ``tests/test_secrets_guard.py``,
 ``tests/test_secrets_guard_resolved.py``.
 """
 from __future__ import annotations
@@ -25,7 +27,8 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import TypedDict
 
-from lib.secrets_guard_lines import SECRET_TOOLS, STEP_START, block_end, code_lines, list_block_end, read_text, tools_in
+from lib.pre_commit_hooks import hook_items, masked
+from lib.secrets_guard_lines import SECRET_TOOLS, code_lines, list_block_end, read_text, tools_in
 
 PRE_COMMIT_FILES = (".pre-commit-config.yaml", ".pre-commit-config.yml")
 # Legacy stage names pre-commit still accepts.
@@ -56,41 +59,21 @@ def _stage_values(lines: list[str], at: int) -> frozenset[str]:
     return frozenset(_stage(s) for s in re.findall(r"[\w-]+", values))
 
 
-def _items(lines: list[str]) -> Iterator[dict[str, int]]:
-    """Each list item's own keys, as key name -> line. The keys sit at the column of the item's
-    first key, after the dash: ``- id:`` (dash + 2) or the ``-   id:`` that ``pre-commit
-    sample-config`` writes (dash + 4)."""
-    for i, line in enumerate(lines):
-        item = STEP_START.match(line)
-        if not item:
-            continue
-        dash = len(item.group(1))
-        end = block_end(lines, i, dash)
-        key_col = len(line) - len(line[dash + 1:].lstrip())
-        keys: dict[str, int] = {}
-        for k, text in [(i, line[dash + 1:].strip())] + [(k, lines[k].strip()) for k in range(i + 1, end)
-                                                          if len(lines[k]) - len(lines[k].lstrip()) == key_col]:
-            m = re.match(r"([\w-]+)\s*:", text)
-            if m:
-                keys.setdefault(m.group(1), k)
-        yield keys
-
-
 def _value(lines: list[str], at: int) -> str:
     return lines[at].split(":", 1)[1].strip().strip("'\"")
 
 
-def _hooks(lines: list[str]) -> Iterator[tuple[str | None, str | None, frozenset[str] | None]]:
-    """(repo URL, hook id, stages) for each item: a repository entry has a URL and no id."""
+def _hooks(lines: list[str]) -> Iterator[tuple[str | None, str | None, frozenset[str] | None, bool]]:
+    """(repo URL, hook id, stages, can fail) for each item: a repository entry has a URL and no id."""
     top = next((k for k, ln in enumerate(lines) if re.match(r"default_stages\s*:", ln)), None)
     default = _stage_values(lines, top) if top is not None else None
-    for keys in _items(lines):
+    for keys in hook_items(lines):
         repo = _value(lines, keys["repo"]) if "repo" in keys else None
         hook = _value(lines, keys["id"]) if "id" in keys else None
         # An empty ``stages: []`` is unset: pre-commit falls back to ``default_stages``.
         stages = (_stage_values(lines, keys["stages"]) if "stages" in keys else None) or default
         if repo is not None or hook is not None:
-            yield repo, hook, stages
+            yield repo, hook, stages, hook is None or not masked(lines, keys)
 
 
 def _manual_only(stages: frozenset[str] | None) -> bool:
@@ -108,11 +91,11 @@ def pre_commit_guard(root: Path, tracked: frozenset[str] | None = None) -> PreCo
         lines = code_lines(text)
         tools: set[str] = set()
         repos: list[tuple[list[str], list[bool]]] = []  # (tools its URL names, whether each hook runs)
-        for repo, hook, stages in _hooks(lines):
+        for repo, hook, stages, fails in _hooks(lines):
             if repo is not None:
                 repos.append((tools_in(repo), []))
             if hook is not None:
-                runs = not _manual_only(stages)
+                runs = fails and not _manual_only(stages)
                 if repos:
                     repos[-1][1].append(runs)
                 if runs:
@@ -137,8 +120,8 @@ def secret_hooks(root: Path, file: str | None) -> dict[str, frozenset[str] | Non
         return {}
     lines = code_lines(read_text(root / file) or "")
     out: dict[str, frozenset[str] | None] = {}
-    for _, hook, stages in _hooks(lines):
-        if hook is not None and hook_tool(hook.lower()) in SECRET_TOOLS:
+    for _, hook, stages, fails in _hooks(lines):
+        if fails and hook is not None and hook_tool(hook.lower()) in SECRET_TOOLS:
             hook = hook.lower()
             # Two hooks with one id: the union of their stages, so either one being selected counts.
             if hook not in out:

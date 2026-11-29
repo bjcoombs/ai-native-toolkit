@@ -22,7 +22,10 @@ Gate kinds read (one gate per configuring file):
   per file that sets a floor; the highest ``threshold_percent`` in that file is
   its threshold.
 - ``pre_commit``: a root ``.pre-commit-config.yaml`` (or ``.yml``) with at least
-  one ``- id:`` hook. One gate per config, whatever its hook count.
+  one ``- id:`` hook that can fail. One gate per config, whatever its hook count. A
+  hook whose ``entry`` discards its own failure (``|| true``, ``|| printf``, a
+  trailing ``exit 0``; ``lib.pre_commit_hooks``, #1751) does not hold the gate, and
+  ``masked_hooks`` names it.
 - ``type_strictness``: mypy ``strict = true`` in ``[tool.mypy]`` of
   ``pyproject.toml`` or ``[mypy]`` of ``mypy.ini`` / ``.mypy.ini`` / ``setup.cfg``.
 
@@ -75,7 +78,7 @@ Guardrails stated (#767): does an instruction file tell an agent what the gates
 enforce? `scan_guardrails(repo_root, instruction_files, coverage_gate, excludes, scope)` runs from the
 scan table (`guardrails`, post-offers stage, headless `registered`) and returns the
 `guardrails` block (`GuardrailsBlock`): `{available, gates, enforced, stated, unstated,
-stated_pct, instruction_files_read, not_read}`. Each gate (`Guardrail`) is `{kind, tool,
+stated_pct, instruction_files_read, not_read, masked_hooks}`. Each gate (`Guardrail`) is `{kind, tool,
 rule, threshold, file, line, stated, stated_in, snippet}`, one per configuring file:
 `complexity_limit` (ruff's mccabe `max-complexity` when `C901` is selected, the most
 specific matching selector winning and an ignore winning a tie, as Ruff resolves it; ruff's
@@ -83,8 +86,9 @@ default 10 when unset, in `pyproject.toml`, `ruff.toml` or `.ruff.toml`; flake8
 `max-complexity` or `max_complexity` in `.flake8`, `setup.cfg` or `tox.ini`), `coverage_floor` (per file
 of the `coverage_gate` block, its counted gate with the highest `threshold_percent`, through
 `coverage_gate.gates_something`, never re-parsed), `pre_commit` (a root
-`.pre-commit-config.yaml` with at least one `- id:` hook, one gate whatever its hook
-count) and `type_strictness` (mypy `strict = true` in `[tool.mypy]`, `mypy.ini`,
+`.pre-commit-config.yaml` with at least one `- id:` hook that can fail, one gate whatever
+its hook count; `masked_hooks` holds the ids of the hooks that discard their own failure,
+#1751) and `type_strictness` (mypy `strict = true` in `[tool.mypy]`, `mypy.ini`,
 `.mypy.ini` or `setup.cfg`). Ruff, flake8 and mypy configs are read wherever they sit
 (`config_files`, through `coverage_gate.walk_named`: the coverage scan's bounded walk with
 the built-in and user excludes), so each package's own `pyproject.toml` is a gate of its
@@ -111,8 +115,9 @@ threshold, the configuring file and the command that checks it. `stated_pct` is
 level 2 at 100; `head_structure`, graded measured) reads `not_applicable` (#1407), never 0. `not_read` names the gate forms not read yet (eslint
 `complexity`, TypeScript `strict`, file-size ratchets, architecture tests, required CI
 checks and branch protection, sign-off rules). Counts-only keeps `kind`, `tool`, `rule`,
-the numbers, `file` and `stated_in` as paths, and drops `snippet` (and `not_read` to its
-length). Stdlib plus `lib.testing.coverage_gate`. Tests: `tests/test_guardrails.py`.
+the numbers, `file` and `stated_in` as paths, and drops `snippet` (and `not_read` and
+`masked_hooks` to their lengths). Stdlib plus `lib.testing.coverage_gate`, `lib.pre_commit_hooks`
+and `lib.secrets_guard_lines`. Tests: `tests/test_guardrails.py`.
 """
 from __future__ import annotations
 
@@ -123,7 +128,9 @@ from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any, Literal, NotRequired, TypedDict
 
+from lib.pre_commit_hooks import hooks_and_masked
 from lib.run.run_scope import Scope
+from lib.secrets_guard_lines import code_lines
 from lib.testing.coverage_gate import Bases, CoverageGate, Excludes, gates_something, walk_named
 
 GateKind = Literal["complexity_limit", "coverage_floor", "pre_commit", "type_strictness"]
@@ -175,6 +182,7 @@ class GuardrailsBlock(TypedDict):
     stated_pct_reason: NotRequired[str]  # NO_GATES_REASON, when stated_pct is null
     instruction_files_read: int
     not_read: list[str]
+    masked_hooks: list[str]  # pre-commit hook ids that cannot fail (#1751)
 
 
 # --- reading the gates ---------------------------------------------------------
@@ -304,12 +312,16 @@ def _mypy_gate(root: Path, name: str) -> Guardrail | None:
                  _line_of(found[1], r"^\s*strict\s*[=:]"))
 
 
-def _pre_commit_gate(root: Path) -> Guardrail | None:
+def _pre_commit(root: Path) -> tuple[Guardrail | None, list[str]]:
+    """The first root config with a ``- id:`` hook: its gate, None when every hook is masked
+    (#1751), and the masked hook ids."""
     for name in _PRE_COMMIT_FILES:
         text = _read_text(root / name)
         if text is not None and any(_HOOK_RE.match(line) for line in text.splitlines()):
-            return _gate("pre_commit", "pre-commit", "hooks", None, name, None)
-    return None
+            hooks, masked = hooks_and_masked(code_lines(text))
+            gate = _gate("pre_commit", "pre-commit", "hooks", None, name, None)
+            return (gate if len(masked) < len(hooks) or not hooks else None), masked
+    return None, []
 
 
 def _coverage_gates(block: Mapping[str, Any] | None) -> list[Guardrail]:
@@ -436,9 +448,11 @@ def _nearest_above(root: Path, base: Path | None, applied: list[str], order: tup
 
 def find_gates(root: Path, coverage_gate: Mapping[str, Any] | None,
                excludes: Excludes | None = None,
-               bases: Bases = None) -> list[Guardrail]:
+               bases: Bases = None,
+               pre_commit: Guardrail | None = None) -> list[Guardrail]:
     """Every gate this module reads under ``root`` (or ``bases``, the scope's absolute
-    folders under it), in kind order then file order."""
+    folders under it), in kind order then file order. ``pre_commit`` is the root config's gate
+    (``_pre_commit``), read once by the caller."""
     files = config_files(root, excludes, bases)
 
     def applied(order: tuple[str, ...], configures: Callable[[Path, str], bool]) -> list[str]:
@@ -450,7 +464,7 @@ def find_gates(root: Path, coverage_gate: Mapping[str, Any] | None,
     gates: list[Guardrail | None] = [
         _ruff_gate(root, rel) for rel in applied(_RUFF_FILES, _configures_ruff)]
     gates += [_flake8_gate(root, rel) for rel in applied(_FLAKE8_FILES, _configures_flake8)]
-    gates += [*_coverage_gates(coverage_gate), _pre_commit_gate(root)]
+    gates += [*_coverage_gates(coverage_gate), pre_commit]
     gates += [_mypy_gate(root, rel) for rel in applied(_MYPY_FILES, _configures_mypy)]
     return [gate for gate in gates if gate is not None]
 
@@ -551,7 +565,8 @@ def scan_guardrails(repo_root: Path | str, instruction_files: Iterable[str],
     """
     root = Path(repo_root).resolve()
     bases = _scope_bases(root, scope)
-    gates = find_gates(root, coverage_gate, excludes, bases)
+    pre_commit, masked_hooks = _pre_commit(root)
+    gates = find_gates(root, coverage_gate, excludes, bases, pre_commit)
     lines, read = _instruction_lines(root, instruction_files)
     for gate in gates:
         where = next((rel for rel, line in lines if states(gate, line)), None)
@@ -568,6 +583,7 @@ def scan_guardrails(repo_root: Path | str, instruction_files: Iterable[str],
         "stated_pct": round(100.0 * stated / len(gates), 1) if gates else None,
         "instruction_files_read": read,
         "not_read": [*NOT_READ, *(NOT_READ_SCOPED if bases is not None else ())],
+        "masked_hooks": masked_hooks,
     }
     if not gates:
         block["stated_pct_reason"] = NO_GATES_REASON
