@@ -6,7 +6,7 @@ found". `rg --head-limit` is one such flag: ripgrep has no `--head-limit` and ex
 with "unrecognized flag". Limit rg output by piping to `head` instead.
 
 The table below names each rejected option per tool. The scan reads every fenced
-block in `agents/` and `skills/`, finds each command that starts with the tool
+block in `agents/` and `skills/`, joins backslash-continued lines, finds each command that starts with the tool
 (at a line start, or after `|`, `;`, `&&`, `||` or `$(`), and fails on any listed
 option in that command.
 """
@@ -33,14 +33,26 @@ def _docs() -> list:
 
 
 def _fenced_lines(path: Path) -> list:
+    """Each fenced shell line with its line number; a line ending in `\\` joins the next."""
     out = []
     inside = False
+    start, held = 0, ""
     for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         if _FENCE.match(line):
             inside = not inside
+            if held:
+                out.append((start, held))
+            start, held = 0, ""
             continue
-        if inside:
-            out.append((n, line))
+        if not inside:
+            continue
+        if not held:
+            start = n
+        if line.rstrip().endswith("\\"):
+            held += line.rstrip()[:-1] + " "
+            continue
+        out.append((start, held + line))
+        held = ""
     return out
 
 
@@ -83,6 +95,15 @@ def test_scan_catches_the_flag(tmp_path, line):
     doc = tmp_path / "doc.md"
     doc.write_text(f"intro\n```bash\n{line}\n```\n", encoding="utf-8")
     assert len(_scan(doc)) == 1
+
+
+def test_scan_joins_continuation_lines(tmp_path):
+    doc = tmp_path / "doc.md"
+    doc.write_text(
+        "```bash\nrg --files --hidden \\\n  -g '!.git/**' \\\n  --head-limit 5\n```\n",
+        encoding="utf-8",
+    )
+    assert _scan(doc) == ["2: rg --head-limit"]
 
 
 def test_scan_ignores_prose_and_head_pipes(tmp_path):
