@@ -96,7 +96,7 @@ _GO_NO_TESTS = frozenset({
     "vet", "build", "mod", "fmt", "install", "generate", "version", "env", "get", "list", "work",
     "clean", "doc", "fix"})
 _PM_NO_TESTS = _PM_INSTALL | frozenset({
-    "ci", "audit", "pack", "ls", "list", "config", "cache", "login", "version", "outdated", "why",
+    "audit", "pack", "ls", "list", "config", "cache", "login", "version", "outdated", "why",
     "prune", "dedupe", "rebuild", "store", "info", "view", "whoami", "set", "immutable"})
 _ACTION_TESTS = _TEST_WORDS | {"cypress", "playwright", "jest", "vitest", "tox"}
 _ACTION_NOT_RUN = frozenset({
@@ -238,8 +238,8 @@ def _package_script(head: str, words: list[str]) -> bool | None:
         return None   # which script runs where is not read
     if pos[0] in _PM_TEST:
         return _optional(words, True)
-    if pos[0] in _PM_NO_TESTS:
-        return False
+    if pos[0] in _PM_NO_TESTS or pos[0] == "ci" and head in ("npm", "bun"):
+        return False   # npm ci, bun ci: a frozen install; yarn ci, pnpm ci run a script
     return False if head == "npm" else _name_verdict(pos[0])
 
 

@@ -145,6 +145,11 @@ _UNREAD += [
 ]
 
 
+# ``ci`` installs only under npm and bun; in yarn and pnpm it is a package script.
+_UNREAD += ["yarn ci", "pnpm ci", "pnpm run ci", "yarn run ci"]
+_NO_TESTS += ["npm ci", "bun ci", "npm ci --ignore-scripts"]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True
