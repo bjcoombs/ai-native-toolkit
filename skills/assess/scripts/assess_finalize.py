@@ -66,7 +66,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.scoring.action_conditions import condition_errors
-from lib.report.blocker_actions import blocker_status, slot_one_condition, slot_one_errors
+from lib.report.action_identity import match_prior_action, read_prior_action_status
+from lib.report.blocker_actions import blocker_status, slot_one_condition, slot_one_errors, stamp_blockers
 from lib.card_lint import done_when_warnings
 from lib.card_refresh import refresh_card
 from lib.scoring.headline import as_headline
@@ -74,7 +75,7 @@ from lib.headline_kinds import disclosure_errors
 from lib.report.evidence_check import check_evidence, describe
 from lib.report.gap_actions import action_mode
 from lib.testing.mutation_cap import layer6_cap_violation
-from lib.report.reviewed_findings import action_entries, carried_completed, reopened_status
+from lib.report.reviewed_findings import carried_completed, reopened_status
 from lib.run.run_scope import assess_dir_for, resolve_scope
 from lib.run_context_types import ActionLifecycle, FinalizeInput, JsonDict
 from lib.report.wiki_writer import (
@@ -249,7 +250,7 @@ ACTION_REQUIRED_KEYS = {"rank", "action", "done_when", "scope_fence"}
 # actions.json schema version. v2 adds executor-lifecycle fields (status /
 # claimed_by / completed_sha) plus a deterministic execution ``mode`` per action
 # and a top-level ``run_id`` stamp. v1 (schema:1, no lifecycle fields) is still
-# read for status carry-forward - see _read_prior_action_status.
+# read for status carry-forward - see lib/report/action_identity.py.
 ACTIONS_SCHEMA_VERSION = 2
 
 # The executor lifecycle. A fresh action is ``pending``; an executor ``claimed``
@@ -262,148 +263,6 @@ ACTION_STATUS_VALUES = frozenset({"pending", "claimed", "done", "reopened"})
 # else - rank, mode, done_when, scope_fence - is recomputed each run from the
 # freshest findings.
 _ACTION_CARRY_FIELDS = ("status", "claimed_by", "completed_sha")
-
-
-def _action_paths(entry: JsonDict) -> frozenset[str]:
-    """The files an action names, as a set.
-
-    The ``files`` list is the source; a singular ``path`` is accepted as a
-    fallback. A set, so order and a repeated entry make no difference. Empty
-    when the entry names no file - which is what an action with no deterministic
-    fields at all looks like, and what the refusal in ``_match_prior_action``
-    reads to tell "different work" from "nothing to compare".
-    """
-    files = entry.get("files")
-    paths = (
-        {f for f in files if isinstance(f, str) and f}
-        if isinstance(files, list)
-        else set()
-    )
-    if not paths:
-        single = entry.get("path")
-        if isinstance(single, str) and single:
-            paths = {single}
-    return frozenset(paths)
-
-
-def _action_identity_key(entry: JsonDict) -> str | None:
-    """The deterministic identity of an action: its finding plus its paths.
-
-    Rank reshuffles between runs and the directive text is written afresh by the
-    model each run, but "the hidden_coupling between src/foo.go and src/bar.go"
-    is the same piece of work under either. The paths come from the entry's
-    ``files`` list, falling back to a singular ``path``; they are sorted, so a
-    reordered list is still the same identity. ``None`` when the entry carries
-    no finding or no path - a judgement-filled slot has no deterministic fields,
-    and its text remains the only identity available.
-    """
-    finding = entry.get("finding")
-    if not isinstance(finding, str) or not finding:
-        return None
-    paths = _action_paths(entry)
-    if not paths:
-        return None
-    return "\x00".join(["finding", finding, *sorted(paths)])
-
-
-def _action_text_key(entry: JsonDict) -> str | None:
-    """The fallback identity: the action directive text, as written.
-
-    ``None`` for an empty directive: ``ACTION_REQUIRED_KEYS`` checks that the
-    key is present, not that it says anything, and every empty string would
-    otherwise index into one bucket.
-    """
-    text = entry.get("action")
-    return "\x00".join(["action", text]) if isinstance(text, str) and text else None
-
-
-def _read_prior_action_status(assess_dir: Path) -> dict[str, list[JsonDict]]:
-    """Prior actions indexed for status carry-forward, by identity and by text.
-
-    Each prior entry is registered under every key it can be found by: its
-    identity (finding plus paths) when it has one, and always its ``action``
-    text. Registering both is what lets a contract written before identity keys
-    existed - it carries no finding at all - still match on text on the first
-    run after the upgrade, while a contract that does carry those fields matches
-    on them even when the text was reworded. The two key spaces are prefixed, so
-    a text can never collide with an identity.
-
-    A key maps to a **list**, in the order the entries appear (the contract is
-    written sorted by rank). Text keys genuinely collide: the core renders one
-    canned directive per finding type, so two prior actions on different files
-    routinely carry byte-identical text, and keeping only one of them would hide
-    the other from carry-forward and leave which one survives to file order.
-
-    Reads v1 and v2 contracts alike - a v1 entry simply carries no lifecycle
-    fields, so a re-run over a v1 actions.json initialises every action to
-    pending (backward compatible). A missing or unreadable prior contract yields
-    no carry-forward, not an error.
-    """
-    path = assess_dir / "actions.json"
-    if not path.exists():
-        return {}
-    try:
-        prior = json.loads(path.read_text(encoding="utf-8"))
-    except (json.JSONDecodeError, OSError):
-        return {}
-    out: dict[str, list[JsonDict]] = {}
-    for a in action_entries(prior, tag_completed=True):  # ``actions`` then ``completed``
-        for key in (_action_identity_key(a), _action_text_key(a)):
-            if key is not None:
-                out.setdefault(key, []).append(a)
-    return out
-
-
-def _match_prior_action(prior: dict[str, list[JsonDict]], action: JsonDict) -> JsonDict:
-    """The prior entry for this action: identity first, then the text fallback.
-
-    Identity wins because it survives a rewording. Text is tried second because
-    a pre-change prior has no identity to match, and because an action with no
-    finding has none either.
-
-    A text hit is refused when the two entries share no file. The directive is
-    not free text per file: the core renders one canned phrase per finding type
-    (``FINDING_ACTIONS`` in ``lib/keyhole/keyhole_signals.py``) with the path in its own
-    column, so two hotspots sharing a finding carry byte-identical directives.
-    Without the refusal a newly flagged file would inherit the completed status
-    of a different file that happened to share the phrase - the very false carry
-    the identity key exists to prevent.
-
-    The test is disjointness, not inequality. ``files`` is transcribed by the
-    model, so the same piece of work can gain or lose a path between runs - a
-    coupling action that named two files and now names three is still that
-    action, and refusing it would reset completed work, which is the defect this
-    change exists to remove. One file in common is enough to call it the same
-    work; none at all is what says otherwise.
-
-    The refusal reads the paths, not the identity keys, so it holds on both
-    sides even where no identity exists: ``finding`` is recommended and not
-    required, so either entry may name files while carrying no finding. An entry
-    naming no file at all is not evidence of different work - it is the shape a
-    pre-change contract and a judgement slot both have - so the text match
-    stands whenever either side has nothing to compare.
-
-    Where several prior entries share a directive, the one sharing a file wins
-    outright; an entry with nothing to compare is taken only if no candidate
-    shares a file, and the earliest such entry is taken, so the result follows
-    the contract's rank order rather than its file order.
-    """
-    identity = _action_identity_key(action)
-    if identity is not None and prior.get(identity):
-        return prior[identity][0]
-    text = _action_text_key(action)
-    if text is None:
-        return {}
-    new_paths = _action_paths(action)
-    nothing_to_compare: JsonDict = {}
-    for candidate in prior.get(text, []):
-        prior_paths = _action_paths(candidate)
-        if new_paths and prior_paths:
-            if not new_paths.isdisjoint(prior_paths):
-                return candidate
-        elif not nothing_to_compare:
-            nothing_to_compare = candidate
-    return nothing_to_compare
 
 
 def _carry_status_fields(prior_entry: JsonDict) -> ActionLifecycle:
@@ -451,7 +310,7 @@ def _write_actions_contract(
     directive text; ``mode`` is derived deterministically from ``finding``.
     Returns the entries written, ``[]`` when none is well formed.
     """
-    prior = _read_prior_action_status(assess_dir)
+    prior = read_prior_action_status(assess_dir)
     valid = []
     for a in actions:
         if not isinstance(a, dict) or not ACTION_REQUIRED_KEYS <= set(a):
@@ -469,7 +328,7 @@ def _write_actions_contract(
     for a in sorted(valid, key=lambda a: a["rank"]):
         # Keep whatever the LLM supplied, then stamp the v2 lifecycle + derived
         # mode over it. A done action back from ``completed`` reopens (#721).
-        matched.append(_match_prior_action(prior, a))
+        matched.append(match_prior_action(prior, a))
         life = _carry_status_fields(matched[-1])
         life["status"] = blocker_status(a, reopened_status(matched[-1], life["status"]), held)  # #1646
         entries.append({**_kept_sub_items(a), **life, "mode": action_mode(a.get("finding"))})
@@ -702,7 +561,7 @@ def finalize_run(*, assess_dir: Path, repo_root: Path | None = None) -> None:
     _finalize_hotspot_actions(assess_dir, hotspot_actions=data.get("hotspot_actions", {}))
     actions = data.get("actions")
     if isinstance(actions, list) and actions:
-        written = _write_actions_contract(assess_dir, actions, run_id=ctx.get("run_id"), held=slot_one_condition(ctx))
+        written = _write_actions_contract(assess_dir, stamp_blockers(actions, ctx), run_id=ctx.get("run_id"), held=slot_one_condition(ctx))
         for w in done_when_warnings(written):  # the card's Done when lint, on what was written
             print(f"finalize: warning: {w}", file=sys.stderr)
     # The core worded the card before this run's Top 3 existed: name its first open action now.

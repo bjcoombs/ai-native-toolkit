@@ -19,8 +19,9 @@ budget), and one fixed sentence for all of them told a reader to change what was
 - the launch budget (``nested_instructions.budget.claude_code.lines``: the root file, its imports
   and the unscoped rules) carries a ``file`` only when it is the one file Claude Code loads.
 
-Levels are read from the first: with level 1 unmet (no committed instruction file) only that
-criterion is listed, since the later ones follow from it. A criterion these words do not cover, unmet or not measured
+Levels are read from the first: with level 1 (the committed instruction file) unmet or not
+measured, no later level is read, since its criteria follow from it. Not measured with nothing
+unmet beside it gives ``[]``. A criterion these words do not cover, unmet or not measured
 (a caller's own model), or no unmet criterion at all, gives ``[]``, and the reader then words the whole gate
 (``gate_words``). ``level_tally.level_result`` adds the list as ``instruction_gaps``, so the run
 context's ``level`` block and the fleet's level results read alike; a unit's entry does not copy it.

@@ -45,7 +45,8 @@ every key finalize keeps an action by (``ACTION_KEYS``), or finalize would drop 
 would read rank 2. It returns one message on a breach, ``[]`` otherwise, including for no
 actions and a degraded block. ``blocker_status`` reopens a rank-1 blocker action that ``assess_finalize`` would carry forward as
 ``done`` from the previous ``actions.json``: the gate still reads unmet, and a done rank 1 would
-leave the card reading rank 2.
+leave the card reading rank 2. ``stamp_blockers`` marks each blocker action with its gate
+(``blocker_gate``), the identity ``lib/report/action_identity.py`` carries its lifecycle by.
 
 With rank 1 on the blocker action, ``lib/card_refresh.py`` rewrites Start here and Done when from
 it, so the card's Blocks and Start here lines name one gate after finalize. Finalize pins the
@@ -67,7 +68,7 @@ from lib.scoring.levels import MaturityModel
 from lib.scoring.step_reading import first_measured
 
 __all__ = ["ACTION_KEYS", "BLOCKER_KEY", "blocker_status", "build_blocker_actions", "slot_one_condition",
-           "slot_one_errors"]
+           "slot_one_errors", "stamp_blockers"]
 
 BLOCKER_KEY = "blocker_actions"
 # The keys finalize needs to keep an action (``assess_finalize.ACTION_REQUIRED_KEYS``; a test pins the copy).
@@ -160,6 +161,22 @@ def blocker_status(entry: Mapping[str, Any], status: str, held: str | None) -> s
 
 def _words(text: Any) -> str:
     return " ".join(text.split()) if isinstance(text, str) else ""
+
+
+def stamp_blockers(actions: Sequence[Any], ctx: Mapping[str, Any]) -> list[Any]:
+    """``actions`` with ``blocker_gate`` on each entry that is a blocker action (its condition and
+    its ``action`` text, spacing aside), and on no other: carry-forward then reads it by gate and
+    condition, not by text that holds measured values (#1746)."""
+    blockers = ctx.get(BLOCKER_KEY)
+    gates = {(b.get("condition"), _words(b.get("action"))): b.get("gate")
+             for b in blockers if isinstance(b, Mapping)} if isinstance(blockers, list) else {}
+    out: list[Any] = []
+    for a in actions:
+        if isinstance(a, Mapping):
+            gate = gates.get((a.get("condition"), _words(a.get("action"))))
+            a = {k: v for k, v in a.items() if k != "blocker_gate"} | ({"blocker_gate": gate} if gate else {})
+        out.append(a)
+    return out
 
 
 def _stands_in(entry: Mapping[str, Any], ctx: Mapping[str, Any]) -> bool:
