@@ -278,7 +278,7 @@
         "grpa/svc1": "552336d0c1ddbcd7c24cb58c74681f45d298e1b8112cbf33280148dd06fa5083",
         "grpb/lib1": "b886c641849a8689f31e0a63054f240dd108ee11b31f91c6ad74de7a41985926"
       },
-      "revision": 2
+      "revision": 3
     },
     "core.layer_grades": {
       "repos": {
