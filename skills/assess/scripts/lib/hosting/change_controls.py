@@ -15,7 +15,9 @@ GitHub. ``repos/<slug>`` gives the default branch. Per branch, the effective rul
 (``repos/<slug>/rules/branches/<b>``, read access, inherited rulesets included; the read
 ``review_reality`` makes, ``review_reality.read_branch_rules``) and classic protection
 (``repos/<slug>/branches/<b>/protection``; a 404 "Branch not protected" is a clean
-unprotected, ``config_drift.not_protected``). GitHub enforces both, so a flag is true when
+unprotected, and so is the 404 "Not Found" a caller without admin access gets when
+``repos/<slug>/branches/<b>`` reports ``protection.enabled`` false,
+``config_drift.no_classic_protection``). GitHub enforces both, so a flag is true when
 either source sets it, false when both were read and neither does, and null when neither says
 true and one was refused. A count needs both sources: ``required_approvals`` is the larger of
 the two ``required_approving_review_count`` values (``review_reality.approval_count``) and
@@ -83,7 +85,7 @@ from typing import Any, Literal, TypedDict, cast
 from urllib.parse import quote
 
 from lib.assess_config import load_config
-from lib.hosting.config_drift import not_protected, read_ruleset
+from lib.hosting.config_drift import no_classic_protection, read_ruleset
 from lib.hosting.gh_cli import GhUnavailable, gh_api, open_github, unavailable
 from lib.hosting.gitlab_cli import (GitlabProject, branch_protection, glab_api, open_gitlab,
                                     protected_branches)
@@ -287,7 +289,7 @@ def _github_branch(slug: str, name: str, default: bool,
             raise GhUnavailable("gh_bad_json: the branch protection was not an object")
         prot = live
     except GhUnavailable as e:
-        if not_protected(e):
+        if no_classic_protection(slug, ref, e):
             prot = {}
         else:
             prot_reason = _refusal(e)

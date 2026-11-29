@@ -55,7 +55,7 @@ precedes every gate line.
    as a gate not held (#1640); when every blocking gate reads so, the line opens ``Step 3 not
    measured:`` in place of ``Blocks Step 3:``. The
    Start here line then names the hazard's fix, or says nothing is to do while the decline
-   stands and how to lift it. When that one gate is all that
+   stands and how to lift it (the agent-level marker, or the ``.disabled`` hook files). When that one gate is all that
    stands below a higher Step whose other gates already hold (``headline.one_change_ceiling``,
    #1333), the line adds ``; that one change reaches Step 3.``. When the monorepo unit roll-up
    (``unit_rollup.learn_from``, #1155) names a unit that already holds the first blocking
@@ -68,7 +68,9 @@ precedes every gate line.
    pruning ledger credits, a model or model-version change),
    and what could not be read, with its reason. Nothing moved: no line. A missing or
    degraded block reads ``Since last run: not known.``;
-5. ``Start here: ...`` and 6. ``Done when: ...``, exactly one each: the first open entry of
+5. ``Start here: ...`` and 6. ``Done when: ...``, exactly one each. When a hazard or a declined
+   condition blocks the first measured gate, both are that blocker's (item 3), whatever the Top 3
+   holds (#1757). Otherwise: the first open entry of
    ``.assess/actions.json`` by rank (``first_action``; its ``first_step``, in backticks unless
    it already holds some, else its ``action``, and its ``done_when``). With no open action:
    below the top Step, the first blocking gate that was measured, else the first
@@ -78,7 +80,8 @@ precedes every gate line.
    as it stands when the run starts, the file the previous run's finalize step wrote (or the
    committed one), because this run's finalize writes its own Top 3 later. ``assess_finalize.py``
    then re-renders these two lines from the Top 3 it has just written (``lib/card_refresh.py``,
-   which calls ``start_lines``), so the finished card names this run's first open action.
+   which calls ``start_lines``), so the finished card names this run's first open action
+   (or keeps the hazard's or decline's lines).
    The file read is ``<assess_dir>/actions.json`` only: a scoped run reads
    ``.assess/<slug>/actions.json`` and never the whole-repo ``.assess/actions.json``, whose
    actions belong to another scope; without its own file it falls back as above.
@@ -119,6 +122,7 @@ from lib.scoring.headline import (GATE_CHANGE, GATE_NOUN, GLOSSARY_URL, gate_not
 from lib.scoring.step_reading import first_measured, next_unread, step_reading, unread_gap
 from lib.scoring.levels import MaturityModel
 from lib.model_change import model_changed_line
+from lib.run.decline_markers import HOOKS_DISABLED
 from lib.since_last_run import FIRST_RUN, UNKNOWN_CLOSED, step_words
 from lib.vocabulary import IN_PLACE
 
@@ -227,8 +231,12 @@ def _special_start(level: Mapping[str, Any], blocker: Mapping[str, Any]) -> tupl
         return (f"Start here: {_sentence(task[:1].upper() + task[1:])}",
                 f"Done when: the next `/assess` run no longer reads the hazard {cid}.")
     if blocker.get("state") == "declined":
-        return ("Start here: nothing, while the repository declines agents. To lift the decline, "
-                "remove `.assess/agents-declined.json`.",
+        declined = level.get("declined")
+        hooks = isinstance(declined, list) and any(
+            isinstance(d, Mapping) and d.get("id") == cid and d.get("source") == HOOKS_DISABLED for d in declined)
+        why, lift = (("the repository's agent hooks are disabled", "remove the `.disabled` suffix from those hook files")
+                     if hooks else ("the repository declines agents", "remove `.assess/agents-declined.json`"))
+        return (f"Start here: nothing, while {why}. To lift the decline, {lift}.",
                 f"Done when: the decline is lifted and the next `/assess` run reads {cid} met.")
     return None
 
@@ -427,14 +435,16 @@ def since_line(since: Any) -> str | None:
 
 
 def start_lines(level: Mapping[str, Any], action: CardAction | None) -> tuple[str, str]:
-    """The card's ``Start here:`` and ``Done when:`` lines: ``action``'s, else the first blocking
-    gate as a task, else the next run of ``/assess``."""
-    if action is not None:
-        return f"Start here: {action['start']}", f"Done when: {_sentence(action['done_when'])}"
+    """The card's ``Start here:`` and ``Done when:`` lines: the hazard's or decline's when one
+    blocks the first measured gate (#1757), else ``action``'s, else that gate as a task, else the
+    next run of ``/assess``."""
     # the first measured blocking gate, the one the badge's next: names (#1640)
     first = first_measured(blocking_gates(level))
-    if first is not None and (special := _special_start(level, first)) is not None:
+    special = None if first is None else _special_start(level, first)
+    if special is not None:  # no Top 3 row words a hazard or a decline
         return special
+    if action is not None:
+        return f"Start here: {action['start']}", f"Done when: {_sentence(action['done_when'])}"
     if first is not None:
         gate = str(first.get("gate", ""))
         # the instructions gate names only its failing criteria (#1746)

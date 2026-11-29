@@ -32,7 +32,8 @@ render-side helpers (radial shells, node classes, ghost grouping) live in
 ``.. include::``, toctrees; a Sphinx root's index is an entry) are read by
 ``lib.docs.doc_rst``, AsciiDoc and Antora docs (``xref:``, ``include::``; an
 Antora nav is an entry) by ``lib.docs.doc_adoc``; link parents and the directory breakdown live in
-``lib.docs.doc_graph_rows``. Full reference: lib/docs/doc_graph.md.
+``lib.docs.doc_graph_rows``; Mintlify navigation (an entry) and site routes are
+read by ``lib.docs.doc_mintlify``. Full reference: lib/docs/doc_graph.md.
 """
 from __future__ import annotations
 
@@ -52,6 +53,7 @@ from lib.docs.doc_graph_rows import link_parents as _link_parents
 from lib.docs.doc_links import (
     INLINE_CODE_RE, LinkHarvest, harvest_links, missing_xrefs, strip_fenced_lines,
 )
+from lib.docs.doc_mintlify import find_sites
 from lib.docs.doc_rst import (
     RST_DISCOVERY_EXTENSIONS, UNPARSED_DOC_FORMATS, harvest_rst_links, is_sphinx_index,
     sphinx_filter, unparsed_formats,
@@ -673,10 +675,10 @@ def build_doc_graph(
     )
 
     graph = nx.DiGraph()
-    for d in docs:
-        graph.add_node(rel(d))
+    graph.add_nodes_from(rel(d) for d in docs)
+    sites = find_sites(docs, repo_root, extra_exclude_dirs, extra_exclude_patterns)
     harvest = harvest_links(
-        docs, without_adoc(texts), repo_root, graph, rel, code_exts=CODE_EXTENSIONS,
+        docs, without_adoc(texts), repo_root, graph, rel, code_exts=CODE_EXTENSIONS, routes=sites.route,
         doc_exts=DOC_EXTENSIONS | RST_DISCOVERY_EXTENSIONS | ADOC_EXTENSIONS)
     harvest_rst_links(docs, texts, repo_root, graph, harvest)
     harvest_adoc_links(docs, texts, repo_root, graph, harvest)
@@ -697,6 +699,7 @@ def build_doc_graph(
         extra_exclude_patterns=extra_exclude_patterns,
         scope=scope,
     )
+    base_hubs += sites.add_navigation(graph, docs, rel, harvest, scope)
 
     raw_docs, raw_trees, notes_docs, notes_trees = _excluded_layers(
         graph, docs, repo_root, rel, base_hubs, harvest.machine_links,

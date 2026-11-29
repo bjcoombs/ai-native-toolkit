@@ -35,8 +35,9 @@ def _no_ci_test_step(blocker: dict[str, Any] | None = None) -> dict[str, Any]:
     return _level(2, {"step": 3, "blockers": [blocker or _blocker()]}, conds)
 
 
-# Several score-1 attention rows: the low-signal ranking prescribes rank 1 only.
-ATTENTION = [{"path": f"src/m{n}.py", "findings": ["lying_map"], "score": 1} for n in range(4)]
+# One score-2 row above a three-way tie: only rank 1 is prescribed (#1647).
+ATTENTION = [{"path": "src/m0.py", "findings": ["lying_map", "unactioned_intent"], "score": 2},
+             *({"path": f"src/m{n}.py", "findings": ["lying_map"], "score": 1} for n in range(1, 4))]
 PRESCRIBED = [{"path": "src/m0.py", "action": "Fix or delete the doc.", "findings": ["lying_map"], "rank": 1}]
 
 

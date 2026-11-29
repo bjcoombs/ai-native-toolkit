@@ -921,12 +921,12 @@ GitHub's own secret scanning and push protection settings, read through gh. They
 
 It lists the gates the repository configures and whether an instruction file states each rule and threshold, so an agent learns a gate before CI turns red on it.
 
-Lists the gates the repository configures: a ruff or flake8 complexity limit, the coverage floor, pre-commit hooks and mypy strict. It checks whether a graded instruction file states each gate's rule and threshold. An unstated gate carries a ready one-line snippet.
+Lists the gates the repository configures: a ruff or flake8 complexity limit, the coverage floor, pre-commit hooks that can fail and mypy strict. It checks whether a graded instruction file states each gate's rule and threshold. An unstated gate carries a ready one-line snippet.
 
 - Collector: `core.guardrails`, reading `repo_root`, `instruction_files`, `coverage_gate`, `excludes`, `scope`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
-- Counts-only: numbers, booleans and nulls kept; strings by field: `guardrails.gates.kind` token, `guardrails.gates.rule` token, `guardrails.gates.snippet` drop, `guardrails.gates.stated_in` path, `guardrails.gates.tool` token, `guardrails.not_read` drop, `guardrails.stated_pct_reason` token.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `guardrails.gates.kind` token, `guardrails.gates.rule` token, `guardrails.gates.snippet` drop, `guardrails.gates.stated_in` path, `guardrails.gates.tool` token, `guardrails.masked_hooks` drop, `guardrails.not_read` drop, `guardrails.stated_pct_reason` token.
 - Used by: row `guardrails-stated`.
 - Evidence: `guardrails.stated_pct` head_structure (measured).
 - Not measured when: it cannot read its input; the block says why.

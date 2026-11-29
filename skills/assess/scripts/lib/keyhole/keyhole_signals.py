@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from itertools import takewhile
 from pathlib import Path
 from typing import Any, TypeVar, cast
 
@@ -1043,17 +1044,17 @@ def build_keyhole_summary(findings: list[DerivedFinding]) -> KeyholeSummary:
 MAX_PRESCRIBED_ACTIONS = 3
 
 
-def is_attention_low_signal(attention: list[AttentionRow]) -> bool:
-    """True when no attention row lands in more than one negative finding.
+def _untied_head(attention: list[AttentionRow], limit: int) -> list[AttentionRow]:
+    """The leading rows, up to ``limit``, before the first score three or more rows share:
+    such a score does not separate its rows, nor is a row below them raised past them (#1647)."""
+    shared = Counter(unit["score"] for unit in attention)
+    return list(takewhile(lambda unit: shared[unit["score"]] <= 2, attention[:limit]))
 
-    A top score of 1 means the ranking separates nothing across axes, so its
-    rows 2-3 carry no more signal than any other score-1 path; prescribing them
-    would crowd out actions the report writer can justify. Only the fully flat
-    ranking is capped: once any row scores 2 or more the list keeps its usual
-    three prescribed actions, since its top already separates. Empty attention
-    is ``False``: there is nothing to prescribe, so nothing to cap.
-    """
-    return bool(attention) and max(unit["score"] for unit in attention) <= 1
+
+def is_attention_low_signal(attention: list[AttentionRow]) -> bool:
+    """True when a tie held back a row that would have filled a prescribed slot."""
+    head = _untied_head(attention, MAX_PRESCRIBED_ACTIONS)
+    return len(head) < len(attention[:MAX_PRESCRIBED_ACTIONS])
 
 
 def build_prescribed_actions(
@@ -1061,18 +1062,19 @@ def build_prescribed_actions(
     findings: list[DerivedFinding],
     max_actions: int = MAX_PRESCRIBED_ACTIONS,
 ) -> list[PrescribedAction]:
-    """Map the top attention units to their finding-derived prescribed actions.
+    """Map the top untied attention units to their finding-derived prescribed actions.
 
     The attention list already ranks units by negative-finding count; this picks
     the action for each unit's *worst* finding (severity = ``FINDING_ORDER``
     minus the positive ``refactor_boundary``, so the deterministic worst-first
     order is the single source of truth). Returns ``{path, action, findings,
-    rank}`` for up to ``max_actions`` units - the Top-3 the report MUST include.
+    rank}`` for up to ``max_actions`` units of ``_untied_head`` - the Top-3 rows
+    the report MUST include.
     """
     finding_actions = {f["name"]: f["action"] for f in findings}
     severity = [n for n in FINDING_ORDER if n != "refactor_boundary"]
     prescribed: list[PrescribedAction] = []
-    for i, unit in enumerate(attention[:max_actions]):
+    for i, unit in enumerate(_untied_head(attention, max_actions)):
         for name in severity:
             if name in unit["findings"]:
                 prescribed.append({
@@ -1409,23 +1411,20 @@ def finding_products(
     attic/ never ranks in attention (so never becomes a prescribed action);
     ``archived_finding_paths`` carries those out for the `excluded_as_archive`
     disclosure. Equal-score rows order by hotspot rank, then finding severity,
-    then path. A top score of 1 prescribes only its rank-1 row. A reviewed path
+    then path. ``build_prescribed_actions`` holds back tied rows. A reviewed path
     (``lib.report.reviewed_findings``) shows only in the markdown's "Reviewed" section.
     """
     open_ = open_findings(findings)
     attention, archived = exclude_archive_from_attention(
         open_, attention_tie_break(complexity_stats, promissory_markers, behaviour),
     )
-    low_signal = is_attention_low_signal(attention)
     return {
         "attention": attention,
         "findings_markdown": render_findings_markdown(open_, attention)
         + render_reviewed_markdown(findings, finding_display_name),
         "keyhole_summary": build_keyhole_summary(open_),
-        "attention_low_signal": low_signal,
-        "prescribed_actions": build_prescribed_actions(
-            attention, open_, 1 if low_signal else MAX_PRESCRIBED_ACTIONS,
-        ),
+        "attention_low_signal": is_attention_low_signal(attention),
+        "prescribed_actions": build_prescribed_actions(attention, open_),
         "archived_finding_paths": archived,
     }
 

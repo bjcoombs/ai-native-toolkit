@@ -289,12 +289,11 @@ CI_CHECKS: JsonDict = {
             "the scan does not parse is tracked), external_ci or external_ci_marker (false: no "
             "readable check, but CI runs off the repository; as enforced_basis), "
             "no_check_command or no_ci (false)."),
-        "enforced_check_runs": _field(
-            {"type": ["boolean", "null"]},
-            "True when a CI line runs a check that can fail its job on ordinary "
-            "changes, null when none does but included jobs, unsettled triggers, a committed "
-            "script the tree does not hold, a target whose recipe is not read, a CI system the "
-            "scan does not parse or an external CI system may hold one, else false."),
+        "enforced_check_runs": _field({"type": ["boolean", "null"]},
+            "True when a CI line runs a check that can fail its job on ordinary changes, null "
+            "when none does but included jobs, unsettled triggers, a committed script the tree "
+            "does not hold, a target whose recipe is not read, a CI system the scan does not "
+            "parse or an external CI system may hold one, else false."),
         "enforced_basis": _field(
             {"enum": ["enforced_check", "included_jobs", "unknown_trigger", "check_may_pass",
                       "script_not_found", "check_target", "unread_ci_system", "external_ci",
@@ -551,7 +550,7 @@ GUARDRAILS: JsonDict = {
     "description": (
         "Guardrails stated (lib/instructions/guardrails.py): the gates the repository configures at HEAD "
         "(a ruff or flake8 complexity limit, the coverage floor from coverage_gate, pre-commit "
-        "hooks, mypy strict) and whether a graded instruction file states each one's rule and "
+        "hooks that can fail, mypy strict) and whether a graded instruction file states each one's rule and "
         "threshold on one line."),
     "properties": {
         "available": {"type": "boolean"},
@@ -585,6 +584,9 @@ GUARDRAILS: JsonDict = {
                                 "apply, so the tally reads it not applicable (#1407)."),
         "instruction_files_read": _field(_INT, "Graded instruction files read."),
         "not_read": _STRINGS,
+        "masked_hooks": _field(
+            {"type": ["array", "integer"]}, "Ids of the pre-commit hooks that discard their own failure, so "
+            "hold no gate (#1751); counts-only output keeps only the number."),
     },
 }
 

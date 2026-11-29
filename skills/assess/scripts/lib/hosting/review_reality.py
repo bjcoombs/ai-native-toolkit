@@ -123,7 +123,9 @@ author login (a deleted account) is skipped, as in `delivery` (#769).
 `review_required` reads the default branch's effective rules
 (`repos/<slug>/rules/branches/<branch>`, inherited rulesets included) and then
 classic protection, each needing `required_approving_review_count` of 1 or more;
-null when neither says yes and one was refused. `hollow_required_review` is
+null when neither says yes and one was refused. A protection read answered 404 "Not Found"
+(a token without admin access) is a no, not a refusal, when the branch read reports no classic
+protection (`config_drift.no_classic_protection`). `hollow_required_review` is
 `review_required` and `reviewed_share` under `HOLLOW_THRESHOLD` (0.2);
 `required_approval_bypassed` is the same test on `approved_share`, so it fires
 where an AI reviewer comments on every change but nobody approves. Both are null
@@ -169,6 +171,7 @@ from lib.agent_identity import AuthorMatcher
 from lib.fleet_config import FleetConfig
 from lib.history.ai_usage import matcher_from_config
 from lib.hosting.approval_integrity import github_counts, gitlab_counts, same_account
+from lib.hosting.config_drift import no_classic_protection
 from lib.hosting.gh_cli import GhUnavailable, gh_api, unavailable
 from lib.hosting.gitlab_cli import GitlabProject, branch_pattern, branch_protection, glab_api
 from lib.hosting.merged_sample import (
@@ -301,8 +304,11 @@ def _protection_requires(slug: str, ref: str) -> bool | None:
     try:
         protection = gh_api(f"repos/{slug}/branches/{ref}/protection")
     except GhUnavailable as e:
-        # "Branch not protected" is a clean no; any other failure is unknown.
-        return False if "not protected" in e.reason.lower() else None
+        # No classic protection is a clean no; any other failure is unknown.
+        try:
+            return False if no_classic_protection(slug, ref, e) else None
+        except GhUnavailable:
+            return None
     if not isinstance(protection, dict):
         return None
     return _approvals(protection.get("required_pull_request_reviews")) >= 1

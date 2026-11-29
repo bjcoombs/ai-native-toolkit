@@ -593,6 +593,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `guardrails.gates.stated_in` | path (hashed when hashing is on) |
 | `guardrails.gates.snippet` | dropped |
 | `guardrails.not_read` | dropped |
+| `guardrails.masked_hooks` | dropped |
 
 ## headline
 
