@@ -28,7 +28,7 @@ This skill takes one PR to merge — a **process** signal. A green, merged PR is
 The PR is merge-ready only when all six are simultaneously true. Re-check from the top after every push — a fix can reopen an earlier criterion.
 
 1. **Branch in sync** — no merge conflicts with base branch
-2. **CI passing** — all checks succeed (or skipped)
+2. **CI passing** — all required checks succeed (or skipped); a check the project lists as non-blocking (an advisory bot's, for one) may be red or pending
 3. **All inline comments addressed** — see thread resolution rules
 4. **No unaddressed conversation comments** — actionable feedback responded to
 5. **All review threads resolved** — no unresolved threads remain
@@ -68,8 +68,8 @@ Follow bot reviewer rules from the project's CLAUDE.md Marathon Configuration. G
 
 ### Bot reviewers: the review gate and the advisory bots
 
-- **The review gate** is the bot the Marathon Configuration flags `Re-reviews on push: yes` (criterion 6 waits on it). Its findings are the review rounds the stop rule below counts.
-- **Advisory bots** (every other review bot, such as CodeRabbit or cubic) follow the same stop rule. Fix the code, push, then resolve the thread through GraphQL. Never reply in their threads: they ignore replies from other bots, and the reply only adds noise for a human reader. Their checks never block a merge, red or pending: the project lists them under its non-blocking checks, and criterion 2 and the UNSTABLE handling below treat them as non-required.
+- **The review gate** is the bot the Marathon Configuration flags `Re-reviews on push: yes` (Ready Criterion 6 waits on it). Its findings are the review rounds the stop rule below counts.
+- **Advisory bots** (every other review bot, such as CodeRabbit or cubic) follow the same stop rule. Fix the code, push, then resolve the thread through GraphQL. Never reply in their threads: they ignore replies from other bots, and the reply only adds noise for a human reader. Their checks never block a merge, red or pending: the project lists them under its non-blocking checks, Ready Criterion 2 skips them, and Auto-Merge Criterion 1 (UNSTABLE with only non-required checks failing) admits a merge while they are red.
 
 ### Review stop rule
 
@@ -234,9 +234,9 @@ gh pr view $PR --json mergeStateStatus,mergedAt,reviews \
 3. Zero non-dismissed changes-requested reviews
 4. **Re-review of the head SHA complete** - Ready Criterion 6 holds on the head SHA being merged: every bot flagged `Re-reviews on push: yes` has completed its review of that commit, or its `Max wait for re-review` expired and the merge record names the bot with a warning. Re-check at merge time; a push after the ready report restarts the wait.
 5. **Base branch is healthy** — if the PR's CI failures exist on `$BASE_BRANCH` too (pre-existing), do NOT merge and compound the problem. Instead, spawn a separate worktree/PR to fix the failing tests on `$BASE_BRANCH` first, then rebase and merge the original PR.
-6. **Closing references match intent** — the issue numbers in `closingIssuesReferences` are exactly the issues the PR resolves: none for a `Part of` PR (see [PR body: closing keywords](#pr-body-closing-keywords)). On a mismatch, fix the body before merging.
+6. **Closing references match intent** — the issue numbers in `closingIssuesReferences` are exactly the issues the PR resolves, and an issue the PR is only `Part of` is never among them (see [PR body: closing keywords](#pr-body-closing-keywords)). On a mismatch, fix the body before merging. A reference that comes from a manual link in the PR's Development sidebar also closes its issue on merge and does not go away with a body edit: unlink it there.
 
-**Flaky failures.** When a required check fails in a test the PR does not touch, re-run that test alone, three times. If it passes every time, it is a flake: file an issue naming the test, the failure output and the re-run results, re-run the failed job, and merge once the required checks are green. Do not send the PR back to its author for a flake. If the test fails alone, the failure is real: send it to the PR's author and do not merge.
+**Flaky failures.** When a required check fails in a test the PR does not touch, re-run that test alone, three times. If it passes every time, it is a flake: file an issue naming the test, the failure output and the re-run results, re-run the failed job, and merge once the required checks are green. Do not send the PR back to its author for a flake. If the test fails alone, run it on `$BASE_BRANCH`: when it fails there too, the base is broken and criterion 5 applies (fix the base first); when it passes there, the PR broke it, so send the failure to the PR's author and do not merge.
 
 **UNSTABLE handling:** If `mergeStateStatus == "UNSTABLE"`, check failing checks against `meta.flaky_checks` and any CI patterns from the project's Marathon Configuration. If ALL failing checks are non-required AND not pre-existing on `$BASE_BRANCH`, treat as merge-eligible. Report: "Merging with UNSTABLE — only non-required checks failing: <names>". If failures ARE pre-existing on `$BASE_BRANCH`, fix it first (criterion 5).
 
