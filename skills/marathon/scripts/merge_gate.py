@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Run the marathon lead's merge gate on one pull request, and merge it only when every step passes.
+
+The gate for a base branch without a merge queue (`references/ways-of-working.md`
+section 3, next to this script's skill). It never runs the test suite: CI is the
+suite, and the freshness step sends the PR back through CI when the base has moved
+under a file it touches. Steps, in order, stopping at the first hold:
+
+1. The PR is open and its head on the remote is the head GitHub reports.
+2. Freshness: the head has a green run of the test workflow, and no file the PR
+   touches changed on the base after that run started. A stale PR gets
+   `gh pr update-branch`, so CI re-runs, and is held.
+3. A clean merge of the head onto the current base, in a throwaway worktree.
+4. The lint command passes in that worktree.
+5. The regeneration command leaves no diff (no stale generated file).
+6. No review thread is open, every required check passes (or is skipped), and
+   `closingIssuesReferences` is exactly the set given by `--closes`
+   (`--no-closes` for a `Part of` PR).
+
+With `--merge` the gate then squash-merges through the REST API, pinned to the
+gated head SHA, and deletes the head branch only once GitHub confirms the merge
+(never for a fork's branch). Without it the gate only reports.
+
+    python3 merge_gate.py <pr> --closes <issue> [--closes <issue>] [--merge]
+    python3 merge_gate.py <pr> --no-closes --merge --body "Part of #<issue>"
+
+Run it from the integration checkout (or pass `--checkout`). The repository comes
+from the `origin` remote unless `--repo owner/name` is given. One gate runs at a
+time per checkout: a lock file in the git directory holds a second one.
+
+Exit codes: 0 gate passed (and merged with `--merge`); 2 held, with the reason on
+the `HOLD`/`STALE` line; 3 GitHub refused the merge; 1 a setup error.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+HOLD = 2
+REFUSED = 3
+PASSING_BUCKETS = ("pass", "skipping")
+
+THREADS_QUERY = (
+    "query($owner: String!, $name: String!, $number: Int!) {"
+    " repository(owner: $owner, name: $name) { pullRequest(number: $number) {"
+    " reviewThreads(first: 100) { nodes { isResolved } pageInfo { hasNextPage } } } } }"
+)
+PR_FIELDS = "number,state,title,headRefName,headRefOid,isCrossRepository,closingIssuesReferences"
+
+
+@dataclass
+class GhResult:
+    returncode: int
+    stdout: str
+
+
+Gh = Callable[[list[str]], GhResult]
+
+
+class Held(Exception):
+    """A gate step failed; the message is the line to print."""
+
+
+def real_gh(args: list[str]) -> GhResult:
+    proc = subprocess.run(["gh", *args], capture_output=True, encoding="utf-8",
+                          errors="replace", check=False)
+    return GhResult(proc.returncode, proc.stdout)
+
+
+def git(cwd: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run(["git", *args], cwd=cwd, capture_output=True, encoding="utf-8",
+                          errors="replace", check=False)
+    if check and proc.returncode != 0:
+        raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
+    return proc
+
+
+def repo_from_url(url: str) -> str | None:
+    """`owner/name` from a GitHub remote URL, or None for any other remote."""
+    match = re.search(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$", url.strip())
+    return f"{match.group(1)}/{match.group(2)}" if match else None
+
+
+def gh_json(gh: Gh, args: list[str], what: str) -> Any:
+    result = gh(args)
+    try:
+        return json.loads(result.stdout)
+    except json.JSONDecodeError:
+        raise Held(f"cannot read {what} (gh exit {result.returncode})") from None
+
+
+def run_cmd(cmd: str, cwd: Path) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(cmd, shell=True, cwd=cwd, capture_output=True, encoding="utf-8",
+                          errors="replace", check=False)
+
+
+def tail(text: str, lines: int = 5) -> str:
+    return " | ".join(text.strip().splitlines()[-lines:])
+
+
+class Gate:
+    def __init__(self, args: argparse.Namespace, gh: Gh, checkout: Path, repo: str) -> None:
+        self.args = args
+        self.gh = gh
+        self.checkout = checkout
+        self.repo = repo
+        self.n = str(args.pr)
+        self.base = f"origin/{args.base}"
+        self.ref = f"refs/merge-gate/pr-{self.n}"
+
+    def pr_view(self) -> dict[str, Any]:
+        pr: dict[str, Any] = gh_json(
+            self.gh, ["pr", "view", self.n, "--repo", self.repo, "--json", PR_FIELDS], "the PR")
+        if pr.get("state") != "OPEN":
+            raise Held(f"the PR is {pr.get('state')}, not open")
+        return pr
+
+    def fetch(self, head: str) -> None:
+        git(self.checkout, "fetch", "-q", "origin", self.args.base)
+        git(self.checkout, "fetch", "-q", "-f", "origin", f"pull/{self.n}/head:{self.ref}")
+        fetched = git(self.checkout, "rev-parse", self.ref).stdout.strip()
+        if fetched != head:
+            raise Held(f"head moved: GitHub reports {head[:7]}, the remote has {fetched[:7]}")
+
+    def freshness(self, head: str) -> str:
+        runs = gh_json(self.gh, ["run", "list", "--repo", self.repo, "--commit", head,
+                                 "--workflow", self.args.tests_workflow,
+                                 "--json", "conclusion,status,createdAt", "--limit", "20"],
+                       "the test workflow runs")
+        green = sorted(str(r["createdAt"]) for r in runs if r.get("conclusion") == "success")
+        if not green:
+            raise Held(f"no green {self.args.tests_workflow} run on head {head[:7]}")
+        started = green[-1]
+        merge_base = git(self.checkout, "merge-base", self.base, head).stdout.strip()
+        touched = set(git(self.checkout, "diff", "--name-only", merge_base, head).stdout.split())
+        moved = set(git(self.checkout, "log", self.base, f"--since={started}",
+                        "--name-only", "--format=").stdout.split())
+        overlap = sorted(touched & moved)
+        if overlap:
+            updated = self.gh(["pr", "update-branch", self.n, "--repo", self.repo]).returncode == 0
+            what = "branch updated, CI re-running" if updated else "update-branch failed"
+            raise Held(f"STALE #{self.n}: the base changed {', '.join(overlap)} "
+                       f"since the green run started at {started}; {what}")
+        return started
+
+    def tree_checks(self, head: str) -> None:
+        tree = Path(tempfile.mkdtemp(prefix=f"merge-gate-{self.n}-"))
+        try:
+            git(self.checkout, "worktree", "add", "-q", "--detach", str(tree), self.base)
+            merged = git(tree, "merge", "--no-commit", "--no-ff", head, check=False)
+            if merged.returncode != 0:
+                files = git(tree, "diff", "--name-only", "--diff-filter=U", check=False).stdout.split()
+                raise Held(f"MERGE CONFLICT onto {self.args.base}: {' '.join(files) or tail(merged.stdout)}")
+            lint = run_cmd(self.args.lint_cmd, tree)
+            if lint.returncode != 0:
+                raise Held(f"lint failed: {tail(lint.stdout + lint.stderr)}")
+            regen = run_cmd(self.args.regen_cmd, tree)
+            if regen.returncode != 0:
+                raise Held(f"regen failed: {tail(regen.stdout + regen.stderr)}")
+            changed = git(tree, "diff", "--name-only").stdout.split()
+            changed += git(tree, "ls-files", "--others", "--exclude-standard").stdout.split()
+            if changed:
+                raise Held(f"regen diff: {' '.join(sorted(set(changed)))}")
+        finally:
+            git(self.checkout, "worktree", "remove", "--force", str(tree), check=False)
+            git(self.checkout, "worktree", "prune", check=False)
+            shutil.rmtree(tree, ignore_errors=True)
+
+    def review_state(self, pr: dict[str, Any]) -> None:
+        owner, name = self.repo.split("/", 1)
+        data = gh_json(self.gh, ["api", "graphql", "-f", f"query={THREADS_QUERY}", "-f", f"owner={owner}",
+                                 "-f", f"name={name}", "-F", f"number={self.n}"], "the review threads")
+        try:
+            threads = data["data"]["repository"]["pullRequest"]["reviewThreads"]
+        except (KeyError, TypeError):
+            raise Held("cannot read the review threads") from None
+        unresolved = sum(1 for t in threads["nodes"] if not t.get("isResolved"))
+        if unresolved:
+            raise Held(f"{unresolved} unresolved review thread(s)")
+        if threads["pageInfo"]["hasNextPage"]:
+            raise Held("more than 100 review threads; check them by hand")
+        # gh exits non-zero while a check fails or is pending, so read stdout whatever the exit.
+        checks = gh_json(self.gh, ["pr", "checks", self.n, "--repo", self.repo, "--required",
+                                   "--json", "name,bucket"], "the required checks")
+        if not checks:
+            raise Held("no required checks reported")
+        failing = [f"{c['name']} ({c['bucket']})" for c in checks if c.get("bucket") not in PASSING_BUCKETS]
+        if failing:
+            raise Held(f"required checks not green: {', '.join(failing)}")
+        closes = {int(r["number"]) for r in pr.get("closingIssuesReferences") or []}
+        wanted = set(self.args.closes)
+        if closes != wanted:
+            extra = ", ".join(f"#{n}" for n in sorted(closes - wanted)) or "none"
+            missing = ", ".join(f"#{n}" for n in sorted(wanted - closes)) or "none"
+            raise Held(f"closing references do not match: unexpected {extra}; missing {missing}")
+
+    def merge(self, pr: dict[str, Any], head: str) -> int:
+        title = f"{pr['title']} (#{self.n})"
+        reply = self.gh(["api", "-X", "PUT", f"repos/{self.repo}/pulls/{self.n}/merge",
+                         "-f", "merge_method=squash", "-f", f"sha={head}",
+                         "-f", f"commit_title={title}", "-f", f"commit_message={self.args.body}"])
+        try:
+            result = json.loads(reply.stdout)
+        except json.JSONDecodeError:
+            result = {}
+        if not isinstance(result, dict) or result.get("merged") is not True:
+            print(f"NOT MERGED #{self.n}: {reply.stdout.strip()[:300]}")
+            return REFUSED
+        if not pr.get("isCrossRepository"):
+            # Only after a confirmed merge: deleting an unmerged PR's branch closes the PR.
+            self.gh(["api", "-X", "DELETE", f"repos/{self.repo}/git/refs/heads/{pr['headRefName']}"])
+        print(f"MERGED #{self.n} {str(result.get('sha', ''))[:7]}")
+        return 0
+
+    def run(self) -> int:
+        pr = self.pr_view()
+        head = str(pr["headRefOid"])
+        self.fetch(head)
+        try:
+            started = self.freshness(head)
+            self.tree_checks(head)
+        finally:
+            git(self.checkout, "update-ref", "-d", self.ref, check=False)
+        self.review_state(pr)
+        print(f"OK #{self.n}: fresh since {started}, clean merge, lint ok, regen clean, "
+              f"threads resolved, required checks green, closing references match")
+        return self.merge(pr, head) if self.args.merge else 0
+
+
+def parse(argv: Sequence[str]) -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0] if __doc__ else None)
+    p.add_argument("pr", type=int)
+    p.add_argument("--repo", help="owner/name; defaults to the origin remote")
+    p.add_argument("--base", default="main", help="base branch (default: main)")
+    p.add_argument("--checkout", default=".", help="the integration checkout (default: .)")
+    p.add_argument("--tests-workflow", default="Tests", help="workflow whose green run dates the head")
+    p.add_argument("--lint-cmd", default="make lint")
+    p.add_argument("--regen-cmd", default="make regen")
+    p.add_argument("--closes", type=int, action="append", default=[], metavar="ISSUE",
+                   help="an issue the PR must close; repeat for each")
+    p.add_argument("--no-closes", action="store_true", help="the PR must close no issue (a Part of PR)")
+    p.add_argument("--merge", action="store_true", help="squash-merge when the gate passes")
+    p.add_argument("--body", default="", help="the squash commit message")
+    args = p.parse_args(list(argv))
+    if bool(args.closes) == args.no_closes:
+        p.error("state the closing intent: --closes <issue> (repeatable) or --no-closes")
+    return args
+
+
+def acquire(lock: Path) -> bool:
+    try:
+        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+    except FileExistsError:
+        return False
+    with os.fdopen(fd, "w") as handle:
+        handle.write(f"{os.getpid()}\n")
+    return True
+
+
+def main(argv: Sequence[str] | None = None, gh: Gh | None = None) -> int:
+    args = parse(sys.argv[1:] if argv is None else argv)
+    checkout = Path(args.checkout).resolve()
+    repo = args.repo
+    if not repo:
+        url = git(checkout, "remote", "get-url", "origin", check=False).stdout
+        repo = repo_from_url(url)
+        if not repo:
+            print("ERROR: origin is not a GitHub remote; pass --repo owner/name")
+            return 1
+    common = git(checkout, "rev-parse", "--git-common-dir").stdout.strip()
+    lock = (checkout / common).resolve() / "merge-gate.lock"
+    if not acquire(lock):
+        print(f"HOLD #{args.pr}: another gate is running ({lock}; delete it if no gate is)")
+        return HOLD
+    try:
+        return Gate(args, gh or real_gh, checkout, repo).run()
+    except Held as held:
+        line = str(held)
+        print(line if line.startswith("STALE") else f"HOLD #{args.pr}: {line}")
+        return HOLD
+    except RuntimeError as err:
+        print(f"ERROR #{args.pr}: {err}")
+        return 1
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

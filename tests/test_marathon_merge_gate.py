@@ -1,0 +1,340 @@
+"""Behavioural tests for skills/marathon/scripts/merge_gate.py (issue #1737).
+
+Each test builds an invented repository in tmp_path: a bare `origin` with a
+`main` branch and a PR head published at `refs/pull/<n>/head`, and a clone
+that plays the integration checkout. `gh` is a stub that serves canned
+answers and records every call, so nothing reaches GitHub and nothing real is
+ever merged. The lint and regeneration commands are small Python scripts
+committed to the fixture repository, so the tests run the same on Linux,
+macOS and Windows.
+
+The gate holds (exit 2) on a stale head, a conflict, a lint failure, a
+regeneration diff, an open thread, a failing required check and closing
+references that do not match the stated intent, and calls the merge endpoint
+only when every step passes.
+"""
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import pytest
+
+REPO = Path(__file__).resolve().parent.parent
+SCRIPT = REPO / "skills" / "marathon" / "scripts" / "merge_gate.py"
+
+_spec = importlib.util.spec_from_file_location("merge_gate", SCRIPT)
+assert _spec is not None and _spec.loader is not None
+mg = importlib.util.module_from_spec(_spec)
+sys.modules["merge_gate"] = mg  # dataclasses resolves annotations through sys.modules
+_spec.loader.exec_module(mg)
+
+PR = 7
+OLD = "2026-01-01T10:00:00+00:00"
+LATER = "2026-01-01T12:00:00+00:00"
+GREEN_RUN_STARTED = "2026-01-01T11:00:00Z"
+
+LINT = "import pathlib, sys\nsys.exit(1 if pathlib.Path('lint_fail').exists() else 0)\n"
+REGEN = (
+    "import pathlib\n"
+    "src = pathlib.Path('source.txt').read_text()\n"
+    "pathlib.Path('generated.txt').write_text(src.upper(), newline='\\n')\n"
+)
+
+
+def git(cwd: Path, *args: str, date: str = OLD) -> str:
+    env = dict(os.environ, GIT_AUTHOR_DATE=date, GIT_COMMITTER_DATE=date)
+    proc = subprocess.run(["git", *args], cwd=cwd, env=env, capture_output=True,
+                          encoding="utf-8", errors="replace", check=True)
+    return proc.stdout.strip()
+
+
+def commit(cwd: Path, files: Dict[str, str], message: str, date: str = OLD) -> str:
+    for name, text in files.items():
+        (cwd / name).write_text(text, newline="\n")
+    git(cwd, "add", "-A")
+    git(cwd, "commit", "-q", "-m", message, date=date)
+    return git(cwd, "rev-parse", "HEAD")
+
+
+@pytest.fixture(autouse=True)
+def git_identity(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for key in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{key}_NAME", "Fixture")
+        monkeypatch.setenv(f"GIT_{key}_EMAIL", "fixture@example.invalid")
+
+
+class Fixture:
+    """An origin, an integration clone and a PR head at refs/pull/<n>/head."""
+
+    def __init__(self, root: Path) -> None:
+        self.origin = root / "origin.git"
+        self.work = root / "work"
+        self.checkout = root / "checkout"
+        git(root, "init", "-q", "--bare", "-b", "main", str(self.origin))
+        git(root, "clone", "-q", str(self.origin), str(self.work))
+        git(self.work, "checkout", "-q", "-b", "main")
+        commit(self.work, {"lint.py": LINT, "regen.py": REGEN, "source.txt": "a\n",
+                           "generated.txt": "A\n", "other.txt": "x\n"}, "base")
+        git(self.work, "push", "-q", "origin", "main")
+        git(root, "clone", "-q", str(self.origin), str(self.checkout))
+        git(self.checkout, "remote", "set-url", "origin", str(self.origin))
+        self.head = ""
+
+    def pr(self, files: Dict[str, str]) -> str:
+        git(self.work, "checkout", "-q", "-b", "feature", "main")
+        self.head = commit(self.work, files, "feature")
+        git(self.work, "push", "-q", "origin", f"HEAD:refs/pull/{PR}/head")
+        git(self.work, "checkout", "-q", "main")
+        return self.head
+
+    def advance_main(self, files: Dict[str, str], date: str) -> None:
+        commit(self.work, files, "main moves", date=date)
+        git(self.work, "push", "-q", "origin", "main")
+
+
+class StubGh:
+    """Canned `gh` answers; records every call. Never touches the network."""
+
+    def __init__(self, head: str, **over: Any) -> None:
+        self.calls: List[List[str]] = []
+        self.pr = {"number": PR, "state": "OPEN", "title": "feat: Add a widget",
+                   "headRefName": "feature", "headRefOid": head, "isCrossRepository": False,
+                   "closingIssuesReferences": [{"number": 12}]}
+        self.pr.update(over.pop("pr", {}))
+        self.runs: List[Dict[str, Any]] = over.pop(
+            "runs", [{"conclusion": "success", "status": "completed", "createdAt": GREEN_RUN_STARTED}])
+        self.threads: List[Dict[str, Any]] = over.pop("threads", [{"isResolved": True}])
+        self.checks: List[Dict[str, str]] = over.pop(
+            "checks", [{"name": "tests", "bucket": "pass"}, {"name": "lint", "bucket": "skipping"}])
+        self.merge_reply: Dict[str, Any] = over.pop("merge_reply", {"merged": True, "sha": "f" * 40})
+        assert not over
+
+    def __call__(self, args: List[str]) -> "mg.GhResult":
+        self.calls.append(list(args))
+        if args[:2] == ["pr", "view"]:
+            return mg.GhResult(0, json.dumps(self.pr))
+        if args[:2] == ["run", "list"]:
+            return mg.GhResult(0, json.dumps(self.runs))
+        if args[:2] == ["pr", "update-branch"]:
+            return mg.GhResult(0, "")
+        if args[:2] == ["api", "graphql"]:
+            page = {"nodes": self.threads, "pageInfo": {"hasNextPage": False}}
+            data = {"repository": {"pullRequest": {"reviewThreads": page}}}
+            return mg.GhResult(0, json.dumps({"data": data}))
+        if args[:2] == ["pr", "checks"]:
+            failing = any(c["bucket"] not in ("pass", "skipping") for c in self.checks)
+            return mg.GhResult(1 if failing else 0, json.dumps(self.checks))
+        if args[:2] == ["api", "-X"] and args[2] == "PUT":
+            return mg.GhResult(0, json.dumps(self.merge_reply))
+        if args[:2] == ["api", "-X"] and args[2] == "DELETE":
+            return mg.GhResult(0, "")
+        raise AssertionError(f"unexpected gh call: {args}")
+
+    def merged(self) -> bool:
+        return any(c[:3] == ["api", "-X", "PUT"] for c in self.calls)
+
+    def deleted(self) -> bool:
+        return any(c[:3] == ["api", "-X", "DELETE"] for c in self.calls)
+
+
+def run_gate(fx: Fixture, gh: StubGh, *extra: str, closes: Optional[List[str]] = None) -> int:
+    py = f'"{sys.executable}"'
+    argv = [str(PR), "--repo", "acme/widgets", "--checkout", str(fx.checkout),
+            "--lint-cmd", f"{py} lint.py", "--regen-cmd", f"{py} regen.py"]
+    for n in (["12"] if closes is None else closes):
+        argv += ["--closes", n]
+    if not closes and closes is not None:
+        argv.append("--no-closes")
+    return int(mg.main([*argv, *extra], gh=gh))
+
+
+@pytest.fixture
+def fx(tmp_path: Path) -> Fixture:
+    return Fixture(tmp_path)
+
+
+def test_clean_pr_passes_and_merges_pinned_to_the_gated_head(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge", "--body", "Closes #12") == 0
+    put = next(c for c in gh.calls if c[:3] == ["api", "-X", "PUT"])
+    assert "repos/acme/widgets/pulls/7/merge" in put
+    assert f"sha={head}" in put
+    assert "commit_title=feat: Add a widget (#7)" in put
+    assert gh.deleted()
+    assert "MERGED #7" in capsys.readouterr().out
+
+
+def test_without_merge_flag_the_gate_only_reports(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head)
+    assert run_gate(fx, gh) == 0
+    assert not gh.merged()
+    assert "OK #7" in capsys.readouterr().out
+
+
+def test_holds_when_main_changed_a_touched_file_after_the_green_run(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    fx.advance_main({"generated.txt": "A\n\n"}, date=LATER)
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert ["pr", "update-branch", "7", "--repo", "acme/widgets"] in gh.calls
+    assert not gh.merged()
+    out = capsys.readouterr().out
+    assert "STALE #7" in out and "generated.txt" in out
+
+
+def test_main_changing_an_untouched_file_is_still_fresh(fx: Fixture) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    fx.advance_main({"other.txt": "y\n"}, date=LATER)
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 0
+    assert not any(c[:2] == ["pr", "update-branch"] for c in gh.calls)
+
+
+def test_holds_without_a_green_test_run_on_the_head(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, runs=[{"conclusion": "failure", "status": "completed", "createdAt": GREEN_RUN_STARTED}])
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "no green" in capsys.readouterr().out
+
+
+def test_holds_on_a_merge_conflict(fx: Fixture, capsys) -> None:
+    head = fx.pr({"other.txt": "pr side\n"})
+    fx.advance_main({"other.txt": "main side\n"}, date=OLD)
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    out = capsys.readouterr().out
+    assert "CONFLICT" in out and "other.txt" in out
+
+
+def test_holds_on_a_lint_failure(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n", "lint_fail": "1\n"})
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "lint failed" in capsys.readouterr().out
+
+
+def test_holds_on_a_regen_diff(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n"})
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    out = capsys.readouterr().out
+    assert "regen diff" in out and "generated.txt" in out
+
+
+def test_holds_on_an_open_review_thread(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, threads=[{"isResolved": True}, {"isResolved": False}])
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "1 unresolved review thread" in capsys.readouterr().out
+
+
+def test_holds_on_a_failing_required_check(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, checks=[{"name": "tests", "bucket": "fail"}, {"name": "lint", "bucket": "pass"}])
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "tests" in capsys.readouterr().out
+
+
+def test_holds_on_a_pending_required_check(fx: Fixture) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, checks=[{"name": "tests", "bucket": "pending"}])
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+
+
+def test_holds_when_no_required_check_is_reported(fx: Fixture) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, checks=[])
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+
+
+def test_holds_when_closing_references_do_not_match(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, pr={"closingIssuesReferences": [{"number": 12}, {"number": 13}]})
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "#13" in capsys.readouterr().out
+
+
+def test_a_part_of_pr_must_close_nothing(fx: Fixture) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge", closes=[]) == 2
+    assert not gh.merged()
+    gh = StubGh(head, pr={"closingIssuesReferences": []})
+    assert run_gate(fx, gh, "--merge", closes=[]) == 0
+
+
+def test_intent_for_closing_references_is_required(fx: Fixture) -> None:
+    fx.pr({"source.txt": "b\n"})
+    with pytest.raises(SystemExit):
+        mg.main([str(PR), "--repo", "acme/widgets", "--checkout", str(fx.checkout)], gh=StubGh(fx.head))
+
+
+def test_holds_when_the_head_moved_since_github_reported_it(fx: Fixture, capsys) -> None:
+    fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh("0" * 40)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "head moved" in capsys.readouterr().out
+
+
+def test_holds_on_a_closed_pr(fx: Fixture) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, pr={"state": "MERGED"})
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+
+
+def test_a_refused_merge_keeps_the_branch(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, merge_reply={"message": "Head branch was modified"})
+    assert run_gate(fx, gh, "--merge") == 3
+    assert not gh.deleted()
+    assert "NOT MERGED #7" in capsys.readouterr().out
+
+
+def test_a_fork_head_branch_is_never_deleted(fx: Fixture) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, pr={"isCrossRepository": True})
+    assert run_gate(fx, gh, "--merge") == 0
+    assert gh.merged() and not gh.deleted()
+
+
+def test_the_throwaway_worktree_is_removed_and_the_checkout_stays_clean(fx: Fixture) -> None:
+    head = fx.pr({"source.txt": "b\n"})
+    run_gate(fx, StubGh(head))
+    assert git(fx.checkout, "status", "--porcelain") == ""
+    assert len(git(fx.checkout, "worktree", "list").splitlines()) == 1
+
+
+def test_a_second_gate_holds_while_one_is_running(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    lock = Path(git(fx.checkout, "rev-parse", "--absolute-git-dir")) / "merge-gate.lock"
+    lock.write_text("12345\n")
+    gh = StubGh(head)
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "another gate" in capsys.readouterr().out
+    assert lock.exists()
+
+
+def test_repository_defaults_to_the_origin_remote() -> None:
+    assert mg.repo_from_url("git@github.com:acme/widgets.git") == "acme/widgets"
+    assert mg.repo_from_url("https://github.com/acme/widgets") == "acme/widgets"
+    assert mg.repo_from_url("/tmp/origin.git") is None

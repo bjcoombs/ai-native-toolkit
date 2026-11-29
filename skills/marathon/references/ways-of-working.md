@@ -27,6 +27,8 @@ With a merge queue on the base branch, the queue runs the base plus the PR on th
 5. **Review state.** No review thread is open, every required check is green, and `closingIssuesReferences` matches the PR's intent (`pr-review-merge` Auto-Merge Criterion 6).
 6. **Merge pinned to the gated head**, so a push after the gate cannot merge ungated. Delete the head branch only after the merge call confirms the merge: deleting the branch of an unmerged PR closes the PR.
 
+`python3 "${CLAUDE_SKILL_DIR}/scripts/merge_gate.py" <pr> --closes <issue> --merge` runs these steps from the integration checkout (`--no-closes` for a `Part of` PR; `--help` lists the rest). It exits 0 when the gate passed (and the PR merged with `--merge`), 2 on a hold with the reason on its `HOLD` or `STALE` line, and 3 when GitHub refused the merge. Without `--merge` it only reports.
+
 **Gates run one at a time.** Two concurrent gates each test the base without the other's PR, so a conflict between them passes both, and they compete for the CPU the builders use.
 
 **A green PR merges without its builder's report.** When a PR's required checks are green and its threads are resolved, the lead runs the gate and merges, whether or not the builder has sent `REVIEW_CLEAR`. The report is a hint; the gate re-verifies everything it claims.
