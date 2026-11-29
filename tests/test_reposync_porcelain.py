@@ -1,4 +1,4 @@
-"""Behavioural contract for `ghsync.sh --porcelain`.
+"""Behavioural contract for `reposync.sh --porcelain`.
 
 The `--porcelain` flag exists so downstream tooling (e.g. /ghreport) can parse
 the discovered repo list off stdout. The contract that matters: with
@@ -19,7 +19,7 @@ import pytest
 from gitbash import BASH, base_env
 
 REPO = Path(__file__).resolve().parent.parent
-GHSYNC = REPO / "skills" / "ghsync" / "scripts" / "ghsync.sh"
+REPOSYNC = REPO / "skills" / "reposync" / "scripts" / "reposync.sh"
 
 # Stub `gh` covering exactly the calls the discovery path makes: auth check,
 # account-type probe (Organization), no team memberships, and an org repo
@@ -66,7 +66,7 @@ def _run(tmp_path, *args):
     root.mkdir(exist_ok=True)
     env = {**base_env(), "PATH": f"{stub_dir}{os.pathsep}{os.environ['PATH']}"}
     return subprocess.run(
-        [BASH, str(GHSYNC), "--org", "testorg", "--root", str(root), *args],
+        [BASH, str(REPOSYNC), "--org", "testorg", "--root", str(root), *args],
         capture_output=True, text=True, env=env, timeout=60,
     )
 

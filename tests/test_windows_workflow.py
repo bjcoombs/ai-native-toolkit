@@ -4,14 +4,14 @@
 aggregator job carries the required check name `windows suites + smoke runs`.
 Branch protection reads only that name, so the aggregator must report on every
 run and must be green only when every leg is green: a failed, cancelled or
-skipped leg turns it red. The ghsync/ghreport path gate (#971) stays a step
+skipped leg turns it red. The reposync/ghreport path gate (#971) stays a step
 inside its leg, so no leg is ever skipped at job level on purpose.
 
 The shared `Install ripgrep` step retries choco, then falls back to the pinned
 ripgrep GitHub release zip, checked against a pinned SHA256, so a Chocolatey
 outage cannot turn every leg red. Both paths install the same version.
 
-The assess and ghsync legs run as shards (tests/pytest_shard.py). Every shard
+The assess and reposync legs run as shards (tests/pytest_shard.py). Every shard
 number 1..N appears once per suite, each sharded suite step passes that leg's
 `--shard`, and the steps that must run once (the fleet golden run and the
 CPU-budget tests) run in shard 1 alone. tests/test_pytest_shard.py checks that
@@ -26,8 +26,8 @@ import yaml  # required: the plugin contract job installs pyyaml
 REPO = Path(__file__).resolve().parent.parent
 WORKFLOW = REPO / ".github" / "workflows" / "windows.yml"
 REQUIRED_NAME = "windows suites + smoke runs"
-LEGS = {"assess", "scripts-contract", "ghsync", "smoke"}
-SHARDS = {"assess": 5, "ghsync": 2}
+LEGS = {"assess", "scripts-contract", "reposync", "smoke"}
+SHARDS = {"assess": 5, "reposync": 2}
 SHARD_ARG = "-p pytest_shard --shard ${{ matrix.shard }}/${{ matrix.shards }}"
 # Steps that run in one shard of their leg: the golden run and the serial
 # CPU-budget pass each run once.
@@ -45,7 +45,7 @@ SETUP_STEPS = {
     "Git Bash tools",
     "Python version",
 }
-GHSYNC_SUITE ="ghsync and ghreport suites under Git Bash"
+REPOSYNC_SUITE ="reposync and ghreport suites under Git Bash"
 # Runs in every sharded leg; it only uploads timings.
 SHARD_UPLOAD = "Upload the shard's seconds per test file"
 # Every non-setup step and the one leg it runs in.
@@ -56,15 +56,15 @@ STEP_LEG = {
     "skills/assess CPU-budget tests": "assess",
     "scripts/ pytest": "scripts-contract",
     "plugin contract pytest": "scripts-contract",
-    "Decide whether the ghsync and ghreport suites run": "ghsync",
-    GHSYNC_SUITE: "ghsync",
+    "Decide whether the reposync and ghreport suites run": "reposync",
+    REPOSYNC_SUITE: "reposync",
     "Standalone skill ZIPs": "smoke",
     "Eval scaffolds build their fixtures": "smoke",
     "Smoke fixture estate": "smoke",
     "Smoke assess_signals.py": "smoke",
     "Smoke assess_core.py": "smoke",
     "Smoke the SVG scripts on Python 3.12": "smoke",
-    "Smoke fleet.py over a ghsync-layout root": "smoke",
+    "Smoke fleet.py over a reposync-layout root": "smoke",
     "Smoke fleet.py --from-list": "smoke",
     "Smoke the scanners on a path over 260 characters": "smoke",
     "Smoke start_gate.py and complete_gate.py": "smoke",
@@ -129,14 +129,14 @@ def test_aggregator_passes_only_on_success() -> None:
     assert "continue-on-error" not in step
 
 
-def test_ghsync_gate_stays_a_step_in_its_leg() -> None:
+def test_reposync_gate_stays_a_step_in_its_leg() -> None:
     _, job = _matrix_job(_jobs())
     by_id = {s["id"]: s for s in job["steps"] if "id" in s}
-    gate = by_id["ghsync_gate"]
-    assert "matrix.suite == 'ghsync'" in gate["if"]
-    suite = next(s for s in job["steps"] if s.get("name") == "ghsync and ghreport suites under Git Bash")
-    assert "steps.ghsync_gate.outputs.run != 'false'" in suite["if"]
-    assert "matrix.suite == 'ghsync'" in suite["if"]
+    gate = by_id["reposync_gate"]
+    assert "matrix.suite == 'reposync'" in gate["if"]
+    suite = next(s for s in job["steps"] if s.get("name") == "reposync and ghreport suites under Git Bash")
+    assert "steps.reposync_gate.outputs.run != 'false'" in suite["if"]
+    assert "matrix.suite == 'reposync'" in suite["if"]
 
 
 def test_every_suite_step_runs_in_exactly_its_leg() -> None:
@@ -147,7 +147,7 @@ def test_every_suite_step_runs_in_exactly_its_leg() -> None:
     missing = sorted(set(STEP_LEG) - set(steps))
     assert not missing, f"steps the map expects but the workflow lacks: {missing}"
     for name, leg in STEP_LEG.items():
-        extra = " && steps.ghsync_gate.outputs.run != 'false'" if name == GHSYNC_SUITE else ""
+        extra = " && steps.reposync_gate.outputs.run != 'false'" if name == REPOSYNC_SUITE else ""
         if name in SHARD_ONE_STEPS:
             extra = " && matrix.shard == 1"
         expected = f"${{{{ !cancelled() && matrix.suite == '{leg}'{extra} }}}}"
@@ -173,7 +173,7 @@ def test_every_shard_of_a_suite_is_a_leg() -> None:
 def test_sharded_suite_steps_pass_the_leg_shard() -> None:
     _, job = _matrix_job(_jobs())
     steps = {s.get("name"): s for s in job["steps"]}
-    for name in ("skills/assess pytest", GHSYNC_SUITE):
+    for name in ("skills/assess pytest", REPOSYNC_SUITE):
         run = " ".join(steps[name]["run"].split())
         assert SHARD_ARG in run, name
         # The legs of a suite share this step; the shard is its only per-leg input.
@@ -186,7 +186,7 @@ def test_sharded_suite_steps_pass_the_leg_shard() -> None:
     assert (REPO / "skills" / "assess" / "tests" / "shard-weights.json").is_file()
     # No other step shards: an unsharded leg runs its whole suite.
     for name, step in steps.items():
-        if name not in ("skills/assess pytest", GHSYNC_SUITE):
+        if name not in ("skills/assess pytest", REPOSYNC_SUITE):
             assert "--shard" not in str(step.get("run", "")), name
 
 
@@ -291,7 +291,7 @@ def test_ripgrep_step_fails_unless_rg_is_the_pinned_version() -> None:
 
 def test_long_path_step_builds_the_fixture_and_runs_the_scanners() -> None:
     # #1405: the scanners must read a file past Windows' 260-character limit
-    # in a checkout configured as ghsync clones it (core.longpaths=true).
+    # in a checkout configured as reposync clones it (core.longpaths=true).
     _, job = _matrix_job(_jobs())
     step = next(s for s in job["steps"] if s.get("name") == "Smoke the scanners on a path over 260 characters")
     run = step["run"]

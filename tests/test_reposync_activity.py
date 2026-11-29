@@ -1,7 +1,7 @@
-"""Behavioural contract for ghsync's discovery metadata: --porcelain-json
+"""Behavioural contract for reposync's discovery metadata: --porcelain-json
 and --active-since, on both providers.
 
-Runs the real `ghsync.sh` offline against `gh` / `glab` stubs that serve
+Runs the real `reposync.sh` offline against `gh` / `glab` stubs that serve
 canned JSON from a data directory, keyed on the API endpoint. The `gh`
 stub applies `--jq` with the real jq, as gh does, so the plain discovery
 path sees exactly what it would see live. Dates are generated relative to
@@ -19,7 +19,7 @@ import pytest
 from gitbash import BASH, base_env
 
 REPO = Path(__file__).resolve().parent.parent
-GHSYNC = REPO / "skills" / "ghsync" / "scripts" / "ghsync.sh"
+REPOSYNC = REPO / "skills" / "reposync" / "scripts" / "reposync.sh"
 ORG = "testorg"
 HOST = "gl.test"
 KEYS = {
@@ -194,7 +194,7 @@ class Env:
         else:
             base = ["--provider", "gitlab", "--host", HOST]
         return subprocess.run(
-            [BASH, str(GHSYNC), *base, "--root", str(self.root), *args],
+            [BASH, str(REPOSYNC), *base, "--root", str(self.root), *args],
             capture_output=True, text=True, env=self.env, cwd=self.tmp, timeout=120,
         )
 

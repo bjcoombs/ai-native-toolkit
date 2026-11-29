@@ -7,7 +7,7 @@ Catalog of every hotspot ever flagged by `/assess` in this repo. Status reflects
 
 | File | First Flagged | Last Seen | Status | Latest CCN | Latest LOC |
 |------|---------------|-----------|--------|------------|------------|
-| `skills/ghsync/scripts/ghsync.sh` | 2026-11-24 | 2026-11-24 | new | 224.0 | 1134 |
+| `skills/reposync/scripts/reposync.sh` | 2026-11-24 | 2026-11-24 | new | 224.0 | 1134 |
 | `skills/assess/scripts/complexity-treemap.py` | 2026-05-31 | 2026-11-24 | regressed | 203.0 | 808 |
 | `skills/fleet/scripts/fleet.py` | 2026-11-24 | 2026-11-24 | new | 164.0 | 648 |
 | `skills/assess/scripts/lib/ci_checks.py` | 2026-11-24 | 2026-11-24 | new | 96.0 | 239 |

@@ -1,10 +1,10 @@
-"""A ghsync ``--from-list`` file of the CI include projects a fleet run could not read (issue #1356).
+"""A reposync ``--from-list`` file of the CI include projects a fleet run could not read (issue #1356).
 
-A fleet run lists each GitLab CI include project not cloned under the ghsync root as
+A fleet run lists each GitLab CI include project not cloned under the reposync root as
 ``not_cloned_includes`` in ``run.json`` (``lib/fleet/fleet_includes.py``, #1355). This module
-checks each one through the GitLab API and writes the reachable ones to a file ghsync's
-``--from-list`` clones; the unreachable ones are reported with their status, so one ghsync run
-fetches every include project the user can read. ghsync itself is unchanged.
+checks each one through the GitLab API and writes the reachable ones to a file reposync's
+``--from-list`` clones; the unreachable ones are reported with their status, so one reposync run
+fetches every include project the user can read. reposync itself is unchanged.
 
 - **Mapping** (``include_project``): an include item names a project. ``project: <path>`` is
   ``<path>``; ``component: <host>/<project>/<name>@<ver>`` is ``<project>`` (the host and the
@@ -35,7 +35,7 @@ fetches every include project the user can read. ghsync itself is unchanged.
   projects are still checked. A nested ``project``/``component`` include that maps to None is
   kept on its includer's ``Checked.unusable`` and named in the same report line, with the
   project that named it.
-- **Output**: ``list_file`` is the ``--porcelain`` format ghsync reads, a ``#`` header then one
+- **Output**: ``list_file`` is the ``--porcelain`` format reposync reads, a ``#`` header then one
   path per line, sorted; a reachable project is written as the API spells its path when that
   differs from the include only in case. ``report`` is the Markdown summary: the counts, then
   one row per unreachable project with its status and the project that named it.
@@ -65,7 +65,7 @@ from lib.hosting.gitlab_cli import GitlabProject, glab_api, glab_auth
 Access = Literal["reachable", "not_found", "no_access", "error"]
 TREE_PAGE = 100  # GitLab's REST page maximum
 TREE_MAX_PAGES = 10  # a template project with more entries is read in part
-HEADER = "# CI include projects for ghsync --from-list, from a fleet run (fleet_include_list.py)\n"
+HEADER = "# CI include projects for reposync --from-list, from a fleet run (fleet_include_list.py)\n"
 # A path segment GitLab allows; a CI variable ($VAR) or a template expression is not one.
 _SEGMENT = re.compile(r"^(?!\.+$)[a-z0-9_.][a-z0-9_.-]*$")
 # The one reason ``glab api`` raises that means the host, not one project, could not be read.
@@ -180,7 +180,7 @@ def walk(start: Sequence[str], api: IncludeApi, max_depth: int = MAX_DEPTH) -> l
 
 
 def list_file(checked: Sequence[Checked]) -> str:
-    """The ghsync ``--from-list`` file: the header, then each reachable project, sorted."""
+    """The reposync ``--from-list`` file: the header, then each reachable project, sorted."""
     paths = sorted({c.path for c in checked if c.path is not None})
     return HEADER + "".join(f"{p}\n" for p in paths)
 
@@ -192,7 +192,7 @@ def report(checked: Sequence[Checked], list_path: str, host: str,
     missing = [c for c in checked if c.status != "reachable"]
     lines = [f"{len(checked)} CI include projects checked, {reachable} reachable, "
              f"written to {list_path}.",
-             f"Clone them with: ghsync --provider gitlab --host {host} --from-list {list_path}"]
+             f"Clone them with: /reposync --provider gitlab --host {host} --from-list {list_path}"]
     if missing:
         lines += ["", f"{len(missing)} not reachable:", "",
                   "| Project | Status | Named by |", "|---|---|---|"]

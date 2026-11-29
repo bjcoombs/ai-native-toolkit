@@ -1,4 +1,4 @@
-"""Tests for lib/ci/ci_includes.py: GitLab CI includes resolved offline from the ghsync root (#766)."""
+"""Tests for lib/ci/ci_includes.py: GitLab CI includes resolved offline from the reposync root (#766)."""
 from __future__ import annotations
 
 import json
@@ -219,7 +219,7 @@ def test_a_symlinked_clone_outside_the_root_is_not_read(tmp_path: Path) -> None:
 
 
 def test_a_differently_cased_project_path_reads_the_clone_on_every_os(tmp_path: Path) -> None:
-    # GitLab project paths are case-insensitive; the ghsync clone keeps the case it was cloned
+    # GitLab project paths are case-insensitive; the reposync clone keeps the case it was cloned
     # with. The match ignores case on a case-sensitive filesystem too (#859).
     ci = "include:\n  - project: Grp/CI-Templates\n    file: /templates/test.yml\n    ref: main\n"
     root, app = _root_with_template(tmp_path, {"templates/test.yml": TEST_TPL}, ci=ci)
@@ -333,7 +333,7 @@ def test_a_review_component_inside_a_template_credits_review(tmp_path: Path) -> 
     ci = INCLUDE_TEST.replace("test.yml", "review.yml")
     root, app = _root_with_template(
         tmp_path, {"templates/review.yml": "include:\n  - component: gl.test/tools/ai-review@1.2.0\n"}, ci=ci)
-    block = scan_review_automation(app, ghsync_root=root)
+    block = scan_review_automation(app, reposync_root=root)
     assert block["present"] is True and block["kinds"] == ["ci_component"]
     assert [(m["path"], m["line"], m["depth"], m["tracked"]) for m in block["matches"]] == [
         (".gitlab-ci.yml", 2, 1, True)]
@@ -346,7 +346,7 @@ def test_a_review_component_inside_a_template_credits_review(tmp_path: Path) -> 
 def test_counts_only_keeps_every_include_field_and_no_file_name(tmp_path: Path) -> None:
     root, app = _root_with_template(tmp_path, {"templates/test.yml": TEST_TPL})
     scans = {"ci_checks": scan_ci_checks(app, root),
-             "review_automation": scan_review_automation(app, ghsync_root=root)}
+             "review_automation": scan_review_automation(app, reposync_root=root)}
     out = counts_only_scans(scans)
     ci = out["ci_checks"]
     for field in ("included_check_commands", "resolved_includes", "unresolved_includes"):
@@ -356,20 +356,47 @@ def test_counts_only_keeps_every_include_field_and_no_file_name(tmp_path: Path) 
     assert "templates/test.yml" not in json.dumps(out)
 
 
-def test_assess_signals_reads_the_ghsync_root_flag(tmp_path: Path) -> None:
+def test_assess_signals_reads_the_reposync_root_flag(tmp_path: Path) -> None:
     root, app = _root_with_template(tmp_path, {"templates/test.yml": TEST_TPL})
     out = tmp_path / "out.json"
     assert assess_signals.main([str(app), "--out", str(out), "--scans", "ci_checks",
-                                "--ghsync-root", str(root), "--counts-only"]) == 0
+                                "--reposync-root", str(root), "--counts-only"]) == 0
     assert json.loads(out.read_text(encoding="utf-8"))["scans"]["ci_checks"]["test_or_lint_configured"] is True
+    assert assess_signals.main([str(app), "--out", str(out), "--reposync-root", str(tmp_path / "nope")]) == 2
+
+
+def test_the_reposync_root_flag_prints_no_deprecation_warning(tmp_path: Path,
+                                                               capsys: pytest.CaptureFixture[str]) -> None:
+    root, app = _root_with_template(tmp_path, {"templates/test.yml": TEST_TPL})
+    out = tmp_path / "out.json"
+    capsys.readouterr()
+    assert assess_signals.main([str(app), "--out", str(out), "--scans", "ci_checks",
+                                "--reposync-root", str(root), "--counts-only"]) == 0
+    assert "deprecated" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("spelling", ["split", "equals"])
+def test_the_deprecated_ghsync_root_alias_still_works_and_warns(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str], spelling: str) -> None:
+    """#1717: the old flag name reads the same root and names its replacement on stderr."""
+    root, app = _root_with_template(tmp_path, {"templates/test.yml": TEST_TPL})
+    out = tmp_path / "out.json"
+    flag = ["--ghsync-root", str(root)] if spelling == "split" else [f"--ghsync-root={root}"]
+    capsys.readouterr()
+    assert assess_signals.main([str(app), "--out", str(out), "--scans", "ci_checks",
+                                *flag, "--counts-only"]) == 0
+    assert json.loads(out.read_text(encoding="utf-8"))["scans"]["ci_checks"]["test_or_lint_configured"] is True
+    err = capsys.readouterr().err
+    assert "--ghsync-root is deprecated" in err
+    assert "--reposync-root" in err
     assert assess_signals.main([str(app), "--out", str(out), "--ghsync-root", str(tmp_path / "nope")]) == 2
 
 
 def test_fleet_passes_its_root_unless_delete_after(tmp_path: Path) -> None:
     from lib.fleet.runner import ScanOptions, signals_command
-    command = signals_command(tmp_path / "c", tmp_path / "o.json", ScanOptions(ghsync_root=tmp_path))
-    assert command[command.index("--ghsync-root") + 1] == str(tmp_path)
-    assert "--ghsync-root" not in signals_command(tmp_path / "c", tmp_path / "o.json", ScanOptions())
+    command = signals_command(tmp_path / "c", tmp_path / "o.json", ScanOptions(reposync_root=tmp_path))
+    assert command[command.index("--reposync-root") + 1] == str(tmp_path)
+    assert "--reposync-root" not in signals_command(tmp_path / "c", tmp_path / "o.json", ScanOptions())
 
 
 def test_fleet_passes_managed_settings_only_when_asked(tmp_path: Path) -> None:
@@ -416,7 +443,7 @@ def test_counts_only_keeps_review_depth_and_null_ids(tmp_path: Path) -> None:
         tmp_path, {"templates/review.yml": "include:\n  - component: gl.test/tools/ai-review@1.2.0\n"}, ci=ci)
     _commit(app, {"ci/build.yml": "build:\n  script:\n    - make build\n"})
     scans = {"ci_checks": scan_ci_checks(app, root),
-             "review_automation": scan_review_automation(app, ghsync_root=root)}
+             "review_automation": scan_review_automation(app, reposync_root=root)}
     out = counts_only_scans(scans)
     assert out["ci_checks"]["includes"] == scans["ci_checks"]["includes"]
     assert any(r["id"] is None for r in out["ci_checks"]["includes"])

@@ -1,9 +1,9 @@
-"""A ghsync ``--from-list`` file of the CI include projects a fleet run could not read (issue #1356).
+"""A reposync ``--from-list`` file of the CI include projects a fleet run could not read (issue #1356).
 
 Reads ``OUT/run.json`` from a ``fleet.py --full`` run, checks each project in its
 ``not_cloned_includes`` through the GitLab API (``glab``, logged in to ``--host``), follows
 their nested includes to fleet's nested-include depth, and writes the reachable projects to
-``--output`` (default ``OUT/include-projects.txt``) in the format ghsync's ``--from-list``
+``--output`` (default ``OUT/include-projects.txt``) in the format reposync's ``--from-list``
 reads. The summary, naming each unreachable project with its status (``not_found``,
 ``no_access`` or ``error``), goes to stdout. The logic lives in
 ``skills/assess/scripts/lib/fleet/fleet_include_list.py``.
@@ -41,7 +41,7 @@ from lib.hosting.gitlab_cli import normalize_host
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Write a ghsync --from-list file of the reachable CI include projects a fleet run could not read.")
+        description="Write a reposync --from-list file of the reachable CI include projects a fleet run could not read.")
     parser.add_argument("out", help="The fleet run's --out directory (run.json), from a --full run.")
     parser.add_argument("--host", required=True, help="The GitLab host the includes name (glab must be logged in).")
     parser.add_argument("--output", metavar="FILE",

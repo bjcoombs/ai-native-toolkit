@@ -209,10 +209,6 @@
       "revision": 1
     },
     {
-      "id": "core.ghsync_root",
-      "revision": 1
-    },
-    {
       "id": "core.github_secret_scanning",
       "revision": 1
     },
@@ -342,6 +338,10 @@
     },
     {
       "id": "core.repo_guards",
+      "revision": 1
+    },
+    {
+      "id": "core.reposync_root",
       "revision": 1
     },
     {

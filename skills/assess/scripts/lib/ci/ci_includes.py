@@ -4,7 +4,7 @@
 ``.gitlab-ci.yml``. Where the jobs come from shared templates, this module reads the
 top-level ``include:`` and, where the included file is on disk, returns its text:
 ``local:`` from the checkout, ``project:`` and ``component:`` from the clone
-``<ghsync_root>/<path>/<last>-main`` at ``ref:`` (a pin the clone does not hold is
+``<reposync_root>/<path>/<last>-main`` at ``ref:`` (a pin the clone does not hold is
 ``ref_missing``; a ref by ``$[[ inputs.<name> ]]`` takes the include's ``inputs:``, else the file's
 spec default, ``lib.ci.ci_include_inputs``, #1339, and with neither is ``input_ref``),
 ``template:`` / ``remote:`` are ``not_offline``. The toolkit's own regression
@@ -13,7 +13,7 @@ whose file, read from the clone, runs what ``GATE_TEMPLATE`` runs; a lookalike n
 like any component (#1179). Nested includes are walked to
 ``MAX_DEPTH`` (5) and ``MAX_FILES`` (50). Each include item gets one ``IncludeRecord`` (kind,
 id, status, ref_basis, depth), published by ``ci_checks`` as ``includes``; template text is
-never published. ``resolve_includes(repo_root, ghsync_root)`` returns a ``Resolution``:
+never published. ``resolve_includes(repo_root, reposync_root)`` returns a ``Resolution``:
 ``files`` (``IncludedFile(text, depth, line)``), ``includes``, ``root`` (the repository's own
 file text) and ``slots``, GitLab's merge order (#1180).
 
@@ -25,7 +25,7 @@ clone at its written path carries ``rename``: ``followed`` (read through the new
 ``checked`` (looked up, no clone at a new path) or ``not_checked`` (offline, or not answered);
 every other record has ``rename`` null.
 
-**The merged configuration** (#1180): ``merged_config(repo_root, ghsync_root)`` applies
+**The merged configuration** (#1180): ``merged_config(repo_root, reposync_root)`` applies
 GitLab's precedence across the root file and every included file. Included files merge in
 order, a nested include before the file that includes it, and the root file last, so a later
 definition of a job key wins; two maps deep-merge and anything else is replaced. Then
@@ -489,7 +489,7 @@ class _Walk:
 
 
 @functools.lru_cache(maxsize=8)
-def resolve_includes(repo_root: Path, ghsync_root: Path | None = None,
+def resolve_includes(repo_root: Path, reposync_root: Path | None = None,
                      renames: IncludeRenames | None = None) -> Resolution:
     """Every include of ``repo_root``'s ``.gitlab-ci.yml``, resolved where the file is on
     disk (see the module docstring); ``renames`` maps a moved project to its clone (#1357).
@@ -499,7 +499,7 @@ def resolve_includes(repo_root: Path, ghsync_root: Path | None = None,
     text = own.read(GITLAB_CI)
     if text is None:
         return EMPTY
-    walk = _Walk(repo_root, ghsync_root.resolve() if ghsync_root is not None else None, renames)
+    walk = _Walk(repo_root, reposync_root.resolve() if reposync_root is not None else None, renames)
     walk.seen.add((str(repo_root), None, GITLAB_CI))
     walk.walk(text, own, 1, None, {})  # a pipeline's own inputs may be set at run time (#1339)
     return Resolution(tuple(walk.files), tuple(walk.records), text, tuple(walk.slots))
@@ -776,11 +776,11 @@ class _Merge:
 
 
 @functools.lru_cache(maxsize=8)
-def merged_config(repo_root: Path, ghsync_root: Path | None = None,
+def merged_config(repo_root: Path, reposync_root: Path | None = None,
                   renames: IncludeRenames | None = None) -> MergedConfig | None:
     """GitLab's merged configuration for ``repo_root`` (#1180; module docstring), or None
     without a readable ``.gitlab-ci.yml``. Built from ``resolve_includes``."""
-    resolution = resolve_includes(repo_root, ghsync_root, renames)
+    resolution = resolve_includes(repo_root, reposync_root, renames)
     if resolution.root is None:
         return None
     merge = _Merge(resolution)

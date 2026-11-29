@@ -366,7 +366,7 @@ def parse_window(window: str) -> str:
 
 def build_inputs(repo_root: Path, window: str = DEFAULT_WINDOW,
                  fleet_config: FleetConfig | None = None,
-                 ghsync_root: Path | None = None, scope: Scope | None = None,
+                 reposync_root: Path | None = None, scope: Scope | None = None,
                  managed_settings: bool = False, packs: Sequence[Pack] = (),
                  period: Period | None = None) -> dict[str, Any]:
     """The registry's ``PROVIDED_INPUTS``, built the way ``assess_core`` builds them.
@@ -378,7 +378,7 @@ def build_inputs(repo_root: Path, window: str = DEFAULT_WINDOW,
     ``history_window`` carries ``--window`` for history-reading scans
     (``ai_usage``, #547). ``fleet_config`` is the ``--fleet-config`` file merged
     with the target's ``.assess/config.toml`` sections (``lib/fleet_config.py``, #706).
-    ``ghsync_root`` is ``--ghsync-root``, the root GitLab includes resolve against (#766).
+    ``reposync_root`` is ``--reposync-root``, the root GitLab includes resolve against (#766).
     ``maturity_model`` is None: no headless scan evaluates a maturity model (#1150).
     ``managed_settings`` is ``--managed-settings`` (#1153): ``agent_ops`` reads this machine's
     Claude Code managed settings. Never read from the target's ``.assess/config.toml``.
@@ -386,7 +386,7 @@ def build_inputs(repo_root: Path, window: str = DEFAULT_WINDOW,
     ``census_period`` is ``--period`` (#1668), read by the ``merged_census`` spec; None without it.
     Besides the ``build_run_context`` arguments, it supplies the setup values
     ``instruction_files``, ``scope``, ``excludes``, ``history_window``,
-    ``fleet_config`` and ``ghsync_root`` itself; the table never recomputes a name the runner provides.
+    ``fleet_config`` and ``reposync_root`` itself; the table never recomputes a name the runner provides.
     """
     instruction_files = grade_instruction_files(repo_root)[0]
     return {
@@ -404,7 +404,7 @@ def build_inputs(repo_root: Path, window: str = DEFAULT_WINDOW,
         "excludes": load_excludes(repo_root),
         "history_window": window,
         "fleet_config": repo_fleet_config(repo_root, fleet_config),
-        "ghsync_root": ghsync_root,
+        "reposync_root": reposync_root,
     }
 
 
@@ -435,7 +435,7 @@ def _unavailable(reason: str) -> JsonDict:
 def collect(
     repo_root: Path, selected: Sequence[str], specs: Sequence[ScanSpec] = SIGNAL_SCANS,
     window: str = DEFAULT_WINDOW, fleet_config: FleetConfig | None = None, platform: bool = False,
-    ghsync_root: Path | None = None, scope: Scope | None = None, managed_settings: bool = False,
+    reposync_root: Path | None = None, scope: Scope | None = None, managed_settings: bool = False,
     packs: Sequence[Pack] = (), jobs: int = 1, period: Period | None = None,
 ) -> dict[str, JsonDict]:
     """Run the selected scans (and what they read); one block per name.
@@ -447,7 +447,7 @@ def collect(
     ``PERIOD_ONLY_SCANS`` name gets no block (#1668). ``jobs`` scans run at
     a time (``lib/run/scan_pool.py``, #1381); the blocks are the same for every value.
     """
-    inputs = build_inputs(repo_root, window, fleet_config, ghsync_root, scope, managed_settings, packs,
+    inputs = build_inputs(repo_root, window, fleet_config, reposync_root, scope, managed_settings, packs,
                           period)
     needed = _with_dependencies(selected, specs, inputs) | ({PACK_ENTRY} if packs else set())
     online = _with_dependencies(PLATFORM_SCANS, specs, inputs) if platform else set()
@@ -552,7 +552,7 @@ def build_document(
     repo_root: Path, requested: Sequence[str] | None = None, window: str = DEFAULT_WINDOW,
     toolkit_root: Path = TOOLKIT_ROOT, specs: Sequence[ScanSpec] = SIGNAL_SCANS,
     fleet_config: FleetConfig | None = None, platform: bool = False,
-    ghsync_root: Path | None = None, scope: Scope | None = None, units: bool = False,
+    reposync_root: Path | None = None, scope: Scope | None = None, units: bool = False,
     managed_settings: bool = False, packs: Sequence[Pack] = (), jobs: int = 1,
     period: Period | None = None,
 ) -> SignalsDocument:
@@ -570,5 +570,5 @@ def build_document(
             "signals_schema_version": SIGNALS_SCHEMA_VERSION,
             "stamp": build_stamp(repo_root, window, toolkit_root, scope, managed_settings),
             "scans": collect(repo_root, selected, specs, window, fleet_config, platform,
-                             ghsync_root, scope, managed_settings, packs, jobs, period),
+                             reposync_root, scope, managed_settings, packs, jobs, period),
         }

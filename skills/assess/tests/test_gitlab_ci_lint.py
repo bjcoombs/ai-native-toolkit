@@ -285,10 +285,10 @@ def test_an_offline_check_wins_over_the_merged_config(tmp_path):
 
 def test_review_automation_matches_a_merged_review_component_once(tmp_path):
     root, app = _offline_app(tmp_path)
-    assert scan_review_automation(app, ghsync_root=root)["present"] is False
+    assert scan_review_automation(app, reposync_root=root)["present"] is False
     merged = MergedCi("read", text=MERGED, include_sources=(
         "gitlab.com/tools/ai-review@1.2.0", "grp/missing", "gitlab.com/tools/ai-review@1.2.0x"))
-    block = scan_review_automation(app, ghsync_root=root, merged_ci=merged)
+    block = scan_review_automation(app, reposync_root=root, merged_ci=merged)
     assert block["present"] is True and block["kinds"] == ["ci_component"]
     assert [(m["reviewer"], m["line"], m["depth"]) for m in block["matches"]] == [
         ("ai-review-component", None, 1)]
@@ -311,7 +311,7 @@ def test_counts_only_keeps_the_merged_fields_and_no_text(tmp_path):
 
 def test_offline_collect_never_asks(glab, tmp_path):
     root = _root(tmp_path)
-    block = collect(_app(root), ["ci_checks"], ghsync_root=root)["ci_checks"]
+    block = collect(_app(root), ["ci_checks"], reposync_root=root)["ci_checks"]
     assert (block["merged_config"], block["test_or_lint_configured"]) == ("not_read", None)
     assert calls(glab) == []
 

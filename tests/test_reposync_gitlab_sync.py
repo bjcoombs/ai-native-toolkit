@@ -1,13 +1,13 @@
-"""ghsync's GitLab provider: sync, fast-forward and the analysis-only clone flags.
+"""reposync's GitLab provider: sync, fast-forward and the analysis-only clone flags.
 
-The fixture and stubs live in `ghsync_gitlab_env.py`.
+The fixture and stubs live in `reposync_gitlab_env.py`.
 """
 
 import json
 from pathlib import Path
 
 import pytest
-from ghsync_gitlab_env import (
+from reposync_gitlab_env import (
     HOST,
     SYNCED,
     Env,

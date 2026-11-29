@@ -14,7 +14,7 @@ SECRETS_GUARD_HINT = (
     "signed in, as a repository admin, organization owner or security manager, or add a CI scan, to "
     "settle it. Both levels are not measured (`ci_includes_unresolved`) when no guard is found and a "
     "GitLab include that could hold the scan was not read: clone the included project beside this one "
-    "(`/ghsync`), or add the scan to the repository's own `.gitlab-ci.yml`. Level 2 is also not measured "
+    "(`/reposync`), or add the scan to the repository's own `.gitlab-ci.yml`. Level 2 is also not measured "
     "(`gitlab_rules_unevaluated`) when a GitLab scan job runs under rules, only/except or a when that is "
     "not evaluated.")
 

@@ -188,15 +188,15 @@ def test_one_script_tested_elsewhere_uses_the_same_matcher(tmp_path: Path) -> No
     """#1233: the per-script question the sibling-test probe asks, answered by the
     ``tested_elsewhere`` matcher, script by script."""
     repo = _plugin(tmp_path, {
-        "skills/ghsync/SKILL.md": SKILL.format("ghsync"), "skills/ghsync/scripts/ghsync.sh": "echo\n",
-        "skills/ghsync/scripts/other.sh": "echo\n", "skills/ghsync/tests/helper.sh": "echo\n",
+        "skills/reposync/SKILL.md": SKILL.format("reposync"), "skills/reposync/scripts/reposync.sh": "echo\n",
+        "skills/reposync/scripts/other.sh": "echo\n", "skills/reposync/tests/helper.sh": "echo\n",
         "tools/loose.sh": "echo\n",
-        "tests/test_ghsync.py": 'SCRIPT = ROOT / "skills/ghsync/scripts/ghsync.sh"\nX = "loose.sh"\n',
+        "tests/test_reposync.py": 'SCRIPT = ROOT / "skills/reposync/scripts/reposync.sh"\nX = "loose.sh"\n',
     })
-    assert sst.script_tested_elsewhere(repo, "skills/ghsync/scripts/ghsync.sh") is True
-    assert sst.script_tested_elsewhere(repo, "skills/ghsync/scripts/other.sh") is False  # not named
-    assert sst.script_tested_elsewhere(repo, "skills/ghsync/tests/helper.sh") is False  # under tests/
-    assert sst.script_tested_elsewhere(repo, "skills/ghsync/SKILL.md") is False  # not a script
+    assert sst.script_tested_elsewhere(repo, "skills/reposync/scripts/reposync.sh") is True
+    assert sst.script_tested_elsewhere(repo, "skills/reposync/scripts/other.sh") is False  # not named
+    assert sst.script_tested_elsewhere(repo, "skills/reposync/tests/helper.sh") is False  # under tests/
+    assert sst.script_tested_elsewhere(repo, "skills/reposync/SKILL.md") is False  # not a script
     assert sst.script_tested_elsewhere(repo, "tools/loose.sh") is False  # in no skill folder
 
 

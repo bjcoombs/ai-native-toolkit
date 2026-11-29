@@ -1,9 +1,9 @@
 """GitLab CI include projects looked up across a rename (issue #1357, part 3 of #1285).
 
 ``lib/ci/ci_includes.py`` resolves a ``project:`` or ``component:`` include from the clone
-at its written path under the ghsync root. A template project renamed or moved since the
+at its written path under the reposync root. A template project renamed or moved since the
 include was written has no clone at that path, so its jobs read ``not_cloned`` though
-ghsync holds the project under its new path. GitLab answers an API read of the old path
+reposync holds the project under its new path. GitLab answers an API read of the old path
 with the project at its new one (``path_with_namespace``), following the redirect a rename
 leaves. This module asks for each include project with no clone and hands the answers to
 ``ci_includes``, which then reads the clone at the new path: never a checkout at the old one.
@@ -49,15 +49,15 @@ _PREFIXES = {"project": "gitlab_project:", "component": "gitlab_component:"}
 _HOST_FAILURES = ("glab_not_installed", "glab_timeout", "rate_limited")
 
 
-def no_include_renames(_repo_root: Path, _ghsync_root: Path | None = None) -> None:
+def no_include_renames(_repo_root: Path, _reposync_root: Path | None = None) -> None:
     """The offline reading: nothing asked, so no rename is checked."""
     return None
 
 
-def _unread(repo_root: Path, ghsync_root: Path, renames: IncludeRenames) -> set[str]:
+def _unread(repo_root: Path, reposync_root: Path, renames: IncludeRenames) -> set[str]:
     """The project paths of every include still ``not_cloned`` under ``renames``."""
     out: set[str] = set()
-    for record in resolve_includes(repo_root, ghsync_root, renames).includes:
+    for record in resolve_includes(repo_root, reposync_root, renames).includes:
         prefix, ident = _PREFIXES.get(record["kind"]), record["id"]
         # rename null: a clone at the written path whose HEAD does not resolve, not a move
         if record["status"] != "not_cloned" or record["rename"] is None or prefix is None \
@@ -85,14 +85,14 @@ def _ask(project: GitlabProject, path: str) -> str | None:
     return new.strip("/").lower() if isinstance(new, str) and new.strip("/") else None
 
 
-def read_include_renames(repo_root: Path, ghsync_root: Path | None = None) -> IncludeRenames | None:
+def read_include_renames(repo_root: Path, reposync_root: Path | None = None) -> IncludeRenames | None:
     """Each include project with no clone, looked up through the API (module docstring).
-    None when there is no ghsync root or no GitLab remote: nothing could be checked."""
-    if ghsync_root is None:
+    None when there is no reposync root or no GitLab remote: nothing could be checked."""
+    if reposync_root is None:
         return None
     root = repo_root.resolve()
     renames = IncludeRenames()
-    if not _unread(root, ghsync_root, renames):
+    if not _unread(root, reposync_root, renames):
         return renames
     try:
         project = open_gitlab(root)
@@ -104,7 +104,7 @@ def read_include_renames(repo_root: Path, ghsync_root: Path | None = None) -> In
     moved: dict[str, str] = {}
     asked: set[str] = set()
     for _ in range(MAX_DEPTH):
-        pending = sorted(_unread(root, ghsync_root, renames) - asked)
+        pending = sorted(_unread(root, reposync_root, renames) - asked)
         if not pending:
             break
         for path in pending:

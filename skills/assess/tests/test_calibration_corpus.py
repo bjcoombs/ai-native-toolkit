@@ -29,7 +29,7 @@ def _git(repo: Path, *args: str) -> None:
 
 
 def _clone(root: Path, name: str, fake: dict[str, bool]) -> Path:
-    """A ghsync-layout clone whose committed ``fake.json`` is what the fake scan reads."""
+    """A reposync-layout clone whose committed ``fake.json`` is what the fake scan reads."""
     checkout = root / "org" / name / f"{name}-main"
     checkout.mkdir(parents=True)
     _git(checkout, "init", "-q")

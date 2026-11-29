@@ -56,7 +56,7 @@ UTC_TODAY = fleet_cli.utc_today  # the real clock, before any test pins it (#102
 
 @pytest.fixture(scope="module")
 def froot(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    """The contract's FROOT: grpa/svc1, grpa/svc2, grpb/lib1 in the ghsync layout."""
+    """The contract's FROOT: grpa/svc1, grpa/svc2, grpb/lib1 in the reposync layout."""
     root = tmp_path_factory.mktemp("fleet") / "froot"
     make_repo(root, "grpa/svc1", files={
         "CLAUDE.md": "".join(f"line {i}\n" for i in range(20)),

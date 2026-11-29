@@ -1,4 +1,4 @@
-"""Fleet runner: headless /assess signals across a ghsync root or a list (issue #567).
+"""Fleet runner: headless /assess signals across a reposync root or a list (issue #567).
 
 Runs ``skills/assess/scripts/assess_signals.py`` once per repository, each in
 its own process from a worker pool, counts-only by default, and writes one JSON
@@ -42,7 +42,7 @@ embedding ``shared-tooling.svg``, ``trend.svg`` (each group's lowest Step
 over the run history, ``lib/fleet/fleet_trends.py``), and ``slope.svg`` (each group's lowest Step before and after the ``--compare``
 result; and the Step diagrams of #941), or the reason each was skipped, and ``fleet-view.html`` (#946);
 ``--no-diagrams`` turns them off. ``report.md`` opens with the coverage line: with
-``--discovered FILE`` (ghsync's ``--porcelain`` or ``--porcelain-json`` listing) how many of
+``--discovered FILE`` (reposync's ``--porcelain`` or ``--porcelain-json`` listing) how many of
 the discoverable repositories were assessed and each gap counted, also in ``run.json``
 (``lib/fleet/fleet_coverage.py``, #745); without it, coverage unknown. After the credit section
 comes "Opportunities" (``lib/fleet/fleet_opportunities.py``, #746), also in ``fleet-data.json``.
@@ -76,7 +76,7 @@ tally per unit. A unit is named only by its folder's hash under ``--hash-paths``
 one scoped pass per unit and needs ``--levels`` (exit 2 without it): a unit's Step comes
 from the model.
 
-GitLab includes (#766): every scan of a ROOT run gets ``--ghsync-root ROOT``, so a
+GitLab includes (#766): every scan of a ROOT run gets ``--reposync-root ROOT``, so a
 repository's ``include: project:`` / ``component:`` files are read from the clones
 in the same root (``lib/ci/ci_includes.py``) and ``ci_checks`` and ``review_automation``
 see the jobs in shared templates; a template that is not cloned stays unknown.
@@ -717,7 +717,7 @@ def main(argv: list[str] | None = None) -> int:
         window=args.window, timeout=args.timeout,
         scans=args.scans if args.scans is not None or scans is None else ",".join(scans),
         log_dir=out_dir / LOGS_DIR, active_since=window_start(window, today),
-        ghsync_root=include_root(args), units=args.monorepo_units,
+        reposync_root=include_root(args), units=args.monorepo_units,
         managed_settings=args.managed_settings, scan_jobs=args.scan_jobs,
     )
     unwritable = _writable_out(args, out_dir)

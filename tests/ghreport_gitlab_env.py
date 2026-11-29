@@ -1,6 +1,6 @@
 """Shared fixture for the behavioural contract of ghreport's GitLab provider (`--provider gitlab`).
 
-Runs the real `ghreport.sh`, which runs the real `ghsync.sh` for discovery,
+Runs the real `ghreport.sh`, which runs the real `reposync.sh` for discovery,
 offline. `glab` is stubbed on PATH and serves GitLab REST JSON from files
 this module writes: an endpoint maps to a list of pages (a later page is
 served only under `--paginate`) or to an HTTP status code, which the stub
@@ -78,7 +78,7 @@ def _endpoints() -> Endpoints:
         "projects/other/ns/shared",
     )
     return {
-        # Discovery, as ghsync reads it.
+        # Discovery, as reposync reads it.
         "groups": [[_group("grp")]],
         "groups/grp/descendant_groups": [
             [_group("grp/sub"), _group("grp/sub/deep"), _group("grp/empty")]
@@ -319,7 +319,7 @@ def _empty_project(path: str) -> dict[str, object]:
     return {**_project(path), "default_branch": None, "empty_repo": True}
 
 
-# The listing ghsync reads still shows a branch (ghsync skips empty
+# The listing reposync reads still shows a branch (reposync skips empty
 # projects), but the project's own metadata says it is empty: a repository
 # emptied between the two calls.
 EMPTY = {ALPHA: [_empty_project("grp/alpha")]}

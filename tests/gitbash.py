@@ -1,6 +1,6 @@
 """Run the bash skill scripts the same way on Linux, macOS and Windows (#753).
 
-On Windows the ghsync and ghreport suites run under Git Bash (the Git for
+On Windows the reposync and ghreport suites run under Git Bash (the Git for
 Windows baseline from #749). The helpers here keep each test's behaviour on
 Linux unchanged and cover what differs on Windows:
 

@@ -36,7 +36,7 @@ LATEST = "latest"  # bare --compare: the newest matching history entry
 
 
 def _not_a_run(path: Path) -> bool:
-    """A directory that holds neither ``run.json`` nor ``repos.jsonl`` (a ghsync root, say)."""
+    """A directory that holds neither ``run.json`` nor ``repos.jsonl`` (a reposync root, say)."""
     return path.is_dir() and not (path / RUN_FILE).is_file() and not (path / REPOS_FILE).is_file()
 
 
@@ -59,19 +59,19 @@ def _model_rules(parser: argparse.ArgumentParser, args: argparse.Namespace) -> N
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Run headless /assess signals on every repository under a ghsync root "
+        description="Run headless /assess signals on every repository under a reposync root "
                     "(or in a list) and write one JSON line per repository to OUT/repos.jsonl.",
     )
     parser.add_argument(
         "root", nargs="?",
-        help="ghsync root (<root>/<path>/<repo>-main). With --from-list, resolves list entries "
+        help="reposync root (<root>/<path>/<repo>-main). With --from-list, resolves list entries "
              "relative to it and names repositories by their path under it.",
     )
     parser.add_argument(
         "--from-list", metavar="FILE",
         help="Scan the repositories in FILE instead of discovering them: one per line, a "
              "<repo>-main checkout, its repository directory, a plain git checkout, or a path "
-             "relative to ROOT (ghsync --porcelain output). Blank lines and # comments ignored.",
+             "relative to ROOT (reposync --porcelain output). Blank lines and # comments ignored.",
     )
     parser.add_argument("--out", required=True, help="Output directory; repos.jsonl is written here.")
     parser.add_argument(
@@ -135,7 +135,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
                              "reruns stay identical.")
     parser.add_argument(
         "--delete-after", action="store_true",
-        help="Delete each ghsync clone (<repo>-main) once it is scanned ok, only when it has no "
+        help="Delete each reposync clone (<repo>-main) once it is scanned ok, only when it has no "
              "local change, untracked or ignored file, stash, unpushed commit or linked worktree. "
              "Anything else is kept and listed on stderr.",
     )
@@ -202,7 +202,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--discovered", metavar="FILE",
-        help="What ghsync discovered: its --porcelain or --porcelain-json output (one path or "
+        help="What reposync discovered: its --porcelain or --porcelain-json output (one path or "
              "object per line). report.md and run.json then say how many of these repositories "
              "were assessed and count each gap: archived or empty, not cloned, could not be "
              "scanned, excluded by filters. Needs ROOT. Without it, coverage reads unknown.",
@@ -219,9 +219,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
                      f"or {REPOS_FILE}: did it swallow ROOT? Put ROOT first "
                      "(fleet.py ROOT --out DIR --compare [RUN_DIR]) or write --compare=RUN_DIR")
     if args.root is None and args.from_list is None:
-        parser.error("give a ghsync ROOT or --from-list FILE")
+        parser.error("give a reposync ROOT or --from-list FILE")
     if args.discovered is not None and args.root is None:
-        parser.error("--discovered needs ROOT, the ghsync root its paths are under")
+        parser.error("--discovered needs ROOT, the reposync root its paths are under")
     if args.full and (args.hash_paths or args.hash_salt is not None):
         parser.error("--hash-paths and --hash-salt apply to counts-only output, not --full")
     if args.hash_salt == "":

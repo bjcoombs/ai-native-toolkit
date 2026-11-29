@@ -230,11 +230,11 @@ def test_an_unread_include_leaves_level_2_not_measured(tmp_path: Path) -> None:
     assert block["configured"] is None and _states(block)[0] == ("not_measured", "ci_includes_unresolved")
 
 
-def test_a_project_include_resolves_from_a_ghsync_root(tmp_path: Path) -> None:
+def test_a_project_include_resolves_from_a_reposync_root(tmp_path: Path) -> None:
     ci = INCLUDE_TEST.replace("test.yml", "scan.yml")
     root, app = _root_with_template(tmp_path, {"templates/scan.yml": "scan:\n  script:\n    - gitleaks detect\n"}, ci=ci)
     assert scan_secrets_guard(app)["ci"]["includes_unresolved"] == 1  # without the root, unread
-    ci_block = scan_secrets_guard(app, ghsync_root=root)["ci"]
+    ci_block = scan_secrets_guard(app, reposync_root=root)["ci"]
     assert ci_block["tools"] == ["gitleaks"] and ci_block["includes_unresolved"] == 0
 
 
