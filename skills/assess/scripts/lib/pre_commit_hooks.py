@@ -20,7 +20,8 @@ flags), with the shell's own ``-e`` and ``pipefail`` flags, plus a ``||`` arm th
 (``|| echo``, ``|| printf``), which CI reads as not measured. An arm that fails after printing
 (``|| (echo msg; exit 1)``) is kept, and so is any arm this does not read (``|| ./notify.sh``, a
 ``{`` group closed on a later line). A masked check inside ``if`` or ``while`` reads as able to
-fail.
+fail. So do a check piped on without ``pipefail`` (``x | tee log``: the last command counts as
+able to fail) and a trailing ``; true``, which the CI rules do not drop.
 
 Inward-only: ``lib.ci`` and ``lib.secrets_guard_lines``. Tests: ``tests/test_pre_commit_masked.py``.
 """
