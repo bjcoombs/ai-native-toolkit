@@ -235,10 +235,13 @@ FULL_RUN_ONLY_REASONS: frozenset[str] = frozenset(
 # ``backlog_outcomes`` (lib/hosting/issue_outcomes.py) for its level 2 metrics.
 # ``deploy_controls`` (lib/hosting/deploy_controls.py, #1666) reads deployment environments.
 # ``change_controls`` (lib/hosting/change_controls.py, #1665) reads branch settings.
+# ``tracker_evidence`` (lib/tracker_evidence.py, #1710) is offline too, but reads the sample's
+# titles and branches for its platform key counts.
 PLATFORM_SCANS: tuple[str, ...] = ("review_reality", "delivery", "review_evidence",
                                    "review_automation", "ci_checks", "org_security_policy",
                                    "github_secret_scanning", "secrets_guard", "backlog_ready",
-                                   "deploy_controls", "change_census", "change_controls")
+                                   "deploy_controls", "change_census", "change_controls",
+                                   "tracker_evidence")
 
 # The PLATFORM_SCANS blocks that exist only for an absolute ``--period`` (#1668): the census
 # (lib/hosting/merged_census.py). Without ``--period`` the document leaves them out and no census

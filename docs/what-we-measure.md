@@ -1348,6 +1348,30 @@ Why the signals named here matter:
 
 - `test_pressure.mutation_run` feeds `layer-6-coverage.2:test_pressure.mutation_run`: Coverage shows tests run the code; a mutation run shows whether they notice it changing. A completed run names the surviving mutants, which are the tests an agent cannot yet rely on.
 
+### `tracker_evidence`: Outside tracker evidence
+
+A team that plans in an outside tracker reads as having no backlog practice when only the code host's issues are read; this records where the team's tickets live and how many merged changes carry their keys, so an agent knows which tracker a change belongs to.
+
+Outside issue trackers, such as Jira or Linear, that the repository shows evidence of. The evidence is a client library, tracker configuration, a CI step or an MCP server. Merged changes that carry a project key such as ABC-123 are counted too. Commit history is read offline, and pull request titles and branches on the platform.
+
+- Collector: `core.tracker_evidence`, reading `repo_root`, `history_window`, `agent_building`, `merged_sample`.
+- Network: no.
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `tracker_evidence.history.families.family` drop, `tracker_evidence.history.families.tracker` token, `tracker_evidence.history.reason` token, `tracker_evidence.history.source` token, `tracker_evidence.platform.families.family` drop, `tracker_evidence.platform.families.tracker` token, `tracker_evidence.platform.reason` token, `tracker_evidence.platform.source` token, `tracker_evidence.reason` reason, `tracker_evidence.trackers.evidence` token, `tracker_evidence.trackers.kind` token.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when:
+  - `not_a_repo`: The path is not a git checkout, or git failed, so neither the history nor the tracked files were read. Nothing to change: there is no history to read.
+  - `no_commits`: The repository has no commits yet, so there is no history to read. Nothing to change: the history counts read once there are commits.
+  - `shallow_unknown`: Git could not confirm the checkout is a full clone, so the history counts are not taken. Nothing to change in the repository; run the scan on a full clone.
+  - `no_git`: git is not installed where the scan ran. Install git where the scan runs.
+  - `git_timeout`: A git read of the history took longer than the scan allows. Nothing to change in the repository; a shorter --window reads less history.
+  - `network`: In platform.reason: the merged-change sample was not read, because a headless run reads it only with --platform. Run /assess with gh or glab signed in, or a headless run with --platform.
+  - `offline`: In platform.reason: an --offline run makes no network call, so the merged-change sample was not read. Nothing to change; run without --offline to read the platform counts.
+  - `no_remote`: In platform.reason: the repository has no remote the scan recognises as GitHub or GitLab, so no merged changes were read there. Nothing to change if the repository is local only; the history counts still read.
+  - `unsupported_host`: In platform.reason: the remote's host is not GitHub or a GitLab that glab reaches, so its merged changes were not read. Nothing to change if the host is neither; for a self-managed GitLab, sign glab in to the host.
+  - `shallow_clone`: The checkout is a shallow clone, so the history counts would be cut short and are not taken. Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it.
+
 ### `understanding`: Keyhole blocks: understanding
 
 For each complex module it reads whether a person authored it and whether a doc states its intent, so an agent knows whether there is anyone or anything to check its reading against.
@@ -1525,6 +1549,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `test_focus` | Test focus | `repo_root`, `current`, `coverage_data`, `test_pressure`, `hot_test_index` | `test_focus` | no |
 | `test_pressure` | Test pressure | `test_pressure_scan` | `test_pressure` | no |
 | `test_pressure_scan` | Test pressure scan | `repo_root`, `current`, `coverage_data` | private input | no |
+| `tracker_evidence` | Outside tracker evidence | `repo_root`, `history_window`, `agent_building`, `merged_sample` | `tracker_evidence` | no |
 | `unfinalized` | Unfinalized exclusions | `assess_dir`, `superseded`, `first_flagged`, `current`, `diff`, `excludes` | private input | no |
 | `uninstall_instructions_path` | Uninstall instructions path | - | `uninstall_instructions_path` | no |
 | `unit_levels` | Monorepo unit Steps | `unit_readings`, `agent_consistency`, `agent_environment`, `agent_ops`, `ai_governance`, `api_compat`, `backlog_ready`, `ci_checks`, `ci_hazards`, `ci_model_jobs`, `contributor_files`, `coverage_gate`, `doc_staleness`, `guardrails`, `instruction_claims`, `layer_grades`, `nested_instructions`, `observability`, `promissory_markers`, `repo_guards`, `review_evidence`, `review_reality`, `secrets_guard`, `skill_disclosure`, `skill_library`, `skill_personal_data`, `skill_script_tests`, `stats_summary`, `structure`, `structure_drift`, `test_pressure`, `behaviour_pins`, `review_rules`, `owner_exclusions` | `unit_levels` | no |

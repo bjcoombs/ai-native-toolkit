@@ -447,6 +447,14 @@
         "grpb/lib1": "f004156ef208a0b0c85ad17713f75e918fb0ff522bc4fdcd179980d3f03534fa"
       },
       "revision": 1
+    },
+    "core.tracker_evidence": {
+      "repos": {
+        "grpa/sub/deep/svc2": "f4ec9758df01e065e4afd4a0748e5f05bb194a2bfb319572e9529a8364630066",
+        "grpa/svc1": "f4ec9758df01e065e4afd4a0748e5f05bb194a2bfb319572e9529a8364630066",
+        "grpb/lib1": "f4ec9758df01e065e4afd4a0748e5f05bb194a2bfb319572e9529a8364630066"
+      },
+      "revision": 1
     }
   }
 }

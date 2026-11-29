@@ -1838,6 +1838,175 @@
                 }
               }
             },
+            "tracker_evidence": {
+              "type": "object",
+              "if": {
+                "properties": {
+                  "available": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "available"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "description": "'code: sentence'. The codes name the missing piece: not_a_repo (the path is not a git checkout, or git failed, so neither the history nor the tracked files were read). A counts-only document keeps only the leading code, or unavailable when the reason has no code."
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              },
+              "description": "Which outside issue trackers the repository shows evidence of and how many merged changes carry their project keys (lib/tracker_evidence.py, #1710). Counts, tracker kinds and key families only: no subject, title, branch name or author is kept.",
+              "properties": {
+                "available": {
+                  "type": "boolean"
+                },
+                "reason": {
+                  "type": "string",
+                  "description": "Why the block is unavailable."
+                },
+                "trackers": {
+                  "type": "array",
+                  "description": "Each outside tracker kind with the evidence kinds it matched.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "description": "The tracker: jira or linear."
+                      },
+                      "evidence": {
+                        "type": [
+                          "array",
+                          "integer"
+                        ],
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "Evidence kinds, sorted: ci, config, mcp, sdk. A list of strings; counts-only output keeps it."
+                      }
+                    }
+                  }
+                },
+                "history": {
+                  "type": "object",
+                  "description": "First-parent commit subjects of the history window, and the branch a merge subject names; read offline.",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "git_history"
+                      ],
+                      "description": "The evidence class of the counts."
+                    },
+                    "changes_read": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Changes read: first-parent commits for history (one per merged change on a squash or merge-commit branch), sampled merged changes for platform; null when none could be read."
+                    },
+                    "changes_with_key": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Changes carrying a key of a counted family, one seen on at least two changes; a change whose only key is a one-off is not counted. Null when none could be read."
+                    },
+                    "capped": {
+                      "type": "boolean",
+                      "description": "The read stopped at its cap, so older changes were not read."
+                    },
+                    "families": {
+                      "type": "array",
+                      "description": "Each counted project-key family, most changes first; counts-only output drops the family name and keeps its counts.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "family": {
+                            "type": "string",
+                            "description": "The key prefix (ABC of ABC-123); dropped in counts-only output."
+                          },
+                          "changes": {
+                            "type": "integer",
+                            "description": "Changes carrying a key of the family."
+                          },
+                          "tracker": {
+                            "type": "string",
+                            "description": "The one tracker kind found, else unattributed."
+                          }
+                        }
+                      }
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Why the counts are null, a reason code. History: not_a_repo, no_commits, shallow_clone, shallow_unknown, no_git or git_timeout. Platform: the sample's code, such as network, offline, no_remote or unsupported_host."
+                    }
+                  }
+                },
+                "platform": {
+                  "type": "object",
+                  "description": "The merged-change sample's titles and head branches, read through gh or glab on the platform pass.",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "platform"
+                      ],
+                      "description": "The evidence class of the counts."
+                    },
+                    "changes_read": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Changes read: first-parent commits for history (one per merged change on a squash or merge-commit branch), sampled merged changes for platform; null when none could be read."
+                    },
+                    "changes_with_key": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "description": "Changes carrying a key of a counted family, one seen on at least two changes; a change whose only key is a one-off is not counted. Null when none could be read."
+                    },
+                    "capped": {
+                      "type": "boolean",
+                      "description": "The read stopped at its cap, so older changes were not read."
+                    },
+                    "families": {
+                      "type": "array",
+                      "description": "Each counted project-key family, most changes first; counts-only output drops the family name and keeps its counts.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "family": {
+                            "type": "string",
+                            "description": "The key prefix (ABC of ABC-123); dropped in counts-only output."
+                          },
+                          "changes": {
+                            "type": "integer",
+                            "description": "Changes carrying a key of the family."
+                          },
+                          "tracker": {
+                            "type": "string",
+                            "description": "The one tracker kind found, else unattributed."
+                          }
+                        }
+                      }
+                    },
+                    "reason": {
+                      "type": "string",
+                      "description": "Why the counts are null, a reason code. History: not_a_repo, no_commits, shallow_clone, shallow_unknown, no_git or git_timeout. Platform: the sample's code, such as network, offline, no_remote or unsupported_host."
+                    }
+                  }
+                }
+              }
+            },
             "layer_grades": {
               "type": "object",
               "if": {
