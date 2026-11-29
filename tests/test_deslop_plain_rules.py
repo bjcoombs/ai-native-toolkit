@@ -109,7 +109,8 @@ def _ing_noun(rule: dict, sentence: str, words: list, rules: dict) -> bool:
             continue
         before = words[i - 1]
         after = words[i + 1] if i + 1 < len(words) else None
-        if w in d["participial_adjectives"] and after is not None and after not in joins:
+        adjective = w in d["participial_adjectives"] and before not in d["gerund_prepositions"]
+        if adjective and after is not None and after not in joins:
             continue  # an adjective before its noun
         if before in d["after_prepositions"] or (
             before in d["after_determiners"] and (after is None or after in d["determiner_then"])
@@ -235,6 +236,11 @@ def test_a_description_list_measures_each_item_but_an_instruction_is_one_sentenc
     assert ("instruction-length", "breach") in {(r, s) for r, s, _ in _check(f"Run {item}; {item}.", _rules())}
 
 
+def test_a_negative_contraction_of_be_is_passive():
+    sentence = "A lock file isn't used."
+    assert _check(sentence, _rules()) == [("active-voice", "advice", sentence)]
+
+
 def test_the_passive_is_used_is_flagged():
     # A short regular participle fails the ending check's length guard, so the file lists it (#1735).
     sentence = "A lock file is used for every build."
@@ -253,6 +259,8 @@ def test_a_participial_adjective_before_its_noun_is_no_ing_noun(sentence):
 @pytest.mark.parametrize("sentence", [
     "The scan stops after missing the deadline.",
     "The job ends without failing.",
+    # after a preposition that takes a verb form, a noun after it does not make it an adjective
+    "The scan stops after matching files.",
 ])
 def test_a_listed_adjective_used_as_a_noun_is_still_flagged(sentence):
     assert ("no-ing-nouns", "breach", sentence) in _check(sentence, _rules())

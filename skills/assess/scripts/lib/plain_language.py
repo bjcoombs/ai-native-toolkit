@@ -120,7 +120,8 @@ def _stacked(rule: Mapping[str, Any], sentence: str, words: list[str], rules: Ru
     joiners = rule["detect"]["joiners"]
     word_j = "|".join(re.escape(j) for j in joiners if j[0].isalpha())
     mark_j = "|".join(re.escape(j).replace(r"\ ", r"\s*") for j in joiners if not j[0].isalpha())
-    pattern = rf"(?:(?<!\w)(?:{word_j})|{mark_j})\s+(?:{verbs})\b"
+    either = "|".join(part for part in (word_j and rf"(?<!\w)(?:{word_j})", mark_j) if part)
+    pattern = rf"(?:{either})\s+(?:{verbs})\b"
     return bool(re.search(pattern, _masked(sentence).lower()))
 
 
@@ -148,7 +149,8 @@ def _ing_noun(rule: Mapping[str, Any], sentence: str, words: list[str], rules: R
             continue
         before = words[i - 1]
         after = words[i + 1] if i + 1 < len(words) else None
-        if w in d["participial_adjectives"] and after is not None and after not in joins:
+        adjective = w in d["participial_adjectives"] and before not in d["gerund_prepositions"]
+        if adjective and after is not None and after not in joins:
             continue  # "a list of existing files": an adjective before its noun
         if before in d["after_prepositions"] or (
                 before in d["after_determiners"] and (after is None or after in d["determiner_then"])):

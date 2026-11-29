@@ -59,12 +59,12 @@ MEASURE_HINTS = {
                      "unavailable for a scan from an older toolkit, which measured it in a full "
                      "run only.",
     "doc_staleness": "Measured from git history. It is unavailable (`not_git_root`) outside a "
-                     "git work tree. The stale share is null on a shallow clone, or where every "
-                     "file has about one commit (rescan a full-history clone). It is also null "
-                     "when no doc describes a part of the code of its own, or below 20 measured "
-                     "docs (`too_few_measured_docs`). Docs kept true by CI are not measured (`ci_not_read`) "
-                     "when none is found. The tree must also hold a CI file of a system this reader "
-                     "does not parse.",
+                     "git work tree. The stale share is null on a shallow clone (rescan a "
+                     "full-history clone), or where every file has about one commit. It is also "
+                     "null when no doc describes a part of the code of its own, or below 20 "
+                     "measured docs (`too_few_measured_docs`). Docs kept true by CI are not "
+                     "measured (`ci_not_read`) in one case. None is found, and the tree holds a CI "
+                     "file of a system this reader does not parse.",
     "review_reality": "Unavailable (`unsupported_host`) when the remote's host is not GitHub or a "
                       "GitLab host glab reaches. Examples are Bitbucket, Azure DevOps and GitHub "
                       "Enterprise. Neither `--platform` nor `/assess` reads merged changes there. "

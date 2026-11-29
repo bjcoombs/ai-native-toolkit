@@ -4,15 +4,16 @@ The page's sentences live in Python string literals and in the JavaScript those 
 so no table names them all, and a rendered sample of the top card prints only some of its line
 forms. ``page_lines()`` reads each ``lib/fleet`` module, and ``card_source_lines()`` each module
 of ``CARD_SOURCES`` (the top card, its disclosures and the headline), with ``ast``, never
-importing or running them. They return every piece of prose keyed ``fleet.<module>.<line>.<n>``
-and ``source.<module>.<line>.<n>``:
+importing or running them. They return every piece of prose keyed ``fleet.<module>.<line>.<column>.<n>``
+and ``source.<module>.<line>.<column>.<n>``:
 
 - each string constant and f-string that is not a docstring; a replaced field of an f-string
   reads as the one word ``N``;
 - in a literal that holds a script (``(function``), each run of quoted literals joined by ``+``,
   read as one string;
 - each split at the end of a block tag (``</p>``, ``</li>``, a heading, a cell), with tags removed;
-- kept when it holds ``MIN_WORDS`` or more alphabetic words, so ids, keys and patterns drop out.
+- with leading marks removed, and kept when it holds ``MIN_WORDS`` or more alphabetic words, so
+  ids, keys and patterns drop out; a style sheet is left out.
 
 The modules ``NOT_PAGES`` names (JSON schema descriptions and command-line help) render no page or
 report text and are left out; a new module is read unless it is added there. A sentence a script
@@ -27,12 +28,12 @@ from pathlib import Path
 
 __all__ = ["CARD_SOURCES", "MIN_WORDS", "NOT_PAGES", "card_source_lines", "page_lines", "pieces"]
 
-MIN_WORDS = 4
+MIN_WORDS = 2  # a short label ("The rubric") still meets the glossary
 # Schema descriptions and command-line help: read by tools and by the person typing the command.
 NOT_PAGES = re.compile(r"_schema\.py$|^fleet_cli_args\.py$")
 # The modules that word the top card, relative to ``lib/``.
 CARD_SOURCES = ("top_card.py", "headline_kinds.py", "card_facts.py", "card_refresh.py", "exec_summary.py",
-                "scoring/headline.py", "scoring/step_reading.py")
+                "scoring/headline.py", "scoring/step_reading.py", "model_change.py", "since_last_run.py")
 _LIB = Path(__file__).resolve().parent
 _FLEET = _LIB / "fleet"
 _TAG = re.compile(r"<[^>]*>")
@@ -41,10 +42,11 @@ _LITERAL = r'"(?:[^"\\\n]|\\.)*"'
 _JOINED = re.compile(rf"{_LITERAL}(?:\s*\+\s*{_LITERAL})*")
 _COMMENT = re.compile(r"^[ \t]*//[^\n]*|/\*.*?\*/", re.M | re.S)
 _WORD = re.compile(r"[A-Za-z'’]+[.,:;!?]?")
+_STYLE_RULE = re.compile(r"\{[^{}]*:[^{}]*\}")  # a style sheet, not prose
 
 
-def _strings(tree: ast.Module) -> list[tuple[int, str]]:
-    """Each (line, text) of a string literal of ``tree`` that is not a docstring."""
+def _strings(tree: ast.Module) -> list[tuple[str, str]]:
+    """Each (line.column, text) of a string literal of ``tree`` that is not a docstring."""
     skip: set[int] = set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.Module, ast.FunctionDef, ast.ClassDef)) and node.body:
@@ -53,13 +55,13 @@ def _strings(tree: ast.Module) -> list[tuple[int, str]]:
                 skip.add(id(first.value))
         elif isinstance(node, ast.JoinedStr):
             skip.update(id(v) for v in node.values)
-    out: list[tuple[int, str]] = []
+    out: list[tuple[str, str]] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.JoinedStr):
             text = "".join(str(v.value) if isinstance(v, ast.Constant) else "N" for v in node.values)
-            out.append((node.lineno, text))
+            out.append((f"{node.lineno}.{node.col_offset}", text))
         elif isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip:
-            out.append((node.lineno, node.value))
+            out.append((f"{node.lineno}.{node.col_offset}", node.value))
     return out
 
 
@@ -72,8 +74,9 @@ def pieces(text: str) -> list[str]:
     out: list[str] = []
     for t in texts:
         for block in _BLOCK_END.split(t):
-            piece = " ".join(_TAG.sub(" ", block).replace('\\"', '"').split())
-            if sum(1 for w in piece.split() if _WORD.fullmatch(w)) >= MIN_WORDS:
+            # leading marks join a fragment to the value before it ("; change: N")
+            piece = " ".join(_TAG.sub(" ", block).replace('\\"', '"').split()).lstrip(";,:. ")
+            if not _STYLE_RULE.search(piece) and sum(1 for w in piece.split() if _WORD.fullmatch(w)) >= MIN_WORDS:
                 out.append(piece)
     return out
 
@@ -81,17 +84,19 @@ def pieces(text: str) -> list[str]:
 def _lines(prefix: str, paths: list[Path]) -> dict[str, str]:
     out: dict[str, str] = {}
     for path in paths:
-        for line, text in _strings(ast.parse(path.read_text(encoding="utf-8"))):
+        for at, text in _strings(ast.parse(path.read_text(encoding="utf-8"))):
             for n, piece in enumerate(pieces(text)):
-                out[f"{prefix}.{path.stem}.{line}.{n}"] = piece
+                key = f"{prefix}.{path.stem}.{at}.{n}"
+                assert key not in out, key  # a reused key would drop a piece unread
+                out[key] = piece
     return out
 
 
 def page_lines(folder: Path = _FLEET) -> dict[str, str]:
-    """Every piece of fleet page prose, keyed ``fleet.<module>.<line>.<n>``."""
+    """Every piece of fleet page prose, keyed ``fleet.<module>.<line>.<column>.<n>``."""
     return _lines("fleet", [p for p in sorted(folder.glob("*.py")) if not NOT_PAGES.search(p.name)])
 
 
 def card_source_lines() -> dict[str, str]:
-    """Every piece of prose in the ``CARD_SOURCES`` modules, keyed ``source.<module>.<line>.<n>``."""
+    """Every piece of prose in the ``CARD_SOURCES`` modules, keyed ``source.<module>.<line>.<column>.<n>``."""
     return _lines("source", [_LIB / name for name in CARD_SOURCES])

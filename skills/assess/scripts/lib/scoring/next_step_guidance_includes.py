@@ -10,7 +10,7 @@ from __future__ import annotations
 
 SECRETS_GUARD_HINT = (
     "Level 2 is not measured (`secret_scanning_not_read`) on a GitHub repository with no secrets scan in "
-    "CI whose push protection setting was not read. To settle it, add a CI scan, or run with "
+    "CI. This applies when the repository's push protection setting was not read. To settle it, add a CI scan, or run with "
     "`--platform` (or `/assess` with `gh` signed in). Run it as a repository admin, organization "
     "owner or security manager. Both levels are not measured (`ci_includes_unresolved`) when no guard is found and a "
     "GitLab include that could hold the scan was not read. Clone the included project beside this one "

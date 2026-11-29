@@ -63,7 +63,8 @@ rules:
       use the passive when no one knows the actor, or the actor does not matter.
     applies_to: {instruction: breach, description: advice}
     detect:
-      be_forms: [am, is, are, was, were, be, been, being, get, gets, got]
+      be_forms: [am, is, are, was, were, be, been, being, get, gets, got,
+                 "isn't", "aren't", "wasn't", "weren't", "isn’t", "aren’t", "wasn’t", "weren’t"]
       # One of these words may stand between the be form and the participle.
       may_come_between: [not, then, also, always, never, now, only, first, still]
       participle_endings: [ed, en]
@@ -92,7 +93,9 @@ rules:
       determiner_then: [of, is, are, was, were]
       # These -ing words are adjectives when a noun follows them ("a list of
       # existing files", "the check for missing tests"). One is a noun use only
-      # when the sentence ends, or a determiner or preposition follows it.
+      # when the sentence ends, or a determiner or preposition follows it, or it
+      # follows one of `gerund_prepositions` ("after matching files").
+      gerund_prepositions: [after, before, by, through, without]
       participial_adjectives: [existing, failing, following, matching, missing,
                                pending, remaining]
       not_ing_forms: [anything, bring, ceiling, during, evening, everything,

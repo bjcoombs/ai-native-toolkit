@@ -58,5 +58,5 @@ BACKLOG_HINT = (
     "`--platform`; `no_platform_auth` means gh or glab is signed out or refused the issues, and "
     "`unsupported_host` a remote that is not GitHub or a GitLab glab reaches. A read that stopped "
     "at its page cap leaves the ratio not measured (`window_truncated`). So is the median wait "
-    "when the cap dropped issues from the window; set a shorter `window_days` in "
+    "when the cap dropped issues from the window. Set a shorter `window_days` in "
     "`[backlog_ready]`. The untriaged share can also be not measured (`open_truncated`).")

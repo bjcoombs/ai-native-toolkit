@@ -13,8 +13,8 @@ from __future__ import annotations
 GUARD_FLAGS: dict[str, tuple[str, str]] = {
     "repo_guards.present": (
         "Run a boundary checker in CI, such as `lint-imports`, `import-boss` or a script that exits "
-        "non-zero on a forbidden import. A lint baseline with a make target that updates it, read "
-        "by a CI step, also counts. So does a CI check that caps file size.",
+        "non-zero on a forbidden import. A lint baseline also counts when a make target updates it "
+        "and a CI step reads it. So does a CI check that caps file size.",
         "A CI job on pushes or pull requests runs a lint baseline it can update, a boundary checker "
         "or a file-size cap."),
     "repo_guards.guard_tested": (

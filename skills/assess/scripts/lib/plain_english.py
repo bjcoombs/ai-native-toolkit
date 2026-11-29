@@ -162,10 +162,10 @@ def _guidance_lines() -> dict[str, str]:
                     out[f"hint.{c['signal'].split('.', 1)[0]}"] = measure_hint(c["signal"])
         for kind, entries in (("row", model["rows"]), ("step", model.get("steps", []))):
             for entry in entries:
-                name = entry.get("id", entry.get("step"))
-                for line in ("decides", "blind_to"):
+                ident = entry.get("id", entry.get("step"))
+                for line in ("title", "name", "decides", "blind_to"):
                     if isinstance(entry.get(line), str):
-                        out[f"{path.stem}.{kind}.{name}.{line}"] = str(entry.get(line))
+                        out[f"{path.stem}.{kind}.{ident}.{line}"] = str(entry.get(line))
     for where in (*ELSEWHERE_CONDITIONS.values(), *ELSEWHERE_SIGNALS.values()):
         out[f"not_found.{where[:24]}"] = not_found_note(where)
     return out

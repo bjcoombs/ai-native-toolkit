@@ -100,7 +100,13 @@ SCRIPT = r"""(function () {
     (tmp_path / "fleet_demo_schema.py").write_text('X = "A schema description is not page text."\n', encoding="utf-8")
     assert sorted(page_lines(tmp_path).values()) == [
         "One heading of four", "Open the N page and read it.", "The rubric names every gate here."]
-    assert pieces("too few words") == []
+    assert pieces("word") == [] and pieces("an_id") == []
+
+
+def test_two_literals_on_one_line_are_both_read(tmp_path: Path) -> None:
+    (tmp_path / "fleet_page_demo.py").write_text('X = ("The first sentence.", "The second sentence.")\n',
+                                                 encoding="utf-8")
+    assert sorted(page_lines(tmp_path).values()) == ["The first sentence.", "The second sentence."]
 
 
 def test_the_bundled_rules_file_wins_over_the_deslop_original(tmp_path: Path) -> None:
