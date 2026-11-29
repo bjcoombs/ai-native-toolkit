@@ -263,7 +263,7 @@ jobs:
 
 The workflows first ship in the release after 4.0.0. All three callers, the settings and the project fields: [Backlog refinement](docs/refine.md). On GitLab, one `include:` of `templates/refine.yml` runs the same refiner from a pipeline schedule: [GitLab](docs/refine.md#gitlab). For a one-off pass from the terminal, use `/refine`.
 
-> **Portability split.** The framework pieces (`/assess`, `/huddle`, `/deslop`, `/skill-forge`, `/semantic-compress`, `/reposync`, `/ghreport`, `/fleet`, `/doc-contradictions`, `/6hats`, `/understand` and their agents) are portable and work in any Claude Code session (`/fleet`'s `ROOT` mode reads the `<repo>-main` + `worktree/` layout that `/reposync` creates). The workflow commands (`/tm`, `/issues`, `/fix-pr`, `/fix-develop`) bake in one author's daily setup: a `<repo>-main/` + `worktree/` layout, GitHub + `gh` CLI, Task Master, CodeRabbit/claude[bot] review threads, and the Agent Teams capability flag. See [Adapting](#adapting-for-your-workflow) before relying on them in a different setup.
+> **Portability split.** The framework pieces (`/assess`, `/huddle`, `/deslop`, `/skill-forge`, `/semantic-compress`, `/reposync`, `/ghreport`, `/fleet`, `/doc-contradictions`, `/6hats`, `/understand` and their agents) are portable and work in any Claude Code session (`/fleet`'s `ROOT` mode reads the `<repo>-main` + `worktree/` layout that `/reposync` creates). The workflow commands (`/issues`, `/fix-pr`, `/fix-develop`) bake in one author's daily setup: a `<repo>-main/` + `worktree/` layout, GitHub + `gh` CLI, CodeRabbit/claude[bot] review threads, and, for `/issues` marathon mode, the Agent Teams capability flag. See [Adapting](#adapting-for-your-workflow) before relying on them in a different setup.
 
 ## Install
 
@@ -429,14 +429,13 @@ Workflow (personal setup, opt-in - see [Adapting](#adapting-for-your-workflow)):
 
 | Skill | Description |
 |---------|-------------|
-| [`/tm`](skills/tm/SKILL.md) | Task Master orchestration - context-aware: starts, reviews, or cleans up tasks based on current state |
-| [`/issues`](skills/issues/SKILL.md) | GitHub-issue marathon - triage open issues (tag `agent-ready` or post clarifying questions), then run agent-ready ones to merge with Agent Teams; mirrors `/tm`'s plan-then-marathon flow |
+| [`/issues`](skills/issues/SKILL.md) | GitHub-issue marathon - triage open issues (tag `agent-ready` or post clarifying questions), then run agent-ready ones to merge with Agent Teams; `/issues <number>` takes one issue through implement, review or cleanup |
 | [`/refine [issue]`](skills/refine/SKILL.md) | Backlog refinement on demand - check open issues against the definition of ready, research the ones that need judgement, and apply only the labels, sizes and blocked-by edges you confirm one by one. The same checks run as GitHub workflows: [Use the refiner in your repository](#use-the-refiner-in-your-repository) |
-| [`/marathon-config-example`](skills/marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
+| [`/marathon-config-example`](skills/marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/issues` |
 | [`/fix-pr`](skills/fix-pr/SKILL.md) | Autonomous PR fixing loop - iterates on CI failures and review comments until green |
 | [`/fix-develop`](skills/fix-develop/SKILL.md) | Autonomous fix loop for failing CI on the repo's default branch |
 
-`/tm` and `/issues` share the `marathon` skill (team orchestration engine: DAG analysis, waves, crash recovery, retrospective); all four workflow skills share the `pr-review-merge` skill (review-to-green loop + smart merge) as a single source of truth. Each workflow supplies a thin work-source adapter; the skills own the execution.
+`/issues` runs its queue through the `marathon` skill (team orchestration engine: DAG analysis, waves, crash recovery, retrospective); `/issues`, `/fix-pr` and `/fix-develop` share the `pr-review-merge` skill (review-to-green loop + smart merge) as a single source of truth. A workflow says where its work comes from; the library skills own the execution.
 
 ### Agents (invoked by skills, or directly via `Agent(subagent_type=...)`)
 
@@ -479,25 +478,25 @@ What am I not considering? What's the lazy solution that might work?
 
 The framework pieces (`/assess`, `/huddle`, `/deslop`, `/skill-forge`, `/semantic-compress`, `/reposync`, `/ghreport`, `/fleet`, `/doc-contradictions`, `/6hats`, `/understand` and their agents) are reusable as-is. `/reposync` creates the `<repo>/<repo>-main` + `worktree/` layout itself, and `/fleet`'s `ROOT` mode reads that layout (or takes a `--from-list` file), so neither needs adapting by hand. The workflow skills embed assumptions you will likely need to override:
 
-- **Directory layout** - `skills/tm/SKILL.md`, `skills/issues/SKILL.md`, `skills/fix-pr/SKILL.md`, `skills/fix-develop/SKILL.md` all assume `~/dev/github.com/<org>/<repo>/<repo>-main/` + sibling `worktree/`. Edit the path patterns to match your structure.
-- **Default branch** - `/fix-develop` derives the branch via `gh repo view --json defaultBranchRef`. `/tm` uses a `$BASE_BRANCH` variable. Other workflow skills may still reference `develop` in prose; check before relying on them on a `main`-default repo.
-- **Required external tools** - `gh` CLI for GitHub, [Task Master](https://github.com/eyaltoledano/claude-task-master) for `/tm`, optional Agent Teams capability flag (`$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) for `/tm` marathon mode.
-- **Review-bot conventions** - PR-loop logic in `/tm`, `/fix-pr`, `/fix-develop` distinguishes CodeRabbit, claude[bot], and human threads. Adjust if your repo uses different bots.
+- **Directory layout** - `skills/issues/SKILL.md`, `skills/fix-pr/SKILL.md`, `skills/fix-develop/SKILL.md` all assume `~/dev/github.com/<org>/<repo>/<repo>-main/` + sibling `worktree/`. Edit the path patterns to match your structure.
+- **Default branch** - `/fix-develop` derives the branch via `gh repo view --json defaultBranchRef`. `/issues` reads the base branch from the `## Marathon Configuration` section of `CLAUDE.md`. Other workflow skills may still reference `develop` in prose; check before relying on them on a `main`-default repo.
+- **Required external tools** - `gh` CLI for GitHub, optional Agent Teams capability flag (`$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS`) for `/issues` marathon mode.
+- **Review-bot conventions** - PR-loop logic in `/issues`, `/fix-pr`, `/fix-develop` distinguishes CodeRabbit, claude[bot], and human threads. Adjust if your repo uses different bots.
 - **CLAUDE.md** - your global / project `CLAUDE.md` references to the directory structure need to match.
 
-### Git workflow assumed by `/tm`, `/issues`, `/fix-pr`, `/fix-develop`
+### Git workflow assumed by `/issues`, `/fix-pr`, `/fix-develop`
 
 ```text
 ~/dev/github.com/<org>/<repo>/
 ├── <repo>-main/                    # SACRED - always on default branch, never modified
 └── worktree/
-    ├── <tag>/                      # Task Master tag folder (nested)
-    │   ├── 1--create-schema/       # Task worktree
-    │   └── 2--add-api/             # Another task worktree
-    └── fix-login-bug/              # Non-TM worktree (flat)
+    ├── issues/                     # /issues worktrees (nested)
+    │   ├── 12--create-schema/      # One issue's worktree
+    │   └── 14--add-api/            # Another issue's worktree
+    └── fix-login-bug/              # A worktree made by hand (flat)
 ```
 
-The key principle: **never work directly on the default branch**. `<repo>-main/` stays on `develop`/`main` and clean; all work happens in worktrees. The `/tm` command handles worktree creation and cleanup automatically. To create one by hand:
+The key principle: **never work directly on the default branch**. `<repo>-main/` stays on `develop`/`main` and clean; all work happens in worktrees. The `/issues` command creates and removes its worktrees itself. To create one by hand:
 
 ```bash
 cd ~/dev/github.com/<org>/<repo>/<repo>-main
@@ -535,7 +534,7 @@ ai-native-toolkit/
 │   ├── fleet/                         # SKILL.md + scripts/fleet.py, heatmap.py, fleet_labels.py, fleet_next_steps.py, fleet_include_list.py, fleet_targets_import.py + references/{repos,groups,labels}.schema.json
 │   ├── doc-contradictions/            # SKILL.md, tests/fixtures/ (eval inputs)
 │   ├── 6hats/ understand/             # User-invoked framework skills
-│   ├── tm/ issues/ fix-pr/ fix-develop/ marathon-config-example/   # User-invoked workflows
+│   ├── issues/ refine/ fix-pr/ fix-develop/ marathon-config-example/   # User-invoked workflows
 │   └── marathon/ pr-review-merge/ ab-equivalence/   # Library skills
 ├── evals/                             # `claude plugin eval` cases, one directory per skill (doc-contradictions/)
 ├── agents/                            # Six Hats team + assess-layer-scorer + doc-contradictions-comparer (agent files only; catalog in docs/index.md)
@@ -578,4 +577,3 @@ Thanks to [@franklywatson](https://github.com/franklywatson) for the standalone 
 Licensed under the Apache License, Version 2.0 - see [`LICENSE`](LICENSE) for the full text.
 
 - The Six Thinking Hats method is the intellectual property of Edward de Bono. Licensing covers only this implementation, not the underlying methodology.
-- The Task Master commands are designed for use with [Claude Task Master](https://github.com/eyaltoledano/claude-task-master) by Eyal Toledano.

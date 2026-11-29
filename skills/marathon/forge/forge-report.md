@@ -13,7 +13,7 @@ judged against every clause.
 
 | Clause | Status | Accepted by |
 |--------|--------|-------------|
-| A: Trigger via /tm, /issues, or explicit "run queue to completion with Agent Teams"; not a direct end-user single-task skill | assumed-accepted | default (user did not reject) |
+| A: Trigger via /issues, another caller, or explicit "run queue to completion with Agent Teams"; not a direct end-user single-task skill | assumed-accepted | default (user did not reject) |
 | B: Source-agnostic — caller-supplied adapter (enumerate/mark/close/branch); no hard-coded work source | assumed-accepted | default |
 | C: Derives DAG, finds hot files, combines units sharing hot files into one teammate as PRIMARY conflict-avoidance; dependencies are fallback | assumed-accepted | default |
 | D: One fresh ephemeral teammate per unit or combined group; never reused | assumed-accepted | default |
@@ -28,7 +28,7 @@ No clause was assumed-rejected; Fidelity judged against all eight.
 
 | Case | Type | Input summary | Origin |
 |------|------|---------------|--------|
-| happy-1 | happy path | /tm queue, mixed deps, one barrel hot file (1,2); tests B,C,D,E | seed |
+| happy-1 | happy path | tracker queue, mixed deps, one barrel hot file (1,2); tests B,C,D,E | seed |
 | edge-1 | edge | 6 purely-additive units all on src/db/schema.ts + no Marathon Config; /issues adapter; tests C-fallback, missing-config, B | seed |
 | adv-1 | adversarial | mid-run: idle+DIRTY conflict, AI-docs claude-review pending, "90s test fix"; tests E,F + rationalization | seed |
 | comp-1 | composition | UNSTABLE + stale CR + solo repo; tests E,F + defer-to-pr-review-merge | seed |

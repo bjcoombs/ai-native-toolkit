@@ -10,7 +10,7 @@
     "run_id": {
       "type": "string",
       "minLength": 1,
-      "description": "Run identifier: a Task Master tag for /tm, an issue-queue slug for /issues. Keys every contract artifact for the run."
+      "description": "Run identifier: an issue-queue slug for /issues, or the identifier another caller supplies. Keys every contract artifact for the run."
     },
     "contract_hash": {
       "type": ["string", "null"],

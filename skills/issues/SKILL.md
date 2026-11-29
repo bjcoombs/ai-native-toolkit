@@ -10,7 +10,7 @@ argument-hint: "[scope-label | issue-number] (optional - a label narrows which o
 # GitHub Issue Marathon
 
 > Thin orchestrator. Triages open issues, then delegates execution of `agent-ready` issues
-> to the marathon skill (same engine as `/tm`).
+> to the marathon skill.
 
 **Windows:** run the bash blocks below in Git Bash, which ships with Git for Windows. Installs, PATH notes and the make-free commands are in the [Windows setup guide](../../docs/windows.md).
 
@@ -23,7 +23,7 @@ names, with defaults:
 - In-progress label: `in-progress`
 - Issue exclude labels: (none)
 
-Also read base branch, required approvals, and bot-reviewer rules (shared with `/tm`).
+Also read base branch, required approvals, and bot-reviewer rules.
 
 ## Phase 0: Capability Detection
 
@@ -280,7 +280,7 @@ the issue `needs-triage`.
 ### Triage Report
 
 Apply the label verdicts from steps 1 to 4 and the Readiness Check in one sequential write per issue (never parallel
-background writes), then **report and STOP** (mirrors `/tm` planning):
+background writes), then **report and STOP**:
 
 ```bash
 gh issue edit <N> --remove-label "needs-triage" --add-label "agent-ready"   # clear, no overlap, one PR, checklist holds
@@ -300,8 +300,8 @@ Do NOT spawn teammates in triage mode.
 
 Before starting the marathon run, before the first issue is decomposed, invoke
 the acceptance-contract start gate. Enforcement is source-agnostic: a gate
-reachable only via `/tm` would make `/issues` the pressure valve that routes work
-around the contract, so `/issues` carries the same obligation. The run identifier
+reachable from only one work source would make every other source the pressure valve
+that routes work around the contract, so `/issues` carries the obligation itself. The run identifier
 is the issue-queue identifier - the label/milestone slug for this queue, e.g.
 `issues-<label>` (`issues-agent-ready` when no scope filter narrows it).
 

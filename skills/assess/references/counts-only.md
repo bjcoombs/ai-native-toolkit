@@ -1062,6 +1062,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `since_last_run.markdown` | dropped |
 | `since_last_run.reason` | token |
 | `since_last_run.closed_reason` | token |
+| `since_last_run.previous_levels_version` | token |
 | `since_last_run.pruned.path` | path (hashed when hashing is on) |
 | `since_last_run.pruned.completed_sha` | token |
 | `since_last_run.pruned.gates` | token |

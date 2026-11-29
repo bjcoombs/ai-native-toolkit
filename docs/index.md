@@ -6,7 +6,7 @@ The navigation index for `ai-native-toolkit`. Every shipped doc in this repo is 
 
 | Subtree | Entry doc | What lives there |
 |---------|-----------|------------------|
-| Skills | [`skills/`](../skills/README.md) | The plugin's skills - the headline `/assess`, `/huddle`, `/deslop`, `/skill-forge`, `/semantic-compress`, plus `/reposync`, `/ghreport`, `/fleet`, `/doc-contradictions`, the user-invoked workflows (`/tm`, `/issues`, `/fix-pr`, ...) and the team-orchestration library skills |
+| Skills | [`skills/`](../skills/README.md) | The plugin's skills - the headline `/assess`, `/huddle`, `/deslop`, `/skill-forge`, `/semantic-compress`, plus `/reposync`, `/ghreport`, `/fleet`, `/doc-contradictions`, the user-invoked workflows (`/issues`, `/fix-pr`, ...) and the team-orchestration library skills |
 | Agents | [Agents](#agents) below | The Six Thinking Hats team that `/huddle` and `/6hats` orchestrate, plus `/assess`'s practice scorer and `/doc-contradictions`'s comparer |
 | Docs | this file | Design history, runbooks, and the rendered example SVGs |
 
@@ -60,12 +60,11 @@ Portable:
 
 Personal workflows (opt-in - see [Adapting for your workflow](../README.md#adapting-for-your-workflow)):
 
-- [`/tm`](../skills/tm/SKILL.md) - Task Master orchestration: starts, reviews, or cleans up tasks by current state.
 - [`/issues`](../skills/issues/SKILL.md) - GitHub-issue marathon: triage open issues, then run agent-ready ones to merge with Agent Teams.
 - [`/refine`](../skills/refine/SKILL.md) - backlog refinement on demand: check issues against the definition of ready, then apply only the writes you confirm. Adopting the refiner workflows in another repository: [Backlog refinement](./refine.md).
 - [`/fix-pr`](../skills/fix-pr/SKILL.md) - autonomous PR fixing loop: iterates on CI failures and review comments until green.
 - [`/fix-develop`](../skills/fix-develop/SKILL.md) - autonomous fix loop for failing CI on the default branch.
-- [`/marathon-config-example`](../skills/marathon-config-example/SKILL.md) - reference configuration block for marathon-mode `/tm` and `/issues`.
+- [`/marathon-config-example`](../skills/marathon-config-example/SKILL.md) - reference configuration block for marathon-mode `/issues`.
 
 ## Agents
 
@@ -102,6 +101,7 @@ The Six Thinking Hats team, orchestrated by [`/huddle`](../skills/huddle/SKILL.m
 - [Contributing: marathon notes](./contributing/marathon.md) - the reasoning behind the `## Marathon Configuration` values in `CLAUDE.md`: bot reviewers, the claude-review four-state rule, non-blocking checks, the version hot file.
 - [Contributing: definition of ready](./contributing/definition-of-ready.md) - when an issue is ready for an agent: the six required sections, the checklist the refinement script (#1320) will parse, and the `needs-triage` and `agent-ready` labels.
 - [Contributing: releasing](./contributing/release.md) - cutting the per-marathon release and refreshing the Marketplace listing.
+- [Release note: 5.0.0](./release-notes/5.0.0.md) - what a user has to change when moving to 5.0.0.
 - [Contributing: standalone skill pipeline](./contributing/standalone-skills.md) - how the standalone ZIPs are built, vendored and marker-transformed.
 - [Contributing: /assess architecture](./contributing/assess-architecture.md) - the deterministic core, the inward-only layering, the `.assess/` wiki and the LLM write-back.
 - [Windows setup](./windows.md) - the Windows baseline (Git for Windows with Git Bash, Python 3.11+, uv optional), installs, PATH notes and the commands that replace `make setup`, `make check` and `make lint`.
