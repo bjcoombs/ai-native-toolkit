@@ -28,7 +28,7 @@ This skill takes one PR to merge — a **process** signal. A green, merged PR is
 The PR is merge-ready only when all six are simultaneously true. Re-check from the top after every push — a fix can reopen an earlier criterion.
 
 1. **Branch in sync** — no merge conflicts with base branch
-2. **CI passing** — all checks succeed (or skipped)
+2. **CI passing** — all required checks succeed (or skipped); a check the project lists as non-blocking (an advisory bot's, for one) may be red or pending
 3. **All inline comments addressed** — see thread resolution rules
 4. **No unaddressed conversation comments** — actionable feedback responded to
 5. **All review threads resolved** — no unresolved threads remain
@@ -65,6 +65,29 @@ Follow bot reviewer rules from the project's CLAUDE.md Marathon Configuration. G
   jq -n --arg tid "$THREAD_ID" '{"query": "mutation { resolveReviewThread(input: {threadId: \"\($tid)\"}) { thread { isResolved } } }"}' | gh api graphql --input -
   ```
 - **Human threads**: Fix the code, reply inline explaining the fix, `@mention` the reviewer. Do NOT resolve human threads — let the reviewer confirm.
+
+### Bot reviewers: the review gate and the advisory bots
+
+- **The review gate** is the bot the Marathon Configuration flags `Re-reviews on push: yes` (Ready Criterion 6 waits on it). Its findings are the review rounds the stop rule below counts.
+- **Advisory bots** (every other review bot, such as CodeRabbit or cubic) follow the same stop rule. Fix the code, push, then resolve the thread through GraphQL. Never reply in their threads: they ignore replies from other bots, and the reply only adds noise for a human reader. Their checks never block a merge, red or pending: the project lists them under its non-blocking checks, Ready Criterion 2 skips them, and Auto-Merge Criterion 1 (UNSTABLE with only non-required checks failing) admits a merge while they are red. A pending one can still bounce a plain `gh pr merge`; use the merge-queue or `--admin` path in Smart Merge below.
+
+### Review stop rule
+
+A review round is one pass of the review gate over a new head. In rounds 1 and 2, fix every finding that holds. From round 3, fix only these seven kinds:
+
+| Kind | What it means |
+|------|---------------|
+| MUST FIX | The reviewer marks the finding as blocking |
+| False met | The PR claims a criterion, test or check is met when it is not |
+| Security finding | Any security issue the reviewer raises |
+| False doc | Text the PR adds or keeps that the code contradicts |
+| Regression against the base | Behaviour that works on the base branch and breaks with the PR |
+| False-clean hazard | A check, test or gate that would report clean on broken input |
+| Functional gap | The PR does not do what its issue asks |
+
+Any other finding from round 3: resolve a bot thread without a fix and list it under "Not addressed" in the PR description, one line each; on a human thread, reply that it is outside this PR and leave the thread to the reviewer. Stop at the first green head with no finding of the seven kinds open.
+
+Why: each round restarts CI and the review, and late rounds trade mostly style. The seven kinds are where shipping the defect costs more than another round. The last four were added after a marathon lead overrode the narrower rule (MUST FIX, false mets and security only) for them repeatedly in one run.
 
 ## Shell Pitfalls
 
@@ -164,6 +187,20 @@ gh pr view $PR --comments
 
 **This keeps you responsive.** While CI runs, you process threads and comments. When CI settles, you act on the full report. No blocking waits.
 
+### Test scope before each push
+
+Run the tests your change touches and the project's lint command (`make lint` where the project has one), then push. Do not run the full suite locally: CI runs it on every push, and in a marathon the lead's merge gate sends a PR back through CI whenever the base has changed a file the PR touches since its last green run. Why: with several builders on one machine, local full-suite runs tripled the test work and drove machine load above 50, which slowed every builder's CI feedback.
+
+### PR body: closing keywords
+
+- Write `Closes #<N>` for each issue the PR resolves.
+- An issue delivered by several PRs gets `Part of #<N>` on every PR but the last, which carries `Closes #<N>`. A decomposed parent issue only ever gets `Part of`.
+- A closing keyword anywhere in the body closes the issue when the PR merges into the repository's default branch (GitHub ignores the keywords on a PR to any other base), prose included: "then close #12" or "fixes #12" in a step list closes #12. Name other issues without a closing verb before the number.
+- Before merging, compare `closingIssuesReferences` with that intent (Auto-Merge Criterion 6), by URL so an issue in another repository with the same number cannot pass for yours:
+  ```bash
+  gh pr view $PR --json closingIssuesReferences | jq -r '.closingIssuesReferences[].url' | tr -d '\r'
+  ```
+
 ## Smart Merge
 
 Invoked to merge a PR that has been reported merge-ready. Always verify via the API before merging — never trust the report.
@@ -172,6 +209,8 @@ Invoked to merge a PR that has been reported merge-ready. Always verify via the 
 
 ```bash
 PR=<number>
+# The head every check below verifies. Read it once, here: the merge pins to it, so a later push is refused.
+VERIFIED_SHA=$(gh pr view $PR --json headRefOid | jq -r .headRefOid | tr -d '\r')
 
 # Step 1: Dismiss stale bot CRs
 STALE_REVIEWS=$(gh api repos/<owner>/<repo>/pulls/$PR/reviews \
@@ -197,6 +236,9 @@ gh pr view $PR --json mergeStateStatus,mergedAt,reviews \
 3. Zero non-dismissed changes-requested reviews
 4. **Re-review of the head SHA complete** - Ready Criterion 6 holds on the head SHA being merged: every bot flagged `Re-reviews on push: yes` has completed its review of that commit, or its `Max wait for re-review` expired and the merge record names the bot with a warning. Re-check at merge time; a push after the ready report restarts the wait.
 5. **Base branch is healthy** — if the PR's CI failures exist on `$BASE_BRANCH` too (pre-existing), do NOT merge and compound the problem. Instead, spawn a separate worktree/PR to fix the failing tests on `$BASE_BRANCH` first, then rebase and merge the original PR.
+6. **Closing references match intent** — the issue numbers in `closingIssuesReferences` are exactly the issues the PR resolves, and an issue the PR is only `Part of` is never among them (see [PR body: closing keywords](#pr-body-closing-keywords)). On a mismatch, fix the body before merging. A reference that comes from a manual link in the PR's Development sidebar also closes its issue on merge and does not go away with a body edit: unlink it there.
+
+**Flaky failures.** When a required check fails in a test the PR does not touch, re-run that test alone, three times. If it passes every time, it is a flake: file an issue naming the test, the failure output and the re-run results, re-run the failed job, and merge once the required checks are green. Do not send the PR back to its author for a flake. If the test fails alone, run it on `$BASE_BRANCH`: when it fails there too, the base is broken and criterion 5 applies (fix the base first); when it passes there, the PR broke it, so send the failure to the PR's author and do not merge.
 
 **UNSTABLE handling:** If `mergeStateStatus == "UNSTABLE"`, check failing checks against `meta.flaky_checks` and any CI patterns from the project's Marathon Configuration. If ALL failing checks are non-required AND not pre-existing on `$BASE_BRANCH`, treat as merge-eligible. Report: "Merging with UNSTABLE — only non-required checks failing: <names>". If failures ARE pre-existing on `$BASE_BRANCH`, fix it first (criterion 5).
 
@@ -219,7 +261,7 @@ gh pr merge $PR --match-head-commit "$HEAD_SHA"   # no strategy flag: the queue'
 
 **The merge command without a queue: use `--admin` on solo-maintainer repos.** When `$REQUIRED_APPROVALS` is 0 and only the named required checks gate, a plain `gh pr merge --squash` can be **refused** ("base branch policy prohibits the merge") whenever a *non-required* check (CodeRabbit, an advisory AI review, a regression gate that re-runs on base advance) is PENDING or re-running at the exact merge instant, even though `mergeStateStatus` reported CLEAN/UNSTABLE a moment earlier. Once the named required checks are all SUCCESS, merge with admin override so a mid-run non-required check can't bounce you:
 ```bash
-gh pr merge $PR --squash --delete-branch --admin
+gh pr merge $PR --squash --delete-branch --admin --match-head-commit "$VERIFIED_SHA"   # read before the criteria checks; never re-read it here
 ```
 Only do this once the *required* checks are green (admin override bypasses branch policy, not your own merge criteria). On multi-PR waves, a gate that re-runs on every base advance (each merge re-triggers it on the pending PRs) makes the plain-merge bounce recurring — `--admin` avoids a wait-and-retry cycle per PR.
 
