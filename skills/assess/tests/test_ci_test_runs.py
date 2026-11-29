@@ -80,6 +80,16 @@ _NO_TESTS += [
 ]
 
 
+# A listing or dry run runs no test; a cleanup or report target may not either.
+_NO_TESTS += [
+    "nox -l --json", "nox --list", "nox --list-sessions", "nox --install-only", "uvx nox -l",
+    "tox -l", "tox -a", "tox --notest", "tox list", "tox --listenvs", "python -m tox -l",
+    "rspec --dry-run", "bundle exec rspec --dry-run",
+]
+_UNREAD += ["make clean-test", "make test-report", "npm run test:report", "make test-results"]
+_RUNS += ["tox -e py312 -- -l", "make test-coverage"]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True

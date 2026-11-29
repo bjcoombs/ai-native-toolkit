@@ -102,6 +102,10 @@ _ACTION_NOT_RUN = frozenset({
     "coverage", "summary", "annotate", "annotations"})
 
 
+# A name with one of these beside a test word may not run the tests (``clean-test``).
+_NOT_THE_RUN = frozenset({"install", "deps", "setup", "build", "compile", "clean", "report", "results"})
+
+
 def _parts(name: str) -> set[str]:
     return {p for p in re.split(r"[:_./@=+-]", name.lower()) if p}
 
@@ -123,7 +127,7 @@ def _name_verdict(name: str) -> bool | None:
         return True
     parts = _parts(re.sub(r"type[-_]check", "typecheck", stem, flags=re.IGNORECASE))
     if parts & _TEST_WORDS:
-        mixed = parts & _QUALITY or parts & {"install", "deps", "setup", "build", "compile"}
+        mixed = parts & _QUALITY or parts & _NOT_THE_RUN
         return None if mixed else True
     if parts & _QUALITY or _setup_name(name):
         return False
@@ -160,7 +164,11 @@ def _other(words: list[str]) -> bool | None:
 
 
 def _runner_env(words: list[str]) -> bool | None:
-    """``tox`` / ``nox``: the commands read, else the environment names, else tests."""
+    """``tox`` / ``nox``: the commands read, else the environment names, else tests. A listing
+    or install-only run (before any ``--``) runs none."""
+    own = words[1:words.index("--")] if "--" in words else words[1:]
+    if _RUNS_NOTHING[program_name(words[0])] & {w.split("=", 1)[0] for w in own}:
+        return False
     env = env_commands(words)
     if env is not None:
         return _combine([test_verdict(c) for c in env]) if env else None
@@ -358,7 +366,9 @@ _BY_NAME: dict[str, Callable[[list[str]], bool | None]] = {
 
 # Arguments that list or compile the tests and run none, by program.
 _RUNS_NOTHING = {"jest": {"--listTests"}, "vitest": {"list"}, "playwright": {"--list"},
-                 "cargo": {"--no-run", "--list"}, "go": {"-c", "-list"}}
+                 "cargo": {"--no-run", "--list"}, "go": {"-c", "-list"}, "rspec": {"--dry-run"},
+                 "nox": {"-l", "--list", "--list-sessions", "--install-only"},
+                 "tox": {"-l", "-a", "--listenvs", "--listenvs-all", "--notest", "list", "l"}}
 
 
 def _toolchain(words: list[str]) -> tuple[bool, bool | None]:
