@@ -424,7 +424,7 @@ If green with 0 unresolved threads, run smart-merge regardless of teammate messa
 The lead runs smart-merge via the pr-review-merge skill (Smart Merge section): dismiss stale
 bot CRs, verify the six auto-merge criteria, handle UNSTABLE/UNKNOWN, merge in hot-file order.
 
-**Ways of working:** builder test scope, team size by merge throughput, and the lead's merge gate without a queue: [Ways of working](references/ways-of-working.md).
+**Ways of working:** builder test scope, team size by merge throughput, and the lead's merge gate, which runs before every merge when there is no queue (including the `--admin` merge below): [Ways of working](references/ways-of-working.md).
 
 **When the base branch has a merge queue, the lead enqueues and the queue merges.** Enqueue with
 `gh pr merge $PR --match-head-commit <head sha>` (no strategy flag, never `--admin`, which either merges

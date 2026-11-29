@@ -20,7 +20,7 @@ With a merge queue on the base branch, the queue runs the base plus the PR on th
 
 **Rule.** For each PR, in this order, stopping at the first failure:
 
-1. **Freshness.** Find when the PR head's latest green run of the test workflow started; where the required checks come from several workflows, take the earliest of those start times. If any file the PR touches changed on the base after that time, update the PR branch (`gh pr update-branch`) so CI re-runs on the new base, and hold the PR. No green run on the head is also a hold.
+1. **Freshness.** Find when the PR head's latest green run of the test workflow was created: the creation time of its first attempt, because a re-run attempt tests the same merge commit as the first. Where the required checks come from several workflows, take the earliest of those times. If any file the PR touches changed on the base after that time, update the PR branch (`gh pr update-branch`) so CI re-runs on the new base, and hold the PR. No green run on the head is also a hold.
 2. **Clean merge.** Merge the PR head onto the current base in a throwaway worktree, never in the integration checkout. A conflict holds the PR.
 3. **Lint.** Run the lint command (`make lint` here) in that worktree.
 4. **Regeneration diff.** Run the regeneration command (`make regen` here) and hold on any diff it leaves: a generated file the PR left stale.

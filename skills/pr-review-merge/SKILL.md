@@ -69,7 +69,7 @@ Follow bot reviewer rules from the project's CLAUDE.md Marathon Configuration. G
 ### Bot reviewers: the review gate and the advisory bots
 
 - **The review gate** is the bot the Marathon Configuration flags `Re-reviews on push: yes` (Ready Criterion 6 waits on it). Its findings are the review rounds the stop rule below counts.
-- **Advisory bots** (every other review bot, such as CodeRabbit or cubic) follow the same stop rule. Fix the code, push, then resolve the thread through GraphQL. Never reply in their threads: they ignore replies from other bots, and the reply only adds noise for a human reader. Their checks never block a merge, red or pending: the project lists them under its non-blocking checks, Ready Criterion 2 skips them, and Auto-Merge Criterion 1 (UNSTABLE with only non-required checks failing) admits a merge while they are red.
+- **Advisory bots** (every other review bot, such as CodeRabbit or cubic) follow the same stop rule. Fix the code, push, then resolve the thread through GraphQL. Never reply in their threads: they ignore replies from other bots, and the reply only adds noise for a human reader. Their checks never block a merge, red or pending: the project lists them under its non-blocking checks, Ready Criterion 2 skips them, and Auto-Merge Criterion 1 (UNSTABLE with only non-required checks failing) admits a merge while they are red. A pending one can still bounce a plain `gh pr merge`; use the merge-queue or `--admin` path in Smart Merge below.
 
 ### Review stop rule
 
@@ -196,9 +196,9 @@ Run the tests your change touches and the project's lint command (`make lint` wh
 - Write `Closes #<N>` for each issue the PR resolves.
 - An issue delivered by several PRs gets `Part of #<N>` on every PR but the last, which carries `Closes #<N>`. A decomposed parent issue only ever gets `Part of`.
 - A closing keyword anywhere in the body closes the issue when the PR merges into the repository's default branch (GitHub ignores the keywords on a PR to any other base), prose included: "then close #12" or "fixes #12" in a step list closes #12. Name other issues without a closing verb before the number.
-- Before merging, compare `closingIssuesReferences` with that intent (Auto-Merge Criterion 6):
+- Before merging, compare `closingIssuesReferences` with that intent (Auto-Merge Criterion 6), by URL so an issue in another repository with the same number cannot pass for yours:
   ```bash
-  gh pr view $PR --json closingIssuesReferences | jq -r '.closingIssuesReferences[].number' | tr -d '\r'
+  gh pr view $PR --json closingIssuesReferences | jq -r '.closingIssuesReferences[].url' | tr -d '\r'
   ```
 
 ## Smart Merge
