@@ -51,8 +51,8 @@ commands/README.md
 commands/fix-develop.md
 commands/fix-pr.md
 commands/issues.md
-commands/tm-marathon-config-example.md
-commands/tm.md
+commands/plan-config-example.md
+commands/plan.md
 commands/understand.md
 docs/.nojekyll
 docs/design/2026-09-modernization/README.md

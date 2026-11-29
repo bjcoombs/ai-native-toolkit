@@ -5,7 +5,7 @@ description: >
   hot-file map, spawn one ephemeral teammate per unit (or combined group), drive each PR
   through pr-review-merge, smart-merge in waves, recover from crashes, and run a
   retrospective. Source-agnostic — the caller supplies a work-source adapter. A library
-  skill invoked BY the /tm and /issues commands, not run directly by a user (it needs a
+  skill invoked BY the /issues command, not run directly by a user (it needs a
   caller-supplied adapter). TRIGGER when a command needs autonomous multi-unit team
   orchestration to completion — a tag, issue queue, backlog, or set of tickets run to done
   with Agent Teams. For a single PR use pr-review-merge instead; not for one-off single-task
@@ -63,7 +63,7 @@ If no Marathon Configuration section exists, **advise the user to set one up —
 No Marathon Configuration found in this project's CLAUDE.md.
 
 For best results, add a ## Marathon Configuration section to your project's CLAUDE.md.
-Run `/marathon-config-example` to see the configuration template (it covers both /tm and /issues), then copy and customize it for your project.
+Run `/marathon-config-example` to see the configuration template (it covers /issues), then copy and customize it for your project.
 
 Proceeding with defaults: base branch=main, 1 approval, no bot reviewer rules.
 ```
@@ -81,7 +81,7 @@ The steps below are written for **team mode** — the lead chairs an Agent Team,
 
 Everything else — the DAG analysis, hot-file combining, tracking file, smart-merge, crash recovery, and retrospective — is identical across modes; only the teammate-coordination mechanism differs. Where a step is team-only (the `SendMessage` events, early-shutdown, and idle-ping handling), the phased fallback simply has no equivalent: subagents return rather than message.
 
-**One team per session.** This build allows exactly one implicit team per Claude Code session, and the main session is its permanent lead. A team-mode marathon claims that single team - so do not start another team-mode skill (a second marathon, a `/huddle`) in the *same* session: its teammates would join this marathon's team and share one task list and mailbox. To run two team-mode workstreams at once (two PRDs in flight, or a huddle defining the next PRD while this marathon implements the current one), use a *separate* session - a second terminal with its own worktree. Each session gets its own isolated team (`session-<id>`-named), lead, task list, and mailbox. (Cross-session, the only shared state to watch is Task Master's global tag selection: pass `--tag` on every call or use the MCP tools so two concurrent marathons don't stomp each other's active tag.)
+**One team per session.** This build allows exactly one implicit team per Claude Code session, and the main session is its permanent lead. A team-mode marathon claims that single team - so do not start another team-mode skill (a second marathon, a `/huddle`) in the *same* session: its teammates would join this marathon's team and share one task list and mailbox. To run two team-mode workstreams at once (two PRDs in flight, or a huddle defining the next PRD while this marathon implements the current one), use a *separate* session - a second terminal with its own worktree. Each session gets its own isolated team (`session-<id>`-named), lead, task list, and mailbox.
 
 ## Entry Gate (non-removable)
 
@@ -91,7 +91,7 @@ The contract scripts live in the plugin package (`${CLAUDE_PLUGIN_ROOT}/scripts/
 
 ```bash
 : "${CLAUDE_PLUGIN_ROOT:=.}"   # unset outside an installed plugin: fall back to the current checkout
-python "${CLAUDE_PLUGIN_ROOT}/scripts/contract/start_gate.py" <run-id>   # run-id = the Task Master tag (/tm) or issue-queue slug (/issues)
+python "${CLAUDE_PLUGIN_ROOT}/scripts/contract/start_gate.py" <run-id>   # run-id = the caller's run identifier, e.g. the issue-queue slug (/issues)
 ```
 
 `start_gate.py` fails closed (non-zero) unless the run has freeze evidence (a contract frozen before decomposition per `FLOOR.md` clause ii) or an `operator_signoff`-recorded signed skip. A signed skip is loud, human-authorized, and permanently caps the run at `UNVERIFIED` — it can never certify `PASS`. Do not run Step 1 or spawn any teammate until this gate exits zero. Part of the constitutional floor (`FLOOR.md`); the retro may propose changes to this step but never self-apply them.
@@ -512,7 +512,7 @@ If the session crashes, background teammates live only as long as the session. T
 # 1. Check worktrees for uncommitted work
 git worktree list | grep "<tag>"
 
-# 2. Re-invoke the calling command (e.g. /tm <tag> or /issues <label>) — reconciliation against the source of truth + GitHub handles stale tracking entries automatically.
+# 2. Re-invoke the calling command (e.g. /issues <label>) — reconciliation against the source of truth + GitHub handles stale tracking entries automatically.
 ```
 
 Worktrees and `pr-tracking.json` survive crashes in `worktree/<tag>/`. If a background teammate pane genuinely lingers after the session exits, end it at the terminal level (`tmux ls` → `tmux kill-session`), not by deleting `~/.claude/` state.
@@ -579,7 +579,7 @@ The retrospective's self-rewrite scope **excludes** the floor artifacts and the 
 
 **Floor-enforced and canary-gated: never self-applied, but no sign-off.**
 
-- the `<!-- floor:cold-verify-completion -->` markers in all four marked files (`skills/marathon/SKILL.md`, `skills/pr-review-merge/SKILL.md`, `skills/tm/SKILL.md`, `skills/issues/SKILL.md`) and the gate invocations alongside them, whose removal `floor enforcement` fails
+- the `<!-- floor:cold-verify-completion -->` markers in all three marked files (`skills/marathon/SKILL.md`, `skills/pr-review-merge/SKILL.md`, `skills/issues/SKILL.md`) and the gate invocations alongside them, whose removal `floor enforcement` fails
 - `scripts/contract/`
 - `scripts/canaries/`
 - `tests/canaries/`

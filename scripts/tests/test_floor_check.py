@@ -475,12 +475,12 @@ def test_markers_fails_when_neither_side_declares_a_token_block(
 def test_valid_component_paths_are_the_three_shapes():
     assert _is_valid_component_path("skills/marathon/SKILL.md")
     assert _is_valid_component_path("plugins/delivery/skills/marathon/SKILL.md")
-    assert _is_valid_component_path("commands/tm.md")
+    assert _is_valid_component_path("commands/plan.md")
     # An archive path, a nested reference file and a bare skill directory are
     # not places a component lives.
     assert not _is_valid_component_path("docs/archive/SKILL.md")
     assert not _is_valid_component_path("skills/marathon/forge/SKILL.md")
-    assert not _is_valid_component_path("commands/nested/tm.md")
+    assert not _is_valid_component_path("commands/nested/plan.md")
 
 
 def test_component_dir_spans_a_directory_or_a_single_file():
@@ -489,7 +489,7 @@ def test_component_dir_spans_a_directory_or_a_single_file():
         _component_dir("plugins/delivery/skills/marathon/SKILL.md")
         == "plugins/delivery/skills/marathon"
     )
-    assert _component_dir("commands/tm.md") == "commands/tm.md"
+    assert _component_dir("commands/plan.md") == "commands/plan.md"
     # A prose carrier has no component directory, so quoting the marker in
     # documentation protects nothing.
     assert _component_dir("docs/floor-anchor-proof.md") is None
@@ -629,7 +629,7 @@ FIXTURES = Path(__file__).parent / "fixtures"
 _FIXTURE_MARKED = (
     "skills/marathon/SKILL.md",
     "skills/pr-review-merge/SKILL.md",
-    "commands/tm.md",
+    "commands/plan.md",
     "commands/issues.md",
 )
 _FIXTURE_PROSE_CARRIER = "docs/floor-anchor-proof.md"
@@ -819,7 +819,7 @@ def test_protected_role_filter_returns_only_the_floor_core(roles_repo):
         path
         for path in tree
         if path.startswith(("skills/marathon/", "skills/pr-review-merge/"))
-        or path in ("commands/tm.md", "commands/issues.md")
+        or path in ("commands/plan.md", "commands/issues.md")
     }
 
 

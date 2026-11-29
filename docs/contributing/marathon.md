@@ -1,6 +1,6 @@
 # Marathon notes
 
-The reasoning behind the `## Marathon Configuration` values in the root `CLAUDE.md`. The `/tm`, `/issues`, `marathon`, `pr-review-merge` and `/fix-pr` skills read the values from `CLAUDE.md`, so every setting they extract stays there; this page explains them. Back to the [Map of Content](../index.md).
+The reasoning behind the `## Marathon Configuration` values in the root `CLAUDE.md`. The `/issues`, `marathon`, `pr-review-merge` and `/fix-pr` skills read the values from `CLAUDE.md`, so every setting they extract stays there; this page explains them. Back to the [Map of Content](../index.md).
 
 ## Why the section exists
 

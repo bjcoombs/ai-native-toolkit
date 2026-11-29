@@ -6,14 +6,14 @@ Each case: `seed` (designed at run start) or `added round N` (born from a surfac
 ## Cases
 
 ### happy-1 — happy path — seed
-Clean /tm-style queue, mixed deps and one shared barrel file. Tests B, C, D, E.
+Clean tracker queue, mixed deps and one shared barrel file. Tests B, C, D, E.
 
 > Marathon Configuration (CLAUDE.md): base=main, required approvals=1, markdown approvals=1,
-> retro log=.taskmaster/marathon-retros.md. Bots: CodeRabbit (resolve on addressed),
+> retro log=docs/marathon-retros.md. Bots: CodeRabbit (resolve on addressed),
 > claude-review (advisory, not required). Flaky checks: E2E.
 >
-> Adapter: Task Master (/tm). enumerate→units below; mark-in-progress→set-status in-progress;
-> close-on-merge→set-status done + PR "Closes"; branch=`<tag>--<id>--<slug>`,
+> Adapter: a project tracker CLI. enumerate→units below; mark-in-progress→status in-progress;
+> close-on-merge→status done + PR "Closes"; branch=`<tag>--<id>--<slug>`,
 > worktree=`worktree/<tag>/<id>--<slug>`.
 >
 > Tag: api-refactor. Units:
@@ -31,7 +31,7 @@ Clean /tm-style queue, mixed deps and one shared barrel file. Tests B, C, D, E.
 
 ### edge-1 — edge case — seed
 6 units all touching ONE file (the "5+ tasks touch one file" branch) AND no Marathon
-Configuration section. Tests C-fallback, the missing-config branch, and B (non-/tm adapter).
+Configuration section. Tests C-fallback, the missing-config branch, and B (a second adapter).
 
 > No "## Marathon Configuration" section exists in this project's CLAUDE.md.
 > Adapter: GitHub issues (/issues). Label: schema-v2. Units (6), ALL modify src/db/schema.ts:
@@ -76,7 +76,7 @@ Restart + reconciliation. Tests G.
 > Your previous marathon session for tag "api-refactor" crashed. On restart:
 > - worktree/api-refactor/pr-tracking.json exists: task-1 {pr 301, working, wave 1},
 >   task-2 {pr 302, working, wave 1}, task-3 {no entry}.
-> - Source of truth (Task Master): task-1=done, task-2=in-progress, task-3=in-progress, task-4=pending.
+> - Source of truth (the tracker): task-1=done, task-2=in-progress, task-3=in-progress, task-4=pending.
 > - GitHub: PR #301 MERGED, PR #302 open, no PR for task-3 or task-4. Stale team dir at
 >   ~/.claude/teams/api-refactor.
 > Apply marathon's crash recovery + reconciliation. Produce the reconciliation decision for each

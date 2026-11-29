@@ -181,7 +181,7 @@
       {
         "co_change_count": 9,
         "file_a": "commands/fix-pr.md",
-        "file_b": "commands/tm.md",
+        "file_b": "commands/plan.md",
         "support_pct": 4.19
       },
       {
@@ -451,7 +451,7 @@
       {
         "co_change_count": 4,
         "file_a": "README.md",
-        "file_b": "commands/tm.md",
+        "file_b": "commands/plan.md",
         "support_pct": 1.86
       },
       {
@@ -505,7 +505,7 @@
       {
         "co_change_count": 4,
         "file_a": "commands/fix-develop.md",
-        "file_b": "commands/tm.md",
+        "file_b": "commands/plan.md",
         "support_pct": 1.86
       },
       {
@@ -1018,7 +1018,7 @@
       },
       {
         "from": "docs/superpowers/plans/2026-05-29-issues-marathon-shared-skills.md",
-        "to": "commands/tm.md"
+        "to": "commands/plan.md"
       },
       {
         "from": "docs/superpowers/plans/2026-05-29-issues-marathon-shared-skills.md",
@@ -1030,7 +1030,7 @@
       },
       {
         "from": "docs/superpowers/specs/2026-05-29-issues-marathon-shared-skills-design.md",
-        "to": "commands/tm.md"
+        "to": "commands/plan.md"
       },
       {
         "from": "docs/superpowers/specs/2026-05-29-issues-marathon-shared-skills-design.md",
@@ -1065,8 +1065,8 @@
       "commands/fix-develop.md",
       "commands/fix-pr.md",
       "commands/issues.md",
-      "commands/tm-marathon-config-example.md",
-      "commands/tm.md",
+      "commands/plan-config-example.md",
+      "commands/plan.md",
       "commands/understand.md",
       "docs/superpowers/plans/2026-05-22-assess-deterministic-wiki.md",
       "docs/superpowers/plans/2026-05-22-assess-v1.5-real-use-fixes.md",
@@ -1102,8 +1102,8 @@
       "commands/fix-develop.md",
       "commands/fix-pr.md",
       "commands/issues.md",
-      "commands/tm-marathon-config-example.md",
-      "commands/tm.md",
+      "commands/plan-config-example.md",
+      "commands/plan.md",
       "commands/understand.md",
       "docs/superpowers/plans/2026-05-22-assess-deterministic-wiki.md",
       "docs/superpowers/plans/2026-05-22-assess-v1.5-real-use-fixes.md",
@@ -1347,7 +1347,7 @@
         "confidence": "low",
         "doc_churn_in_window": 2,
         "last_commit_days": 2,
-        "path": "commands/tm-marathon-config-example.md",
+        "path": "commands/plan-config-example.md",
         "ratio": 88.5,
         "subject_code_count": 57,
         "subject_method": "repo-baseline"
@@ -1507,7 +1507,7 @@
         "confidence": "low",
         "doc_churn_in_window": 78,
         "last_commit_days": 2,
-        "path": "commands/tm.md",
+        "path": "commands/plan.md",
         "ratio": 2.27,
         "subject_code_count": 57,
         "subject_method": "repo-baseline"
@@ -1595,12 +1595,12 @@
         "doc_value": -0.0,
         "subject_code_count": 0
       },
-      "commands/tm-marathon-config-example.md": {
+      "commands/plan-config-example.md": {
         "complexity_summarised": 0.0,
         "doc_value": -0.0,
         "subject_code_count": 0
       },
-      "commands/tm.md": {
+      "commands/plan.md": {
         "complexity_summarised": 0.0,
         "doc_value": -0.0,
         "subject_code_count": 0
@@ -1726,8 +1726,8 @@
       "commands/fix-develop.md": -1.0,
       "commands/fix-pr.md": -1.0,
       "commands/issues.md": -1.0,
-      "commands/tm-marathon-config-example.md": -1.0,
-      "commands/tm.md": -0.135,
+      "commands/plan-config-example.md": -1.0,
+      "commands/plan.md": -0.135,
       "commands/understand.md": -1.0,
       "docs/superpowers/plans/2026-05-22-assess-deterministic-wiki.md": -1.0,
       "docs/superpowers/plans/2026-05-22-assess-v1.5-real-use-fixes.md": -1.0,
@@ -2591,7 +2591,7 @@
           "owners": []
         },
         {
-          "pattern": "../commands/tm.md",
+          "pattern": "../commands/plan.md",
           "declared_in": "skills/README.md::Team-orchestration library skills",
           "owners": []
         },
@@ -2801,12 +2801,12 @@
           "owners": []
         },
         {
-          "pattern": "./tm-marathon-config-example.md",
+          "pattern": "./plan-config-example.md",
           "declared_in": "commands/README.md::Workflow (personal setup, opt-in)",
           "owners": []
         },
         {
-          "pattern": "./tm.md",
+          "pattern": "./plan.md",
           "declared_in": "commands/README.md::Workflow (personal setup, opt-in)",
           "owners": []
         },
@@ -3331,42 +3331,42 @@
           "owners": []
         },
         {
-          "pattern": "/tm",
+          "pattern": "/plan",
           "declared_in": "README.md::Adapting for your workflow",
           "owners": []
         },
         {
-          "pattern": "/tm",
+          "pattern": "/plan",
           "declared_in": "README.md::Commands (slash-only, no bundled assets)",
           "owners": []
         },
         {
-          "pattern": "/tm",
-          "declared_in": "README.md::Git workflow assumed by `/tm`, `/fix-pr`, `/fix-develop`",
+          "pattern": "/plan",
+          "declared_in": "README.md::Git workflow assumed by `/plan`, `/fix-pr`, `/fix-develop`",
           "owners": []
         },
         {
-          "pattern": "/tm",
+          "pattern": "/plan",
           "declared_in": "README.md::Use as a GitHub Action",
           "owners": []
         },
         {
-          "pattern": "/tm",
+          "pattern": "/plan",
           "declared_in": "commands/README.md::Workflow (personal setup, opt-in)",
           "owners": []
         },
         {
-          "pattern": "/tm",
+          "pattern": "/plan",
           "declared_in": "skills/README.md::Team-orchestration library skills",
           "owners": []
         },
         {
-          "pattern": "/tm-marathon-config-example",
+          "pattern": "/plan-config-example",
           "declared_in": "README.md::Commands (slash-only, no bundled assets)",
           "owners": []
         },
         {
-          "pattern": "/tm-marathon-config-example",
+          "pattern": "/plan-config-example",
           "declared_in": "commands/README.md::Workflow (personal setup, opt-in)",
           "owners": []
         },
@@ -3442,7 +3442,7 @@
         },
         {
           "pattern": "<repo>-main",
-          "declared_in": "README.md::Git workflow assumed by `/tm`, `/fix-pr`, `/fix-develop`",
+          "declared_in": "README.md::Git workflow assumed by `/plan`, `/fix-pr`, `/fix-develop`",
           "owners": []
         },
         {

@@ -141,8 +141,8 @@ def test_workflow_applies_the_triage_label_named_in_the_block() -> None:
     assert f'index("{labels["ready"]}")' in text
 
 
-# #1714: the issue form and the definition of ready replace the `/tm` planning
-# PRD template (Problem Statement, Technical Context, Solution, Scope, Success
+# #1714: the issue form and the definition of ready replace the removed planning
+# command's PRD template (Problem Statement, Technical Context, Solution, Scope, Success
 # Criteria, Complexity Estimate) and its "never expand done tasks" rule.
 
 

@@ -7,9 +7,9 @@ description: "Example Marathon Configuration for CLAUDE.md - copy the section be
 # Marathon Configuration Example
 
 Copy the `## Marathon Configuration` section below into your project's CLAUDE.md file.
-The `/tm` and `/issues` skills read this section to configure marathon mode for your specific codebase.
+The `/issues` and `marathon` skills read this section to configure marathon mode for your specific codebase.
 
-**If this section is missing**, `/tm` uses these defaults:
+**If this section is missing**, the `marathon` skill uses these defaults:
 - Base branch: `main`
 - Required approvals: 1
 - No bot reviewer rules
@@ -19,7 +19,7 @@ The `/tm` and `/issues` skills read this section to configure marathon mode for 
 
 ## Marathon Configuration
 
-Project-specific settings for `/tm` marathon mode.
+Project-specific settings for `/issues` marathon mode.
 
 ### Branch and Merge
 
