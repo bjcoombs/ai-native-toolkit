@@ -139,3 +139,37 @@ def test_workflow_applies_the_triage_label_named_in_the_block() -> None:
     assert f"--add-label {labels['triage']}" in text
     # An issue already carrying the ready label when the job runs is skipped.
     assert f'index("{labels["ready"]}")' in text
+
+
+# #1714: the issue form and the definition of ready replace the `/tm` planning
+# PRD template (Problem Statement, Technical Context, Solution, Scope, Success
+# Criteria, Complexity Estimate) and its "never expand done tasks" rule.
+
+
+def _field_description(form: dict[str, Any], label: str) -> str:
+    for field in form.get("body", []):
+        if field.get("type") == "textarea" and field["attributes"]["label"] == label:
+            return str(field["attributes"].get("description", ""))
+    raise AssertionError(f"no {label} field")
+
+
+def test_form_asks_for_the_context_scope_and_size_the_prd_template_asked_for() -> None:
+    for path, form in _forms():
+        context = _field_description(form, "Technical Context").lower()
+        assert "existing patterns" in context and "integration points" in context, path
+        assert "out of scope" in _field_description(form, "Solution Requirements").lower(), path
+        intro = " ".join(
+            f["attributes"]["value"] for f in form["body"] if f.get("type") == "markdown"
+        )
+        assert re.search(_ready_block()["size_pattern"], intro.replace("<n>", "3")), path
+
+
+def test_definition_carries_the_template_sections_and_the_closed_work_rule() -> None:
+    text = DOR.read_text(encoding="utf-8")
+    present = text.split("### `sections-present`", 1)[1].split("\n### ", 1)[0]
+    assert "existing patterns" in present and "out of scope" in present
+    sized = text.split("### `sized`", 1)[1].split("\n### ", 1)[0]
+    assert "Never add sub-issues to a closed issue" in sized
+    assert "new peer issue" in sized
+    # The parent-verification recovery path in skills/issues/SKILL.md stays open.
+    assert "failed criterion" in sized

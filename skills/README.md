@@ -45,7 +45,7 @@ Workflow (personal setup, opt-in - see [Adapting for your workflow](../README.md
 | `/refine` | [`refine/SKILL.md`](./refine/SKILL.md) | Backlog refinement on demand - the refiner workflows' checks and guarded writes from the command line, read-only until you confirm each write. Bundled: `scripts/refine.py` (the verdict), `scripts/refine_apply.py` and the write scripts, `scripts/refine_project.py` (the project sync) and the workflow prompts under `commands/` |
 | `/fix-pr` | [`fix-pr/SKILL.md`](./fix-pr/SKILL.md) | Autonomous PR fixing loop - iterates on CI failures and review comments until green |
 | `/fix-develop` | [`fix-develop/SKILL.md`](./fix-develop/SKILL.md) | Autonomous fix loop for failing CI on the repo's default branch |
-| `/tm-marathon-config-example` | [`tm-marathon-config-example/SKILL.md`](./tm-marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
+| `/marathon-config-example` | [`marathon-config-example/SKILL.md`](./marathon-config-example/SKILL.md) | Reference configuration block to drop into a project's `CLAUDE.md` for marathon-mode `/tm` and `/issues` |
 
 `/tm`, `/issues`, `/fix-pr`, and `/fix-develop` share the [`marathon`](./marathon/SKILL.md) and [`pr-review-merge`](./pr-review-merge/SKILL.md) library skills as their single source of truth. Each workflow supplies a thin work-source adapter; the library skills own the execution.
 

@@ -117,6 +117,14 @@ agent) trusts the boundary deliberately rather than being surprised by the seam:
   counts and the identities awaiting confirmation. `account_discovery` imports only
   public names from `agent_identity` (#1031).
 
+- **`tracker_evidence.py` <-> `agents/agent_building_vocab.py` and `hosting/merged_sample.py`.**
+  The outside-tracker scan (#1710) takes its tracker slugs from the vocabulary's `tracker` kind
+  and its client evidence from the `agent_building` block, so a tracker added to `PACKAGES`
+  becomes a tracker kind here too; its platform counts read the sample's `title` and
+  `headRefName` (`PR_FIELDS`) or GitLab's `title` and `source_branch`, so dropping either from
+  the sample's read misses the keys only that field carries and lowers those counts. It types the sample structurally and never
+  imports the platform clients, which keeps it an offline scan.
+
 None of these is a refactor task. They are recorded here so the seam is owned: if any is
 ever cut, this note is where the intended boundary is written down.
 
@@ -258,13 +266,13 @@ lib path that is not a module, comes back.
   and `spec_from_manifest`, re-exported there. `run_setup` and `signals` locate the repository root from their own path
   (`parents[5]`). `signals_schema` also runs as a script: run the moved file,
   `python scripts/lib/run/signals_schema.py`. The `run_context_types*` modules are shared
-  core and stay at the root. Files: `__init__.py`, `context_blocks.py`, `core_scans.py`, `decline_markers.py`, `degrade.py`, `headless_layers.py`, `headless_static.py`, `interactivity.py`, `offline.py`, `run_publish.py`, `run_scope.py`, `run_setup.py`, `scan_binding.py`, `scan_block_schemas.py`, `scan_block_schemas_controls.py`, `scan_plan.py`, `scan_pool.py`, `scan_registry.py`, `scan_spec.py`, `scan_timings.py`, `signals.py`, `signals_schema.py`, `unit_pass.py`.
+  core and stay at the root. Files: `__init__.py`, `context_blocks.py`, `core_scans.py`, `decline_markers.py`, `degrade.py`, `headless_layers.py`, `headless_static.py`, `interactivity.py`, `offline.py`, `run_publish.py`, `run_scope.py`, `run_setup.py`, `scan_binding.py`, `scan_block_schemas.py`, `scan_block_schemas_controls.py`, `scan_block_schemas_tracker.py`, `scan_plan.py`, `scan_pool.py`, `scan_registry.py`, `scan_spec.py`, `scan_timings.py`, `signals.py`, `signals_schema.py`, `unit_pass.py`.
 - **`scoring/`**: maturity models and how a run is scored against them, the `scoring` group
   (#1395): the model loader with its condition fields, unknown-path hints and starter copy,
   the input class and grade of each signal a condition reads, the verified tally with its
   per-tag rows and result types, the layer and signal grades, the headline, the action
   conditions and the next-step guidance. `signal_grades` locates `levels/default.toml` from
-  its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `decision_lines.py`, `evidence_classes.py`, `gate_words.py`, `headline.py`, `layer_grades.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
+  its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `decision_lines.py`, `evidence_classes.py`, `gate_words.py`, `headline.py`, `layer_grades.py`, `lead_decisions.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
 - **`test_pressure/`** (predates #917): write-side truth pressure, with a facade
   `__init__.py` that re-exports the package's names. Files: `__init__.py`, `aggregate.py`, `common.py`, `heuristics.py`, `mutation.py`, `mutmut3.py`, `reason_paths.py`.
 - **`testing/`** ([README](testing/README.md)): the Layer 6 test signals outside `test_pressure/`: the coverage gate and

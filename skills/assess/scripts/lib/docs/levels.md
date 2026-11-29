@@ -39,6 +39,11 @@ A row and a Step may carry two text lines, `decides` (the decision the result su
 loads and scores as before; one that is empty or not a string fails the load. The shipped
 models carry both on every row and Step (`tests/test_decision_lines.py`). Neither changes a
 level, a condition, the tally or a Step.
+An optional root `lead_decisions` (#1645, `lib/scoring/lead_decisions.py`) names, in order, the
+rows (`{ row = "<id>" }`) and Steps (`{ step = N }`) whose `decides` lines lead the report; the
+rest follow in model order, and a model without it leads in model order. An unknown row or Step,
+a duplicate, or a named entry with no `decides` line fails the load, naming it. The shipped
+profiles carry it; the default model does not. It moves no score, Step or rules hash.
 Two optional model keys feed `level_tally.py` and leave every row level unchanged (#744):
 `requires` on a level (condition ids, `<row id>.<level>` from `condition_id`, that must be
 met for this condition to count as met; an unknown id, a self-reference or a cycle fails

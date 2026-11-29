@@ -63,7 +63,7 @@ If no Marathon Configuration section exists, **advise the user to set one up —
 No Marathon Configuration found in this project's CLAUDE.md.
 
 For best results, add a ## Marathon Configuration section to your project's CLAUDE.md.
-Run `/tm-marathon-config-example` to see the configuration template (it covers both /tm and /issues), then copy and customize it for your project.
+Run `/marathon-config-example` to see the configuration template (it covers both /tm and /issues), then copy and customize it for your project.
 
 Proceeding with defaults: base branch=main, 1 approval, no bot reviewer rules.
 ```
