@@ -138,7 +138,7 @@ gates = [
 step = 3
 name = "Unattended agent changes"
 decides = "An agent can open a change for review with no person watching. CI runs the tests, merged changes show review, a linter runs and secrets are guarded."
-blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read its Step as a check on files, not earned autonomy."
+blind_to = "The scan shows a CI check exists, not that it catches a change that stops the code working; runtime evidence from CI outcomes would show that. A configuration-only or test-only repository can reach this Step with little review evidence, so read this Step as a check on files, not earned autonomy."
 gates = [
   { id = "instructions", row = "layer-0-instructions", level = 2 },
   { id = "ci_runs_tests", row = "layer-5-ci", level = 1 },

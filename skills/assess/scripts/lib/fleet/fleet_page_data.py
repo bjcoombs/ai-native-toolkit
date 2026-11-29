@@ -49,6 +49,11 @@ sets for ``radar.svg``. ``radar_axes`` picks them, the one count the bundle work
 ``measured_counts``, ``keeps_axis`` and ``RADAR_MIN_SHARE`` are the one home of that rule:
 ``fleet_radar`` and the ``--radar-min-measured`` default import them from here.
 
+**Capability lines** (#1644): each team row and Step carries its ``decides`` and ``blind_to``
+lines (None when the model has none) and ``evidence``, the evidence classes its criteria read
+(``lib/scoring/evidence_classes.py``; a Step's through its gates' rows up to each gate's level):
+model text and class tokens, never a repository's content, so every output mode keeps them.
+
 **Front screen** (#1255, ``lib/fleet/fleet_front.py``): copied as computed, counts and gate ids
 only; its team links are replaced by the ownership view's team units under the labels above, so
 a counts-only page shows ``team N``.
@@ -69,7 +74,9 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any, TypedDict
 
-from lib.scoring.levels import MaturityModel
+from lib.scoring.decision_lines import LINE_KEYS
+from lib.scoring.evidence_classes import EVIDENCE_CLASSES, criteria_classes
+from lib.scoring.levels import MaturityModel, Row, StepDef
 from lib.scoring.levels_fields import TRUTH_TAG_TITLES
 from lib.svg_inline import inline_svg, root_class
 
@@ -258,6 +265,25 @@ def _achievement(a: Mapping[str, Any], label: Mapping[str, str], titles: Mapping
     return {"kind": kind, "view": a["view"], "unit": who, "run": a["run"], "text": line}
 
 
+def _lines(entry: Mapping[str, Any]) -> dict[str, str | None]:
+    """A row's or Step's ``decides`` and ``blind_to`` lines (#1643), None when the model has none."""
+    return {key: entry.get(key) for key in LINE_KEYS}
+
+
+def row_classes(row: Row) -> list[str]:
+    """The evidence classes a row's criteria read (#1642), in ``EVIDENCE_CLASSES`` order."""
+    found = {e for level in row["levels"] for e in criteria_classes(level["criteria"])}
+    return [e for e in EVIDENCE_CLASSES if e in found]
+
+
+def step_classes(step: StepDef, model: MaturityModel) -> list[str]:
+    """The evidence classes a Step's gates read: each gate row's levels up to the gate's level."""
+    rows = {r["id"]: r for r in model["rows"]}
+    found = {e for g in step["gates"] if g["row"] in rows for level in rows[g["row"]]["levels"]
+             if level["level"] <= g["level"] for e in criteria_classes(level["criteria"])}
+    return [e for e in EVIDENCE_CLASSES if e in found]
+
+
 def page_bundle(data: Mapping[str, Any], achievements: Mapping[str, Any] | None, model: MaturityModel,
                 pictures: Sequence[Picture] = (), front: Mapping[str, Any] | None = None) -> PageBundle:
     """The page's bundle (see the module docstring)."""
@@ -273,8 +299,10 @@ def page_bundle(data: Mapping[str, Any], achievements: Mapping[str, Any] | None,
         "page_version": PAGE_VERSION, "mode": mode,
         "scan_date": (data.get("run") or {}).get("scan_date"),
         "levels_version": (data.get("run") or {}).get("levels_version"),
-        "rows": [{"title": r["title"], "top_level": len(r["levels"])} for r in team],
-        "steps": [{"step": s["step"], "name": s["name"], "gates": [g["id"] for g in s["gates"]]}
+        "rows": [{"title": r["title"], "top_level": len(r["levels"]), **_lines(r), "evidence": row_classes(r)}
+                 for r in team],
+        "steps": [{"step": s["step"], "name": s["name"], "gates": [g["id"] for g in s["gates"]], **_lines(s),
+                   "evidence": step_classes(s, model)}
                   for s in sorted(model.get("steps", []), key=lambda s: s["step"])],
         "tags": [{"tag": tag, "title": title, "conditions": [{"row": i, "level": lv["level"]}
                                                            for i, r in enumerate(team) for lv in r["levels"]

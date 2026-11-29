@@ -21,7 +21,10 @@ words what it finds. Its parts:
   reads not measured (#1640), moves, one change away, gates
   ranked by the repositories each would move, team units by name, each a button that opens it in
   the ownership view), then Practice packs (a ``--pack`` run's per-pack counts, #1276), then
-  Since last run, Where this unit stands, Your target, Drill-down, Practice shape (#1368: one
+  Since last run, Where this unit stands, Capability by Step and practice (#1644: each Step and
+  team practice in model order, each with its ``decides`` line, then its evidence classes and
+  what the bundle says of the unit, then its ``blind_to`` line; a line the model lacks is left
+  out), Your target, Drill-down, Practice shape (#1368: one
   radar per unit in the shown unit's subtree, by label and never overlaid, each spoke a practice
   in ``radar.axes`` at met/measured, an unmeasured spoke a break in the outline with no point,
   then the same counts as a table; above 8 spokes each spoke is labelled by its number, the title
@@ -210,6 +213,30 @@ SCRIPT = r"""
       return esc(titles[c.tag] || c.tag) + " " + (c.measured ? esc(c.met + " of " + c.measured) : "not measured");
     }).join(" · ") + "</p>";
     return out + historyLine(extra, u.doc_id);
+  }
+  function capLine(label, text) { return text ? "<li>" + label + ": " + esc(text) + "</li>" : ""; }
+  function capEntry(head, entry, evidence) {
+    var classes = entry.evidence && entry.evidence.length ? " (" + entry.evidence.join(", ") + ")" : "";
+    return "<li><strong>" + esc(head) + "</strong><ul>" + capLine("Decides", entry.decides)
+      + "<li>Evidence" + esc(classes) + ": " + esc(evidence) + "</li>" + capLine("Limits", entry.blind_to) + "</ul></li>";
+  }
+  function capability(bundle, state) {
+    var u = unitOf(bundle, state.view, state.unit);
+    var out = "<h2>Capability by Step and practice</h2><p class=\"muted\">Each Step and practice opens with the "
+      + "decision it supports, then the evidence class and what this run read, then what that evidence cannot show.</p>";
+    var low = u.lowest_step, nxt = u.next ? u.next.step : null;
+    out += "<h3>Steps</h3><ul>" + bundle.steps.map(function (s) {
+      var line = low === null || low === undefined ? "no repository below this unit has a measured Step"
+        : s.step <= low ? "held by every measured repository below this unit (" + u.measured + " of " + repos(u.repos) + ")"
+        : s.step === nxt ? "the next Step for this unit" : "above the next Step for this unit";
+      return capEntry(stepName(bundle, s.step), s, line + ".");
+    }).join("") + "</ul>";
+    return out + "<h3>Practices</h3><ul>" + bundle.rows.map(function (r, i) {
+      var p = (u.practice || []).filter(function (x) { return x.row === i; })[0];
+      var line = share(p) === null ? "not measured below this unit"
+        : p.met + " of " + p.measured + " measured repositories at the top level";
+      return capEntry(r.title, r, line + ".");
+    }).join("") + "</ul>";
   }
   function target(bundle, state, targets, canSet) {
     var mine = (targets || []).filter(function (x) { return x.view === state.view && x.unit === state.unit; });
@@ -548,6 +575,7 @@ SCRIPT = r"""
     function (b) { return packs(b); },
     function (b, s) { return since(b, s); },
     function (b, s, t, c, x) { return stands(b, s, x); },
+    function (b, s) { return capability(b, s); },
     function (b, s, t, c) { return target(b, s, t, c); },
     function (b, s) { return drill(b, s); },
     function (b, s) { return shape(b, s); },

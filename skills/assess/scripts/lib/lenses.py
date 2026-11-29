@@ -4,11 +4,11 @@ A lens is a file ``skills/assess/lenses/<name>.toml`` (``LENSES_DIR``; the stem 
 ``^[a-z][a-z0-9_-]*$``) holding exactly the keys of ``LENS_KEYS``:
 
 ```toml
-lens_version = "lens-handover-1"    # the lens's own counter; never a model version
+lens_version = "lens-handover-2"    # the lens's own counter; never a model version
 model = "handover"                  # "default" or a shipped profile (lib/profiles.py)
 packs = []                          # optional: the practice packs it layers, by name, in order
 headline_kind = "readiness"         # lib/headline_kinds.HEADLINE_KINDS
-sections = ["card", "in_place", "catalogue_coverage", "diagrams", "metrics", "keyhole",
+sections = ["card", "in_place", "capability", "catalogue_coverage", "diagrams", "metrics", "keyhole",
             "structure_drift", "changes", "measured"]   # from SECTION_IDS, card first
 disclosures = ["unmeasured_not_met", "model_scope"]      # lib/headline_kinds.DISCLOSURES ids
 ```
@@ -65,7 +65,7 @@ LENSES_DIR = DEFAULT_LEVELS.parent.parent / "lenses"
 
 # The report's fixed menu of sections, in the order the default report renders them; each id is a
 # code renderer in assess_report.SECTION_RENDERERS (tests/test_report_sections.py pins the two equal).
-SECTION_IDS = ("card", "in_place", "catalogue_coverage", "diagrams", "metrics", "keyhole", "structure_drift",
+SECTION_IDS = ("card", "in_place", "capability", "catalogue_coverage", "diagrams", "metrics", "keyhole", "structure_drift",
                "changes", "measured")
 
 LENS_KEYS = frozenset({"lens_version", "model", "packs", "headline_kind", "sections", "disclosures"})

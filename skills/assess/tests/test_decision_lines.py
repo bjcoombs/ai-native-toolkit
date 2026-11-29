@@ -168,3 +168,10 @@ def test_an_empty_or_non_text_line_is_refused(key: str, value: Any, where: str) 
     data[where][0][key] = value
     with pytest.raises(LevelsError, match=f"'{key}' must be a non-empty string"):
         parse_levels(data)
+
+
+@pytest.mark.parametrize("path", SHIPPED, ids=lambda p: p.name)
+def test_step_3_says_read_this_step(path: Path) -> None:
+    """#1644: Step 3's ``blind_to`` names the Step it sits on as "this Step"."""
+    step = next(s for s in load_levels(path).get("steps", []) if s["step"] == 3)
+    assert "read this Step as a check on files" in step["blind_to"], path.name
