@@ -223,6 +223,10 @@ class TestDeslopBuild:
     def test_reference_checklist_present(self, deslop_zip):
         assert "deslop/references/full-checklist.md" in deslop_zip.namelist()
 
+    def test_plain_language_rules_present(self, deslop_zip):
+        # /deslop --plain reads the rules file from the skill's own references (#1734).
+        assert "deslop/references/plain-language-rules.yaml" in deslop_zip.namelist()
+
     def test_frontmatter_name_correct(self, deslop_zip):
         skill_md = deslop_zip.read("deslop/SKILL.md").decode("utf-8")
         assert "name: deslop" in skill_md
