@@ -1,6 +1,6 @@
 """The CI include projects a fleet run could not read because they are not cloned (issue #1355).
 
-Fleet resolves GitLab CI includes offline from the ghsync root (``lib/ci_includes.py``), and
+Fleet resolves GitLab CI includes offline from the ghsync root (``lib/ci/ci_includes.py``), and
 ``scans.ci_checks.includes`` records each item per repository. An item whose ``kind`` is
 ``project`` or ``component`` and whose ``status`` is ``not_cloned`` names a project the root
 holds no clone of, so the CI jobs it carries were not read. ``not_cloned_includes`` rolls
@@ -41,7 +41,7 @@ from lib.vocabulary import IN_PLACE
 
 INCLUDE_PROJECT_KINDS = ("project", "component")
 NOT_CLONED = "not_cloned"
-_PREFIXES = ("gitlab_project:", "gitlab_component:")  # lib/ci_includes.py include ids
+_PREFIXES = ("gitlab_project:", "gitlab_component:")  # lib/ci/ci_includes.py include ids
 
 
 class NotClonedInclude(TypedDict):

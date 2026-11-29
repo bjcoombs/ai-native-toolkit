@@ -53,7 +53,7 @@ reason = "pre-existing; ratchet from 2026-10-07"
 
 [ceilings."skills/assess/scripts/complexity-treemap.py"]
 lines = 1493
-reason = "raised by #468: mypy strict type annotations; lowered to 1517 after #556 (top lists moved to lib/stats_rows.py); lowered to 1493 after #590 (backend_by_language moved to lib/scc_coverage.py)"
+reason = "raised by #468: mypy strict type annotations; lowered to 1517 after #556 (top lists moved to lib/complexity/stats_rows.py); lowered to 1493 after #590 (backend_by_language moved to lib/complexity/scc_coverage.py)"
 
 [ceilings."skills/assess/scripts/lib/docs/doc_graph.py"]
 lines = 1010
@@ -61,7 +61,7 @@ reason = "raised by #468: mypy strict type annotations; +3 for the run_context_t
 
 [ceilings."skills/assess/scripts/lib/keyhole/keyhole_signals.py"]
 lines = 1556
-reason = "raised by #468, then lowered by #473 (E1 detector moved to lib/untrusted_hotspot.py) and #795 (finding tables load from checks/core.toml)"
+reason = "raised by #468, then lowered by #473 (E1 detector moved to lib/testing/untrusted_hotspot.py) and #795 (finding tables load from checks/core.toml)"
 
 [ceilings."skills/assess/scripts/lib/report/wiki_writer.py"]
 lines = 1015

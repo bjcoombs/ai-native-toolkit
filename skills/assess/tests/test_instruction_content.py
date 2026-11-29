@@ -48,7 +48,7 @@ def _write(root: Path, files: dict[str, str]) -> Path:
     ("node_modules/x/index.js", None),      # excluded tree
     ("tests/fixtures/a.md", None),          # excluded sequence
     ("npm test", None),                     # whitespace: a command, not a path
-    ("lib.agent_instructions_grader", None),  # dotted module
+    ("lib.instructions.agent_instructions_grader", None),  # dotted module
     ("v1.2.3", None),                       # version
     ("e.g.", None),
     ("a//b", None),                         # empty segment
