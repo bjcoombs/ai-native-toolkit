@@ -47,6 +47,12 @@ time per checkout: a lock file in the git directory holds a second one.
 
 Exit codes: 0 gate passed (and merged with `--merge`); 2 held, with the reason on
 the `HOLD`/`STALE` line; 3 GitHub refused the merge; 1 a setup error.
+
+It runs on Python 3.8 or newer with the standard library only, so a bare `python3`
+works; below 3.8 it exits 1 with one line naming the version it needs. Keep
+run-time type expressions (aliases, casts) to `typing` names: a builtin generic
+such as `list[str]` outside an annotation is a TypeError before 3.9
+(`tests/test_marathon_scripts_python_floor.py`).
 """
 from __future__ import annotations
 
@@ -58,14 +64,16 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any, Callable, List, NamedTuple, Optional, Tuple
 from urllib.parse import quote
 
 HOLD = 2
 REFUSED = 3
+# The oldest python3 this script runs on; the reference invokes a bare `python3`.
+PYTHON_FLOOR = (3, 8)
 PASSING_BUCKETS = ("pass", "skipping")
 
 THREADS_QUERY = (
@@ -87,7 +95,16 @@ class GhResult(NamedTuple):
     stdout: str
 
 
-Gh = Callable[[list[str]], GhResult]
+# typing aliases, not builtin generics: this line runs at import, and list[str] is a TypeError before 3.9.
+Gh = Callable[[List[str]], GhResult]
+
+
+def python_floor_message(version: Tuple[int, ...]) -> Optional[str]:
+    """The one line to exit with on an interpreter below PYTHON_FLOOR, or None."""
+    if tuple(version[:2]) >= PYTHON_FLOOR:
+        return None
+    need = ".".join(map(str, PYTHON_FLOOR))
+    return f"merge_gate.py needs Python {need} or newer; this python3 is {version[0]}.{version[1]}"
 
 
 class Held(Exception):
@@ -430,6 +447,10 @@ def acquire(lock: Path) -> bool:
 
 
 def main(argv: Sequence[str] | None = None, gh: Gh | None = None) -> int:
+    too_old = python_floor_message(sys.version_info[:2])
+    if too_old:
+        print(too_old)
+        return 1
     args = parse(sys.argv[1:] if argv is None else argv)
     checkout = Path(args.checkout).resolve()
     repo = args.repo
