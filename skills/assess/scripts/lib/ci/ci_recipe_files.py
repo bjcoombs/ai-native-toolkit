@@ -15,23 +15,25 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   file ``local_reader`` cannot read (it returns an empty text) is unread. A variable set
   inside a conditional, by ``define``, by ``!=`` or per target is never used.
   ``.ONESHELL``, ``.IGNORE``, ``.RECIPEPREFIX``, ``.SHELLFLAGS`` without ``-c``, a ``SHELL``
-  that is not a POSIX shell, ``MAKEFLAGS`` that dry-runs, ignores errors or skips a target (``-i``, ``-n``, ``-o``) and an include the reader cannot
-  read make the file unread; a rule or recipe line inside a conditional makes that rule unread.
-  A single-colon target defined twice keeps the merged prerequisites and only the last
-  recipe with lines, as make does; ``::`` rules stay separate. A first rule whose target is a
-  variable makes the default goal ``UNRESOLVED``. ``SHELL``, ``.SHELLFLAGS`` and ``MAKEFLAGS``
-  are checked again as make reads them, expanded and with ``make VAR=x`` overrides. Each target
-  of a multi-target rule gets its own recipe. ``phony`` holds the ``.PHONY`` targets, and
-  ``dynamic`` is set by a rule whose target is a
-  variable (``$(TESTS):``) or a top-level ``$(eval ...)`` / ``$(foreach ...)`` line.
-- **just**: ``name := "literal"`` variables, ``alias``, ``import`` of a literal path,
-  dependencies before (``check: lint``) and after (``check: && test``) the body, and the
-  number of parameters a recipe takes (a parameter's ``{{name}}`` is ``UNRESOLVED``, whatever a
-  variable of that name holds). A shebang or ``[script]`` recipe, a dependency with
-  arguments, an attribute other than ``_SAFE_ATTRIBUTES`` and a ``set shell`` that is not a
-  POSIX shell (or ``windows-shell`` / ``script-interpreter``) are unread, and ``set
-  ignore-errors`` (every line's failure ignored) and ``set working-directory`` / ``set no-cd`` leave
-  the file unread; a recipe's required arguments are counted (``required``); ``[no-cd]`` leaves its recipe unread.
+  that is not a POSIX shell, a ``MAKEFLAGS`` that dry-runs, ignores errors or skips a target
+  (``-i``, ``-n``, ``-o``) and an include the reader cannot read make the file unread. A rule
+  or recipe line inside a conditional makes that rule unread. ``SHELL``, ``.SHELLFLAGS`` and
+  ``MAKEFLAGS`` are checked again as make reads them, expanded and with ``make VAR=x``
+  overrides. Each target of a multi-target rule gets its own recipe. A single-colon target
+  defined twice keeps the merged prerequisites and only the last recipe with lines, as make
+  does; ``::`` rules stay separate. A first rule whose target is a variable makes the default
+  goal ``UNRESOLVED``. ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a
+  rule whose target is a variable (``$(TESTS):``) or a top-level ``$(eval ...)`` /
+  ``$(foreach ...)`` line.
+- **just**: ``name := "literal"`` variables, ``alias``, ``import`` of a literal path (a nested
+  import resolves from its own file's directory; a later recipe of the same name replaces an
+  earlier one), dependencies before (``check: lint``) and after (``check: && test``) the body,
+  and the number of parameters a recipe takes and must be given (``params``, ``required``). A
+  parameter's ``{{name}}`` is ``UNRESOLVED``, whatever a variable of that name holds. These are
+  unread: a shebang or ``[script]`` recipe, a dependency with arguments, an attribute other
+  than ``_SAFE_ATTRIBUTES`` (``[no-cd]`` among them), and a file with ``set shell`` that is not
+  a POSIX shell, ``windows-shell``, ``script-interpreter``, ``ignore-errors`` (every line's
+  failure ignored), ``working-directory`` or ``no-cd``.
 
 Inward-only imports: ``lib.ci.ci_action_inputs`` (``ReadLocal``) and ``lib.ci.ci_build_follower``
 (the make rule reader). Tests: ``tests/test_ci_make_targets.py``.

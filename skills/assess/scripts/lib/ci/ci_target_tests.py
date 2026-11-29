@@ -9,33 +9,42 @@ when it is not followed or not settled. Each recipe line runs in its own shell, 
 read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest`` and
 ``cd tests && pytest`` hold, ``pytest; echo done`` and ``pytest || true`` do not, and a ``-``
 line (its failure ignored) never does. A line is classified with
-``lib.ci.ci_test_command.test_verdict``; a compound line (``for``, ``if``), a program the
-reader cannot expand (``$(PYTEST)`` unset, a shell ``$$PYTEST``), a target that is not
-``.PHONY`` and names a tracked file or directory, a script the tree does not hold, several ``-f`` files, a prerequisite chain deeper than ``_MAX_CHAIN``, one command
-run from two directories on a line, a just recipe called without an argument it needs, a walk
-past ``_MAX_VISITS`` targets (each
-target is read once per walk, so shared prerequisites cost no more) (make may find it up to date and run
-nothing), a prerequisite with no rule in a file with rules the reader cannot name
-(``$(TESTS):``, ``$(eval ...)``) and anything ``ci_recipe_files`` leaves unread make
-the reading null, never false.
+``lib.ci.ci_test_command.test_verdict``. The reading is null, never false, for:
+
+- a compound line (``for``, ``if``), or a program the reader cannot expand (``$(PYTEST)``
+  unset, a shell ``$$PYTEST``);
+- a target that is not ``.PHONY`` and names a tracked file or directory (make may find it up
+  to date and run nothing);
+- a script the tree does not hold, or one command run from two directories on a line;
+- a prerequisite with no rule in a file with rules the reader cannot name (``$(TESTS):``,
+  ``$(eval ...)``);
+- several ``-f`` files, a prerequisite chain deeper than ``_MAX_CHAIN``, or a walk past
+  ``_MAX_VISITS`` targets (each target is read once per walk, so shared prerequisites cost no
+  more);
+- a just recipe called without an argument it needs;
+- anything ``ci_recipe_files`` leaves unread.
 
 Which file is read: the step's ``cd <dir>`` (``cwd``), ``make -C`` / ``-f`` and ``just -d`` /
-``-f`` pick it; a recipe's ``cd sub && $(MAKE) test`` reads ``sub/``, and ``make -f`` keeps
-the directory make runs in for includes, nested runs and the up-to-date check. The working directory a ``working-directory:`` key or an earlier line sets is
-not on the line, so every tracked build file the step may use (the path itself, or the same
-path under any directory) is read, and the readings must agree; a file read in full with no
-recipe for an asked target is not one the step uses. A run that lists, dry-runs,
-ignores errors, overrides the environment or marks a target done (``make -n``, ``-i``, ``-q``,
-``-e``, ``-o lint``, an environment assignment before the runner (``MAKEFLAGS=-n make``), a long option outside ``_MAKE_LONG_FOLLOWED`` such as ``--dry``, an unknown
-``just`` option) is not followed. ``next_cwd`` gives the directory after a ``cd`` segment.
+``-f`` pick it. A recipe's ``cd sub && $(MAKE) test`` reads ``sub/``, and ``make -f`` keeps
+the directory make runs in for includes, nested runs and the up-to-date check. The working
+directory a ``working-directory:`` key or an earlier line sets is not on the line, so every
+tracked build file the step may use (the path itself, or the same path under any directory)
+is read, and the readings must agree; a file read in full with no recipe for an asked target
+is not one the step uses.
+
+A run is not followed when it lists, dry-runs, ignores errors, overrides the environment or
+marks a target done: ``make -n``, ``-i``, ``-q``, ``-e``, ``-o lint``, a long option outside
+``_MAKE_LONG_FOLLOWED`` (``--dry``), an environment assignment before the runner
+(``MAKEFLAGS=-n make``), or an unknown ``just`` option. ``next_cwd`` gives the directory after
+a ``cd`` segment.
 
 Callers (``lib.ci.ci_lines`` through ``lib.ci.ci_scripts.ScriptTree.target``) use a definite
 reading in place of the name reading, so ``make check`` that runs pytest holds the gate and
 ``make test`` that only lints does not; a null reading keeps the name's.
 
-Inward-only imports: ``lib.ci.ci_action_inputs``, ``lib.ci.check_command``, ``lib.ci.ci_build_follower``,
-``lib.ci.ci_lint_gates``, ``lib.ci.ci_step_paths``, ``lib.ci.ci_recipe_files``, ``lib.ci.ci_test_command``,
-``lib.command_flags``, ``lib.instructions.command_resolver`` and ``lib.script_body``.
+Inward-only imports: ``lib.ci.ci_action_inputs``, ``lib.ci.check_command``,
+``lib.ci.ci_build_follower``, ``lib.ci.ci_lint_gates``, ``lib.ci.ci_step_paths``,
+``lib.ci.ci_recipe_files``, ``lib.ci.ci_test_command``, ``lib.command_flags``, ``lib.instructions.command_resolver`` and ``lib.script_body``.
 Tests: ``tests/test_ci_make_targets.py``.
 """
 from __future__ import annotations
@@ -61,8 +70,8 @@ _MAX_CANDIDATES = 16
 _MAX_DEPTH = 8
 # MAKEFLAGS=-n make test, PYTEST=echo make test: the environment may change what runs.
 _ENV_PREFIX = re.compile(r"^\s*[A-Za-z_]\w*=")
-_MAX_VISITS = 2000
-_MAX_CHAIN = 150   # prerequisite depth, well inside Python's recursion limit   # targets read per command; past it the reading is null
+_MAX_VISITS = 2000   # targets read per command; past it the reading is null
+_MAX_CHAIN = 150   # prerequisite depth, well inside Python's recursion limit
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
 UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
