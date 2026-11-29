@@ -38,6 +38,20 @@
 # History: skills/assess/changes/history/profile_handover.md, newest entry first.
 version = "profile-handover-2026.11.23"
 
+# The decisions the report leads with for the team taking the repository over
+# (#1645, lib/scoring/lead_decisions.py), in order; every other row and Step
+# follows in model order. It picks decisions only and moves no score or Step.
+# - layer-5-ci: whether every change is checked before the team depends on it.
+# - layer-7-review: whether the history the team inherits was read by a second person.
+# - secrets-guard: whether a credential can land in that history unnoticed.
+# - Step 3: whether agents can keep opening changes once the team owns it.
+lead_decisions = [
+  { row = "layer-5-ci" },
+  { row = "layer-7-review" },
+  { row = "secrets-guard" },
+  { step = 3 },
+]
+
 [[rows]]
 id = "layer-0-instructions"
 title = "Agent instructions"
