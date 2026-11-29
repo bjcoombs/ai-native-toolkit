@@ -39,3 +39,32 @@ def test_the_gates_assess_does_not_check_are_marked() -> None:
     assert '<span class="unchecked">not checked by /assess</span>' in page
     # the mark is drawn on the gate and again on the card that explains it
     assert len(re.findall(r"UNCHECKED\.includes\(k\)", page)) == 2
+
+
+def test_each_gate_card_has_a_details_button_beside_its_toggle() -> None:
+    page = _page()
+    assert '<button type="button" class="open"></button><button type="button" class="toggle"></button>' in page
+    assert "on ? '- Remove' : '+ Add'" in page
+    assert "Take this gate out" not in page
+
+
+def test_the_pace_is_never_called_slow() -> None:
+    assert re.search(r"\bslow", _page(), re.IGNORECASE) is None
+
+
+def test_there_is_one_more_speed_than_there_are_tools() -> None:
+    page = _page()
+    kinds = re.search(r"const KINDS = \[([^\]]*)\]", page)
+    assert kinds
+    tools = len(kinds.group(1).split(",")) + 1  # the code gates and backlog refinement
+    assert f'id="speed" type="range" min="1" max="{tools + 1}"' in page
+
+
+def test_nothing_pops_up_by_itself_and_the_closing_words_stay_on_the_page() -> None:
+    page = _page()
+    for gone in ("showEnd", "Keep running", ">Again<", "setTimeout"):
+        assert gone not in page
+    assert 'id="reset" class="close">Reset</button>' in page
+    note = page.split('<p class="note">', 1)[1].split("</p>", 1)[0]
+    assert "Speed is only as safe as what checks it." in note
+    assert "A gate shows that a check exists, not that it is good." in note
