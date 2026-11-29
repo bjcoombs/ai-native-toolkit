@@ -122,7 +122,7 @@ def test_each_shipped_profile_names_its_lead_decisions(name: str) -> None:
 
 def test_a_handover_run_leads_with_its_named_decisions_and_scores_as_without_them() -> None:
     choice = resolve("handover", None)
-    named = choice.model[LEAD_KEY]  # type: ignore[typeddict-item]
+    named = choice.model[LEAD_KEY]
     assert [{"row": d["id"]} if d["kind"] == "row" else {"step": int(d["id"])}
             for d in lead_decisions(choice.model)][:len(named)] == named
     stripped = {k: v for k, v in choice.model.items() if k != LEAD_KEY}

@@ -23,14 +23,14 @@ the lens's job (``lenses/``), not the model's.
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal, Sequence, TypedDict
+from typing import TYPE_CHECKING, Any, Final, Literal, Sequence, TypedDict
 
 from lib.scoring.levels_fields import LevelsError
 
 if TYPE_CHECKING:  # levels imports this module to load the field
     from lib.scoring.levels import MaturityModel, Row, StepDef
 
-LEAD_KEY = "lead_decisions"
+LEAD_KEY: Final = "lead_decisions"
 
 
 class LeadRef(TypedDict, total=False):
