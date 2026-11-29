@@ -25,7 +25,7 @@ from lib.packs import parse_pack
 from test_headline import ci2  # noqa: F401 - ci2 is a fixture
 
 HANDOVER: dict[str, Any] = {
-    "lens_version": "lens-handover-1",
+    "lens_version": "lens-handover-2",
     "model": "handover",
     "packs": [],
     "headline_kind": "readiness",
@@ -46,7 +46,7 @@ def test_the_shipped_lens_is_handover_and_loads() -> None:
     assert lens_names() == ("handover",)
     assert lens_path("handover") == LENSES_DIR / "handover.toml"
     lens = load_lens(lens_path("handover"))
-    assert lens == Lens(name="handover", lens_version="lens-handover-1", model="handover", packs=(),
+    assert lens == Lens(name="handover", lens_version="lens-handover-2", model="handover", packs=(),
                         headline_kind="readiness", sections=SECTION_IDS,
                         disclosures=("unmeasured_not_met", "model_scope"))
 
@@ -184,7 +184,7 @@ def test_a_step_lens_needs_a_model_with_steps(monkeypatch: pytest.MonkeyPatch) -
 
 def test_each_lens_writes_under_its_own_directory(tmp_path: Path) -> None:
     assert lens_dir(tmp_path / ".assess", "handover") == tmp_path / ".assess" / "lenses" / "handover"
-    assert lens_stamp(load_lens(lens_path("handover"))) == {"lens": "handover", "lens_version": "lens-handover-1"}
+    assert lens_stamp(load_lens(lens_path("handover"))) == {"lens": "handover", "lens_version": "lens-handover-2"}
 
 
 def _core(repo: Path, *argv: str) -> dict[str, Any]:
@@ -240,9 +240,9 @@ def test_the_lens_version_stamps_each_output_and_never_a_model_key(ci2: Path) ->
     assert _lens_run(ci2, "--lens", "handover") == 0
     out = ci2 / ".assess" / "lenses" / "handover"
     ctx = json.loads((out / "run-context.json").read_text(encoding="utf-8"))
-    assert ctx["lens"] == {"lens": "handover", "lens_version": "lens-handover-1"}
+    assert ctx["lens"] == {"lens": "handover", "lens_version": "lens-handover-2"}
     stamp = json.loads((out / "lens.json").read_text(encoding="utf-8"))
-    assert stamp["lens"] == "handover" and stamp["lens_version"] == "lens-handover-1"
+    assert stamp["lens"] == "handover" and stamp["lens_version"] == "lens-handover-2"
     assert stamp["levels_version"] == ctx["level"]["levels_version"]
     assert ctx["level"]["levels_version"].startswith("profile-handover")
     for text in ((out / "prior-level.json").read_text(encoding="utf-8"), json.dumps(ctx["level"]),

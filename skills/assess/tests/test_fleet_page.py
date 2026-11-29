@@ -171,7 +171,7 @@ def _drill(name: str, states: list[dict[str, Any]], bundle: dict[str, Any] | Non
     script, golden = _parts(fx.goldens()[f"expected-{name}.html"])
     bundle = golden if bundle is None else bundle
     runner = RUNNER.split("const out")[0] + ("process.stdout.write(JSON.stringify(input.states.map(function (s) {"
-                                             " return api.SECTIONS[5](b, Object.assign({view: \"ownership\"}, s)); })));")
+                                             " return api.SECTIONS[6](b, Object.assign({view: \"ownership\"}, s)); })));")
     done = subprocess.run([NODE, "-e", runner], input=json.dumps({"script": script, "bundle": bundle, "states": states}),
                           capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
     pages: list[str] = json.loads(done.stdout)
@@ -248,12 +248,12 @@ def test_sections_come_in_the_design_order_and_target_entry_is_static_hidden() -
     out = _drawn("counts-only")
     page = out["pages"][0]
     heads = re.findall(r"<h2>(.*?)</h2>", page)
-    assert heads == ["Fleet at a glance", "Since last run", "Where this unit stands", "Your target", "Drill-down",
-                     "Practice shape", "Fleet pictures"]
+    assert heads == ["Fleet at a glance", "Since last run", "Where this unit stands", "Capability by Step and practice",
+                     "Your target", "Drill-down", "Practice shape", "Fleet pictures"]
     assert out["staticHasSet"] == "undefined" and "set-target" not in page
     assert "set-target" in out["withSet"]  # a live source with setTarget draws the entry for a unit with a target id
     assert "set-target" not in out["withSetNoId"]  # and none for a unit without one (#949)
-    assert out["sections"] == 8  # Practice packs (#1276) draws nothing without a pack
+    assert out["sections"] == 9  # Practice packs (#1276) draws nothing without a pack
 
 
 def test_the_root_page_shows_the_target_gates_the_credit_and_the_exclusion() -> None:

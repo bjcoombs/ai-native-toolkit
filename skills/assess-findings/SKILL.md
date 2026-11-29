@@ -278,29 +278,29 @@ Colour = staleness (vivid red = a frozen doc beside churning code: the doc says 
 </details>
 
 <details>
-<summary>📊 Full scorecard (per-practice evidence & gaps)</summary>
+<summary>📊 Capability scorecard (per-practice decision, evidence, limits & gaps)</summary>
 
 The headline and the keyhole summary measure **different things and are never combined.** The Step and the verified tally answer _"which contracts are in place to catch problems?"_ (a property of the contracts and enforcement). The Keyhole Readiness summary answers _"where is today's structural pain?"_ - a pure count of structural notes and safe zones rolled up from the ten cross-practice findings. A repo can hold Step 3 and still carry many structural notes (strong contracts over churning legacy), or Step 1 with zero notes (small, calm codebase). Report both side by side; never average, rescale, or fold one into the other. The per-practice rows below are detail under the headline: they explain it and never set it.
 
 **Name each row by its practice, never by a layer number.** The scorer returns its verdicts keyed by the internal layer ids L0-L8; render each as the practice title of the maturity-model row it scores (the `title` in `levels/default.toml`), in the order above, and use the same title in the Top 3 Actions Practice column and the "Says one thing, does another" Practice column. Layer numbers are an internal name and never appear in the report.
 
-The **What it asks** column is the question that row answers for an agent working here - read it first; the framework name is secondary. The **Band** orders them by dependency: a read-side blind spot makes the write-side scores mean less (you can't trust enforcement of a picture you can't see), and the meta band only matters once the rest works.
+**Decision first, then evidence, then limits (#1644).** Every practice and Step reads in that order: what the result lets a reader decide, the evidence class and what the run found, then what that evidence cannot show. `assess_report.py <repo> --stdout` prints a `## Capability by Step and practice` section with one entry per Step and practice: a bold head line, then `Decides:`, `Evidence (<classes>):` and `Limits:`. In the scorecard below, copy the **Decides** cell verbatim from the `Decides:` line of that practice's entry, open the **Evidence** cell with its evidence classes in brackets as that entry's `Evidence` line names them (for example `(static)`), and copy the **Limits** cell verbatim from its `Limits:` line. When the section reads "Not shown:" (a custom `--levels` run), or has no entry for a practice, or its entry has no `Decides:` or `Limits:` line, write "-" in that cell; never take a line from another model. Never reword these lines: they come from the maturity model and are versioned with it. Strengths stay before gaps: the "In place" section and the Strengths fold keep their places. The **Band** orders them by dependency: a read-side blind spot makes the write-side scores mean less (you can't trust enforcement of a picture you can't see), and the meta band only matters once the rest works.
 
 **Status labels (display only).** The scorer returns `Present`, `Partial`, `Missing` or `N/A`; render the Status cell as **In place**, **Partly in place**, **Next up** or **N/A**, and keep the scorer's token everywhere it is data (`layer_scores`, the finalize input). Write the Status, Evidence and Gap cells of this scorecard in the supportive vocabulary: the banned words and retired band labels of the deterministic vocabulary list (`BANNED_WORDS` and `RETIRED_LABELS` in `skills/assess/scripts/lib/vocabulary.py`) stay out of those cells, and a gap reads as the next goal, never a verdict on the people who built the repository. This rule covers the scorecard cells only; the fixed headings and lines the rest of this template prescribes are unchanged here.
 
-| Practice | What it asks | Band | Status | Evidence | Gap |
-|----------|--------------|------|--------|----------|-----|
-| Agent instructions | Can I build a true map of this codebase before I touch it? | read | In place/Partly in place/Next up | <what was found> | <what's next> |
-| Runtime legibility | Can I see which parts are live, which need attention, and which are dead weight? | read | In place/Partly in place/Next up | <what was found - if rung 3, append: "Reachable *if* the agent has `<tools cited in runbooks>` in its execution environment"; if no deployed runtime, note that liveness is read through complexity + churn + reachability, not telemetry> | <what's next> |
-| Code design (module structure) | Will the type-checker catch my mistakes? | write | In place/Partly in place/Next up | <what was found> | <what's next> |
-| Linters run in CI, suppression cap | Are complexity and style bounds enforced, or will my code drift? | write | In place/Partly in place/Next up | <what was found> | <what's next> |
-| Architecture boundaries and size | Are the structural conventions executable, or just folklore? | write | In place/Partly in place/Next up | <what was found> | <what's next> |
-| CI and the agent's local check | Does something automatically catch a bad change before it merges? | write | In place/Partly in place/Next up | <what was found> | <what's next> |
-| Coverage gates and truth pressure | Do the tests constrain behaviour, or just execute lines? | write | In place/Partly in place/Next up | <what was found> | <what's next> |
-| Review on merged pull requests | Is there design-level feedback on every change? | write | In place/Partly in place/Next up | <what was found> | <what's next> |
-| AI project management (capstone) | Do learnings feed back into the contracts, or evaporate? | meta | In place/Partly in place/Next up | <what was found> | <what's next> |
+| Practice | Decides | Band | Status | Evidence | Limits | Gap |
+|----------|---------|------|--------|----------|--------|-----|
+| Agent instructions | <Decides line> | read | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
+| Runtime legibility | <Decides line> | read | In place/Partly in place/Next up | <what was found - if rung 3, append: "Reachable *if* the agent has `<tools cited in runbooks>` in its execution environment"; if no deployed runtime, note that liveness is read through complexity + churn + reachability, not telemetry> | <Limits line> | <what's next> |
+| Code design (module structure) | <Decides line> | write | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
+| Linters run in CI, suppression cap | <Decides line> | write | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
+| Architecture boundaries and size | <Decides line> | write | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
+| CI and the agent's local check | <Decides line> | write | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
+| Coverage gates and truth pressure | <Decides line> | write | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
+| Review on merged pull requests | <Decides line> | write | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
+| AI project management (capstone) | <Decides line> | meta | In place/Partly in place/Next up | <what was found> | <Limits line> | <what's next> |
 
-**Archetype-aware Status (`N/A` ≠ `Missing`).** When the scorecard marks a layer **N/A** (the write-side practices, code design through review, on a detected knowledge base - see the headline section below), render its Status cell as `N/A`, its Evidence as "not applicable - <archetype> repo has no code surface for this practice", and its Gap as "-". **Never render an N/A layer as Missing** and never propose a remediation action for it: Missing is a real gap (the contributor is asked to be careful where a guardrail could exist); N/A means the layer cannot apply here. An N/A layer names no gap, so a knowledge base strong on its applicable layers reads as ready, not as failing the layers it has no surface for.
+**Archetype-aware Status (`N/A` ≠ `Missing`).** When the scorecard marks a layer **N/A** (the write-side practices, code design through review, on a detected knowledge base - see the headline section below), render its Status cell as `N/A`, its Evidence as "not applicable - <archetype> repo has no code surface for this practice", and its Gap as "-"; its Decides and Limits cells keep their copied lines. **Never render an N/A layer as Missing** and never propose a remediation action for it: Missing is a real gap (the contributor is asked to be careful where a guardrail could exist); N/A means the layer cannot apply here. An N/A layer names no gap, so a knowledge base strong on its applicable layers reads as ready, not as failing the layers it has no surface for.
 
 **The Evidence cell is never blank, and a scored layer has two empty states and one partial state.** When the scorer offered no entries for a scored layer (or returned no `evidence` list), keep its one-line note there and end it with `(unverified)`, so the gap reads as a limit of this run rather than as a fact. An N/A layer is neither state: it keeps the archetype rule's text above and takes no marker, because nothing about a layer that cannot apply awaits verification. When a layer's entries were offered and every one was rejected, drop the scorer's note, since repeating it restates a claim the check refuted, and render the gap instead: `no verified evidence - N claim(s) rejected`, followed by each rejected entry's `reason` from `evidence_rejected`. When only some of a layer's entries were rejected, strike the refuted claims from the scorer's note (or rebuild the cell from the entries that held) and end it with `- N of M claim(s) rejected`, so the cell cites only verified entries and still shows that the check refuted part of the note.
 
@@ -319,12 +319,14 @@ There is no layered score, no fraction and no band name anywhere in the report. 
 
 Each Step names the agent **autonomy** this repo's contracts support, in the vocabulary of the adoption ladder ([Steps of AI Adoption](https://www.threads.com/@boris_cherny/post/Da4CkQnEea-), B. Cherny, 2026). Gates accumulate: each Step keeps the gates of the one below. A Step needs its gates and nothing else: no count of conditions moves it. The Step definitions live with the maturity model (`skills/assess/levels/default.toml`), so they are versioned.
 
-| Step | Contracts in place for | Gates added at this Step |
-|------|------------------------|-------------------------|
-| 1 | Assisted: one supervised agent | none |
-| 2 | Supervised agent changes | `instructions`: an instruction file that names the check an agent runs, with no failed claim, within 200 lines |
-| 3 | Unattended agent changes | `ci_runs_tests`: CI runs the tests, unmasked; `review`: review evidence; `linters`: CI runs a linter; `secrets_guard`: a configured secrets guard |
-| 4 | Autonomous loops | `coverage_gate`: an enforced coverage gate; `wide_review`: most merged changes reviewed and approved; `agent_permissions`: committed agent permissions; `boundaries`: a boundary or ownership map |
+| Step | Decides | Gates added at this Step | Limits |
+|------|---------|-------------------------|--------|
+| 1 · Assisted | <Decides line> | none | <Limits line> |
+| 2 · Supervised agent changes | <Decides line> | `instructions`: an instruction file that names the check an agent runs, with no failed claim, within 200 lines | <Limits line> |
+| 3 · Unattended agent changes | <Decides line> | `ci_runs_tests`: CI runs the tests, unmasked; `review`: review evidence; `linters`: CI runs a linter; `secrets_guard`: a configured secrets guard | <Limits line> |
+| 4 · Autonomous loops | <Decides line> | `coverage_gate`: an enforced coverage gate; `wide_review`: most merged changes reviewed and approved; `agent_permissions`: committed agent permissions; `boundaries`: a boundary or ownership map | <Limits line> |
+
+Fill each Step's Decides and Limits cells verbatim from that Step's entry in the `## Capability by Step and practice` section, and take the Step names from its head lines, since a profile names its Steps its own way. The gate list stays as the default model writes it; a profile run lists, by id, the gates its entry's `Evidence` line names after "Gates:" that the Step one number lower does not name: that list is cumulative, so each row keeps only the gates its Step adds. When that section reads "Not shown:" (a custom `--levels` run), write that line in place of this table: the default model's Steps and gates are not the run's.
 
 A gate whose evidence the run could not read is not measured, never unmet: a run without `--platform` and with no committed AI review step reads "Step 2, Step 3 not measured".
 
