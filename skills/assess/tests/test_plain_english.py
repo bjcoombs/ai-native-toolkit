@@ -1,12 +1,13 @@
 """The plain-English lint (lib/plain_english.py, #1174)."""
 from __future__ import annotations
 
-from lib.plain_english import IDIOMS, MAX_WORDS, fixed_lines, lint
+from lib.plain_english import IDIOMS, MAX_WORDS, fixed_lines, lint, rendered_lines
 
 
 def test_every_fixed_user_facing_line_is_plain_english() -> None:
-    lines = fixed_lines()
-    assert len(lines) > 30  # the tables and the rendered summary for every Step
+    assert len(fixed_lines()) > 30  # the tables and the rendered summary for every Step
+    lines = rendered_lines()  # #1735: the guidance, the decision lines and the fleet page text too
+    assert len(lines) > len(fixed_lines())
     assert {k: lint(v) for k, v in lines.items() if lint(v)} == {}
 
 

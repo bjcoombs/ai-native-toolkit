@@ -205,9 +205,9 @@ def report(checked: Sequence[Checked], list_path: str, host: str,
                   "(a CI variable, or a single segment): " + ", ".join(skipped)]
     partial = [c.project for c in checked if c.partial]
     if partial:
-        lines += ["", f"{len(partial)} reachable but not fully read, so an include they hold may be "
-                  "missing from the list (a refused or oversized file, an include not looked "
-                  f"up, or more than {MAX_FILES} YAML files): " + ", ".join(f"`{p}`" for p in partial)]
+        lines += ["", f"{len(partial)} reachable but not fully read, so the list may miss an include "
+                  "they hold. The cause is a refused or oversized file, an include not looked "
+                  f"up, or more than {MAX_FILES} YAML files: " + ", ".join(f"`{p}`" for p in partial)]
     return "\n".join(lines) + "\n"
 
 

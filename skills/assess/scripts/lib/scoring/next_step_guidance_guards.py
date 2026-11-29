@@ -12,18 +12,18 @@ from __future__ import annotations
 
 GUARD_FLAGS: dict[str, tuple[str, str]] = {
     "repo_guards.present": (
-        "Run a boundary checker in CI (`lint-imports`, `import-boss`, or a script that exits non-zero on a "
-        "forbidden import), or commit a lint baseline with a make target that updates it and a CI "
-        "step that reads it, or cap file size in a CI check.",
+        "Run a boundary checker in CI, such as `lint-imports`, `import-boss` or a script that exits "
+        "non-zero on a forbidden import. A lint baseline also counts when a make target updates it "
+        "and a CI step reads it. So does a CI check that caps file size.",
         "A CI job on pushes or pull requests runs a lint baseline it can update, a boundary checker "
         "or a file-size cap."),
     "repo_guards.guard_tested": (
-        "Add a test file named for the guard script (`test_check_layers.py` beside "
-        "`check_layers.py`) with one case it must reject and one it must pass.",
+        "Add a test file named for the guard script, such as `test_check_layers.py` beside "
+        "`check_layers.py`. It holds one case the guard must reject and one it must pass.",
         "A guard script CI runs has a test file of its own that names it."),
 }
 
 GUARD_HINT = ("Not measured (`ci_not_read`) when no guard is found and a CI file, include or step this "
-              "reader cannot settle may run one, and (`trigger_unknown`) when a guard runs only in a "
+              "reader cannot settle may run one. Not measured (`trigger_unknown`) when a guard runs only in a "
               "workflow whose trigger is not settled. Guard tests are not measured (`no_guard_script`) "
               "when every guard is a third-party tool.")

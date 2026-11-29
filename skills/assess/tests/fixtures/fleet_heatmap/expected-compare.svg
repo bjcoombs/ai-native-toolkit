@@ -47,7 +47,7 @@
 <rect x="382.0" y="467.0" width="44.0" height="13.0" fill="#ffffff"/>
 <text x="404.0" y="477.0" font-size="10" fill="#1a1a1a" text-anchor="middle">new</text>
 <rect x="308.0" y="324.0" width="128.0" height="160.0" fill="none" stroke="#bdbdbd" stroke-width="1"/>
-<text x="16.0" y="512.0" font-size="12" fill="#5f6368" text-anchor="start">change since the earlier run is shown under each level: +n / -n, = unchanged, new, was n / was ?</text>
+<text x="16.0" y="512.0" font-size="12" fill="#5f6368" text-anchor="start">under each level, the change since the earlier run: +n / -n, = unchanged, new, was n / was ?</text>
 <text x="16.0" y="530.0" font-size="12" fill="#5f6368" text-anchor="start">(the level was known / unknown)</text>
 <text x="16.0" y="548.0" font-size="12" fill="#5f6368" text-anchor="start">groups in the earlier run only: grpd</text>
 <text x="16.0" y="576.0" font-size="12" fill="#1a1a1a" text-anchor="start" font-weight="bold">Legend: level as a share of the practice's top level</text>

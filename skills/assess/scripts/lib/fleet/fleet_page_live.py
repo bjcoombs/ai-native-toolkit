@@ -65,8 +65,8 @@ from lib.fleet.fleet_targets_import import target_doc_id
 TARGET_VIEWS: Final = ("ownership", "system")
 # One length rule with ``target_doc_id``: the whole id is at most 200 characters (``fleet_publish.MAX_ID``).
 TARGET_ID_RE: Final = r"^(?=.{1,200}$)(ownership|system)~[A-Za-z0-9_\-:@+~]+$"
-HASHED_NOTE: Final = ("Targets can't be set on this page: it was published from a run with hashed names, "
-                      "and the next run reads targets by plain unit names.")
+HASHED_NOTE: Final = ("You cannot set targets on this page. It comes from a run with hashed names, and "
+                      "the next run reads targets by plain unit names.")
 _BUNDLE = re.compile(r'(<script type="application/json" id="fleet-bundle">)(.*?)(</script>)', re.S)
 
 LIVE_SCRIPT = r"""

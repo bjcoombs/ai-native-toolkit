@@ -210,7 +210,8 @@ def render_slope(view: SlopeView, steps: Sequence[int] = ()) -> str:
         parts, height = svg.hatched_note(PAD, cursor - 13, lines)
         body += parts
         cursor += height
-    desc = ("Slope chart: one line per group from its lowest Step in the earlier run to this one, "
-            "never an average, up in the accent colour, down in the alarm colour; groups with no "
-            "measured repository on a side are listed on a hatched strip, not drawn at Step 0.")
+    desc = ("Slope chart: one line per group from its lowest Step in the earlier run to this one. "
+            "It is never an average. Up is in the accent colour and down in the alarm colour. "
+            "Groups with no measured repository on a side are listed on a hatched strip, not drawn "
+            "at Step 0.")
     return svg.document(WIDTH, float(int(cursor + PAD)), TITLE, desc, body, scope=SCOPES["slope"], defs=THEMED_HATCH)

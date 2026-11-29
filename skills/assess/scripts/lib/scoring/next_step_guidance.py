@@ -37,8 +37,8 @@ with its own. `guidance` returns `None` for a signal or shape it has no wording 
 then states the signal expression alone. `measure_hint(signal)` says why a signal can
 be unavailable (a full `/assess` run only, a network read, an opt-in pass, a ghreport
 permission; for the `structure`, `stats_summary` and `promissory_markers` blocks a missing
-grimp, networkx, lizard or `rg`, and for `structure_drift` no ownership map; the secrets guard
-and coverage gate hints on an unread GitLab include are `next_step_guidance_includes`'s, #1350).
+grimp, networkx, lizard or `rg`, and for `structure_drift` no ownership map). The hint texts are
+`next_step_guidance_measure`'s.
 Every signal of `levels/default.toml` has wording (tested).
 """
 from __future__ import annotations
@@ -47,11 +47,11 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any, TypedDict
 
 from lib.scoring.levels import Scalar
-from lib.scoring.next_step_guidance_backlog import BACKLOG_FLAGS, BACKLOG_HINT
-from lib.scoring.next_step_guidance_contracts import API_COMPAT_HINT, CONTRACT_FLAGS
-from lib.scoring.next_step_guidance_guards import GUARD_FLAGS, GUARD_HINT
+from lib.scoring.next_step_guidance_backlog import BACKLOG_FLAGS
+from lib.scoring.next_step_guidance_contracts import CONTRACT_FLAGS
+from lib.scoring.next_step_guidance_guards import GUARD_FLAGS
 from lib.scoring.next_step_guidance_hooks import HOOK_FLAGS
-from lib.scoring.next_step_guidance_includes import COVERAGE_INCLUDES_HINT, SECRETS_GUARD_HINT
+from lib.scoring.next_step_guidance_measure import MEASURE_HINTS, SETTING_HINT
 
 # The guardrail deny rule the permissions wording names (#1153); ``/assess --fix`` writes it,
 # with the repository's default branch in place of ``main`` (``lib/starter_templates.py``, #1154).
@@ -159,9 +159,9 @@ def _check_named(op: str, value: Operand) -> Guidance | None:
 def _claims_hold(op: str, value: Operand) -> Guidance | None:
     if not (op == "eq" and value == 0 or op == "lt" and value == 1 or op == "lte" and value == 0):
         return None
-    return {"change": "Correct the instruction-file sentences that no longer match the repository: "
-                      "a script said to run in CI that CI does not call, a version said to be "
-                      "pinned in a file that does not hold it, a file count that is out of date.",
+    return {"change": "Correct the instruction-file sentences that no longer match the repository. "
+                      "One may name a script for CI that CI does not call. Another may name a pin "
+                      "a file does not hold, or a file count that is out of date.",
             "done_when": "Each script the instruction files say CI runs appears in the CI "
                          "configuration, and each pin and count they state matches the files."}
 
@@ -195,8 +195,8 @@ _RUNGS = {
         "The service's code or configuration initialises a telemetry library or structured logger."),
     2: ("Tell the agent where runtime truth lives in an `OBSERVABILITY.md` or runbook.",
         "An `OBSERVABILITY.md` or runbook is committed and names the dashboards, logs and traces."),
-    3: ("Give the agent an invokable path to runtime state: an MCP server or repository skill "
-        "over logs and metrics, or a documented, runnable query command.",
+    3: ("Give the agent a path it can call to runtime state. Use an MCP server or repository "
+        "skill over logs and metrics, or a documented, runnable query command.",
         "The repository commits an MCP server entry, a skill or a documented command that "
         "returns live logs or metrics."),
 }
@@ -221,7 +221,7 @@ def _reviewed(op: str, value: Operand) -> Guidance | None:
     return {"change": f"Have {share} merged pull requests reviewed by someone other than the "
                       "author before merge.",
             "done_when": "Branch protection or a ruleset on the default branch requires a pull "
-                         "request review, and the merged pull requests show a review by a "
+                         "request review. The merged pull requests show a review by a "
                          "second account."}
 
 
@@ -291,9 +291,8 @@ def _boundary_map(op: str, value: Operand) -> Guidance | None:
                       "`ARCHITECTURE.md` that names two or more module paths.",
             "done_when": "A committed `CODEOWNERS` line, or two or more `ARCHITECTURE.md` "
                          "references, name a module path that matches a tracked, non-excluded "
-                         "source file (not "
-                         "a catch-all such as `*` or `/**`, an extension glob such as `*.py`, "
-                         "`.github/`, or a docs-only path)."}
+                         "source file. A catch-all such as `*` or `/**`, an extension glob such "
+                         "as `*.py`, `.github/` or a docs-only path does not count."}
 
 
 def _file_size(op: str, value: Operand) -> Guidance | None:
@@ -312,13 +311,14 @@ def _stale_docs(op: str, value: Operand) -> Guidance | None:
     if number is None or op not in ("lte", "lt"):
         return None
     bound = f"{number:g}% or fewer" if op == "lte" else f"fewer than {number:g}%"
-    return {"change": "Update the docs whose code has moved on since they last changed, "
-                      "regenerate generated docs whose source has moved on, and keep docs "
-                      "current in the same pull request as the code they describe.",
+    return {"change": "Update each doc whose code has changed since the doc last changed. "
+                      "Regenerate each generated doc whose source has changed. Keep docs current "
+                      "in the same pull request as the code they describe.",
             "done_when": f"{bound[0].upper()}{bound[1:]} of the docs that describe a part of "
-                         "the code have had more than two changes to their code since the doc "
-                         "last changed (the `/assess` staleness ratio above 2), or whose "
-                         "declared source changed after the doc was generated."}
+                         "the code are stale. A doc is stale when its code had more than two "
+                         "changes since the doc last changed (the `/assess` staleness ratio "
+                         "above 2). A generated doc is stale when its declared source changed "
+                         "after the doc was generated."}
 
 
 def _guardrails_stated(op: str, value: Operand) -> Guidance | None:
@@ -326,21 +326,21 @@ def _guardrails_stated(op: str, value: Operand) -> Guidance | None:
     if number is None:
         return None
     share = "every gate" if number >= 100 else f"at least {number:g}% of the gates"
-    return {"change": "Add the one-line snippet `/assess` gives for each configured gate an "
-                      "instruction file does not state yet (complexity limit, coverage floor, "
-                      "pre-commit hooks, mypy strict) to `CLAUDE.md` or `AGENTS.md`, so the next "
-                      "session knows the rule before it runs into it.",
-            "done_when": f"A graded instruction file states {share} the repository configures: "
-                         "the rule and its threshold on one line (for example \"Functions stay "
-                         "under complexity 15 (ruff C901): run `ruff check .`\")."}
+    return {"change": "Add the one-line snippet `/assess` gives to `CLAUDE.md` or `AGENTS.md` for "
+                      "each configured gate they do not state yet. Such gates are a complexity "
+                      "limit, a coverage floor, pre-commit hooks or mypy strict. The next session "
+                      "then knows the rule before it runs into it.",
+            "done_when": f"A graded instruction file states {share} the repository configures. "
+                         "Each states the rule and its threshold on one line, for example "
+                         "\"Functions stay under complexity 15 (ruff C901): run `ruff check .`\"."}
 
 
 def _agents_agree(op: str, value: Operand) -> Guidance | None:
     if not (op == "eq" and value == 0):
         return None
-    return {"change": "Make every agent system's instruction file name the same test and lint "
-                      "commands and the same coverage, complexity and line-length numbers, "
-                      "ideally by keeping them in `AGENTS.md` only.",
+    return {"change": "Make each agent's instruction file name the same test and lint commands, "
+                      "and the same coverage, complexity and line-length numbers. The simplest way "
+                      "is to keep them in `AGENTS.md` only.",
             "done_when": "No check command or threshold is named in one tool's instruction file "
                          "and absent from, or different in, another's."}
 
@@ -348,10 +348,11 @@ def _agents_agree(op: str, value: Operand) -> Guidance | None:
 def _agents_linked(op: str, value: Operand) -> Guidance | None:
     if not (op == "eq" and value == 0):
         return None
-    return {"change": "Keep `AGENTS.md` as the one canonical source and replace each other "
-                      "tool's file with the pointer line `/assess` gives for it (`@AGENTS.md` "
-                      "for Claude Code and Gemini CLI, `#[[file:AGENTS.md]]` for Kiro, `read: "
-                      "AGENTS.md` in `.aider.conf.yml`), or make it a symlink to `AGENTS.md`.",
+    return {"change": "Keep `AGENTS.md` as the one canonical source. Replace each other tool's "
+                      "file with the pointer line `/assess` gives for it, or make it a symlink to "
+                      "`AGENTS.md`. The pointer is `@AGENTS.md` for Claude Code and Gemini CLI, "
+                      "`#[[file:AGENTS.md]]` for Kiro, and `read: AGENTS.md` in "
+                      "`.aider.conf.yml`.",
             "done_when": "Every agent system's root instruction file is `AGENTS.md`, a symlink to "
                          "it, an `@AGENTS.md` import or a line pointing to it."}
 
@@ -377,8 +378,8 @@ def _setting(name: str) -> Wording:
 _WORDING: dict[str, Wording] = {
     "nested_instructions.budget.claude_code.bytes": _instructions_present,
     "layer_grades.instruction_file_present": _flag(
-        "Commit an agent instruction file (`CLAUDE.md` or `AGENTS.md` at the repository root) "
-        "that says how to build, test and find the code; if one holds only headings, fill it in.",
+        "Commit a `CLAUDE.md` or `AGENTS.md` at the repository root. It says how to build, test "
+        "and find the code. If one holds only headings, fill it in.",
         "`git ls-files` lists a `CLAUDE.md`, `AGENTS.md` or `.github/copilot-instructions.md` "
         "with more than headings in it."),
     "nested_instructions.budget.claude_code.lines": _instructions_lines,
@@ -393,18 +394,18 @@ _WORDING: dict[str, Wording] = {
         "A workflow in `.github/workflows/` or `.gitlab-ci.yml` has a step that runs a test or "
         "lint command."),
     "ci_checks.enforced_check_runs": _flag(
-        "Run the test suite or linter in CI so a test or lint error stops the job (`make test`, `pytest`, "
-        "`npm test`, `uv run ruff check`) on pull requests or pushes. Remove `|| true` / "
-        "`continue-on-error` / `allow_failure` from the step that runs the tests, or re-raise "
-        "the status after `set +e`.",
+        "Run the test suite or linter in CI on pull requests or pushes, so an error stops the "
+        "job. Examples are `make test`, `pytest`, `npm test` and `uv run ruff check`. Remove "
+        "`|| true` / `continue-on-error` / `allow_failure` from the step that runs the tests, or "
+        "re-raise the status after `set +e`.",
         "A workflow in `.github/workflows/` or `.gitlab-ci.yml` has a step that runs a test or "
-        "lint command, is not masked and runs on ordinary changes "
-        "(`ci_checks.masked_check_commands` and `off_trigger_check_commands` count the others)."),
+        "lint command. The step is not masked and runs on ordinary changes. "
+        "`ci_checks.masked_check_commands` and `off_trigger_check_commands` count the others."),
     "ci_checks.lint_runs": _flag(
-        "Run a linter or type checker in CI so a finding stops the job: a GitHub Actions or "
-        "`.gitlab-ci.yml` step that calls it (`ruff check .`, `npx eslint .`, `mypy src`, "
-        "`golangci-lint run`, `make lint`) on pull requests or pushes, without `|| true`, "
-        "`continue-on-error` or `allow_failure`.",
+        "Run a linter or type checker in CI on pull requests or pushes, so a finding stops the "
+        "job. Call it from a GitHub Actions or `.gitlab-ci.yml` step, such as `ruff check .`, "
+        "`npx eslint .`, `mypy src`, `golangci-lint run` or `make lint`. The step uses no "
+        "`|| true`, `continue-on-error` or `allow_failure`.",
         "A workflow in `.github/workflows/` or `.gitlab-ci.yml` has a step that runs a linter "
         "command (`ruff check .`, `eslint`, `mypy`, `make lint`), not only `--version`."),
     "instruction_claims.failed": _claims_hold,
@@ -429,54 +430,57 @@ _WORDING: dict[str, Wording] = {
     "agent_consistency.conflicts": _agents_agree,
     "agent_consistency.unlinked": _agents_linked,
     "contributor_files.guide.present": _flag(
-        "Commit a `CONTRIBUTING.md` that says how to build, test and shape a change, at the root, "
-        "in `.github/` or in `docs/`.",
+        "Commit a `CONTRIBUTING.md` at the root, in `.github/` or in `docs/`. It says how to "
+        "build, test and shape a change.",
         "`git ls-files` lists a `CONTRIBUTING` file at the root, in `.github/` or in `docs/`."),
     "skill_library.present": _flag(
-        "Commit a `skills/<name>/SKILL.md` (or `.claude/skills/<name>/SKILL.md`) for a procedure the "
-        "team repeats, with frontmatter giving a `name` and a `description` of when to use it.",
+        "Commit a `skills/<name>/SKILL.md` (or `.claude/skills/<name>/SKILL.md`) for a procedure "
+        "the team repeats. Give it frontmatter with a `name` and a `description` of when to use it.",
         "`git ls-tree -r HEAD --name-only` lists a committed `SKILL.md` with a `name` and a `description` under `skills/`, a harness "
         "folder's `skills/` or `plugins/<name>/skills/`, outside `node_modules`, vendored and fixture folders."),
     "contributor_files.policy.present": _flag(
-        "Commit a `SECURITY.md` that says how to report a vulnerability privately (or link GitHub "
-        "private vulnerability reporting), at the root, in `.github/` or in `docs/`.",
+        "Commit a `SECURITY.md` at the root, in `.github/` or in `docs/`. In it, say how to report "
+        "a vulnerability privately, or link GitHub private vulnerability reporting.",
         "`git ls-files` lists a `SECURITY` file at the root, in `.github/` or in `docs/`, or the "
         "owner's public `.github` repository holds one."),
     "ci_model_jobs.ungated": _none_left(
-        "Gate each CI job the report names that calls a model: run it only when prompts, skills or "
-        "instruction files change (a `paths:` filter), or nightly, or on a label. Cancel superseded "
-        "runs, sample the eval cases or cache results by content hash, use the cheapest model that "
-        "still tells a good result from a bad one, and move rule-checkable assertions into ordinary tests.",
-        "No CI job that calls a model API runs on every push to the default branch or every pull "
-        "request update without a `paths:` filter, a schedule or manual trigger, a label, or GitLab "
-        "`rules:changes:`."),
+        "Gate each CI job the report names that calls a model. Run it only when prompts, skills or "
+        "instruction files change (a `paths:` filter), or nightly, or on a label. Cancel "
+        "superseded runs. Sample the eval cases or cache results by content hash. Use the cheapest "
+        "model that still tells a good result from a bad one. Move rule-checkable assertions into "
+        "ordinary tests.",
+        "No CI job that calls a model API runs on every default-branch push or pull request "
+        "update without a limit. A limit is a `paths:` filter, a schedule or manual trigger, a "
+        "label, or GitLab `rules:changes:`."),
     "ci_model_jobs.agent_evals.present": _flag(
-        "Keep the agent's eval cases in an `evals/` folder, commit a baseline beside them (a "
-        "snapshot, recorded model responses or a tool-budget file), and run the folder in a CI job.",
+        "Keep the agent's eval cases in an `evals/` folder. Commit a baseline beside them: a "
+        "snapshot, recorded model responses or a tool-budget file. Run the folder in a CI job.",
         "A CI command names an eval folder that calls a model, and that folder holds a committed "
         "baseline the run compares against."),
     "agent_ops.summary.agent_jobs_least_privilege": _flag(
-        "Give each workflow job that runs an agent `permissions:` with no write scope "
-        "(`contents: read`, or `read-all`), and move writes into a separate job that `needs:` the "
-        "agent job, or into GitHub Agentic Workflows `safe-outputs:`.",
+        "Give each workflow job that runs an agent `permissions:` with no write scope, such as "
+        "`contents: read` or `read-all`. Move writes into a separate job that `needs:` the agent "
+        "job, or into GitHub Agentic Workflows `safe-outputs:`.",
         "Every job that runs an agent has its own or its workflow's `permissions:` with no `write` "
-        "value (`id-token: write` aside) and no job-level override back to `write`."),
+        "value (`id-token: write` aside). No job-level override sets it back to `write`."),
     # A hazard (polarity hazard): its criterion reads the harm, so the wording says how to clear it.
     "agent_ops.summary.agent_job_write_access": _flag_count(
         "Drop the write scopes from each agent job's `permissions:` and do the writes in a job "
         "that `needs:` it, or in GitHub Agentic Workflows `safe-outputs:`. A `max-turns` cap "
         "limits cost, not what the token can do.",
-        "No job that runs an agent has a `write` scope unless another job that `needs:` it, or "
-        "`safe-outputs:`, does the writing."),
+        "No job that runs an agent has a `write` scope, unless the writes happen in another job "
+        "that `needs:` it, or in `safe-outputs:`."),
     "agent_ops.summary.agent_instruction_rewrite": _flag_count(
-        "Add a CODEOWNERS line with an owner for `AGENTS.md`, `CLAUDE.md`, the other instruction "
-        "files, each agent workflow, its gh-aw `.lock.yml`, the local workflows and actions it "
-        "runs, and the CODEOWNERS file itself. Also give an owner to each committed file a gh-aw "
+        "Add CODEOWNERS lines that give an owner to each of these files. They are `AGENTS.md`, "
+        "`CLAUDE.md`, other instruction files, agent workflows, their gh-aw `.lock.yml` files and "
+        "the CODEOWNERS file. Do the same for local workflows and actions an agent workflow "
+        "runs. Also give an owner to each committed file a gh-aw "
         "source's frontmatter `imports:` names, and to each file those import. "
         "Require code-owner review on the default branch. Make each gh-aw file in "
         "`agent_instruction_rewrite_unread_files` readable: a closing `---`, `imports:` a YAML list.",
-        "No agent job that can write files runs while an instruction file, its own workflow, its "
-        "`.lock.yml`, a file it imports or the CODEOWNERS file has no owner or an unreadable import list."),
+        "No agent job that can write files runs while a protected file has no owner or an "
+        "unreadable import list. Protected files are instruction files, the job's workflow, its "
+        "`.lock.yml`, files it imports and the CODEOWNERS file."),
     "ci_hazards.skip_labels": _flag_count(
         "Drop the label condition from the jobs' `if:` lines, or keep it only on jobs that check "
         "nothing; scope a skip with a `paths` filter so the checks still run on code changes.",
@@ -487,35 +491,37 @@ _WORDING: dict[str, Wording] = {
         "No CI file, Jenkinsfile, `.mvn/maven.config`, reactor pom or followed CI step sets "
         "`maven.test.failure.ignore` or `testFailureIgnore` to true."),
     "ci_hazards.instructions_unchecked": _flag_count(
-        "Remove the instruction files from `paths-ignore`, or add them to the `paths` filter, in at "
-        "least one workflow that runs checks on pull requests.",
+        "In one or more workflows that check pull requests, remove the instruction files from "
+        "`paths-ignore`, or add them to the `paths` filter.",
         "Every instruction file is on the paths of a workflow that runs checks on pull requests."),
     "ai_governance.enforced": _flag(
-        "Add a workflow on `pull_request` that reads the pull request body or the commit trailers "
-        "for the AI disclosure your policy asks for, and turns the check red or adds a label on it.",
+        "Add a workflow on `pull_request` that looks for the AI disclosure your policy asks for. "
+        "It reads the pull request body or the commit trailers. It turns the check red, or adds a "
+        "label.",
         "A workflow on pull requests reads the pull request body or the commit trailers for an AI "
-        "disclosure or attribution marker and turns the check red or labels on it."),
+        "disclosure or attribution marker. It turns the check red or labels on it."),
     "ai_governance.policy_declared": _flag(
-        "Commit an `AI_POLICY.md` at the root, in `.github/` or in `docs/`, or add a pull request "
-        "template checkbox that asks the author to disclose AI assistance.",
+        "Commit an `AI_POLICY.md` at the root, in `.github/` or in `docs/`. A pull request "
+        "template checkbox that asks the author to disclose AI assistance also counts.",
         "An `AI_POLICY.md` is committed at a fixed path, or a pull request template checkbox asks for AI disclosure."),
     "secrets_guard.configured": _flag(
         "Add a secrets hook to `.pre-commit-config.yaml` (gitleaks or detect-secrets), or a secrets "
         "scan step to CI.",
         "`.pre-commit-config.yaml` names a secrets hook, or a CI file runs a secrets scan."),
     "secrets_guard.enforcement.present": _flag(
-        "Add a secrets scan step to CI that runs on each push or pull request (`gitleaks/gitleaks-action`, "
-        "`trufflesecurity/trufflehog`, or GitLab's `Secret-Detection` template); a pre-commit hook "
-        "alone can be skipped with `--no-verify`.",
-        "A workflow in `.github/workflows/` that runs on a push or pull request, or a plain job in "
-        "`.gitlab-ci.yml`, runs a secrets scan that can stop the run when it finds a secret."),
+        "Add a secrets scan step to CI that runs on each push or pull request. Examples are "
+        "`gitleaks/gitleaks-action`, `trufflesecurity/trufflehog` and GitLab's `Secret-Detection` "
+        "template. A pre-commit hook alone is not enough: `--no-verify` skips it.",
+        "A workflow in `.github/workflows/`, or a plain job in `.gitlab-ci.yml`, runs a secrets "
+        "scan. The workflow runs on a push or pull request. The scan can stop the run when it "
+        "finds a secret."),
     "skill_personal_data.files_with_personal_data": _none_left(
-        "In each skill or agent file the report names, remove the kind of data it lists (an email, "
-        "phone number, home path, IP address, SSH login or key), or replace it with a placeholder "
-        "such as `user@example.com` or `/home/user/`; rotate any key that was committed.",
-        "No `SKILL.md`, agent definition or skill `references/` file holds an email, phone number, "
-        "personal home path, IP address, SSH login or key (personal names are not checked; "
-        "credential-shaped assignments are counted for information only)."),
+        "In each skill or agent file the report names, remove the kind of data it lists. The kinds "
+        "are email, phone number, home path, IP address, SSH login and key. A placeholder such as "
+        "`user@example.com` or `/home/user/` may replace it. Rotate any committed key.",
+        "No `SKILL.md`, agent definition or skill `references/` file holds personal data. That is "
+        "an email, phone number, personal home path, IP address, SSH login or key. The scan does "
+        "not check personal names. It counts credential-shaped assignments for information only."),
     "skill_script_tests.skills_untested": _none_left(
         "Add tests for each named skill's scripts in that skill's own folder (`tests/` or "
         "`test_*.py` beside them). Where the report finds them elsewhere, move or copy them in: "
@@ -524,13 +530,13 @@ _WORDING: dict[str, Wording] = {
         "Every skill folder that holds a script also holds a test file (`tests/`, `test_*.py`, "
         "`*_test.py`, `*.test.ts` or similar)."),
     "skill_disclosure.files_breaking": _none_left(
-        "In each `SKILL.md` or agent definition the report names, fix the rule it breaks: give "
-        "each a `name` and a `description` of at most 1024 characters, move detail only some "
-        "tasks need into `references/` files linked from `SKILL.md`, and link each reference "
-        "from `SKILL.md` to a file that exists.",
-        "Every `SKILL.md` and agent definition has a body of 500 lines or fewer, about 5000 tokens "
-        "(20,000 characters) or fewer, a `name` and a `description` of 1024 characters or fewer, "
-        "and every `references/` link resolves straight from it."),
+        "In each `SKILL.md` or agent definition the report names, fix the rule it breaks. Give "
+        "each a `name` and a `description` of at most 1024 characters. Move detail only some "
+        "tasks need into `references/` files linked from `SKILL.md`. Link each reference from "
+        "`SKILL.md` to a file that exists.",
+        "Every `SKILL.md` and agent definition has a body of 500 lines or fewer and about 5000 "
+        "tokens (20,000 characters) or fewer. Each has a `name` and a `description` of 1024 "
+        "characters or fewer. Every `references/` link resolves straight from it."),
     "coverage_gate.configured": _flag(
         "Make the test run exit non-zero when line coverage drops below a floor.",
         "The test command CI runs enforces a coverage threshold (`fail_under` in `pyproject.toml`, "
@@ -545,20 +551,22 @@ _WORDING: dict[str, Wording] = {
         "below 50 does not count, even when measured coverage is higher."),
     "coverage_gate.enforced_meets_minimum": _flag(
         "Run the coverage check in CI on pull requests or pushes, with a threshold of at least 50 "
-        "percent, so a drop below it stops the job (`pytest --cov --cov-fail-under=80`, or `pytest "
-        "--cov` with `fail_under = 80` in `pyproject.toml`).",
-        "A committed coverage threshold of at least 50 percent, and a CI step that runs the tool "
-        "that reads it (`pytest --cov`, `coverage report`, `jest --coverage`, `mvn verify`) or "
-        "passes the threshold itself, is not masked and runs on ordinary changes. A threshold no "
+        "percent. A drop below it then stops the job. Examples are "
+        "`pytest --cov --cov-fail-under=80`, or `pytest --cov` with `fail_under = 80` in "
+        "`pyproject.toml`.",
+        "A coverage threshold of at least 50 percent is committed. A CI step passes it, or runs "
+        "the tool that reads it (`pytest --cov`, `coverage report`, `jest --coverage`, "
+        "`mvn verify`). The step is not masked and runs on ordinary changes. A threshold no "
         "CI step runs does not count (`coverage_gate.enforced_basis` names the reason)."),
     "test_pressure.mutation_run": _flag(
         "Run mutation testing against the test suite.",
         "A mutation tool (mutmut, Stryker, PIT or similar) is configured in the repository and a "
         "run of it completes."),
     "review_evidence.present": _flag(
-        "Commit an AI review step to CI (a workflow step running `anthropics/claude-code-action`, "
-        "a GitLab AI review component, or an AI review app's config file such as "
-        "`.coderabbit.yaml`), or have merged changes reviewed by someone other than the author.",
+        "Commit an AI review step to CI, or have someone other than the author review merged "
+        "changes. A step can be a workflow step that runs `anthropics/claude-code-action`, or a "
+        "GitLab AI review component. An AI review app's config file, such as `.coderabbit.yaml`, "
+        "also counts.",
         "A tracked CI file or review config runs an AI review on each change, or the merged "
         "changes show a review by a second account."),
     "review_reality.reviewed_share": _reviewed,
@@ -568,15 +576,17 @@ _WORDING: dict[str, Wording] = {
         f"[\"{DENY_RULE_EXAMPLE}\"]}}` in `.claude/settings.json`. Deny rules hold in every "
         "permission mode, auto mode included. If your organisation sets this centrally, run with "
         "`--managed-settings`.",
-        "A tracked `.claude/settings.json` lists a scoped `permissions` entry (an allow of every "
-        "command, such as `Bash(*)`, does not count), or a tracked `.vscode/settings.json` lists a "
-        "scoped `chat.tools.terminal.autoApprove` rule (`\"rm\": false` refuses one; `\"*\"` does "
-        "not count), or, with `--managed-settings`, a managed settings source on the machine does."),
+        "A tracked `.claude/settings.json` lists a scoped `permissions` entry. An allow of every "
+        "command, such as `Bash(*)`, does not count. Or a tracked `.vscode/settings.json` lists a "
+        "scoped `chat.tools.terminal.autoApprove` rule. There, `\"rm\": false` refuses a command "
+        "and `\"*\"` does not count. Or, with `--managed-settings`, a managed settings source on "
+        "the machine lists one."),
     "agent_ops.summary.agent_work_present": _flag(
-        "Commit the agent work the repository runs on a schedule or trigger: a workflow with a "
-        "`schedule`, `issues`, `issue_comment` or `pull_request` trigger whose steps run an agent "
-        "(`anthropics/claude-code-action`, `claude -p`, `codex exec` or a named model), a GitHub "
-        "Agentic Workflows source in `.github/workflows/*.md`, or a file under `.claude/routines/`.",
+        "Commit the agent work the repository runs on a schedule or trigger. One form is a "
+        "workflow with a `schedule`, `issues`, `issue_comment` or `pull_request` trigger whose "
+        "steps run an agent. Such steps use `anthropics/claude-code-action`, `claude -p`, "
+        "`codex exec` or a named model. A GitHub Agentic Workflows source in "
+        "`.github/workflows/*.md`, or a file under `.claude/routines/`, also counts.",
         "A tracked routine file, or a tracked scheduled or issue or pull request workflow that runs "
         "an agent, directly or through a local reusable workflow."),
     **{signal: _flag(change, done) for signal, (change, done) in BACKLOG_FLAGS.items()},  # #1324
@@ -585,173 +595,6 @@ _WORDING: dict[str, Wording] = {
     **{signal: _flag(change, done) for signal, (change, done) in HOOK_FLAGS.items()},  # #846
 }
 _WORDING.update({f"{name}.value": _setting(name) for name in SETTING_NAMES})
-
-_NEEDS = "A headless scan reports the `{}` block unavailable when {}; install it and rerun."
-
-# Why a signal can be unavailable, by its first path segment (the block name).
-_MEASURE_HINTS = {
-    "guardrails": "Not applicable when the `guardrails` scan finds no configured gate (a ruff "
-                  "or flake8 complexity limit, a coverage floor, pre-commit hooks, mypy "
-                  "strict): with nothing to state there is no share to measure "
-                  "(`stated_pct_reason: no_configured_gates`).",
-    "agent_consistency": "Not applicable when fewer than two agent systems have a root "
-                         "instruction file: one system has nothing to agree with, so "
-                         "`conflicts` and `unlinked` are null (`applicable: false`, "
-                         "reason `fewer_than_two_systems`).",
-    "structure": _NEEDS.format("structure", "grimp or networkx is not installed (`no_grimp`, "
-                               "`no_networkx`)") + " With no import graph the reason names "
-                 "the dominant source language: `no_builder:<language>` when no "
-                 "builder covers that language (the reason names a tool that would, "
-                 "such as `jdeps`), `no_import_graph_<language>` when its builder "
-                 "found nothing to graph, `no_python_packages` for a Python "
-                 "repository with no importable package, `no_source_files` with no "
-                 "source at all. An import graph with no edges leaves "
-                 "`modularity_q` null (`modularity_reason: no_import_edges`): modules "
-                 "that never import each other have no community structure to measure.",
-    "stats_summary": _NEEDS.format("stats_summary", "lizard is not installed (`no_lizard`)")
-                     + " With no production source file scored (a docs-only repository, or "
-                     "only tests, fixtures or examples) the file size is not measured "
-                     "(`no_source_files`): a percentile of no files says nothing. A stats "
-                     "sidecar from an older toolkit has no class split (`no_class_split`); "
-                     "rerun `/assess`. A full run with no `complexity-stats.json` "
-                     "reads `no_complexity_stats`: the treemap step did not run or did not "
-                     "finish, or scored nothing without `scc` on `PATH` (with it, an empty "
-                     "set is written as `files_scored` 0). Install `scc`, then check the "
-                     "treemap step's output in the next `/assess` run.",
-    "promissory_markers": _NEEDS.format("promissory_markers", "`rg` is not on `PATH` "
-                                        "(`no_rg`)") + " A repository with no lint "
-                          "suppressions has no `suppression` family, so it reads unknown there too.",
-    "structure_drift": "Unavailable (`no_ownership_map`) when the repository commits no "
-                       "supported ownership map (`CODEOWNERS`, `ARCHITECTURE.md`, `DESIGN.md`, "
-                       "or a `README.md` that declares module boundaries).",
-    "observability": "Read from committed files by a full `/assess` run and a headless scan "
-                     "alike; unavailable when the scan raised (`scan_failed`) or the scan came "
-                     "from an older toolkit, which measured it in a full run only.",
-    "doc_staleness": "Measured from git history: unavailable (`not_git_root`) outside a git work "
-                     "tree, and the stale share is null on a shallow clone or a history where "
-                     "every file has about one commit (rescan a full-history clone), when no "
-                     "doc describes a part of the code of its own, or below 20 measured docs "
-                     "(`too_few_measured_docs`). Docs kept true by CI are not measured (`ci_not_read`) "
-                     "when none is found and the tree holds a CI file of a system this reader does not parse.",
-    "review_reality": "Unavailable (`unsupported_host`) when the remote's host is not GitHub or a "
-                      "GitLab host glab reaches (Bitbucket, Azure DevOps, GitHub Enterprise): "
-                      "neither `--platform` nor `/assess` reads merged changes there; sign glab "
-                      "in to the host if it is a GitLab. Otherwise it "
-                      "needs GitHub or GitLab API access; a headless fleet scan makes no network "
-                      "calls, so this is not measured there.",
-    "review_evidence": "Unknown when no AI review step is committed to CI and review on merged "
-                       "changes is not read: a headless fleet scan reads it with `--platform`.",
-    "contributor_files": "Not measured (`knowledge_base`) for a knowledge base, which takes no "
-                         "code patches. The policy is not measured (`org_policy_not_read`) when the "
-                         "repository holds none and the owner's shared `.github` repository was not "
-                         "read: run with `--platform`, or `/assess` with `gh` signed in.",
-    "agent_ops": "Permissions are not measured (`managed_settings_unreadable`) when the repository "
-                 "lists none and a managed settings source could not be read. Agent work and the "
-                 "agent job scope are not measured (`agent_workflows_unread`) when only another "
-                 "repository's reusable workflow may run the agent. The agent job scope is not "
-                 "measured (`no_agent_jobs`) when no committed workflow job runs an agent, and "
-                 "(`agent_job_scope_unread`) when an agent job's `permissions:` is an expression "
-                 "or another value the scan cannot read.",
-    "skill_library": "Not measured (`not_a_git_repository`) outside a git repository, where the "
-                     "committed files cannot be listed.",
-    "ai_governance": "Not measured (`no_pr_workflows`) when no workflow runs on pull requests, and "
-                     "(`ruby_unread`) when none enforces but a step runs Ruby naming an AI marker.",
-    "ci_hazards": "Not measured (`no_pr_checks`) when no GitHub Actions workflow runs a check on pull "
-                  "requests, and (`no_ci_files`) when no CI file, Jenkinsfile or root `pom.xml` is tracked.",
-    "ci_model_jobs": "Not measured (`no_model_jobs`) when no model-calling CI job is detected. "
-                     "Not measured (`trigger_unresolved`, `ci_jobs_unread`) when none is ungated but a "
-                     "trigger, a condition or a job this reader cannot read could still run one on every change. "
-                     "Agent evals are not measured (`eval_ci_unread`) when an eval suite holds a baseline, no "
-                     "CI file read runs it, and a CI file or include was not read.",
-    "instruction_claims": "Not measured (`unchecked_instruction_claims`) when no claim was checked "
-                          "but a claim was found that the repository cannot settle, or a file could "
-                          "not be read. A file that makes no claim this check reads has no claim to correct.",
-    "nested_instructions": "The always-loaded budget is not measured (`no_loaded_instructions`) when "
-                           "Claude Code loads no instruction file at launch: there is no budget to keep.",
-    "secrets_guard": SECRETS_GUARD_HINT,
-    "skill_personal_data": "Not measured (`no_skill_files`) when the repository, or the skill unit, "
-                           "holds no `SKILL.md` or agent definition: there is nothing to scan.",
-    "skill_script_tests": "Not measured (`no_skill_scripts`) when no skill in the repository, or in "
-                          "the skill unit, holds a script: there is nothing to test.",
-    "skill_disclosure": "Not measured (`no_skill_files`) when the repository, or the skill unit, "
-                        "holds no `SKILL.md` or agent definition: there is nothing to disclose.",
-    "agent_environment": "The `agent_environment` scan reported it unavailable or did not run: "
-                         "check the fleet run's `--scans` and its `logs/` directory. The lockfile "
-                         "check (`unlocked_total`) is also not measured with no dependency manifest "
-                         "read (`manifests_total` 0, `no_manifests`): there is nothing to lock. "
-                         "A library whose ecosystem commits no lock (a Composer library, a published "
-                         "Pub package, a SwiftPM library) is listed with the note `skipped_library` "
-                         "and not counted.",
-    "ci_checks": "Unknown when no GitHub Actions or GitLab CI line runs a test or lint command "
-                 "that can stop its job but a CI file pulls jobs from a file the run could not read (`basis: "
-                 "included_jobs`: a GitLab `include:` whose template is not cloned in the "
-                 "fleet root, or a `template:` or `remote:` include, a reusable workflow from "
-                 "another repository): the check may live there. Cloning the template into "
-                 "the same reposync root lets the fleet read it. `enforced_check_runs` is also "
-                 "unknown when the check's workflow or job has triggers the scan cannot settle "
-                 "(`enforced_basis: unknown_trigger`: no `on:` key, a `workflow_call` nobody "
-                 "calls, a GitLab `rules: if:` on a custom variable): say when the workflow "
-                 "runs, by adding `push` or `pull_request` triggers (or a merge request rule). "
-                 "It is unknown when the only CI line runs a target whose recipe the scan "
-                 "does not read (`enforced_basis: check_target`: `make foo`, `npm run foo`, "
-                 "`./scripts/foo.sh`, `docker run img`): call the test command in its "
-                 "own CI step (`make test`, `pytest`) to measure it. "
-                 "It is unknown when the only check's exit status may not reach its step "
-                 "(`enforced_basis: check_may_pass`: `pytest || echo failed`, `if pytest; then "
-                 "...; fi`, `until pytest; do break; done`, `pytest && echo ok` with more of "
-                 "the step after it): run the check on its own line, or end the fallback with "
-                 "`exit 1` (`pytest || { echo failed; exit 1; }`). "
-                 "It is unknown when the only check runs a committed script the tree does "
-                 "not hold (`enforced_basis: script_not_found`, `run: ./ci.sh` with no "
-                 "`ci.sh`): commit the script, or call the test command in its own CI step. "
-                 "It is unknown too when no GitHub Actions or GitLab CI line runs a check but "
-                 "the repository commits a CI file of another system (Jenkins, CircleCI, "
-                 "Azure Pipelines, Buildkite, LUCI, Prow, Zuul and others; `basis: "
-                 "unread_ci_system`, `unread_ci_files` counts them): the scanner cannot read "
-                 "those systems, so their checks are not measured; nothing in the repository "
-                 "needs to change. "
-                 "It is unknown when CI runs off the repository: under `--platform`, most "
-                 "sampled merged pull requests carry a check from a known external CI "
-                 "system (`enforced_basis: external_ci`), or, offline, the root holds a Prow "
-                 "`OWNERS_ALIASES` file and no CI file (`enforced_basis: "
-                 "external_ci_marker`): for `external_ci_marker`, a run with `--platform` "
-                 "reads the checks on merged pull requests instead. "
-                 "A scan stored before `enforced_check_runs` existed has no such key: re-run "
-                 "the scan to measure it. `lint_runs` (the linters practice) is unknown for the same "
-                 "reasons, and when no CI line calls a linter but one runs a check target "
-                 "or script that may (`lint_basis: check_target`: `make check`, `npm test`, "
-                 "`tox`, `pre-commit run`): the scan does not read recipes, so call the "
-                 "linter in its own CI step (`ruff check .`, `make lint`) to measure it.",
-    "coverage_gate": "The `coverage_gate` scan reads the threshold unknown when none of at "
-                     "least 50 percent is committed but a gate's threshold is not a readable "
-                     "percentage: a variable (`--cov-fail-under=${{ env.COV_MIN }}`), an nyc/c8 "
-                     "default, or a Jest uncovered-line count. Write the threshold as a number "
-                     "to measure it. A Go or Rust repository with no Go or Rust gate found, "
-                     "and none of at least 50 percent for another language, also reads "
-                     "unknown (`unmeasured_reason` `go_rust_gate_form_not_read`): a script "
-                     "comparing `go tool cover` to a number is not read, while go-test-coverage's "
-                     "`.testcoverage.yml`, `cargo tarpaulin --fail-under` and `cargo llvm-cov "
-                     "--fail-under-lines` are. A scoped run of a Python package with no coverage.py "
-                     "config of its own reads unknown (`root_coverage_config_unresolved`) when "
-                     "the root config's floor would decide it but where CI runs coverage is not "
-                     "resolved: run coverage from the root in CI, or pass `--cov-config`. "
-                     "A Codecov project status with `target: auto` (or no target) reads unknown "
-                     "(`codecov_target_not_read`), as does a patch status alone "
-                     "(`codecov_patch_only`), and a numeric Codecov target reads CI unknown "
-                     "(`enforced_basis: status_check_unconfirmed`): whether branch protection "
-                     "requires the status is not read. To measure the level, run a threshold of "
-                     "at least 50 percent in a CI step (`pytest --cov --cov-fail-under=80`). "
-                     "The block is unavailable when the scan did not run: check "
-                     "the fleet run's `--scans` and its `logs/` directory." + COVERAGE_INCLUDES_HINT,
-    "test_pressure": "Only a full `/assess` run with its opt-in mutation pass measures this; a "
-                     "headless fleet scan does not.",
-    "backlog_ready": BACKLOG_HINT,
-    "repo_guards": GUARD_HINT,
-    "api_compat": API_COMPAT_HINT,
-}
-_SETTING_HINT = ("ghreport could not read this setting (token scope or provider tier); rerun "
-                 "ghreport with access to group settings and pass them to the fleet run with "
-                 "`--settings`.")
 
 
 # Signals whose wording depends on which part of a compound check is unmet,
@@ -785,8 +628,8 @@ def measure_hint(signal: str) -> str:
     """Why ``signal`` can be unavailable and how to get it measured."""
     block = signal.split(".", 1)[0]
     if block in SETTING_NAMES or block in ("scope", "provider"):
-        return _SETTING_HINT
-    return _MEASURE_HINTS.get(
+        return SETTING_HINT
+    return MEASURE_HINTS.get(
         block,
         f"The `{block}` scan reported it unavailable or did not run: check the fleet run's "
         "`--scans` and its `logs/` directory.")

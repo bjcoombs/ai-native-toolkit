@@ -341,4 +341,4 @@ def test_a_lift_without_wording_names_its_criterion() -> None:
     assert data["opportunities"] is not None and data["opportunities"]["biggest_lift"] is not None
     assert data["opportunities"]["biggest_lift"]["change"] is None
     section = opportunities_section(data, None) or ""
-    assert "The criterion to meet: `ci_checks.enforced_check_runs`." in section
+    assert "The condition to meet: `ci_checks.enforced_check_runs`." in section

@@ -919,7 +919,7 @@ aggregation = "min"
 [[rows]]
 id = "ci-test-failures-ignored"
 title = "CI ignores test failures"
-decides = "Whether CI lets a test step end red without stopping the change; while it does, the CI test gate does not hold."
+decides = "Whether CI lets a test step end red while the change goes on. While it does, the CI test gate does not hold."
 blind_to = "Static evidence shows the setting that ignores a red step, not how often it hid one. Runtime evidence from CI runs would show that."
 scope = "team"
 aggregation = "min"
