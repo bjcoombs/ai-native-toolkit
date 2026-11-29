@@ -41,6 +41,19 @@ MEANING_CHANGES: Mapping[int, tuple[str, ...]] = {
     # loaded_in_full takes a file over 5000 tokens; #1152 toolkit_gate counts as resolved
     4: ("observability.rung", "observability.instrumented", "instruction_placement.loaded_in_full",
         "ci_checks.resolved_includes"),
+    # 5.0.0: #846 and #1618/#1621 hooks and permissions read other harnesses' files and skip a
+    # broad allow; #852 a doc CI keeps true is not stale; #922 a stub instruction file, no
+    # dependency-only observability, review_evidence null without review_reality; #1350 and
+    # #1751 secrets guard and guardrails; #1684 unknown self-merge; #1695 claims failed; #1775
+    5: ("agent_ops.summary.hooks_present", "agent_ops.summary.permissions_encoded",
+        "agent_ops.settings.allow_count", "agent_ops.managed",
+        "doc_staleness.summary.stale_docs", "doc_staleness.summary.stale_pct",
+        "layer_grades.instruction_presence", "layer_grades.instruction_file_present",
+        "observability.instrumented", "observability.rung", "review_evidence.present",
+        "secrets_guard.configured", "secrets_guard.pre_commit.present",
+        "coverage_gate.enforced_meets_minimum", "guardrails.enforced", "guardrails.stated_pct",
+        "review_reality.self_merged_share", "review_reality.self_merged_unapproved_count",
+        "delivery.self_merged_share", "instruction_claims.failed", "api_compat.present"),
 }
 
 
