@@ -32,8 +32,9 @@ Writes (when the input carries an ``actions`` array):
                                           v2 - carries per-action status/mode and
                                           preserves done state across re-runs)
 
-Before any write it stops the run, naming each disclosure id the run's headline kind requires
-that assess-report.md does not carry byte for byte (lib/headline_kinds.py, #1697).
+Before any write it refuses a Top 3 whose rank 1 skips the next Step's blocker action
+(lib/report/blocker_actions.py, #1646), and stops the run, naming each disclosure id the run's
+headline kind requires that assess-report.md does not carry byte for byte (lib/headline_kinds.py, #1697).
 Then re-renders the top card's Start here and Done when from that actions.json
 (lib/card_refresh.py, #1252) in run-context.json and assess-report.md, and warns on
 stderr, naming the action, for each Top 3 ``done_when`` with no backticked command or path,
@@ -65,6 +66,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.scoring.action_conditions import condition_errors
+from lib.report.blocker_actions import blocker_status, slot_one_condition, slot_one_errors
 from lib.card_lint import done_when_warnings
 from lib.card_refresh import refresh_card
 from lib.scoring.headline import as_headline
@@ -436,7 +438,7 @@ def _kept_sub_items(entry: JsonDict) -> JsonDict:
 
 
 def _write_actions_contract(
-    assess_dir: Path, actions: list[JsonDict], *, run_id: str | None = None
+    assess_dir: Path, actions: list[JsonDict], *, run_id: str | None = None, held: str | None = None
 ) -> list[JsonDict]:
     """Write the durable machine-readable Top 3 contract to actions.json (v2).
 
@@ -469,7 +471,7 @@ def _write_actions_contract(
         # mode over it. A done action back from ``completed`` reopens (#721).
         matched.append(_match_prior_action(prior, a))
         life = _carry_status_fields(matched[-1])
-        life["status"] = reopened_status(matched[-1], life["status"])
+        life["status"] = blocker_status(a, reopened_status(matched[-1], life["status"]), held)  # #1646
         entries.append({**_kept_sub_items(a), **life, "mode": action_mode(a.get("finding"))})
     completed = carried_completed(prior, matched)  # done entries that left the Top 3
     payload = {"schema": ACTIONS_SCHEMA_VERSION, "run_id": run_id, "actions": entries,
@@ -555,8 +557,9 @@ def _validate_run_id_match(data: FinalizeInput, ctx: JsonDict) -> None:
 
 
 def _validate_action_conditions(data: FinalizeInput, ctx: JsonDict) -> None:
-    """Every action ``condition`` must be one this run's level result lists (#747)."""
-    errors = condition_errors(data.get("actions"), ctx.get("level"))
+    """Every action ``condition`` must be one this run's level result lists (#747), and rank 1
+    holds the next Step's blocker action (``lib/report/blocker_actions.py``, #1646)."""
+    errors = condition_errors(data.get("actions"), ctx.get("level")) + slot_one_errors(data.get("actions"), ctx)
     if errors:
         raise FinalizeValidationError("; ".join(errors))
 
@@ -699,7 +702,7 @@ def finalize_run(*, assess_dir: Path, repo_root: Path | None = None) -> None:
     _finalize_hotspot_actions(assess_dir, hotspot_actions=data.get("hotspot_actions", {}))
     actions = data.get("actions")
     if isinstance(actions, list) and actions:
-        written = _write_actions_contract(assess_dir, actions, run_id=ctx.get("run_id"))
+        written = _write_actions_contract(assess_dir, actions, run_id=ctx.get("run_id"), held=slot_one_condition(ctx))
         for w in done_when_warnings(written):  # the card's Done when lint, on what was written
             print(f"finalize: warning: {w}", file=sys.stderr)
     # The core worded the card before this run's Top 3 existed: name its first open action now.

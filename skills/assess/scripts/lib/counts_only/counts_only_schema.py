@@ -108,6 +108,7 @@ from lib.run_context_types import (
 from lib.scoring.layer_grades import LayerGradesBlock
 from lib.scoring.level_result_types import Headline, LevelResult, OwnerExclusionsBlock
 from lib.run_context_types_since import SinceLastRun
+from lib.run_context_types_blocker import BlockerAction
 from lib.prior_level import PriorLevelBlock
 from lib.complexity.scc_coverage import UnreliableCcnRow
 from lib.ci.review_automation import ReviewAutomationBlock, ReviewEvidenceBlock
@@ -209,6 +210,7 @@ ROOTS: tuple[tuple[str, Any], ...] = (
     ("units", UnitsBlock),
     ("headline", Headline),
     ("since_last_run", SinceLastRun),
+    ("blocker_actions", BlockerAction),
     ("unit_readings", UnitReadingsBlock),
     ("unit_levels", UnitLevelsBlock),
     ("unit_rollup", UnitRollUpBlock),

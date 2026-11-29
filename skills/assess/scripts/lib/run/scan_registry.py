@@ -670,6 +670,9 @@ SCANS: tuple[ScanSpec, ...] = (
 # core_scans.level zips its blocks with LEVEL_READS, so checks/core/level.toml must list
 # exactly those reads in that order, then maturity_model: checked here, at import, on every run.
 SCANS = (*SCANS, pinned_reads(_spec("level", cs.level), cs.LEVEL_ENTRY_READS))
+# The next Step's unmet gates as ready Top 3 actions (lib/report/blocker_actions.py, #1646): the
+# first holds slot 1, which assess_finalize enforces. Reads the level block and the run's model.
+SCANS = (*SCANS, _spec("blocker_actions", cs.blocker_actions))
 # What changed since the previous run (lib/since_last_run.py, #1083): actions closed with their
 # commits, gates gained or lost, the next blocker. Reads the run-context the previous run left,
 # so it runs before the publish step overwrites it; the report and the log.md entry open with it.

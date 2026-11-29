@@ -1456,6 +1456,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `backlog_outcomes` | Issue tracker read (backlog-ready level 2) | `repo_root` | private input | yes |
 | `backlog_ready` | Backlog kept agent-ready (intake configuration) | `repo_root`, `backlog_outcomes` | `backlog_ready` | no |
 | `behaviour_pins` | Tests that pin behaviour beyond coverage | `repo_root` | `behaviour_pins` | no |
+| `blocker_actions` | Blocker actions | `level`, `maturity_model` | `blocker_actions` | no |
 | `broken_instruction_refs` | Broken instruction references | `doc_graph`, `instruction_grading` | `broken_instruction_refs` | no |
 | `change_census` | Merged changes in a period | `merged_census`, `fleet_config`, `commit_reconciliation` | `change_census` | yes |
 | `change_controls` | Branch change controls | `repo_root` | `change_controls` | yes |
