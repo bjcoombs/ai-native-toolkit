@@ -445,6 +445,10 @@
       "revision": 1
     },
     {
+      "id": "core.tracker_evidence",
+      "revision": 1
+    },
+    {
       "id": "core.unfinalized",
       "revision": 1
     },

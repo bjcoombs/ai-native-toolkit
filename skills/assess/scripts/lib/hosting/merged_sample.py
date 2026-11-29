@@ -84,7 +84,7 @@ The shared sample of merged changes (#715), registered as the private
 `network=True` spec `merged_sample` with reads `repo_root`, `history_window` and
 `run_date`; `review_reality` and `delivery` read it, so one listing serves both
 blocks and they describe the same changes; the private `external_ci` spec (#928) reads it
-too. Both reads classify the remote with
+too, and so does `tracker_evidence` (#1710). Both reads classify the remote with
 `remote_kind` (#908), from the URL alone: `none` (no remote, a URL neither
 `gh_cli.parse_github_remote` nor `gitlab_cli.parse_remote` reads, or a
 `gitlab_cli.GITHUB_HOSTS` host whose path the GitHub parser rejects), `github`,
@@ -105,8 +105,9 @@ window) means no cutoff. GitHub: `gh pr list --repo <slug> --state merged
 (an update is never before its merge, so the newest merges are among the most
 recently updated), then the 30 newest `mergedAt` values cut into pages of `PAGE_SIZE`
 (20), each one `gh pr list --limit <PAGE_SIZE> --json PR_FIELDS`
-(`author,mergedBy,mergedAt,reviews,reviewDecision,comments,createdAt,headRefOid`;
-`headRefOid` is the head commit `external_ci.py` reads, #928) over the page's span: `merged:>=<oldest>` for the newest page, `merged:<oldest>..<newest>` for the
+(`author,mergedBy,mergedAt,reviews,reviewDecision,comments,createdAt,headRefOid,title,headRefName`;
+`headRefOid` is the head commit `external_ci.py` reads, #928; `title` and `headRefName` are the
+key sources `tracker_evidence.py` reads, #1710) over the page's span: `merged:>=<oldest>` for the newest page, `merged:<oldest>..<newest>` for the
 others (#995). A page runs on past `PAGE_SIZE` rather than split changes merged in the
 same second, so the spans are disjoint. GitLab:
 `projects/<id>/merge_requests?state=merged&updated_after=<since>T00:00:00Z&order_by=updated_at&sort=desc&per_page=<PAGE_SIZE>&page=<n>`
@@ -183,7 +184,10 @@ STATUS_BOTS = frozenset({"github-actions", "github-actions[bot]"})
 # scored: it reflects the current rule, not whether anyone other than the author
 # reviewed. ``createdAt`` dates time to merge and time to first human comment.
 # ``headRefOid`` is the head commit whose check runs ``lib/external_ci.py`` reads (#928).
-PR_FIELDS = "author,mergedBy,mergedAt,reviews,reviewDecision,comments,createdAt,headRefOid"
+# ``title`` and ``headRefName`` carry the tracker keys ``lib/tracker_evidence.py`` counts (#1710),
+# read in memory only.
+PR_FIELDS = ("author,mergedBy,mergedAt,reviews,reviewDecision,comments,createdAt,headRefOid,"
+             "title,headRefName")
 
 Provider = Literal["github", "gitlab"]
 
