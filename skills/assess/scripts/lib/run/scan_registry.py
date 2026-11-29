@@ -125,6 +125,7 @@ from lib.scoring.layer_grades import scan_layer_grades
 from lib.hosting.merged_census import change_census, merged_census, offline_merged_census
 from lib.hosting.commit_reconcile import commit_reconciliation
 from lib.hosting.merged_sample import merged_sample, offline_merged_sample
+from lib.tracker_evidence import scan_tracker_evidence
 from lib.hosting.gitlab_ci_lint import no_merged_ci, read_merged_ci
 from lib.hosting.gitlab_include_renames import no_include_renames, read_include_renames
 from lib.instructions.guardrails import scan_guardrails
@@ -618,6 +619,9 @@ SCANS: tuple[ScanSpec, ...] = (
     # closes ready issues. Committed files only; the row waits in a test model for #1324.
     # Level 2 (#1323, lib/backlog_ready_outcomes.py) adds three outcome metrics from backlog_outcomes.
     _spec("backlog_ready", scan_backlog_ready_outcomes),
+    # Outside tracker evidence (issue #1710): tracker kinds from clients, config, CI and MCP, and
+    # merged changes carrying their keys, from history offline and from the sample on the platform.
+    _spec("tracker_evidence", scan_tracker_evidence),
     # Top 3 candidates read from measured gaps. Post-offers since #821: the
     # root-instructions gap reads layer_grades; the removal proposal (#1084)
     # reads instruction_placement, so it runs after it.

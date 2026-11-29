@@ -332,7 +332,9 @@ SKILLS: dict[str, dict[str, Any]] = {
             "or anything meant to read as if a thoughtful human wrote it. TRIGGER when asked "
             "to 'make this sound less like AI', 'remove the AI tells', 'de-slop this', 'check "
             "if this reads as AI-written', 'make it sound human', 'edit out the ChatGPT voice', "
-            "or when a draft is critiqued as generic, puffy, or robotic. Also apply as a silent "
+            "or when a draft is critiqued as generic, puffy, or robotic, or when plain-language "
+            "English is asked for, for second-language readers or machine translation. "
+            "Also apply as a silent "
             "quality gate before finalizing substantial prose. Based on Wikipedia's 'Signs of "
             "AI writing' field guide."
             + VERSION_SUFFIX

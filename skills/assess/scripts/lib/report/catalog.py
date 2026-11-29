@@ -72,7 +72,7 @@ the manifest, `input_class`, `grade`, `counts`), `scans` (one per `signals.known
 `unregistered`, `platform_only`, `units_only` or `period_only`), `privacy` (`written`, `strings_kept`: the collector's
 counts-only patterns, split by block for a spread collector), `used_by` (`rows`, `conditions`,
 `findings`), `unknown_reasons` (the generic `not_registered`, `network` or `platform_only`
-reason, `offline` for a network collector an `--offline` run skips, or one listing the `network` reason, which `--offline` rewords (#1488), plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
+reason, `offline` for a network collector an `--offline` run skips, or one listing the `network` reason in its block `reason`, which `--offline` rewords (#1488; not a nested field's `network`, whose collector declares its own `offline`, #1710), plus the manifest's declared ones), `evidence` per signal and `grades`), `collectors`
 (every `scan_registry.SCANS` entry, with its `offline` behaviour: `unchanged`, `offline_form` or `not_measured`, #1488), `signals` (sorted by path) and `findings` (sorted by name, with `thresholds`). `sources` (`catalog.SOURCES`) lists the
 files it is generated from, repo-relative; `skills/assess/checks/core/*.toml` names the
 manifest fragments as a glob (#994). A scan no criterion reads is
@@ -403,7 +403,9 @@ def _reasons(name: str, collector: cm.CollectorEntry, headless: Headless) -> lis
             reason["carried_in"] = declared["carried_in"]
         out.append(reason)
     # lib/run/offline.py: a skipped collector reads offline, and so does an offline form's network reason
-    if offline_mode(collector) == "not_measured" or any(r["code"] == "network" for r in out):
+    # A ``network`` code carried in a nested field (``carried_in``) is not the block's own reason.
+    block_network = any(r["code"] == "network" and r.get("carried_in", "reason") == "reason" for r in out)
+    if offline_mode(collector) == "not_measured" or block_network:
         out.append(CatalogReason(code="offline", means=GENERIC_REASONS["offline"][0],
                                  next_step=GENERIC_REASONS["offline"][1]))
     return out

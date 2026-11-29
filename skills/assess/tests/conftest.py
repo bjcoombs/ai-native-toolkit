@@ -32,6 +32,7 @@ from assess_test_support import (
     gate_toolkit_repo_tests,
     leaked_stand_ins,
     pin_fleet_run_date,
+    quiet_git_maintenance,
     stand_in_snapshot,
     symlink_probe_error,
 )
@@ -158,6 +159,7 @@ def git_repo(tmp_path: Path):
     repo = tmp_path / "repo"
     repo.mkdir()
     _git(repo, "init", "-q")
+    quiet_git_maintenance(repo)
     _git(repo, "config", "user.email", "test@example.com")
     _git(repo, "config", "user.name", "Test")
 
@@ -214,6 +216,7 @@ def build_dated_repo(repo: Path, history: list[DatedCommit] = DATED_HISTORY) -> 
     """A repository whose commits carry these absolute author and committer times."""
     repo.mkdir(parents=True)
     _git(repo, "init", "-q")
+    quiet_git_maintenance(repo)
     _git(repo, "config", "user.email", "t@example.com")
     _git(repo, "config", "user.name", "t")
     for when, appends, message in history:

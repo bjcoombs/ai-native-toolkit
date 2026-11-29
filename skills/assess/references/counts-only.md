@@ -1166,6 +1166,22 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `test_pressure.cheap_heuristics.duplicate_truth.derives_from` | dropped |
 | `test_pressure.cheap_heuristics.duplicate_truth.confidence` | token |
 
+## tracker_evidence
+
+| Field | Kept as |
+|---|---|
+| `tracker_evidence.reason` | reason code |
+| `tracker_evidence.trackers.kind` | token |
+| `tracker_evidence.trackers.evidence` | token |
+| `tracker_evidence.history.source` | token |
+| `tracker_evidence.history.reason` | token |
+| `tracker_evidence.history.families.family` | dropped |
+| `tracker_evidence.history.families.tracker` | token |
+| `tracker_evidence.platform.source` | token |
+| `tracker_evidence.platform.reason` | token |
+| `tracker_evidence.platform.families.family` | dropped |
+| `tracker_evidence.platform.families.tracker` | token |
+
 ## uninstall_instructions_path
 
 | Field | Kept as |
