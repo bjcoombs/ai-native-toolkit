@@ -25,6 +25,7 @@ GATE = REPO / "skills" / "marathon" / "scripts" / "merge_gate.py"
 
 BUILTIN_GENERICS = {"list", "dict", "set", "frozenset", "tuple", "type"}
 TYPE_NAMES = BUILTIN_GENERICS | {"str", "int", "float", "bool", "bytes", "object"}
+TYPING_GENERICS = {"List", "Dict", "Tuple", "Optional", "Union", "FrozenSet", "Type", "Set"}
 ABC_GENERICS = {"Callable", "Sequence", "Mapping", "MutableMapping", "Iterable", "Iterator",
                 "Collection", "Set", "MutableSequence", "Generator", "Awaitable"}
 
@@ -48,7 +49,9 @@ def _is_type_operand(node: ast.expr) -> bool:
     if isinstance(node, ast.Name) and node.id in TYPE_NAMES:
         return True
     if isinstance(node, ast.Subscript):
-        return True
+        # Only a subscripted type (list[int], Optional[str]); flags[i] | MASK is arithmetic.
+        base = node.value
+        return isinstance(base, ast.Name) and base.id in TYPE_NAMES | ABC_GENERICS | TYPING_GENERICS
     return isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr) and _is_type_operand(node.left)
 
 
@@ -88,6 +91,7 @@ def test_the_static_check_sees_a_runtime_generic_and_a_runtime_union(tmp_path: P
                       "B = Callable[[int], int]\n"
                       "C = str | None\n"
                       "FLAGS = 1 | 2\n"
+                      "MASKED = [1][0] | 4\n"
                       "def f(x: list[str] | None) -> dict[str, int] | None:\n"
                       "    y: set[int] | None = None\n"
                       "    return None\n", encoding="utf-8")
