@@ -306,8 +306,9 @@ def _write_actions_contract(
     what to do, how to verify it, where to stop, and - v2 - whether the work is
     still open. Status/claimed_by/completed_sha are carried forward from any
     existing contract so a done action stays done across re-runs, matched on the
-    action's deterministic identity (finding plus paths) and falling back to its
-    directive text; ``mode`` is derived deterministically from ``finding``.
+    action's deterministic identity (a blocker action's gate and condition, else finding plus
+    paths) and falling back to its directive text; a blocker action whose gate still reads unmet
+    is reopened; ``mode`` is derived deterministically from ``finding``.
     Returns the entries written, ``[]`` when none is well formed.
     """
     prior = read_prior_action_status(assess_dir)

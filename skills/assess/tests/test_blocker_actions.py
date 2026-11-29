@@ -12,6 +12,7 @@ from assess_finalize import FinalizeValidationError, finalize_run
 from lib.card_facts import blocking_gates
 from lib.exec_summary import summarised
 from lib.profiles import run_level
+from lib.report.action_identity import match_prior_action
 from lib.report.blocker_actions import ACTION_KEYS, build_blocker_actions, slot_one_errors, stamp_blockers
 from lib.scoring.headline import headline
 from lib.scoring.level_tally import default_model
@@ -279,3 +280,43 @@ def test_only_a_blocker_action_is_stamped_with_its_gate() -> None:
     assert stamped[0]["blocker_gate"] == "instructions"
     assert "blocker_gate" not in stamped[1] and stamped[2] == "junk"
     assert stamp_blockers([other], {}) == [{k: v for k, v in other.items() if k != "blocker_gate"}]
+
+
+def test_a_still_unmet_blocker_below_rank_one_never_stays_done(tmp_assess_dir: Path) -> None:
+    level = _level(2, {"step": 3, "blockers": [
+        _blocker(), {"kind": "gate", "gate": "review", "condition": "layer-7-review.1", "state": "unmet"}]},
+        [_cond("layer-5-ci.1", "unmet"), _cond("layer-7-review.1", "unmet")])
+    first, second = (_as_action(b) for b in build_blocker_actions(level))
+    done = {"rank": 2, **second, "blocker_gate": "review", "status": "done", "completed_sha": "a" * 40}
+    contract = tmp_assess_dir / "actions.json"
+    contract.write_text(json.dumps({"schema": 2, "actions": [done]}), encoding="utf-8")
+    _seed(tmp_assess_dir, level, first)
+    path = tmp_assess_dir / "finalize-input.json"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["actions"][1] = {"rank": 2, **second}
+    path.write_text(json.dumps(data), encoding="utf-8")
+    finalize_run(assess_dir=tmp_assess_dir)
+    written = json.loads(contract.read_text(encoding="utf-8"))["actions"]
+    assert next(a for a in written if a["rank"] == 2)["status"] == "reopened"
+
+
+def _shared_condition() -> dict[str, Any]:
+    """Two gates blocking on one condition, so their action texts are the same."""
+    blockers = [{"kind": "gate", "gate": g, "condition": "layer-7-review.1", "state": "unmet"}
+                for g in ("review", "wide_review")]
+    return {"blocker_actions": build_blocker_actions(
+        _level(3, {"step": 4, "blockers": blockers}, [_cond("layer-7-review.1", "unmet")]))}
+
+
+def test_two_gates_on_one_condition_keep_their_own_identity() -> None:
+    ctx = _shared_condition()
+    review, wide = (_as_action(b) for b in ctx["blocker_actions"])
+    assert review["action"] == wide["action"] and review["done_when"] != wide["done_when"]
+    stamped = stamp_blockers([{"rank": 2, **review}, {"rank": 1, **wide}], ctx)
+    assert [a["blocker_gate"] for a in stamped] == ["review", "wide_review"]
+    # done_when reworded: each still takes a gate of its own, in rank order
+    reworded = [{"rank": n, **review, "done_when": "x"} for n in (1, 2)]
+    assert [a["blocker_gate"] for a in stamp_blockers(reworded, ctx)] == ["review", "wide_review"]
+    prior = {"blocker\x00review\x00layer-7-review.1": [], f"action\x00{review['action']}": [
+        {"blocker_gate": "review", "claimed_by": "executor-1", **review}]}
+    assert match_prior_action(prior, stamped[1]) == {}  # never the other gate's claimant

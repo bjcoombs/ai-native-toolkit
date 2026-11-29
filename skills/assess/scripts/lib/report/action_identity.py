@@ -85,8 +85,8 @@ def read_prior_action_status(assess_dir: Path) -> dict[str, list[JsonDict]]:
     """Prior actions indexed for status carry-forward, by identity and by text.
 
     Each prior entry is registered under every key it can be found by: its
-    identity (finding plus paths) when it has one, and always its ``action``
-    text. Registering both is what lets a contract written before identity keys
+    identity (a blocker action's gate and condition, else finding plus paths) when it has one,
+    and always its ``action`` text. Registering both is what lets a contract written before identity keys
     existed - it carries no finding at all - still match on text on the first
     run after the upgrade, while a contract that does carry those fields matches
     on them even when the text was reworded. The two key spaces are prefixed, so
@@ -133,6 +133,9 @@ def match_prior_action(prior: dict[str, list[JsonDict]], action: JsonDict) -> Js
     of a different file that happened to share the phrase - the very false carry
     the identity key exists to prevent.
 
+    A blocker action never takes the entry of another gate's blocker action by text: two gates can
+    block on one condition with one text (#1746).
+
     The test is disjointness, not inequality. ``files`` is transcribed by the
     model, so the same piece of work can gain or lose a path between runs - a
     coupling action that named two files and now names three is still that
@@ -160,7 +163,10 @@ def match_prior_action(prior: dict[str, list[JsonDict]], action: JsonDict) -> Js
         return {}
     new_paths = _action_paths(action)
     nothing_to_compare: JsonDict = {}
+    gate = action.get("blocker_gate")
     for candidate in prior.get(text, []):
+        if gate and candidate.get("blocker_gate") not in (None, gate):
+            continue  # another gate's blocker action that shares the condition's text
         prior_paths = _action_paths(candidate)
         if new_paths and prior_paths:
             if not new_paths.isdisjoint(prior_paths):

@@ -20,7 +20,7 @@ budget), and one fixed sentence for all of them told a reader to change what was
   and the unscoped rules) carries a ``file`` only when it is the one file Claude Code loads.
 
 Levels are read from the first: with level 1 (the committed instruction file) unmet or not
-measured, no later level is read, since its criteria follow from it. Not measured with nothing
+measured, no later level's outcome is used, since its criteria follow from it. Not measured with nothing
 unmet beside it gives ``[]``. A criterion these words do not cover, unmet or not measured
 (a caller's own model), or no unmet criterion at all, gives ``[]``, and the reader then words the whole gate
 (``gate_words``). ``level_tally.level_result`` adds the list as ``instruction_gaps``, so the run

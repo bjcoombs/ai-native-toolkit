@@ -43,9 +43,9 @@ writer's judgement: finalize checks that the path is prescribed, not that work o
 condition. That entry must also hold
 every key finalize keeps an action by (``ACTION_KEYS``), or finalize would drop it and the card
 would read rank 2. It returns one message on a breach, ``[]`` otherwise, including for no
-actions and a degraded block. ``blocker_status`` reopens a rank-1 blocker action that ``assess_finalize`` would carry forward as
-``done`` from the previous ``actions.json``: the gate still reads unmet, and a done rank 1 would
-leave the card reading rank 2. ``stamp_blockers`` marks each blocker action with its gate
+actions and a degraded block. ``blocker_status`` reopens a blocker action, at any rank, and the rank-1 action holding the first
+blocker condition, that ``assess_finalize`` would carry forward as ``done`` from the previous
+``actions.json``: the gate still reads unmet, and a done rank 1 would leave the card reading rank 2. ``stamp_blockers`` marks each blocker action with its gate
 (``blocker_gate``), the identity ``lib/report/action_identity.py`` carries its lifecycle by.
 
 With rank 1 on the blocker action, ``lib/card_refresh.py`` rewrites Start here and Done when from
@@ -153,9 +153,11 @@ def slot_one_condition(ctx: Mapping[str, Any]) -> str | None:
 
 
 def blocker_status(entry: Mapping[str, Any], status: str, held: str | None) -> str:
-    """``reopened`` for a rank-1 action carried ``done`` while this run still reads ``held``, its
-    blocker condition, unmet; else ``status``. Left ``done``, the card would read rank 2."""
-    still_open = held is not None and entry.get("rank") == 1 and entry.get("condition") == held
+    """``reopened`` for an action carried ``done`` while this run still reads its gate unmet: a
+    blocker action at any rank (``blocker_gate``, stamped only from this run's unmet gates), or the
+    rank-1 action holding ``held``, the first blocker condition; else ``status``."""
+    still_open = "blocker_gate" in entry or (
+        held is not None and entry.get("rank") == 1 and entry.get("condition") == held)
     return "reopened" if still_open and status == "done" else status
 
 
@@ -166,16 +168,24 @@ def _words(text: Any) -> str:
 def stamp_blockers(actions: Sequence[Any], ctx: Mapping[str, Any]) -> list[Any]:
     """``actions`` with ``blocker_gate`` on each entry that is a blocker action (its condition and
     its ``action`` text, spacing aside), and on no other: carry-forward then reads it by gate and
-    condition, not by text that holds measured values (#1746)."""
-    blockers = ctx.get(BLOCKER_KEY)
-    gates = {(b.get("condition"), _words(b.get("action"))): b.get("gate")
-             for b in blockers if isinstance(b, Mapping)} if isinstance(blockers, list) else {}
-    out: list[Any] = []
-    for a in actions:
-        if isinstance(a, Mapping):
-            gate = gates.get((a.get("condition"), _words(a.get("action"))))
-            a = {k: v for k, v in a.items() if k != "blocker_gate"} | ({"blocker_gate": gate} if gate else {})
-        out.append(a)
+    condition, not by text that holds measured values (#1746). Two gates can block on one condition
+    with one text, so each gate is given once: first to the entry holding its ``done_when``, then
+    to the rest in rank order."""
+    block = ctx.get(BLOCKER_KEY)
+    blockers = [b for b in block if isinstance(b, Mapping)] if isinstance(block, list) else []
+    out: list[Any] = [{k: v for k, v in a.items() if k != "blocker_gate"} if isinstance(a, Mapping) else a
+                      for a in actions]
+    entries = sorted((a for a in out if isinstance(a, dict)), key=lambda a: str(a.get("rank")))
+    for exact in (True, False):
+        for a in entries:
+            if "blocker_gate" in a:
+                continue
+            found = next((b for b in blockers if b.get("condition") == a.get("condition")
+                          and _words(b.get("action")) == _words(a.get("action"))
+                          and (not exact or _words(b.get("done_when")) == _words(a.get("done_when")))), None)
+            if found is not None:
+                a["blocker_gate"] = found.get("gate")
+                blockers.remove(found)
     return out
 
 
