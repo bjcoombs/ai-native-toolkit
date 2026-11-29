@@ -13,12 +13,14 @@ budget), and one fixed sentence for all of them told a reader to change what was
   holds the criterion);
 - a criterion not measured beside an unmet one has no ``actual``: the Blocks line says it was not
   measured, since the gate cannot hold on the next run without it, and no task names it;
-- a claim that does not hold gives one entry per failure, with its ``file`` and ``line``;
+- claims that do not hold give one entry per location, with its ``file`` and ``line``, at most
+  ``CLAIMS_NAMED`` of them, or one entry with no location when none can be printed; ``actual`` is
+  the measured count, so the words count the claims not named;
 - the launch budget (``nested_instructions.budget.claude_code.lines``: the root file, its imports
   and the unscoped rules) carries a ``file`` only when it is the one file Claude Code loads.
 
 Levels are read from the first: with level 1 unmet (no committed instruction file) only that
-criterion is listed, since the later ones follow from it. An unmet criterion these words do not cover
+criterion is listed, since the later ones follow from it. A criterion these words do not cover, unmet or not measured
 (a caller's own model), or no unmet criterion at all, gives ``[]``, and the reader then words the whole gate
 (``gate_words``). ``level_tally.level_result`` adds the list as ``instruction_gaps``, so the run
 context's ``level`` block and the fleet's level results read alike; a unit's entry does not copy it.
@@ -83,7 +85,7 @@ def _entries(outcome: CriterionOutcome, limit: int | bool, data: Mapping[str, An
         located: list[InstructionGap] = [
             {**gap, "file": f["file"], "line": f["line"]} for f in failures or []
             if isinstance(f, Mapping) and _safe(f.get("file")) and isinstance(f.get("line"), int)]
-        return located or [gap]
+        return located[:CLAIMS_NAMED] or [gap]
     if criterion == BUDGET:
         budget = (data.get("nested_instructions") or {}).get("budget") or {}
         files = (budget.get("claude_code") or {}).get("files")
@@ -108,11 +110,11 @@ def instruction_gaps(model: MaturityModel, data: Mapping[str, Any], level: Mappi
     for outcome in evaluate_row(row, dict(data))["levels"][:gate["level"]]:
         for u in outcome["unmet"]:
             limit = _limit(u)
+            if limit is None:
+                return []
             if u["status"] == "unmet":
-                if limit is None:
-                    return []
                 out.extend(_entries(u, limit, data))
-            elif limit is not None:
+            else:
                 out.append({"criterion": CRITERIA[u["signal"]], "limit": limit})
         if any(g["criterion"] == PRESENT for g in out):
             break
@@ -133,13 +135,14 @@ def _lines(n: int) -> str:
 
 
 def _places(gaps: list[InstructionGap]) -> str:
-    """``, at `a:1` and `b:2``` for the claims with a known place; ``""`` for none."""
-    places = [f"`{g['file']}:{g['line']}`" for g in gaps if "file" in g and "line" in g]
+    """``, at `a:1` and `b:2``` for the claims with a known place, then how many of the measured
+    count are not named; ``""`` for no place."""
+    places = [f"`{g['file']}:{g['line']}`" for g in gaps if "file" in g and "line" in g][:CLAIMS_NAMED]
     if not places:
         return ""
-    rest = len(places) - CLAIMS_NAMED
+    rest = int(gaps[0]["actual"]) - len(places)
     if rest > 0:
-        return f", at {', '.join(places[:CLAIMS_NAMED])} and {rest} more"
+        return f", at {', '.join(places)} and {rest} more"
     head = ", ".join(places[:-1])
     return f", at {head} and {places[-1]}" if head else f", at {places[-1]}"
 

@@ -146,3 +146,12 @@ def test_a_caller_model_that_wants_exactly_one_failed_claim_reads_the_fixed_word
                 if c["signal"] == "instruction_claims.failed":
                     c["value"] = 1
     assert "instruction_gaps" not in level_result(model, _ctx())
+
+
+def test_the_claims_not_named_are_counted_from_the_measured_number() -> None:
+    claims = (("a`.md", 1), ("a`.md", 2), ("AGENTS.md", 3), ("AGENTS.md", 4))
+    blocks, _, _ = _card(_ctx(claims=claims))
+    assert blocks == "Blocks Step 2: 4 instruction claims do not hold, at `AGENTS.md:3`, `AGENTS.md:4` and 2 more."
+    many = run_level(_ctx(claims=tuple(("CLAUDE.md", n) for n in range(1, 41))), None)
+    assert len(many["instruction_gaps"]) == 5
+    assert {g["actual"] for g in many["instruction_gaps"]} == {40}
