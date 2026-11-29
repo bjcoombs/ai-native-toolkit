@@ -315,6 +315,42 @@ def strip_fences(text):
     return "\n".join(l for i, l in enumerate(lines) if i not in fenced)
 
 
+def nested_fence_lines(text):
+    """1-based line numbers of fence openers that sit inside a fenced block
+    of the same character and at least the same length. Such an inner opener
+    is read as body text, so the inner closer ends the outer block early and
+    the rest renders outside code (#1794). A longer outer fence (```` around
+    ```) is the fix."""
+    lines = text.splitlines()
+    found = []
+    for opener, closer in _fence_spans(lines):
+        outer = FENCE_OPEN_RE.match(lines[opener]).group(1)
+        for i in range(opener + 1, closer):
+            m = FENCE_OPEN_RE.match(lines[i])
+            if m and m.group(1)[0] == outer[0] and len(m.group(1)) >= len(outer):
+                found.append(i + 1)
+    return found
+
+
+def test_nested_fence_detector():
+    broken = "```\nAgent(\n```json\n{}\n```\nrest\n```\n"
+    assert nested_fence_lines(broken) == [3]
+    fixed = "````\nAgent(\n```json\n{}\n```\nrest\n````\n"
+    assert nested_fence_lines(fixed) == []
+    mixed = "~~~\n```json\n{}\n```\n~~~\n"
+    assert nested_fence_lines(mixed) == []
+
+
+@pytest.mark.parametrize("p", shipped_md(), ids=lambda p: str(p.relative_to(REPO)))
+def test_no_fence_nested_in_an_equal_fence(p):
+    found = nested_fence_lines(p.read_text(encoding="utf-8"))
+    assert not found, (
+        f"{p.relative_to(REPO)}: fence opener nested in an equal-length fence at "
+        f"lines {found}; the inner closer ends the outer block early. Use a "
+        "longer outer fence (````) around a ``` block."
+    )
+
+
 @pytest.mark.parametrize("p", shipped_md(), ids=lambda p: str(p.relative_to(REPO)))
 def test_no_placeholder_tokens(p):
     body = INLINE_CODE_RE.sub("", strip_fences(p.read_text(encoding="utf-8")))
