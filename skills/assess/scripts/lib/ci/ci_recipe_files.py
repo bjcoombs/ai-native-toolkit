@@ -14,6 +14,8 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   ``.ONESHELL``, ``.IGNORE``, ``.RECIPEPREFIX``, ``.SHELLFLAGS`` without ``-c``, a ``SHELL``
   that is not a POSIX shell, ``MAKEFLAGS`` with ``-i`` and an include the reader cannot
   read make the file unread; a rule or recipe line inside a conditional makes that rule unread.
+  ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a rule whose target is a
+  variable (``$(TESTS):``) or a top-level ``$(eval ...)`` / ``$(foreach ...)`` line.
 - **just**: ``name := "literal"`` variables, ``alias``, ``import`` of a literal path,
   dependencies before (``check: lint``) and after (``check: && test``) the body, and the
   number of parameters a recipe takes. A shebang or ``[script]`` recipe, a dependency with
@@ -58,6 +60,8 @@ class RecipeFile:
     default: str | None = None
     patterns: list[str] = field(default_factory=list)
     unread: str = ""
+    phony: set[str] = field(default_factory=set)   # make: the ``.PHONY`` targets
+    dynamic: bool = False   # make: a rule the reader cannot name (``$(T):``, ``$(eval ...)``)
 
 
 def _strip_prefix(command: str) -> tuple[str, bool]:
@@ -137,7 +141,7 @@ def _file_unread(name: str, value: str) -> str:
         return "SHELL"
     if name == ".SHELLFLAGS" and not re.search(r"(?:^|\s)-\w*c\w*$", value.strip()):
         return ".SHELLFLAGS"
-    if name in ("MAKEFLAGS", "MFLAGS") and re.search(r"(?:^|\s)(?:--ignore-errors|-[a-zA-Z]*i|i\w*)(?:\s|$)", value):
+    if name in ("MAKEFLAGS", "MFLAGS") and re.search(r"(?:^|\s)(?:--ignore-errors|-[a-zA-Z]*i[a-zA-Z]*|i\w*)(?:\s|$)", value):
         return "MAKEFLAGS"
     return ""
 
@@ -152,6 +156,7 @@ class _MakeReader:
         self.rules: list[Recipe] | None = None
         self.rule_depth = 0
         self.goal: str | None = None
+        self.phony: list[str] = []
 
     def assign(self, name: str, op: str | None, value: str) -> None:
         reason = _file_unread(name, value)
@@ -170,6 +175,9 @@ class _MakeReader:
             recipe.lines.append(_strip_prefix(inline))
         self.rules, self.rule_depth = [recipe], self.depth
         for target in targets:
+            if target == ".PHONY":
+                self.phony += prereqs
+            self.file.dynamic = self.file.dynamic or "$" in target
             if target in (".ONESHELL", ".IGNORE"):
                 self.file.unread = target
             if "%" in target:
@@ -189,6 +197,8 @@ class _MakeReader:
         words = line.split()
         if not words or words[0].startswith("#"):
             return
+        if words[0].startswith(("$(", "${")):
+            self.file.dynamic = True   # $(eval ...), $(foreach ...): rules the reader cannot name
         if words[0] in _CONDITIONALS:
             self.depth += {"endif": -1, "else": 0}.get(words[0], 1)
             return
@@ -214,6 +224,7 @@ class _MakeReader:
             for recipe in recipes:
                 recipe.lines = [(expand_make(c, values, target), ignored) for c, ignored in recipe.lines]
                 recipe.prereqs = [w for p in recipe.prereqs for w in expand_make(p, values, target).split()]
+        self.file.phony = {w for p in self.phony for w in expand_make(p, values, "").split()}
         if self.goal:
             self.file.default = expand_make(self.goal, values, "")
         return self.file

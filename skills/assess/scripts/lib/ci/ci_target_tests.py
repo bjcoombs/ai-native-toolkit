@@ -10,7 +10,10 @@ read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest
 ``cd tests && pytest`` hold, ``pytest; echo done`` and ``pytest || true`` do not, and a ``-``
 line (its failure ignored) never does. A line is classified with
 ``lib.ci.ci_test_command.test_verdict``; a compound line (``for``, ``if``), a program the
-reader cannot expand (``$(PYTEST)`` unset) and anything ``ci_recipe_files`` leaves unread make
+reader cannot expand (``$(PYTEST)`` unset, a shell ``$$PYTEST``), a target that is not
+``.PHONY`` and names a tracked file or directory (make may find it up to date and run
+nothing), a prerequisite with no rule in a file with rules the reader cannot name
+(``$(TESTS):``, ``$(eval ...)``) and anything ``ci_recipe_files`` leaves unread make
 the reading null, never false.
 
 Which file is read: the step's ``cd <dir>`` (``cwd``), ``make -C`` / ``-f`` and ``just -d`` /
@@ -204,7 +207,7 @@ class _Walk:
     def _target(self, file: RecipeFile, name: str, stack: frozenset[tuple[str, str]]) -> Verdict:
         key = (file.path, name)
         recipes = file.recipes.get(name)
-        if key in stack or not recipes:
+        if key in stack or not recipes or self._up_to_date(file, name):
             return None
         inner = stack | {key}
         verdicts: list[Verdict] = []
@@ -219,19 +222,27 @@ class _Walk:
         out += [self._line(file, text, ignored, stack) for text, ignored in recipe.lines]
         return out + [self._prereq(file, p, stack) for p in recipe.after]
 
+    def _up_to_date(self, file: RecipeFile, name: str) -> bool:
+        """A make target, not ``.PHONY``, that names a tracked file or directory: make may
+        report it up to date and run nothing (``test:`` beside a ``test/`` directory)."""
+        if file.kind != "make" or name in file.phony:
+            return False
+        path = posixpath.normpath(posixpath.join(posixpath.dirname(file.path), name))
+        return path in self.tracked or any(p.startswith(path + "/") for p in self.tracked)
+
     def _prereq(self, file: RecipeFile, name: str, stack: frozenset[tuple[str, str]]) -> Verdict:
         if name in file.recipes:
             return self._target(file, name, stack)
         if UNRESOLVED in name or file.kind == "just" or any(_matches(p, name) for p in file.patterns):
             return None
-        return False   # a file the rule depends on
+        return None if file.dynamic else False   # a file the rule depends on
 
     def _line(self, file: RecipeFile, text: str, ignored: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
         """One recipe line, run in its own shell from the build file's directory."""
         directory = posixpath.dirname(file.path)
         commands = [command_words(c.text) for c in line_commands(text)]
-        if any(UNRESOLVED in w[0] for w in commands if w):
-            return None
+        if any(UNRESOLVED in w[0] or w[0].startswith("$") for w in commands if w):
+            return None   # $(PYTEST) unset, $$PYTEST: the program is not read
         nested = [w for w in commands if w and _runner(w)]
         if nested and any(w[:1] == ["cd"] for w in commands):
             return None   # cd x && make: which file is not followed

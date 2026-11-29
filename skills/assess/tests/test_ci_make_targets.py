@@ -251,3 +251,20 @@ def test_powershell_reads_null_in_every_form(text: str) -> None:
 ])
 def test_a_script_path_with_a_suffix_reads_by_its_name(text: str, expected: bool | None) -> None:
     assert verdict(text) is expected
+
+
+# Review of #1832: what make may skip or the reader cannot name is never a definite reading.
+@pytest.mark.parametrize(("files", "expected"), [
+    ({"Makefile": "check: test\ntest:\n\tpytest\n", "test/test_a.py": ""}, None),
+    ({"Makefile": ".PHONY: check test\ncheck: test\ntest:\n\tpytest\n", "test/test_a.py": ""}, True),
+    ({"Makefile": ".PHONY: $(T)\ncheck:\n\tpytest\n", "check": ""}, None),
+    ({"Makefile": ".PHONY: check\ncheck:\n\tpytest\n", "check": ""}, True),
+    ({"Makefile": "TESTS = test-unit\ncheck: lint $(TESTS)\nlint:\n\truff check .\n$(TESTS):\n\tpytest\n"}, None),
+    ({"Makefile": "check: lint unit\nlint:\n\truff check .\n$(eval $(call rule,unit))\n"}, None),
+    ({"Makefile": "check:\n\t$$PYTEST tests\n"}, None),
+    ({"Makefile": "MAKEFLAGS += -ik\ncheck:\n\tpytest\n"}, None),
+    ({"justfile": "check:\n  $PYTEST tests\n"}, None),
+])
+def test_review_cases(files: dict[str, str], expected: bool | None) -> None:
+    command = "just check" if "justfile" in files else "make check"
+    assert _target(command, files) is expected
