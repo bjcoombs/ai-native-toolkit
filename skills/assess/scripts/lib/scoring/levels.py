@@ -104,7 +104,7 @@ missing version, an unset or invalid scope, a gap or duplicate in level
 numbering, an unknown operator or key, a team row with no aggregation rule,
 a ``requires`` naming a condition that does not exist (or itself, or a cycle),
 a missing, empty or unknown ``truth`` (``MixedTruthError`` when only some conditions
-carry it), a bad ``polarity``, ``guarded_by``, ``eq_signal``, ``predicted`` or ``review``, a malformed Step, or a signal path the pluggable ``PathValidator`` rejects (``UnknownSignalError``: its line and the closest signals, ``lib/scoring/levels_hints.py``). A renamed 2.1.0 path loads under its new
+carry it), a bad ``polarity``, ``guarded_by``, ``eq_signal``, ``predicted`` or ``review``, a malformed Step or ``lead_decisions`` (#1645), or a signal path the pluggable ``PathValidator`` rejects (``UnknownSignalError``: its line and the closest signals, ``lib/scoring/levels_hints.py``). A renamed 2.1.0 path loads under its new
 name with one stderr line (``lib.signal_aliases.dealias_model``, #970). ``dumps_result`` gives
 byte-identical JSON for identical inputs.
 
