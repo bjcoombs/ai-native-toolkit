@@ -13,8 +13,10 @@ first rule that holds:
 A PR belongs to the issue when its head branch starts `issue-<N>--` (the
 `/issues` adapter's branch convention) or when the issue's
 `closedByPullRequestsReferences` names it, which also finds a combined
-group's branch named after a lower issue number. A closed, unmerged PR never
-counts. The worktree path is `worktree/issues/<branch minus "issue-">`,
+group's branch named after a lower issue number. The branch lookup is a
+`head:issue-<N>--` search, so it finds an old PR as readily as a new one; the
+search's prefix match is checked again locally. A closing reference from
+another repository is skipped. A closed, unmerged PR never counts. The worktree path is `worktree/issues/<branch minus "issue-">`,
 relative to the repository's container directory.
 
 Every `gh` call reads; the runner is injectable so the tests replay invented
@@ -36,7 +38,7 @@ Json = Dict[str, Any]
 
 PR_FIELDS = "number,state,headRefName,mergedAt"
 ISSUE_FIELDS = "number,title,state,subIssuesSummary,closedByPullRequestsReferences"
-PR_LIST_LIMIT = "200"
+PR_LIST_LIMIT = "100"
 SLUG_MAX = 40
 
 
@@ -82,16 +84,30 @@ def _worktree(branch: str) -> str:
     return "worktree/issues/" + (branch[len("issue-"):] if branch.startswith("issue-") else branch)
 
 
+def _same_repo(ref: Json, repo: str) -> bool:
+    """False when a closing reference names a PR in another repository."""
+    where = ref.get("repository")
+    if not isinstance(where, dict):
+        return True
+    owner = (where.get("owner") or {}).get("login", "")
+    return f"{owner}/{where.get('name', '')}".lower() == repo.lower()
+
+
 def _issue_prs(repo: str, number: int, issue: Json, runner: Runner) -> List[Json]:
     prefix = f"issue-{number}--"
     listed = _json(
         runner,
-        ["pr", "list", "--repo", repo, "--state", "all", "--limit", PR_LIST_LIMIT, "--json", PR_FIELDS],
+        [
+            "pr", "list", "--repo", repo, "--state", "all", "--search", f"head:{prefix}",
+            "--limit", PR_LIST_LIMIT, "--json", PR_FIELDS,
+        ],
     )
     prs: Dict[int, Json] = {
         int(p["number"]): p for p in listed if str(p.get("headRefName", "")).startswith(prefix)
     }
     for ref in issue.get("closedByPullRequestsReferences") or []:
+        if not _same_repo(ref, repo):
+            continue
         ref_no = int(ref["number"])
         if ref_no not in prs:
             prs[ref_no] = _json(runner, ["pr", "view", str(ref_no), "--repo", repo, "--json", PR_FIELDS])

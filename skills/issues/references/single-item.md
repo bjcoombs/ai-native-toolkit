@@ -13,7 +13,7 @@ The mode comes from the issue's pull requests, read by a script rather than by e
 python3 "${CLAUDE_PLUGIN_ROOT}/skills/issues/scripts/single_item.py" --repo "$ORG/$REPO" "$ARGUMENTS"
 ```
 
-It reads only, and prints one JSON object with `mode`, `pr`, `branch`, `worktree` and `reason`. Exit 2 is a usage error (the argument is not an issue number) and exit 3 a failed `gh` read: report it and stop. A PR belongs to the issue when its head branch starts `issue-<N>--` or the issue's closing references name it, so a combined group's branch named after a lower issue number is found too. A closed, unmerged PR never counts.
+It reads only, and prints one JSON object with `mode`, `pr`, `branch`, `worktree` and `reason`. Exit 2 is a usage error (the argument is not an issue number) and exit 3 a failed `gh` read: report it and stop. A PR belongs to the issue when its head branch starts `issue-<N>--` or the issue's closing references name it, so a combined group's branch named after a lower issue number is found too. The branch lookup is a `head:issue-<N>--` search, not a window of recent PRs, and a closing reference from another repository is skipped. A closed, unmerged PR never counts.
 
 | `mode` | Condition | Section |
 |--------|-----------|---------|

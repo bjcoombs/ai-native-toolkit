@@ -33,6 +33,10 @@ def _pr(number: int, state: str, branch: str) -> Dict[str, Any]:
     return {"number": number, "state": state, "headRefName": branch, "mergedAt": merged}
 
 
+def _ref(number: int, owner: str = "acme", name: str = "widgets") -> Dict[str, Any]:
+    return {"number": number, "repository": {"name": name, "owner": {"login": owner}}}
+
+
 class FakeGh:
     """Serves invented `gh` output and records every call."""
 
@@ -44,6 +48,7 @@ class FakeGh:
         sub_issues: int = 0,
         closed_by: Sequence[int] = (),
         linked: Optional[Dict[int, Dict[str, Any]]] = None,
+        foreign: Sequence[Dict[str, Any]] = (),
     ) -> None:
         self.prs = list(prs)
         self.issue = {
@@ -51,7 +56,7 @@ class FakeGh:
             "title": title,
             "state": state,
             "subIssuesSummary": {"total": sub_issues, "completed": 0, "percentCompleted": 0},
-            "closedByPullRequestsReferences": [{"number": n} for n in closed_by],
+            "closedByPullRequestsReferences": [_ref(n) for n in closed_by] + list(foreign),
         }
         self.linked = linked or {}
         self.calls: List[List[str]] = []
@@ -191,3 +196,17 @@ def test_review_and_implement_drive_the_pr_through_pr_review_merge() -> None:
 def test_skill_routes_a_bare_number_to_the_reference() -> None:
     routing = SKILL.read_text(encoding="utf-8").split("## Routing", 1)[1].split("\n## ", 1)[0]
     assert "references/single-item.md" in routing
+
+
+def test_the_pr_lookup_searches_by_branch_rather_than_reading_a_recent_window() -> None:
+    gh = FakeGh()
+    _resolve(gh)
+    listing = [c for c in gh.calls if c[:2] == ["pr", "list"]]
+    assert listing and all("--search" in c for c in listing)
+    assert all(c[c.index("--search") + 1] == "head:issue-1234--" for c in listing)
+
+
+def test_a_closing_pr_from_another_repository_is_ignored() -> None:
+    gh = FakeGh(foreign=[_ref(5, owner="other", name="fork")])
+    assert _resolve(gh)["mode"] == "implement"
+    assert not [c for c in gh.calls if c[:2] == ["pr", "view"]]
