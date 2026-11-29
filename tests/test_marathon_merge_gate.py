@@ -107,7 +107,7 @@ class StubGh:
                    "headRefName": "feature", "headRefOid": head, "isCrossRepository": False,
                    "closingIssuesReferences": [{"number": 12}]}
         self.pr.update(over.pop("pr", {}))
-        self.runs: List[Dict[str, Any]] = over.pop(
+        self.runs: Any = over.pop(
             "runs", [{"conclusion": "success", "status": "completed", "createdAt": GREEN_RUN_STARTED}])
         self.threads: List[Dict[str, Any]] = over.pop("threads", [{"isResolved": True}])
         self.checks: List[Dict[str, str]] = over.pop(
@@ -120,7 +120,10 @@ class StubGh:
         if args[:2] == ["pr", "view"]:
             return mg.GhResult(0, json.dumps(self.pr))
         if args[:2] == ["run", "list"]:
-            return mg.GhResult(0, json.dumps(self.runs))
+            runs = self.runs
+            if isinstance(runs, dict):
+                runs = runs[args[args.index("--workflow") + 1]]
+            return mg.GhResult(0, json.dumps(runs))
         if args[:2] == ["pr", "update-branch"]:
             return mg.GhResult(0, "")
         if args[:2] == ["api", "graphql"]:
@@ -196,6 +199,20 @@ def test_main_changing_an_untouched_file_is_still_fresh(fx: Fixture) -> None:
     gh = StubGh(head)
     assert run_gate(fx, gh, "--merge") == 0
     assert not any(c[:2] == ["pr", "update-branch"] for c in gh.calls)
+
+
+def test_freshness_dates_from_the_earliest_of_several_test_workflows(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    # The same change the PR makes, so the merge stays clean and only freshness can hold.
+    fx.advance_main({"source.txt": "b\n", "generated.txt": "B\n"}, date="2026-01-01T11:30:00+00:00")
+    green = {"conclusion": "success", "status": "completed"}
+    gh = StubGh(head, runs={"Tests": [dict(green, createdAt="2026-01-01T11:45:00Z")],
+                            "Windows": [dict(green, createdAt=GREEN_RUN_STARTED)]})
+    assert run_gate(fx, gh, "--merge", "--tests-workflow", "Tests", "--tests-workflow", "Windows") == 2
+    assert not gh.merged()
+    assert "STALE #7" in capsys.readouterr().out
+    gh = StubGh(head, runs={"Tests": [dict(green, createdAt="2026-01-01T11:45:00Z")]})
+    assert run_gate(fx, gh, "--tests-workflow", "Tests") == 0
 
 
 def test_holds_without_a_green_test_run_on_the_head(fx: Fixture, capsys) -> None:

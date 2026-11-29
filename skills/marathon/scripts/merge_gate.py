@@ -7,8 +7,9 @@ suite, and the freshness step sends the PR back through CI when the base has mov
 under a file it touches. Steps, in order, stopping at the first hold:
 
 1. The PR is open and its head on the remote is the head GitHub reports.
-2. Freshness: the head has a green run of the test workflow, and no file the PR
-   touches changed on the base after that run started. A stale PR gets
+2. Freshness: the head has a green run of each test workflow (`--tests-workflow`,
+   repeatable), and no file the PR touches changed on the base after the earliest
+   of those runs started. A stale PR gets
    `gh pr update-branch`, so CI re-runs, and is held.
 3. A clean merge of the head onto the current base, in a throwaway worktree.
 4. The lint command passes in that worktree.
@@ -132,15 +133,19 @@ class Gate:
         if fetched != head:
             raise Held(f"head moved: GitHub reports {head[:7]}, the remote has {fetched[:7]}")
 
-    def freshness(self, head: str) -> str:
+    def green_started(self, head: str, workflow: str) -> str:
         runs = gh_json(self.gh, ["run", "list", "--repo", self.repo, "--commit", head,
-                                 "--workflow", self.args.tests_workflow,
+                                 "--workflow", workflow,
                                  "--json", "conclusion,status,createdAt", "--limit", "20"],
-                       "the test workflow runs")
+                       f"the {workflow} runs")
         green = sorted(str(r["createdAt"]) for r in runs if r.get("conclusion") == "success")
         if not green:
-            raise Held(f"no green {self.args.tests_workflow} run on head {head[:7]}")
-        started = green[-1]
+            raise Held(f"no green {workflow} run on head {head[:7]}")
+        return green[-1]
+
+    def freshness(self, head: str) -> str:
+        # The earliest of each workflow's latest green start: a base change after it reached no CI run.
+        started = min(self.green_started(head, w) for w in self.args.tests_workflow or ["Tests"])
         merge_base = git(self.checkout, "merge-base", self.base, head).stdout.strip()
         touched = set(git(self.checkout, "diff", "--name-only", merge_base, head).stdout.split())
         moved = set(git(self.checkout, "log", self.base, f"--since={started}",
@@ -243,7 +248,9 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     p.add_argument("--repo", help="owner/name; defaults to the origin remote")
     p.add_argument("--base", default="main", help="base branch (default: main)")
     p.add_argument("--checkout", default=".", help="the integration checkout (default: .)")
-    p.add_argument("--tests-workflow", default="Tests", help="workflow whose green run dates the head")
+    p.add_argument("--tests-workflow", action="append", default=[], metavar="NAME",
+                   help="a workflow whose green run dates the head; repeat for each workflow "
+                        "behind a required check (default: Tests)")
     p.add_argument("--lint-cmd", default="make lint")
     p.add_argument("--regen-cmd", default="make regen")
     p.add_argument("--closes", type=int, action="append", default=[], metavar="ISSUE",
