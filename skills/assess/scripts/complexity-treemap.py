@@ -76,7 +76,6 @@ import fnmatch
 import json
 import math
 import shutil
-import subprocess
 import sys
 import uuid
 from collections.abc import Callable, Sequence
@@ -105,6 +104,7 @@ from lib.run_context_types import (
     Distribution, FnCcnBlock, GeneratedExclusion, KeyholeBudget,
     ScoredHotspotRow, SizeBlock, SubtreeTokens,
 )
+from lib.complexity import scc_scan
 from lib.complexity.scc_coverage import (
     DATA_LANGUAGES, backend_by_language, complexity_unreliable, file_level_by_language,
 )
@@ -308,25 +308,11 @@ def scc_scores(
         return {}
     extra_dirs = extra_exclude_dirs or set()
     extra_pats = extra_exclude_patterns or []
-    # scc's --exclude-dir wants a comma-separated list. Merge defaults with
-    # user-supplied dirs so scc skips them at scan time (cheaper than
-    # filtering in Python after the fact).
-    excludes = ",".join(sorted(EXCLUDE_DIRS | extra_dirs))
-    try:
-        raw = subprocess.run(
-            ["scc", "--by-file", "--format", "json",
-             f"--exclude-dir={excludes}", str(root)],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
-        ).stdout
-    except (subprocess.CalledProcessError, FileNotFoundError) as e:
-        print(f"warning: scc failed ({e}); continuing without scc scores",
-              file=sys.stderr)
-        return {}
-    try:
-        payload = json.loads(raw)
-    except json.JSONDecodeError:
-        print("warning: scc returned invalid JSON; continuing without scc scores",
-              file=sys.stderr)
+    # scc skips the excluded dirs at scan time (--exclude-dir). In a git repo it
+    # reads past .gitignore and the tracked list filters instead (#1772).
+    tracked = scc_scan.tracked_under(root)
+    payload = scc_scan.walk(root, EXCLUDE_DIRS | extra_dirs, tracked is not None)
+    if payload is None:
         return {}
     scores: dict[Path, tuple[int, float]] = {}
     for lang_block in payload:
@@ -335,6 +321,8 @@ def scc_scores(
             try:
                 rel = path.relative_to(root)
             except ValueError:
+                continue
+            if tracked is not None and path not in tracked:
                 continue
             if not include_artifacts and _is_build_artifact(rel):
                 continue
@@ -395,6 +383,7 @@ def collect(root: Path, by: str = "complexity",
             scc_languages: dict[Path, str] | None = None,
             fn_names: dict[Path, str] | None = None,
             fn_backends: dict[Path, str] | None = None,
+            read: set[Path] | None = None,
             ) -> tuple[list[tuple[Path, int, float, str]], str,
                        dict[Path, int] | None, str | None,
                        dict[Path, list[float]]]:
@@ -432,6 +421,9 @@ def collect(root: Path, by: str = "complexity",
 
     `fn_backends`, when a dict, receives the backend name of every path scored
     by a backend other than lizard (`write_stats` defaults the rest to lizard).
+
+    `read`, when a set, receives every path a backend returned, those with no
+    code line included (`_scc_unread` counts none of them as unread).
     """
     lz = lizard_scores(
         root, include_artifacts=include_artifacts,
@@ -453,6 +445,7 @@ def collect(root: Path, by: str = "complexity",
     for path, (loc, cx) in sc.items():
         if path not in lz:
             files.append((path, loc, cx, "scc"))
+    (set() if read is None else read).update(lz, sc)
     files = [f for f in files if f[1] > 0]
     if scope is not None:
         files = [f for f in files if scope.contains(f[0])]
@@ -497,6 +490,20 @@ def collect(root: Path, by: str = "complexity",
             effective_by = "complexity"
 
     return files, effective_by, aux_data, aux_label, fn_ccn_by_path
+
+
+def _scc_unread(root: Path, read: set[Path],
+                include_artifacts: bool, extra_dirs: set[str],
+                extra_patterns: list[str], scope: Scope | None) -> scc_scan.SccUnread | None:
+    """Tracked files scc could score that this run did not, warning when any (#1772)."""
+    def skip(path: Path, rel: Path) -> bool:
+        if _is_user_excluded(rel, set(), extra_patterns) or (scope is not None and not scope.contains(path)):
+            return True
+        return not include_artifacts and (_is_build_artifact(rel) or generated_reason(path) is not None)
+    block = scc_scan.unread(root, read, EXCLUDE_DIRS | extra_dirs, skip)
+    if block is not None and block["files"] != 0:
+        print(f"warning: not read by scc: {scc_scan.describe(block)}", file=sys.stderr)
+    return block
 
 
 DOMINANCE_WARN_THRESHOLD = 0.30  # one file >30% of total LOC = suspicious
@@ -816,25 +823,6 @@ def _lizard_version() -> str:
         return "unknown"
 
 
-def _scc_version() -> str | None:
-    """Capture the installed scc version, or ``None`` when scc is not on PATH.
-
-    scc prints ``scc version 3.7.0``; the trailing token is the version. Only
-    stamped into the sidecar when scc actually scored files, so its absence in
-    the stats is honest (scc contributed nothing) rather than a false "unknown".
-    """
-    if shutil.which("scc") is None:
-        return None
-    try:
-        out = subprocess.run(["scc", "--version"], capture_output=True, text=True,
-                             encoding="utf-8", errors="replace", check=True).stdout.strip()
-    except (subprocess.SubprocessError, OSError):
-        return None
-    if not out:
-        return None
-    return out.split()[-1]
-
-
 def _tool_versions(files: list[tuple[Path, int, float, str]]) -> dict[str, str]:
     """Map the complexity backends that scored this run to their versions.
 
@@ -844,7 +832,7 @@ def _tool_versions(files: list[tuple[Path, int, float, str]]) -> dict[str, str]:
     """
     versions: dict[str, str] = {"lizard": _lizard_version()}
     if any(f[3] == "scc" for f in files):
-        scc_v = _scc_version()
+        scc_v = scc_scan.version()
         if scc_v is not None:
             versions["scc"] = scc_v
     return versions
@@ -1117,7 +1105,8 @@ def write_stats(files: list[tuple[Path, int, float, str]],
                 excluded_generated: list[GeneratedExclusion] | None = None,
                 languages_by_path: dict[Path, str] | None = None,
                 fn_name_by_path: dict[Path, str] | None = None,
-                fn_backend_by_path: dict[Path, str] | None = None) -> None:
+                fn_backend_by_path: dict[Path, str] | None = None,
+                scc_unread: scc_scan.SccUnread | None = None) -> None:
     """Write a JSON stats sidecar summarising the treemap data.
 
     Consumed by the /assess skill: percentiles drive Layer 3 (linter) scoring,
@@ -1176,6 +1165,9 @@ def write_stats(files: list[tuple[Path, int, float, str]],
     magnitude below their language's median density (``lib.complexity.scc_coverage``,
     issue #590); the run reports them as a ``COMPLEXITY_UNRELIABLE`` anomaly.
     Their rows still rank on the scc figure, which the report labels approximate.
+
+    ``scc_unread`` counts the tracked files scc could score that this run did not
+    (``lib.complexity.scc_scan``, #1772); null when there is nothing to compare.
 
     ``top_hotspots``, ``top_complex`` and ``top_large`` each rank on their own
     key (composite score, aggregate ccn, loc) and break ties on the path
@@ -1247,6 +1239,8 @@ def write_stats(files: list[tuple[Path, int, float, str]],
         "files": file_ccn_rows(enriched),
         # scc-only files whose ccn is implausibly low for their size (#590).
         "complexity_unreliable": complexity_unreliable(files, langs, fn_ccn_by_path, root),
+        # Tracked files of an scc language that were not scored (#1772).
+        "scc_unread": scc_unread,
     }
 
     out_path.write_text(json.dumps(stats, indent=2), encoding="utf-8")
@@ -1424,6 +1418,7 @@ def main() -> int:
     scc_languages: dict[Path, str] = {}
     fn_names: dict[Path, str] = {}
     fn_backends: dict[Path, str] = {}
+    read: set[Path] = set()
     files, effective_by, aux_data, aux_label, fn_ccn_by_path = collect(
         root, by="hotspot", include_artifacts=args.include_artifacts,
         extra_exclude_dirs=extra_dirs,
@@ -1433,11 +1428,14 @@ def main() -> int:
         scc_languages=scc_languages,
         fn_names=fn_names,
         fn_backends=fn_backends,
+        read=read,
     )
+    unread = _scc_unread(root, read, args.include_artifacts, extra_dirs, extra_patterns, scope)
     if not files:
         print(_no_files_message(scope, excluded_generated), file=sys.stderr)
         if args.stats and shutil.which("scc"):  # scc reads every language: a measured empty set (#959)
-            write_stats([], aux_data, aux_label, root, args.stats, excluded_generated=excluded_generated)
+            write_stats([], aux_data, aux_label, root, args.stats,
+                        excluded_generated=excluded_generated, scc_unread=unread)
         return 1
 
     _warn_if_dominated_by_one_file(files)
@@ -1471,7 +1469,7 @@ def main() -> int:
                     fn_ccn_by_path=fn_ccn_by_path, tokens_by_path=tokens,
                     churn_degenerate=churn_degenerate, excluded_generated=excluded_generated,
                     languages_by_path=scc_languages, fn_name_by_path=fn_names,
-                    fn_backend_by_path=fn_backends)
+                    fn_backend_by_path=fn_backends, scc_unread=unread)
     return 0
 
 

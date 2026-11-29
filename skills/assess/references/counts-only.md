@@ -87,6 +87,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 - `promissory_markers.families`
 - `stats_summary.fn_ccn.backend_by_language`
 - `stats_summary.fn_ccn.file_level_by_language`
+- `stats_summary.scc_unread.languages`
 - `tool_versions`
 - `unit_readings.units.blocks`
 - `unit_readings.units.blocks.promissory_markers.families`
@@ -959,6 +960,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `stats_summary.top_large.max_fn_name` | dropped |
 | `stats_summary.complexity_unreliable.path` | path (hashed when hashing is on) |
 | `stats_summary.complexity_unreliable.language` | token |
+| `stats_summary.scc_unread.scc_version` | token |
 | `pruned_hotspots` | path (hashed when hashing is on) |
 | `retired_excluded_hotspots` | path (hashed when hashing is on) |
 | `dropped_first_flagged` | path (hashed when hashing is on) |

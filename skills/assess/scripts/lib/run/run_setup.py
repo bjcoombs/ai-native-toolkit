@@ -227,6 +227,19 @@ def unfinalized_exclusions(
     )
 
 
+def _scc_gap(current: Mapping[str, Any], prior: Mapping[str, Any] | None) -> dict[str, Any]:
+    """The ``stats_summary`` keys that show files gone from the treemap (#1772):
+    ``scc_unread`` (``lib/complexity/scc_scan.py``) and the prior run's
+    ``prior_files_scored``. Each is left out when the sidecar has no figure."""
+    out: dict[str, Any] = {}
+    if isinstance(current.get("scc_unread"), dict):
+        out["scc_unread"] = current["scc_unread"]
+    before = (prior or {}).get("files_scored")
+    if isinstance(before, int) and current.get("available") is not False:
+        out["prior_files_scored"] = before
+    return out
+
+
 def run_header(
     run_id: str, run_date: str, scope: ResolvedScope,
     measured_commit: dict[str, Any], current: dict[str, Any], prior: dict[str, Any] | None,
@@ -276,6 +289,7 @@ by the same step just before it rewrites findings.json, and ``prior_level`` just
             # scc-only files with implausibly low ccn (issue #590); [] for an
             # older sidecar that predates the check.
             "complexity_unreliable": current.get("complexity_unreliable", []),
+            **_scc_gap(current, prior),
         },
         "instruction_files": grading[0],
         "instructions_grade": grading[1],

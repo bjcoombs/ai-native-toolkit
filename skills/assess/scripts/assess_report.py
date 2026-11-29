@@ -75,6 +75,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.assess_diagrams import diagrams_section
 from lib.card_facts import CardFact
+from lib.complexity.scc_scan import describe
 from lib.fleet.runner import repository_name
 from lib.assess_diagrams_review import build_all
 from lib.scoring.headline import GLOSSARY_URL, as_headline
@@ -126,7 +127,7 @@ SECTION_RENDERERS: dict[str, Template] = {
     "diagrams": Template("$diagrams_section\n\n"),
     "metrics": Template("""## Metrics Dashboard
 
-- **Files scored:** $files_scored
+- **Files scored:** $files_scored$unread_line
 - **Total LOC:** $loc_total
 - **Complexity profile:** p95 LOC $loc_p95 (max $loc_max$loc_split), p95 CCN $ccn_p95 (max $ccn_max)
 - **Churn window:** $churn_window
@@ -493,6 +494,16 @@ GLOSSARY_LINE = (
 )
 
 
+def _unread_line(stats: dict[str, Any]) -> str:
+    """The metrics line naming tracked files scc did not score (#1772); ``""``
+    when there are none or the run had nothing to compare."""
+    block = stats.get("scc_unread")
+    if not block or block.get("files") == 0:
+        return ""
+    return (f"\n- **Not read by scc:** {describe(block)}. "
+            "They are missing from the heatmap.")
+
+
 def render_summary_section(ctx: dict[str, Any]) -> str:
     """The top card (``lib/top_card.py``, #1252), with a line naming the scans a profile's plan left
     out (``_narrowed_line``, #1268), then the glossary line (``GLOSSARY_LINE``),
@@ -577,6 +588,7 @@ def render_report(ctx: dict[str, Any], repo_name: str, assess_dir: Path | None =
         headline=_headline_markdown(ctx),
         diagrams_section=diagrams_section(build_all(ctx), assess_dir),
         files_scored=_fmt(stats.get("files_scored", 0)),
+        unread_line=_unread_line(stats),
         loc_total=_fmt(loc.get("total")),
         loc_p95=_fmt(loc.get("p95")),
         loc_max=_fmt(loc.get("max")),
