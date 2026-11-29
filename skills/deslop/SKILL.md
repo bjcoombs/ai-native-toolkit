@@ -26,7 +26,7 @@ Either mode can add the plain-language rules on top: `/deslop --plain`, below.
 2. Then apply `references/plain-language-rules.yaml`. Read the whole file before you start.
 3. Report the deslop findings first, then the plain-language findings. Cite each by its rule id.
 
-The rule ids are `instruction-length` (20 words), `description-length` (25 words), `one-instruction`, `active-voice`, `no-ing-nouns` and `glossary`. The file defines an instruction and a description, and says which breaches are advice only. The glossary fixes one word for each toolkit term: write "not measured", never "unknown".
+The rule ids are `instruction-length` (20 words), `description-length` (25 words), `one-instruction`, `active-voice`, `no-ing-nouns` and `glossary`. The file defines an instruction and a description, and says which breaches are advice only. The glossary fixes one word for each toolkit term, in that term's meaning only. For a condition's state, write "not measured", never "unknown". "Unknown" in its everyday sense stays.
 
 Where the two rule sets disagree, the stricter rule wins:
 

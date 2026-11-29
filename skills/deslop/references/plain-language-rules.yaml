@@ -51,7 +51,7 @@ rules:
   - id: active-voice
     statement: >-
       Use the active voice. Name who or what does the action. A description may
-      use the passive when the actor is unknown or does not matter.
+      use the passive when no one knows the actor, or the actor does not matter.
     applies_to: {instruction: breach, description: advice}
     detect:
       be_forms: [am, is, are, was, were, be, been, being, get, gets, got]
@@ -63,7 +63,8 @@ rules:
                               shown, taken, told, written]
       # Words with a participle ending that are not participles.
       not_participles: [open, often, even, seven, ten, then, red, need, seed,
-                        speed, hundred, token]
+                        speed, hundred, token, green, between, indeed,
+                        sudden, golden, linen, queen, screen]
 
   - id: no-ing-nouns
     statement: >-
@@ -88,8 +89,11 @@ rules:
       meaning.
     applies_to: {instruction: breach, description: breach}
 
-# The project's fixed terms. `avoid` lists words that a writer reaches for in place
-# of the term. A checker flags an `avoid` word as a whole word, case-insensitively.
+# The project's fixed terms. `avoid` lists the words or phrases a writer reaches for
+# in place of the term, in the term's meaning. Where a word has an everyday sense
+# too ("unknown", "satisfied"), the entry lists a phrase that ties it to the term's
+# meaning instead of the bare word. A checker flags an `avoid` entry as a whole word
+# or phrase, case-insensitively.
 glossary:
   - term: gate
     means: A condition that must hold before a repository reaches a Step.
@@ -104,13 +108,14 @@ glossary:
     avoid: [criterion, criteria]
   - term: met
     means: The state of a condition verified at this commit.
-    avoid: [satisfied, fulfilled]
+    avoid: [condition is satisfied, conditions are satisfied, condition is fulfilled]
   - term: unmet
     means: The state of a condition that was checked and found absent.
-    avoid: [unsatisfied, unfulfilled]
+    avoid: [condition is unsatisfied, unsatisfied condition, unfulfilled condition]
   - term: not measured
     means: The state of a condition the run could not see, shown with its reason.
-    avoid: [unknown, unmeasured, not checked]
+    avoid: [reads unknown, read unknown, shows unknown, state is unknown,
+            unknown state, unmeasured]
   - term: hazard
     means: A harmful practice that can hold a gate while it is met.
     avoid: [anti-pattern, antipattern, red flag]
