@@ -54,7 +54,7 @@ precedes every gate line.
    as a gate not held (#1640); when every blocking gate reads so, the line opens ``Step 3 not
    measured:`` in place of ``Blocks Step 3:``. The
    Start here line then names the hazard's fix, or says nothing is to do while the decline
-   stands and how to lift it. When that one gate is all that
+   stands and how to lift it (the agent-level marker, or the ``.disabled`` hook files). When that one gate is all that
    stands below a higher Step whose other gates already hold (``headline.one_change_ceiling``,
    #1333), the line adds ``; that one change reaches Step 3.``. When the monorepo unit roll-up
    (``unit_rollup.learn_from``, #1155) names a unit that already holds the first blocking
@@ -120,6 +120,7 @@ from lib.scoring.headline import (GATE_CHANGE, GATE_NOUN, GLOSSARY_URL, gate_not
 from lib.scoring.step_reading import first_measured, next_unread, step_reading, unread_gap
 from lib.scoring.levels import MaturityModel
 from lib.model_change import model_changed_line
+from lib.run.decline_markers import HOOKS_DISABLED
 from lib.since_last_run import FIRST_RUN, UNKNOWN_CLOSED, step_words
 from lib.vocabulary import IN_PLACE
 
@@ -226,8 +227,12 @@ def _special_start(level: Mapping[str, Any], blocker: Mapping[str, Any]) -> tupl
         return (f"Start here: {_sentence(task[:1].upper() + task[1:])}",
                 f"Done when: the next `/assess` run no longer reads the hazard {cid}.")
     if blocker.get("state") == "declined":
-        return ("Start here: nothing, while the repository declines agents. To lift the decline, "
-                "remove `.assess/agents-declined.json`.",
+        declined = level.get("declined")
+        hooks = isinstance(declined, list) and any(
+            isinstance(d, Mapping) and d.get("id") == cid and d.get("source") == HOOKS_DISABLED for d in declined)
+        why, lift = (("the repository's agent hooks are disabled", "remove the `.disabled` suffix from those hook files")
+                     if hooks else ("the repository declines agents", "remove `.assess/agents-declined.json`"))
+        return (f"Start here: nothing, while {why}. To lift the decline, {lift}.",
                 f"Done when: the decline is lifted and the next `/assess` run reads {cid} met.")
     return None
 

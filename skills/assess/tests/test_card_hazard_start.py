@@ -89,3 +89,14 @@ def test_a_hazard_behind_an_unmet_first_gate_leaves_the_action_in_place() -> Non
     unmet = {"kind": "gate", "gate": "instructions", "condition": "instr.1", "state": "unmet"}
     level["next_step"]["blockers"].insert(0, unmet)
     assert start_lines(level, STALE)[0] == "Start here: `old step`"
+
+
+def test_disabled_hook_files_are_never_told_to_remove_the_agents_marker() -> None:
+    """A model may gate on the hook condition, which disabled hook files decline."""
+    level = {"next_step": {"step": 2, "blockers": [
+        {"kind": "gate", "gate": "hooks", "condition": "ops.2", "state": "declined"}]},
+        "declined": [{"id": "ops.2", "source": "hooks_disabled"}]}
+    start, done = start_lines(level, STALE)
+    assert start == ("Start here: nothing, while the repository's agent hooks are disabled. To lift the "
+                     "decline, remove the `.disabled` suffix from those hook files.")
+    assert done == "Done when: the decline is lifted and the next `/assess` run reads ops.2 met."
