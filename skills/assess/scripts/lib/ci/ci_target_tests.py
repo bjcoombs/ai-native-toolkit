@@ -23,7 +23,8 @@ the directory make runs in for includes, nested runs and the up-to-date check. T
 not on the line, so every tracked build file the step may use (the path itself, or the same
 path under any directory) is read, and the readings must agree; a file read in full with no
 recipe for an asked target is not one the step uses. A run that lists, dry-runs,
-ignores errors or overrides the environment (``make -n``, ``-i``, ``-q``, ``-e``, an unknown
+ignores errors, overrides the environment or marks a target done (``make -n``, ``-i``, ``-q``,
+``-e``, ``-o lint``, a long option outside ``_MAKE_LONG_FOLLOWED`` such as ``--dry``, an unknown
 ``just`` option) is not followed. ``next_cwd`` gives the directory after a ``cd`` segment.
 
 Callers (``lib.ci.ci_lines`` through ``lib.ci.ci_scripts.ScriptTree.target``) use a definite
@@ -45,7 +46,7 @@ from lib.ci.ci_action_inputs import ReadLocal
 from lib.ci.ci_build_follower import _MAKEFILES, _make_options
 from lib.ci.check_command import is_info_invocation
 from lib.ci.ci_lint_gates import line_commands
-from lib.ci.ci_recipe_files import UNRESOLVED, Recipe, RecipeFile, parse_justfile, parse_makefile
+from lib.ci.ci_recipe_files import NOT_FOLLOWED_LETTERS, UNRESOLVED, Recipe, RecipeFile, parse_justfile, parse_makefile
 from lib.ci.ci_test_command import is_test_command, test_verdict
 from lib.command_flags import make_args
 from lib.instructions.command_resolver import command_words
@@ -59,11 +60,12 @@ _MAX_VISITS = 2000   # targets read per command; past it the reading is null
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
 UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
-# make options that run nothing, ignore a failure or let the environment override the files.
-_MAKE_NOT_FOLLOWED = frozenset({
-    "--dry-run", "--just-print", "--recon", "--question", "--touch", "--ignore-errors", "--help",
-    "--print-data-base", "--environment-overrides", "--version"})
-_MAKE_NOT_FOLLOWED_LETTERS = frozenset("nqtiphev")
+# Long make options that leave what runs as the files say; any other one is not followed.
+_MAKE_LONG_FOLLOWED = frozenset({
+    "--keep-going", "--silent", "--quiet", "--no-print-directory", "--print-directory", "--jobs",
+    "--load-average", "--max-load", "--always-make", "--directory", "--file", "--makefile",
+    "--warn-undefined-variables", "--no-builtin-rules", "--no-builtin-variables", "--output-sync",
+    "--debug", "--trace", "--no-silent", "--no-keep-going", "--stop", "--shuffle"})
 _JUST_FLAGS = frozenset({"-q", "--quiet", "-v", "-vv", "--verbose", "--yes", "--timestamp"})
 _JUST_VALUED = frozenset({"--color", "--set", "-f", "--justfile", "-d", "--working-directory"})
 _JUST_FILES = ("justfile", ".justfile")
@@ -131,10 +133,11 @@ class _Walk:
     def _make(self, args: list[str], cwd: str, exact: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
         directory, named, rest = _make_options(args)
         for word in rest:
-            if word in _MAKE_NOT_FOLLOWED or (word[:1] == "-" and word[1:2] != "-"
-                                              and set(word[1:]) & _MAKE_NOT_FOLLOWED_LETTERS
-                                              and not re.fullmatch(r"-[jlo]\S*", word)):
-                return None
+            if word.startswith("--") and not word.split("=", 1)[0] in _MAKE_LONG_FOLLOWED:
+                return None   # --dry, --old-file=x, an abbreviation GNU make accepts
+            if word[:1] == "-" and word[1:2] != "-" and not re.fullmatch(r"-[jl][\d.]*", word) \
+                    and set(word[1:].split("=")[0]) & NOT_FOLLOWED_LETTERS:
+                return None   # -n, -ik, -o lint (make never remakes lint)
         base = next_cwd(cwd, ["cd", directory]) if directory else cwd
         if base is None:
             return None

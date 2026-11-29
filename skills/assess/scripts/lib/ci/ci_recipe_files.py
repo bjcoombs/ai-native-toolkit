@@ -15,7 +15,7 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   file ``local_reader`` cannot read (it returns an empty text) is unread. A variable set
   inside a conditional, by ``define``, by ``!=`` or per target is never used.
   ``.ONESHELL``, ``.IGNORE``, ``.RECIPEPREFIX``, ``.SHELLFLAGS`` without ``-c``, a ``SHELL``
-  that is not a POSIX shell, ``MAKEFLAGS`` with ``-i`` and an include the reader cannot
+  that is not a POSIX shell, ``MAKEFLAGS`` that dry-runs, ignores errors or skips a target (``-i``, ``-n``, ``-o``) and an include the reader cannot
   read make the file unread; a rule or recipe line inside a conditional makes that rule unread.
   A single-colon target defined twice keeps the merged prerequisites and only the last
   recipe with lines, as make does; ``::`` rules stay separate. A first rule whose target is a
@@ -143,6 +143,22 @@ def _make_lines(text: str, directory: str, read: ReadLocal, depth: int = 0) -> l
     return out
 
 
+# make options under which a recipe may not run or its failure not count (-n, -q, -t, -i, -e,
+# -o / -W / -E and their long forms, which GNU make also takes abbreviated).
+NOT_FOLLOWED_LETTERS = frozenset("nqtiepoWEh")
+NOT_FOLLOWED_LONG = ("--dry", "--just", "--recon", "--quest", "--touch", "--ignore", "--env",
+                     "--old", "--assume", "--what", "--new", "--eval", "--help", "--print-d",
+                     "--version")
+
+
+def _runs_nothing_flag(word: str) -> bool:
+    """A ``MAKEFLAGS`` word that dry-runs, ignores errors or skips a target."""
+    if word.startswith("--"):
+        return word.startswith(NOT_FOLLOWED_LONG)
+    letters = word[1:] if word.startswith("-") else word
+    return letters.isalpha() and bool(set(letters) & NOT_FOLLOWED_LETTERS)
+
+
 def _file_unread(name: str, value: str) -> str:
     """Why a special variable leaves the Makefile unread, or empty."""
     if name == ".RECIPEPREFIX":
@@ -151,7 +167,7 @@ def _file_unread(name: str, value: str) -> str:
         return "SHELL"
     if name == ".SHELLFLAGS" and not re.search(r"(?:^|\s)-\w*c\w*$", value.strip()):
         return ".SHELLFLAGS"
-    if name in ("MAKEFLAGS", "MFLAGS") and re.search(r"(?:^|\s)(?:--ignore-errors|-[a-zA-Z]*i[a-zA-Z]*|i\w*)(?:\s|$)", value):
+    if name in ("MAKEFLAGS", "MFLAGS") and any(_runs_nothing_flag(w) for w in value.split()):
         return "MAKEFLAGS"
     return ""
 
@@ -258,7 +274,9 @@ class _MakeReader:
         values = self.known()
         for target, recipes in self.file.recipes.items():
             for recipe in recipes:
-                recipe.lines = [(expand_make(c, values, target), ignored) for c, ignored in recipe.lines]
+                # make reads the @ / - / + prefixes after expanding the line ($(Q)pytest, Q = @)
+                recipe.lines = [(line, ignored or late) for c, ignored in recipe.lines
+                                for line, late in [_strip_prefix(expand_make(c, values, target))]]
         self.file.phony = set(self.phony)
         if self.goal:
             self.file.default = expand_make(self.goal, values, "")

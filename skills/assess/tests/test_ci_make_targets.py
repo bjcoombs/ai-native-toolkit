@@ -351,3 +351,31 @@ def test_a_shared_prerequisite_graph_is_read_once_per_target() -> None:
         lines += [f"a{i}: a{i + 1} b{i + 1}", f"b{i}: a{i + 1} b{i + 1}"]
     lines += ["a30:\n\truff check .", "b30:\n\truff check ."]
     assert _target("make check", {"Makefile": "\n".join(lines) + "\n"}) is False
+
+
+# Review of #1832, fifth round: prefixes after expansion, and options whose targets make skips.
+@pytest.mark.parametrize(("makefile", "expected"), [
+    ("Q = @\ncheck:\n\t$(Q)go test ./...\n", True),
+    ("Q = @\ncheck:\n\t$(Q)pytest\n", True),
+    ("IGNORE = -\ncheck:\n\t$(IGNORE) pytest\n", None),   # - after expansion ignores the failure
+    ("MAKEFLAGS += -n\ncheck:\n\tpytest\n", None),
+    ("MAKEFLAGS += --dry-run\ncheck:\n\tpytest\n", None),
+    ("MAKEFLAGS += --no-print-directory -rR\ncheck:\n\tpytest\n", True),
+])
+def test_prefixes_and_makeflags(makefile: str, expected: bool | None) -> None:
+    assert _target("make check", {"Makefile": makefile}) is expected
+
+
+@pytest.mark.parametrize("text", [
+    "make -o lint check", "make --old-file=lint check", "make --assume-old lint check", "make -W lint check",
+    "make --dry check", "make --just-p check", "make --quest check", "make --ignore check", "make --env check",
+])
+def test_options_whose_targets_make_skips_are_not_followed(text: str) -> None:
+    files = {"Makefile": "check: lint\n\truff check .\nlint:\n\tpytest\n"}
+    assert _target(text, files) is None
+
+
+@pytest.mark.parametrize("text", ["make -j4 check", "make -j 4 check", "make -k check", "make -s check",
+                                  "make --no-print-directory check", "make -l2.5 check"])
+def test_options_that_keep_the_reading(text: str) -> None:
+    assert _target(text, {"Makefile": _LINT_AND_TEST}) is True
