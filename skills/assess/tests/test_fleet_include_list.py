@@ -374,3 +374,9 @@ def test_glab_read_decodes_base64_and_refuses_the_rest(monkeypatch: pytest.Monke
     assert api.read("g/a", "bad.yml", "main") is None
     assert api.read("g/a", "big.yml", "main") is None
     assert api.read("g/a", "gone.yml", "main") is None
+
+
+def test_the_report_names_the_reposync_skill_to_clone_with() -> None:
+    """The renamed skill is invoked as /reposync; no `reposync` executable is installed (#1717)."""
+    text = fil.report([], "out/include-projects.txt", "gitlab.example.com")
+    assert "Clone them with: /reposync --provider gitlab --host gitlab.example.com" in text

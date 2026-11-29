@@ -192,7 +192,7 @@ def report(checked: Sequence[Checked], list_path: str, host: str,
     missing = [c for c in checked if c.status != "reachable"]
     lines = [f"{len(checked)} CI include projects checked, {reachable} reachable, "
              f"written to {list_path}.",
-             f"Clone them with: reposync --provider gitlab --host {host} --from-list {list_path}"]
+             f"Clone them with: /reposync --provider gitlab --host {host} --from-list {list_path}"]
     if missing:
         lines += ["", f"{len(missing)} not reachable:", "",
                   "| Project | Status | Named by |", "|---|---|---|"]

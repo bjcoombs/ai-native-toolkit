@@ -124,8 +124,9 @@ esac
 
 # Names reposync owns directly under the root, lowercase. The archived-repos
 # cache is written on every real sync. The legacy status directory is no
-# longer created, but older reposync versions still remove it at the start and
-# end of each run against the same root, so a checkout there would be lost.
+# longer created, but older versions (named ghsync before #1717) still remove
+# it at the start and end of each run against the same root, so a checkout
+# there would be lost.
 # gitlab_reject_unsafe_paths skips any path whose first segment is one of
 # these, so add a new root entry here, not as a bare literal.
 ARCHIVED_CACHE_NAME=".gh_archived_repos"
