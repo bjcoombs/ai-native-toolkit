@@ -230,7 +230,7 @@
     },
     {
       "id": "core.guardrails",
-      "revision": 3
+      "revision": 4
     },
     {
       "id": "core.headline",
@@ -386,7 +386,7 @@
     },
     {
       "id": "core.secrets_guard",
-      "revision": 6
+      "revision": 7
     },
     {
       "id": "core.sensitive_instruction_content",
