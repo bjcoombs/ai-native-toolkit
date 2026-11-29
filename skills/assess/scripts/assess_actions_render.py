@@ -28,7 +28,10 @@ Subcommands, each reading ``<assess-dir>`` (default ``<repo>/.assess``):
   names a ``condition`` ends with the condition marker (#810,
   ``<!-- assess:condition=<row id>@<level>[ sub=<letters>] model=<levels_version> -->``,
   the model read from ``run-context.json`` ``level.levels_version``) and carries it as
-  ``marker``; format and match rules: ``lib/report/backlog_items.py``.
+  ``marker``; format and match rules: ``lib/report/backlog_items.py``. An item whose entry's
+  ``scope`` the repository's CODEOWNERS file gives an owner (#1648) carries ``owners`` and an
+  Owner line in Context (a sub-item takes its parent's); with none, the item has neither.
+  Rules: ``lib/report/action_scope.py``.
 - ``plan --existing FILE [--label NAME] [--report-link URL]`` prints the ``items`` array with
   a ``filing`` step on each (``create``, ``reuse`` or ``reuse_and_mark`` with the number and
   the ``marked_body`` to write back), matched against the tracker's items in ``FILE``
@@ -120,6 +123,7 @@ from typing import NotRequired, TypedDict
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.assess_config import BacklogModeError, load_backlog_mode, load_backlog_wip  # noqa: E402
+from lib.report.action_scope import action_owners  # noqa: E402
 from lib.report.backlog_items import (  # noqa: E402
     DEFAULT_LABEL,
     FilingStep,
@@ -167,6 +171,7 @@ class TrackerItem(TypedDict):
     body: str
     label: NotRequired[str]
     marker: NotRequired[str]
+    owners: NotRequired[list[str]]  # the CODEOWNERS handles the item goes to (#1648)
     filing: NotRequired[FilingStep]
     wip: NotRequired[WipStep]
     declined: NotRequired[str]  # a 6b offer declined before: who, when, under which model (#1543)
@@ -288,11 +293,13 @@ def _finding_line(entry: Entry) -> str:
     return f"{head} in {files}" if files else head
 
 
-def render_item_body(entry: Entry, report_link: str | None = None, *, parent: str = "", marker: str = "") -> str:
+def render_item_body(entry: Entry, report_link: str | None = None, *, parent: str = "", marker: str = "",
+                     owners: Sequence[str] = ()) -> str:
     """One tracker item's body: the finding first, then the change, its exit and fence, then context.
 
     ``parent`` is set for a sub-item: a line naming the parent action follows the finding.
-    ``marker`` (the condition marker, #810) is the body's last line when set.
+    ``marker`` (the condition marker, #810) is the body's last line when set; ``owners`` adds the
+    Context block's Owner line (#1648).
     """
     lead = _finding_line(entry)
     parts = [lead, ""] if lead else []
@@ -304,6 +311,8 @@ def render_item_body(entry: Entry, report_link: str | None = None, *, parent: st
     parts += ["### Done when", f"- {_md(_text(entry, 'done_when'))}", ""]
     parts += ["### Scope fence", _md(_text(entry, "scope_fence")), ""]
     parts += ["### Context", f"- Layer: {_layer(entry) or EMPTY}", f"- Effort: {_text(entry, 'effort') or EMPTY}"]
+    if owners:
+        parts.append(f"- Owner (CODEOWNERS): {' '.join(owners)}")
     if report_link:
         parts.append(f"- Full report: {report_link}")
     parts += ["", "---", FOOTER]
@@ -357,8 +366,11 @@ def _marker(entry: Entry, model: str | None, sub: str = "") -> str:
     return condition_marker(condition, model, sub) if condition else ""
 
 
-def _item(rank: int, title: str, body: str, marker: str, label: str = "") -> TrackerItem:
+def _item(rank: int, title: str, body: str, marker: str, label: str = "",
+          owners: Sequence[str] = ()) -> TrackerItem:
     item = TrackerItem(rank=rank, title=title, body=body)
+    if owners:
+        item["owners"] = list(owners)
     if label:
         item["label"] = label
     if marker:
@@ -366,8 +378,9 @@ def _item(rank: int, title: str, body: str, marker: str, label: str = "") -> Tra
     return item
 
 
-def _sub_item(entry: Entry, sub: Entry, report_link: str | None, model: str | None = None) -> TrackerItem:
-    """One sub-item as its own item: its own change and exit, the parent's finding, fence and context."""
+def _sub_item(entry: Entry, sub: Entry, report_link: str | None, model: str | None = None,
+              owners: Sequence[str] = ()) -> TrackerItem:
+    """One sub-item as its own item: its own change and exit, the parent's finding, fence, context and owners."""
     label = _sub_label(entry, sub)
     merged = {
         **entry, "action": _text(sub, "action"), "done_when": _text(sub, "done_when"),
@@ -376,21 +389,23 @@ def _sub_item(entry: Entry, sub: Entry, report_link: str | None, model: str | No
     }
     parent = f"**Sub-action {_md(label)} of action {_rank(entry)}:** {_md(_title(entry))}"
     marker = _marker(entry, model, _text(sub, "label"))
-    return _item(_rank(entry), f"{label}. {_title(sub)}",
-                 render_item_body(merged, report_link, parent=parent, marker=marker), marker, label)
+    body = render_item_body(merged, report_link, parent=parent, marker=marker, owners=owners)
+    return _item(_rank(entry), f"{label}. {_title(sub)}", body, marker, label, owners)
 
 
 def render_items(entries: Sequence[Entry], report_link: str | None = None,
-                 model: str | None = None) -> list[TrackerItem]:
+                 model: str | None = None, repo: Path | None = None) -> list[TrackerItem]:
     """One tracker item per entry (``rank``, ``title``, ``body``), each followed by one per sub-item.
 
-    ``model`` is the maturity model version the condition marker records (#810).
+    ``model`` is the maturity model version the condition marker records (#810). With ``repo``,
+    each item goes to the CODEOWNERS owners of its entry's ``scope`` (#1648).
     """
     items: list[TrackerItem] = []
     for e in entries:
-        marker = _marker(e, model)
-        items.append(_item(_rank(e), _title(e), render_item_body(e, report_link, marker=marker), marker))
-        items += [_sub_item(e, sub, report_link, model) for sub in sub_items(e)]
+        marker, owners = _marker(e, model), action_owners(e, repo) if repo else []
+        body = render_item_body(e, report_link, marker=marker, owners=owners)
+        items.append(_item(_rank(e), _title(e), body, marker, owners=owners))
+        items += [_sub_item(e, sub, report_link, model, owners) for sub in sub_items(e)]
     return items
 
 
@@ -739,7 +754,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "table":
         sys.stdout.write(render_table(entries, dict(args.issue)))
         return 0
-    items = render_items(entries, getattr(args, "report_link", None), model_version(assess_dir))
+    items = render_items(entries, getattr(args, "report_link", None), model_version(assess_dir), args.repo)
     if args.command in ("plan", "next-up"):
         limit = load_backlog_wip(args.repo)
         wip = args.wip if args.wip is not None else limit

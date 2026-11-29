@@ -4,23 +4,25 @@
 ``read_prior_action_status(assess_dir)`` indexes the previous contract's entries by identity (a
 blocker action's gate and condition, else the finding plus its files) and by directive text, and
 ``match_prior_action(prior, action)`` returns the entry an action matches, ``{}`` for none.
+``action_paths(entry)`` is the files an action names, read by ``action_scope`` too.
 Moved from ``assess_finalize.py`` (#1746). Tests: ``tests/test_assess_finalize.py``
 (``test_action_identity_*``) and ``tests/test_blocker_actions.py``.
 """
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from lib.report.reviewed_findings import action_entries
 
-__all__ = ["match_prior_action", "read_prior_action_status"]
+__all__ = ["action_paths", "match_prior_action", "read_prior_action_status"]
 
 JsonDict = dict[str, Any]
 
 
-def _action_paths(entry: JsonDict) -> frozenset[str]:
+def action_paths(entry: Mapping[str, Any]) -> frozenset[str]:
     """The files an action names, as a set.
 
     The ``files`` list is the source; a singular ``path`` is accepted as a
@@ -64,7 +66,7 @@ def _action_identity_key(entry: JsonDict) -> str | None:
     finding = entry.get("finding")
     if not isinstance(finding, str) or not finding:
         return None
-    paths = _action_paths(entry)
+    paths = action_paths(entry)
     if not paths:
         return None
     return "\x00".join(["finding", finding, *sorted(paths)])
@@ -161,13 +163,13 @@ def match_prior_action(prior: dict[str, list[JsonDict]], action: JsonDict) -> Js
     text = _action_text_key(action)
     if text is None:
         return {}
-    new_paths = _action_paths(action)
+    new_paths = action_paths(action)
     nothing_to_compare: JsonDict = {}
     gate = action.get("blocker_gate")
     for candidate in prior.get(text, []):
         if gate and candidate.get("blocker_gate") not in (None, gate):
             continue  # another gate's blocker action that shares the condition's text
-        prior_paths = _action_paths(candidate)
+        prior_paths = action_paths(candidate)
         if new_paths and prior_paths:
             if not new_paths.isdisjoint(prior_paths):
                 return candidate

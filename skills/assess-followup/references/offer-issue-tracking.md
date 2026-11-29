@@ -63,7 +63,7 @@ Once the tracker is known, use its native tooling. The skill doesn't enumerate e
 | Linear (via CLI) | `linear issue create ...` |
 | Anything else | follow the user's documented convention |
 
-**Build the items from `actions.json`, never from the report.** One command renders every item, one per `actions` entry in `rank` order, each followed by one item per entry in its `sub_items` (the report's lettered sub-actions, such as `2a`), as a JSON array of `{rank, title, body}`; a sub-item's object also carries its `label` (`2a`), and an item whose action names a `condition` carries its `marker`:
+**Build the items from `actions.json`, never from the report.** One command renders every item, one per `actions` entry in `rank` order, each followed by one item per entry in its `sub_items` (the report's lettered sub-actions, such as `2a`), as a JSON array of `{rank, title, body}`; a sub-item's object also carries its `label` (`2a`), an item whose action names a `condition` carries its `marker`, and one that CODEOWNERS gives an owner carries `owners`:
 
 ```bash
 <!-- chat-replace:uv-actions-render -->
@@ -76,6 +76,7 @@ uv run "$RENDER" "$REPO_ROOT" items --report-link "<full-report link>"   # omit 
 - **Marker**: an item with a `condition` ends with its condition marker, `<!-- assess:condition=<row id>@<level>[ sub=<letters>] model=<version> -->`, already in `body`. Keep it on every create and edit: later runs match the item by it (6c). An item split from one action (One concern per item, below) adds ` part=<n>` before `model=`, numbering the parts 1, 2, ... in the order filed, so the parts keep separate keys. The format is documented in `skills/assess/references/actions-schema.md`.
 - **Status comment** (GitHub Issues): after creating an item that has a `condition`, post its status comment, `COMMENT=$(mktemp); uv run "$RENDER" "$REPO_ROOT" status-comment --today "$(date +%Y-%m-%d)" > "$COMMENT"` then `gh issue comment <number> --body-file "$COMMENT"`. It is the one comment the scheduled reconcile (6g) edits in place; post it once per item, never again on a reused one that already has it.
 - **Tag / Label / Category** that supports idempotency (see 6c)
+- **Owner** (#1648): an item carries `owners` when the repository's CODEOWNERS file names one for its action's `scope`: a `root` action (a CI, coverage or lint gate) goes to the owners of the shared CI files, a `unit` action to the owners of the files it names. `body` already holds the `Owner (CODEOWNERS)` line; keep it. Before creating anything, list in the chat which owners each item goes to, since the mention notifies them. Then file the item against them: on GitHub, after the create, `gh issue edit <number> --add-assignee <login>` for each owner that is one user (`@login`, passed without the `@`); a team (`@org/team`) cannot be assigned an issue, so its mention in the body is what reaches it. In another tracker, set its owner or team field where the user can name the match. An assignment that fails is reported and the item stays filed. A read-only account cannot assign; the body line stands. A reused item is not reassigned. An item without `owners` is filed with no assignee and no mention.
 
 **One concern per item.** Each item carries one change a maintainer can accept or decline on its own. `actions.json` holds one entry per rank, and each lettered sub-action is already its own item. If an entry's `action` still bundles independent changes (an instruction-file stub *and* a lockfile *and* a CI step), file each change as its own item with its own one-line title. Start each split item from the entry's body and narrow its First step, Done when and Scope fence to that one change, so each item closes on its own change alone; keep the finding line and the Context block as rendered. The parts a maintainer would accept separately must be tracked separately, or the declined part takes the accepted ones down with it. List every reference for that rank, its sub-items' included, in its Issue cell (6d).
 
@@ -104,6 +105,7 @@ The body the renderer writes:
 ### Context
 - Layer: <layer> (`<condition>`)
 - Effort: <effort>
+- Owner (CODEOWNERS): <@handles>   (only when the item has owners)
 - Full report: <the --report-link value; the line is left out without one>
 
 ---

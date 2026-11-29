@@ -35,7 +35,9 @@ names, keyed `<doc>::<header>` so two docs declaring the same section don't coll
 keeping only references that resolve to real files. `find_empty_globs` flags the CODEOWNERS
 patterns that match zero tracked files - the cheapest drift, a boundary the filesystem has
 left behind - `codeowned(text, rel)` says whether the last CODEOWNERS line matching a path
-names an owner (the agent instruction-rewrite hazard's guard, #858), and `parse_ownership` runs both with the module-shape degradation contract
+names an owner (the agent instruction-rewrite hazard's guard, #858), `codeowners_owners(text, rel)`
+names those owners, GitLab sections read too (where a filed action goes, #1648, tests in
+`tests/test_action_scope.py`), and `parse_ownership` runs both with the module-shape degradation contract
 (`available: False`, reason `"no ownership map"` when neither map exists).
 `is_boundary_pattern(pattern, files)` says whether a CODEOWNERS line or an architecture-doc
 reference declares a module boundary: a literal path segment and at least one matched
@@ -295,6 +297,32 @@ def codeowned(text: str, rel: str) -> bool:
         if parts and _codeowners_regex(parts[0]).fullmatch(rel):
             owners = parts[1:]
     return bool(owners)
+
+
+# A GitLab section header: ``[Name]``, ``^[Name]`` (optional), ``[Name][2] @default-owner``.
+_SECTION = re.compile(r"(\^?)\[[^\]]+\](?:\[\d+\])?(.*)")
+
+
+def codeowners_owners(text: str, rel: str) -> list[str]:
+    """The owners the CODEOWNERS ``text`` names for ``rel``, matched as ``codeowned`` matches.
+
+    The last matching line wins, and one with no owner clears the path. A GitLab section is read
+    on its own and the sections' owners joined: a line with no owner takes the section's
+    default owners, ``!pattern`` takes the path out of the section, and an optional
+    (``^``) section names no owner (#1648)."""
+    found: dict[int, list[str]] = {}
+    defaults: list[str] = []
+    section, optional = 0, False
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if header := _SECTION.fullmatch(line):
+            section, defaults, optional = section + 1, header[2].split(), bool(header[1])
+            continue
+        parts = line.split()
+        if not parts or optional or not _codeowners_regex(parts[0].lstrip("!")).fullmatch(rel):
+            continue
+        found[section] = [] if parts[0].startswith("!") else parts[1:] or defaults
+    return list(dict.fromkeys(o for owners in found.values() for o in owners))
 
 
 def _codeowners_regex(pattern: str) -> re.Pattern[str]:
