@@ -27,7 +27,7 @@
     },
     {
       "rank": 2,
-      "action": "In scripts/tests, check why these files change together: start with scripts/standalone_skill_config.py and scripts/tests/test_integration.py, then record the reason or derive the test's expectations from the config",
+      "action": "In scripts/tests, check why these files change together: start with scripts/standalone_skill_config.py and scripts/tests/test_integration.py, then record the reason",
       "layer": 2,
       "finding": "hidden_coupling",
       "effort": "small",
@@ -35,8 +35,8 @@
         "scripts/tests"
       ],
       "first_step": "git log --format=%s -- scripts/standalone_skill_config.py scripts/tests/test_integration.py",
-      "done_when": "`scripts/tests/README.md` names `scripts/standalone_skill_config.py` and why the two change together, or `make test-scripts` passes with the expected list read from the config",
-      "scope_fence": "scripts/tests and the config only; no change to what the build ships",
+      "done_when": "`scripts/tests/README.md` names `scripts/standalone_skill_config.py` and why the two change together",
+      "scope_fence": "scripts/tests/README.md only; no change to what the build ships",
       "status": "pending",
       "claimed_by": null,
       "completed_sha": null,
@@ -51,7 +51,7 @@
         "skills/assess/pyproject.toml"
       ],
       "first_step": "Add also_copy for the checks directory under [tool.mutmut]",
-      "done_when": "`gh run list --workflow mutation.yml --limit 1` reports `success`",
+      "done_when": "`gh run list --workflow mutation.yml --limit 1` reports `success` and that run's summary table shows at least 1 killed or survived mutant",
       "scope_fence": "[tool.mutmut] only; no change to the mutated modules or the coverage floors",
       "status": "pending",
       "claimed_by": null,
