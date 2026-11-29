@@ -113,6 +113,13 @@ _NO_TESTS += [
 _RUNS += ["pytest -n 4", "go test -run=TestX ./...", "cypress run", "go test -run '^TestX$' ./..."]
 
 
+# A -c string that is not one plain command is unread, as the check reading has it.
+_UNREAD += [
+    "bash -c 'npm test && npm run lint'", "bash -lc 'pytest && mypy'", "sh -c 'pytest; echo done'",
+    "docker run --rm img bash -c 'pytest && mypy .'",
+]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True
@@ -165,6 +172,7 @@ def _scan(tmp_path: Path, files: dict[str, str]) -> CiChecksBlock:
     (("run: mvn -DskipTests verify",), False, "no_test_command"),
     (("run: ./gradlew check -x test",), None, "check_target"),
     (("run: ./scripts/test.sh",), None, "script_not_found"),
+    (("run: bash -c 'pytest && mypy .'",), None, "check_target"),
 ])
 def test_enforced_test_runs(tmp_path: Path, steps: tuple[str, ...], tests: bool | None, basis: str) -> None:
     block = _scan(tmp_path, _workflow(*steps))

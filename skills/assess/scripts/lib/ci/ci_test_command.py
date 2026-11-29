@@ -307,8 +307,9 @@ def _verdict(words: list[str]) -> bool | None:
     program = _wrapped(words)
     if program is not None:
         return _wrapper(words, program)
-    if head in ("docker", "docker-compose") or head in SHELLS and shell_args(words) is None:
-        # a default command, or bash -c "a && b": what runs is not read
+    if head in SHELLS and shell_args(words) is None:
+        return None   # bash -c "a && b": a plain string is read through _wrapped above
+    if head in ("docker", "docker-compose"):   # a default command: what runs is not read
         return None if check_verdict(" ".join(words)) is None else False
     return _tool(words)
 
