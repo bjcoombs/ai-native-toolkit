@@ -746,9 +746,10 @@ def _tokens_for_run(base: str) -> tuple[list[str], str | None]:
 def _retired_for_run(base: str, marked_at_base: list[str]) -> set[str]:
     """The head side's retired paths, each checked against the tree.
 
-    A listed path must be absent from the head side, and an entry the head
-    adds to the base's list must name a file marked at ``base``, so the list
-    never retires a live file or one nobody marked. Raises ``FloorTokenError``.
+    A listed path must be absent from the head side (a dangling symlink counts
+    as present), and an entry the head adds to the base's list must name a file
+    marked at ``base``, so the list never retires a live file or one nobody
+    marked. Raises ``FloorTokenError``.
     """
     retired = parse_retired_block(_read_head(FLOOR_FILE))
     try:
@@ -756,7 +757,7 @@ def _retired_for_run(base: str, marked_at_base: list[str]) -> set[str]:
     except FloorTokenError:
         kept = set()
     for path in retired:
-        if Path(path).exists():
+        if Path(path).exists() or Path(path).is_symlink():
             raise FloorTokenError(
                 f"{RETIRED_BLOCK_FENCE[3:]} lists {path}, which exists on the head "
                 f"side; remove the entry or the file"
@@ -783,7 +784,8 @@ def cmd_markers(args: argparse.Namespace) -> int:
         )
     files = list(args.files) if args.files else _discover_marked_files(base, MARKER)
     try:
-        retired = _retired_for_run(base, files)
+        marked = _discover_marked_files(base, MARKER) if args.files else files
+        retired = _retired_for_run(base, marked)
     except FloorTokenError as exc:
         print(f"FAIL {FLOOR_FILE}: {exc}")
         return 1

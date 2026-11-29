@@ -285,3 +285,26 @@ def test_editing_the_list_is_a_floor_core_change_that_requests_the_signoff(repo,
         cwd=repo, check=True, capture_output=True, text=True,
     )
     assert protected.stdout.split() == ["FLOOR.md"]
+
+
+def test_a_dangling_symlink_at_a_listed_path_is_not_a_retirement(floor_repo):
+    base = _git(floor_repo, "rev-parse", "HEAD").strip()
+    (floor_repo / COMPONENT).unlink()
+    (floor_repo / COMPONENT).symlink_to("nowhere.md")
+    _write(floor_repo, "FLOOR.md", _floor_with(COMPONENT))
+    _commit(floor_repo, "marked file replaced by a dangling symlink")
+    code, out = _markers(floor_repo, base)
+    assert code == 1
+    assert f"floor-retired lists {COMPONENT}" in out
+
+
+def test_a_files_override_does_not_narrow_entry_validation(floor_repo):
+    base = _git(floor_repo, "rev-parse", "HEAD").strip()
+    (floor_repo / COMPONENT).unlink()
+    _write(floor_repo, "FLOOR.md", _floor_with(COMPONENT))
+    _commit(floor_repo, "retire demo")
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), "markers", "--base", base, "--files", OTHER],
+        cwd=floor_repo, capture_output=True, text=True, encoding="utf-8", errors="strict",
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
