@@ -42,7 +42,9 @@ level, a condition, the tally or a Step.
 An optional root `lead_decisions` (#1645, `lib/scoring/lead_decisions.py`) names, in order, the
 rows (`{ row = "<id>" }`) and Steps (`{ step = N }`) that open the capability section of the
 deterministic report and of the fleet page, under "Decisions that lead"; each section then lists
-the rest, Steps before practices, without repeating them. A model without it has no such
+the rest, Steps before practices, without repeating them. The written report
+(`.assess/assess-report.md`) opens with the same entries, and `assess_finalize.py` refuses one
+that does not (`lib/report/lead_opening.py`, #1825). A model without it has no such
 heading. An unknown row or Step,
 a duplicate, or a named entry with no `decides` line fails the load, naming it. The shipped
 profiles carry it; the default model does not. It moves no score, Step or rules hash.
