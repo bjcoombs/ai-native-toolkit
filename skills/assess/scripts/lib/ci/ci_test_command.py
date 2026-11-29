@@ -38,13 +38,13 @@ from lib.ci.check_command import (
     _positionals, _setup_name, _targets, _toolchain_test, _wrapped, check_verdict,
     is_info_invocation)
 from lib.ci.lint_vocabulary import ANALYSER_PROGRAMS, program_name
-from lib.command_flags import SHELLS, make_args, maven_skips_tests, shell_args
+from lib.command_flags import _MAVEN_SKIP, SHELLS, make_args, shell_args
 from lib.instructions.command_resolver import command_words
 from lib.named_check import sourced_env
 from lib.runner_args import (
     SCRIPT, gradle_build_verdict, gradle_run, gradle_skips_tests, gradle_tasks, is_gradle,
     runs_no_task)
-from lib.runner_envs import env_commands
+from lib.runner_envs import selected_commands
 
 # Test runners the command classification does not recognise: a call reads null.
 UNREAD_RUNNERS = frozenset({
@@ -164,34 +164,41 @@ def _other(words: list[str]) -> bool | None:
 
 
 def _runner_env(words: list[str]) -> bool | None:
-    """``tox`` / ``nox``: the commands read, else the environment names, else tests. A listing
-    or install-only run (before any ``--``) runs none."""
+    """``tox`` / ``nox``: the commands the scan read for the selection, else the environment
+    names. A bare run with no configuration read is unread, and a listing or install-only
+    run (before any ``--``) runs none."""
     own = words[1:words.index("--")] if "--" in words else words[1:]
     if _runs_nothing(program_name(words[0]), own):
         return False
-    env = env_commands(words)
-    if env is not None:
-        return _combine([test_verdict(c) for c in env]) if env else None
+    selected = selected_commands(words)
+    if selected is not None:
+        commands, whole = selected
+        verdicts = [test_verdict(c) for c in commands]
+        if True in verdicts:
+            return True
+        return False if whole and all(v is False for v in verdicts) else None
     names: list[str] = []
-    for i, word in enumerate(words[1:], 1):
-        if word == "--":
-            break
+    for i, word in enumerate(own, 1):
         if word in ("-e", "-s", "--env", "--session", "--sessions") and i + 1 < len(words):
             names += words[i + 1].split(",")
         elif word.startswith(("--env=", "--session=")):
             names += word.partition("=")[2].split(",")
         elif word.startswith(("-e", "-s")) and len(word) > 2 and not word.startswith("--"):
             names += word[2:].split(",")
-    return _combine([_name_verdict(n) for n in names]) if names else True
+    return _combine([_name_verdict(n) for n in names]) if names else None
 
 
 def _maven(words: list[str]) -> bool | None:
     goals = [w for w in _positionals(words[1:]) if not w.startswith("$") and "=" not in w]
-    if maven_skips_tests(words):
-        return False
-    if any(g in ("test", "verify", "integration-test") or g.endswith((":test", ":integration-test"))
-           for g in goals):
+    if any(w.startswith("-D") and w[2:].partition("=")[0] in _MAVEN_SKIP
+           and w[2:].partition("=")[2].lower() in ("", "true") for w in words[1:]):
+        return False   # the tests are skipped whatever else is asked (checkstyle:check verify)
+    verified = any(g == "verify" or g.endswith(":verify") for g in goals)
+    if any(g in ("test", "verify", "integration-test") or g.endswith(":test")
+           or g.endswith(":integration-test") and verified for g in goals):
         return True
+    if any(g.endswith(":integration-test") for g in goals):
+        return None   # Failsafe fails the build only at verify
     return None if {"package", "install", "deploy"} & set(goals) else False
 
 
@@ -248,6 +255,11 @@ def _python(words: list[str]) -> bool | None:
     return None if _parts(args[0]) & (_TEST_WORDS | _CHECKISH) else False
 
 
+_COVERAGE_VALUED = frozenset({
+    "--source", "--include", "--omit", "--rcfile", "--context", "--data-file", "--concurrency",
+    "--debug"})
+
+
 def _prefixed(words: list[str]) -> list[str] | None:
     """The command ``sudo``, ``env``, ``time``, ``nice`` or ``coverage run`` runs, else None."""
     head = words[0]
@@ -260,7 +272,7 @@ def _prefixed(words: list[str]) -> list[str] | None:
         return None
     rest = words[2:]
     while rest and rest[0].startswith("-") and rest[0] != "-m":
-        rest = rest[1:] if "=" in rest[0] or rest[0] in ("--branch", "-p", "-a") else rest[2:]
+        rest = rest[2:] if rest[0] in _COVERAGE_VALUED else rest[1:]
     return ["python", *rest] if rest else []
 
 
@@ -379,7 +391,7 @@ _PYTEST_LISTS = frozenset({
 _GRADLE_DRY = frozenset({"--dry-run", "-m", "--test-dry-run"})
 _RUNS_NOTHING: dict[str, frozenset[str]] = {
     "pytest": _PYTEST_LISTS, "py.test": _PYTEST_LISTS,
-    "jest": frozenset({"--listTests", "--showConfig", "--clearCache"}), "vitest": frozenset({"list"}),
+    "jest": frozenset({"--listTests", "--showConfig", "--clearCache"}),
     "mocha": frozenset({"--dry-run", "--list-files", "--list-reporters", "--list-interfaces"}),
     "playwright": frozenset({"--list"}), "rspec": frozenset({"--dry-run"}),
     "phpunit": _PHP_LISTS, "pest": _PHP_LISTS, "php": _PHP_LISTS,
@@ -389,12 +401,16 @@ _RUNS_NOTHING: dict[str, frozenset[str]] = {
     "just": frozenset({"-n", "--dry-run"}), "task": frozenset({"-n", "--dry"}),
     "rake": frozenset({"-n", "--dry-run"}), "turbo": frozenset({"--dry", "--dry-run", "--graph"}),
     "nx": frozenset({"--dry-run", "--graph"}), "dotnet": frozenset({"--list-tests", "-t"}),
-    "swift": frozenset({"--list-tests", "list"}), "bazel": frozenset({"--nobuild"}),
+    "swift": frozenset({"--list-tests"}), "bazel": frozenset({"--nobuild"}),
     "bazelisk": frozenset({"--nobuild"}), "deno": frozenset({"--no-run"}),
     "npm": _PM_LISTS, "pnpm": _PM_LISTS, "yarn": _PM_LISTS, "bun": _PM_LISTS,
     "nox": frozenset({"-l", "--list", "--list-sessions", "--install-only"}),
-    "tox": frozenset({"-l", "-a", "--listenvs", "--listenvs-all", "--notest", "--showconfig",
-                      "list", "l", "config", "c", "depends", "de", "devenv", "d"}),
+    "tox": frozenset({"-l", "-a", "--listenvs", "--listenvs-all", "--notest", "--showconfig"}),
+}
+# Listing subcommands, read as the first positional only (``vitest run list`` is a filter).
+_LIST_SUBCOMMANDS = {
+    "vitest": frozenset({"list"}),
+    "tox": frozenset({"list", "l", "config", "c", "depends", "de", "devenv", "d"}),
 }
 # ``go test -run=^$``: a pattern no test name matches, so the packages only compile.
 _GO_NO_MATCH = frozenset({"^$", "'^$'", '"^$"'})
@@ -403,6 +419,10 @@ _GO_NO_MATCH = frozenset({"^$", "'^$'", '"^$"'})
 def _runs_nothing(name: str, args: list[str]) -> bool:
     """Whether ``args`` ask ``name`` to list, configure or dry-run rather than run tests."""
     if _RUNS_NOTHING.get(name, frozenset()) & {w.split("=", 1)[0] for w in args}:
+        return True
+    if _positionals(args)[:1] and _positionals(args)[0] in _LIST_SUBCOMMANDS.get(name, frozenset()):
+        return True
+    if name == "swift" and _positionals(args)[:2] == ["test", "list"]:
         return True
     return name == "go" and any(
         w.startswith("-run=") and w[5:] in _GO_NO_MATCH

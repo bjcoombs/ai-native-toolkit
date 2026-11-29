@@ -9,7 +9,7 @@ criteria read that signal, only when the condition's state is ``met`` and the bl
 malformed block, attaches nothing.
 
 Two entries: ``ci_checks.enforced_test_runs`` (the tests-run-in-CI condition,
-``layer-5-ci.1`` in the default model) takes the ``behaviour_pins`` block's ``practices``
+``layer-5-ci.1`` in the default model; ``enforced_check_runs`` too, for a ``--levels`` model) takes the ``behaviour_pins`` block's ``practices``
 (``lib.testing.behaviour_pins``), strongest first; ``review_evidence.present`` (the review
 condition, ``layer-7-review.1``) takes the ``review_rules`` block's ``arms``
 (``lib.ci.review_rules``, #856), in its ``ARMS`` order. A ``--levels`` model whose condition
@@ -29,6 +29,7 @@ from lib.scoring.levels import MaturityModel, condition_id
 
 EVIDENCE_FOR: Mapping[str, tuple[str, str]] = {
     "ci_checks.enforced_test_runs": ("behaviour_pins", "practices"),
+    "ci_checks.enforced_check_runs": ("behaviour_pins", "practices"),   # a --levels model (#1775)
     "review_evidence.present": ("review_rules", "arms"),
 }
 EVIDENCE_BLOCKS = tuple(dict.fromkeys(block for block, _ in EVIDENCE_FOR.values()))

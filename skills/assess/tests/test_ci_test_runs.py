@@ -18,7 +18,7 @@ from lib.scoring.levels import load_levels
 _RUNS = [
     "pytest", "py.test -q", "uv run pytest", "poetry run pytest", "python -m pytest",
     "python3.12 -m pytest", "coverage run -m pytest", "uv run coverage run -m pytest",
-    "sudo make test", "env CI=1 pytest", "tox", "nox", "npm test", "npm t", "npm run test:unit",
+    "sudo make test", "env CI=1 pytest", "npm test", "npm t", "npm run test:unit",
     "yarn test", "pnpm -r test", "npx jest", "pnpm exec vitest run", "vendor/bin/phpunit",
     "playwright test", "npx playwright test", "go test ./...", "cargo test", "bun test",
     "mvn test", "mvn -B verify", "./mvnw verify", "./gradlew test", "./gradlew check",
@@ -120,6 +120,18 @@ _UNREAD += [
 ]
 
 
+# A bare tox or nox run earns credit only from a configuration the scan read.
+_UNREAD += ["tox", "nox", "tox -q", "mvn failsafe:integration-test"]
+_NO_TESTS += [
+    "mvn -Dmaven.test.skip=true checkstyle:check verify",
+    "coverage run --parallel-mode -m pytest --collect-only",
+]
+_RUNS += [
+    "mvn -DskipTests=false verify", "mvn failsafe:integration-test failsafe:verify",
+    "coverage run --parallel-mode -m pytest", "coverage run --source src -m pytest", "npx vitest run list",
+]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True
@@ -209,3 +221,31 @@ def test_the_gate_reads_the_test_signal(model: str) -> None:
     rows = {r["id"]: r for r in load_levels(path)["rows"]}
     criteria = rows["layer-5-ci"]["levels"][0]["criteria"]
     assert [c["signal"] for c in criteria] == ["ci_checks.enforced_test_runs"]
+
+
+_PY = "[testenv]\ncommands = pytest {posargs}\n"
+_LINT_ENV = "[testenv:lint]\ncommands = ruff check .\n"
+
+
+@pytest.mark.parametrize(("run", "files", "tests"), [
+    ("tox", {"tox.ini": "[tox]\nenvlist = lint\n" + _LINT_ENV}, False),
+    ("tox", {"tox.ini": "[tox]\nenvlist = py311,py312\n" + _PY + _LINT_ENV}, True),
+    ("tox", {"tox.ini": "[tox]\nenvlist = lint\n" + _PY + _LINT_ENV}, False),
+    ("tox", {"tox.ini": _PY}, True),
+    ("tox -e lint,py312", {"tox.ini": _PY + _LINT_ENV}, True),
+    ("tox -e lint,docs", {"tox.ini": _LINT_ENV}, None),
+    ("tox -e lint", {"tox.ini": _PY + _LINT_ENV}, False),
+    ("tox", {"tox.ini": "[testenv]\ncommands =\n    py311: pytest\n    ruff check .\n"}, None),
+    ("tox", {}, None),
+    ("nox", {"noxfile.py": "import nox\n\n@nox.session\ndef lint(session):\n    session.run('ruff', 'check')\n"}, False),
+    ("nox", {"noxfile.py": "import nox\n\n@nox.session\ndef tests(session):\n    session.install('pytest')\n"
+             "    session.run('pytest')\n"}, True),
+    ("nox", {"noxfile.py": "import nox\nnox.options.sessions = ['lint']\n\n@nox.session\ndef lint(session):\n"
+             "    session.run('ruff', 'check')\n\n@nox.session\ndef tests(session):\n    session.run('pytest')\n"}, False),
+    ("nox", {"noxfile.py": "import nox\n\n@nox.session\ndef lint(session):\n    if session.posargs:\n"
+             "        session.run('pytest')\n"}, None),
+])
+def test_tox_and_nox_credit_comes_from_the_configuration(
+        tmp_path: Path, run: str, files: dict[str, str], tests: bool | None) -> None:
+    block = _scan(tmp_path, {**_workflow(f"run: {run}"), **files})
+    assert block["enforced_test_runs"] is tests

@@ -25,6 +25,11 @@ command or environment that is not read gives nothing, so the line keeps its nul
   ``if`` or loop, or with a computed argument is not returned. Not read: ``-k``, ``-t``,
   ``-f``, a parametrized name (``lint-3.12``), positional arguments after ``--``.
 
+``selected_commands(words)`` (#1775) is the test reading: the named environments, else the
+default selection (``env_list`` in ``tox.ini``, else ``py``; ``nox.options.sessions``, else
+every session), each with ``[testenv]``'s commands where it has none of its own, and whether
+every command was read. A partly read selection never settles "runs no tests".
+
 A command that itself runs tox or nox is not returned (no loop). Inward-only imports: stdlib
 and ``lib.instructions.command_index``. Tests: ``tests/test_runner_envs.py``.
 """
@@ -55,11 +60,31 @@ _RUNNERS = frozenset({"tox", "nox"})
 
 
 @dataclass(frozen=True)
+class Env:
+    """One environment's or session's commands, and whether all of them were read."""
+
+    commands: tuple[str, ...]
+    whole: bool
+
+
+@dataclass(frozen=True)
+class Selection:
+    """A runner's environments by name, the one an unnamed environment inherits (tox), and
+    the names a bare run selects (None: not read)."""
+
+    envs: dict[str, Env]
+    base: Env | None
+    default: tuple[str, ...] | None
+
+
+@dataclass(frozen=True)
 class RunnerEnvs:
     """Each readable tox environment's and nox session's commands; None: not read."""
 
     tox: dict[str, tuple[str, ...]] | None
     nox: dict[str, tuple[str, ...]] | None
+    tox_runs: Selection | None = None   # every environment, for the test reading (#1775)
+    nox_runs: Selection | None = None
 
 
 _ENVS: ContextVar[RunnerEnvs | None] = ContextVar("runner_envs", default=None)
@@ -177,6 +202,115 @@ def _noxfile(text: str) -> dict[str, tuple[str, ...]]:
     return sessions
 
 
+_SUBSTITUTION = re.compile(r"\{[^{}]*\}")
+_NAME_LIST = re.compile(r"[\s,]+")
+
+
+def _ini_env(section: configparser.SectionProxy) -> Env:
+    """An ``ini`` section's commands as the test reading takes them: a substitution after
+    the program is filled with a placeholder; a factor line or a substituted program is unread."""
+    commands: list[str] = []
+    whole = "base" not in section and section.get("ignore_outcome", "").strip().lower() in ("", "false")
+    for raw in section.get("commands", "").replace("\\\n", " ").splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", "-", "!")):
+            continue   # ``- pytest`` cannot fail the run
+        line = _POSARGS.sub(lambda m: m.group(1) or "", line)
+        if _FACTOR.match(line) or line.startswith("{") or not _kept(line):
+            whole = False
+            continue
+        commands.append(_SUBSTITUTION.sub("x", line))
+    return Env(tuple(commands), whole)
+
+
+def _tox_selection(text: str) -> Selection | None:
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        parser.read_string(text)
+    except configparser.Error:
+        return None
+    base = _ini_env(parser["testenv"]) if parser.has_section("testenv") else None
+    envs: dict[str, Env] = {}
+    for section in parser.sections():
+        name = section.removeprefix("testenv:")
+        if name != section and "commands" in parser[section]:
+            envs[name] = _ini_env(parser[section])
+    listed = ""
+    if parser.has_section("tox"):
+        listed = parser["tox"].get("env_list", parser["tox"].get("envlist", ""))
+    names = tuple(n for n in _NAME_LIST.split(listed) if n)
+    if "{" in listed:
+        return Selection(envs, base, None)   # a generated list is not expanded
+    return Selection(envs, base, names or ("py",))
+
+
+def _nox_selection(text: str) -> Selection | None:
+    try:
+        tree = ast.parse(text)
+    except (SyntaxError, ValueError):
+        return None
+    envs: dict[str, Env] = {}
+    chosen: tuple[str, ...] | None = None
+    unread_choice = False
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and any(
+                ast.unparse(t) == "nox.options.sessions" for t in node.targets):
+            try:
+                chosen = tuple(str(n) for n in ast.literal_eval(node.value))
+            except (ValueError, TypeError, SyntaxError):
+                unread_choice = True
+        if not isinstance(node, ast.FunctionDef) or not node.args.args:
+            continue
+        name = _session_name(node)
+        if name is None:
+            continue
+        param = node.args.args[0].arg
+        commands: list[str] = []
+        whole = True
+        for stmt in node.body:
+            command = _run_command(stmt, param)
+            if command is not None and _kept(command):
+                commands.append(command)
+            elif not (isinstance(stmt, ast.Expr) and (
+                    isinstance(stmt.value, ast.Constant)
+                    or ast.unparse(stmt.value).startswith(f"{param}.install("))):
+                whole = False
+        envs[name] = Env(tuple(commands), whole)
+    default = None if unread_choice else chosen if chosen is not None else tuple(envs)
+    return Selection(envs, None, default)
+
+
+def selected_commands(words: Sequence[str]) -> tuple[tuple[str, ...], bool] | None:
+    """What this ``tox`` / ``nox`` run selects (named, else the default): its commands and
+    whether all were read. None outside a scan or with no configuration read (#1775)."""
+    envs = _ENVS.get()
+    if envs is None or not words:
+        return None
+    head = PurePosixPath(words[0]).name
+    table = envs.tox_runs if head == "tox" else envs.nox_runs if head == "nox" else None
+    if table is None:
+        return None
+    args = words[1:]
+    flags = ("-e", "--env") if head == "tox" else tuple(_NOX_SESSION_FLAGS)
+    if any(w.startswith(flags) for w in args):
+        names = (_tox_names if head == "tox" else _nox_names)(args)
+    else:
+        unread = _TOX_UNREAD if head == "tox" else _NOX_UNREAD
+        names = None if unread & set(args) or table.default is None else list(table.default)
+    if not names:
+        return (), False
+    commands: list[str] = []
+    whole = True
+    for name in names:
+        env = table.envs.get(name) or table.base
+        if env is None:
+            whole = False
+            continue
+        commands += env.commands
+        whole = whole and env.whole
+    return tuple(commands), whole
+
+
 def read_envs(root: Path) -> RunnerEnvs:
     """``root``'s tox environments and nox sessions (module docstring)."""
     files = repo_files(root)
@@ -184,12 +318,17 @@ def read_envs(root: Path) -> RunnerEnvs:
     other = any(marker in read_config(root, f) for f in ("setup.cfg", "pyproject.toml")
                 if f in files for marker in ("[tox:tox]", "[tool.tox"))
     tox: dict[str, tuple[str, ...]] | None = None
+    tox_runs: Selection | None = None
     if len(tox_files) == 1 and tox_files[0] in _TOX_CONFIGS and not other:
         text = read_config(root, tox_files[0])
         tox = _tox_ini(text) if tox_files[0] == "tox.ini" else _tox_toml(text)
+        # tox.toml: only the environments read whole, and no default list (unread)
+        tox_runs = (_tox_selection(text) if tox_files[0] == "tox.ini" else
+                    Selection({n: Env(c, False) for n, c in tox.items()}, None, None))
     noxfiles = [f for f in files if PurePosixPath(f).name == "noxfile.py"]
     nox = _noxfile(read_config(root, "noxfile.py")) if noxfiles == ["noxfile.py"] else None
-    return RunnerEnvs(tox, nox)
+    nox_runs = _nox_selection(read_config(root, "noxfile.py")) if nox is not None else None
+    return RunnerEnvs(tox, nox, tox_runs, nox_runs)
 
 
 def _tox_names(args: Sequence[str]) -> list[str] | None:

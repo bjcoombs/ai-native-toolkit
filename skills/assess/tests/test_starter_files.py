@@ -85,6 +85,12 @@ def test_no_guardrail_paragraph_when_the_settings_file_exists(tmp_path: Path) ->
     assert "Guardrails" not in planned[0]["content"]
 
 
+def test_the_instruction_file_claims_no_ci_run(tmp_path: Path) -> None:
+    planned = plan_files(tmp_path, ["instructions", "ci_runs_tests"], _facts(check_command="make ci"),
+                         guardrail=False)
+    assert "CI runs" not in planned[0]["content"]
+
+
 def test_no_check_command_names_the_manual_step(tmp_path: Path) -> None:
     planned = plan_files(tmp_path, ["instructions", "ci_runs_tests"], _facts(check_command=None, language=None),
                          guardrail=False)
