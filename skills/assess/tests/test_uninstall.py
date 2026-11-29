@@ -9,7 +9,7 @@ from assess_core import build_and_publish_run
 # skills/assess/tests/ -> skills/assess is two parents up.
 ASSESS_DIR = Path(__file__).resolve().parents[1]
 UNINSTALL_DOC = ASSESS_DIR / "references" / "uninstall.md"
-ASSESS_PR_SKILL = ASSESS_DIR.parent / "assess-pr" / "SKILL.md"
+ASSESS_FOLLOWUP_SKILL = ASSESS_DIR.parent / "assess-followup" / "SKILL.md"
 ASSESS_SKILL = ASSESS_DIR / "SKILL.md"
 
 
@@ -66,8 +66,8 @@ def test_uninstall_doc_lists_instruction_files_for_archetype_marker() -> None:
 
 # ── offer appears at end of run ─────────────────────────────────────────────
 
-def test_uninstall_offered_in_assess_pr() -> None:
-    text = ASSESS_PR_SKILL.read_text(encoding="utf-8")
+def test_uninstall_offered_in_assess_followup() -> None:
+    text = ASSESS_FOLLOWUP_SKILL.read_text(encoding="utf-8")
     assert "Step 8" in text and "Uninstall" in text
     assert "uninstall_instructions_path" in text
 

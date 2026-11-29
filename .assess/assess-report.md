@@ -37,7 +37,7 @@ skills/ab-equivalence: a coverage gate is enforced. Learn from: skills/assess, s
 
 skills/assess-findings: a coverage gate is enforced. Learn from: skills/assess, scripts
 
-skills/assess-pr: a coverage gate is enforced. Learn from: skills/assess, scripts
+skills/assess-followup: a coverage gate is enforced. Learn from: skills/assess, scripts
 
 16 more units have a sibling unit that holds their next gate
 
@@ -212,7 +212,7 @@ The headline and the keyhole summary measure **different things and are never co
 
 `.github/claude-review-instructions.md` - 252 of 252 lines always-on (100%), flagged.
 
-**Skill disclosure:** `agents/assess-layer-scorer.md` (agent): body over 500 lines, over 5000 tokens. `skills/assess/SKILL.md`, `skills/assess-findings/SKILL.md`, `skills/assess-pr/SKILL.md`, `skills/deslop/SKILL.md` (skills): over 5000 tokens. `skills/fleet/SKILL.md` (skill): over 5000 tokens, description over 1024 characters, and a reference reached only through another reference.
+**Skill disclosure:** `agents/assess-layer-scorer.md` (agent): body over 500 lines, over 5000 tokens. `skills/assess/SKILL.md`, `skills/assess-findings/SKILL.md`, `skills/assess-followup/SKILL.md`, `skills/deslop/SKILL.md` (skills): over 5000 tokens. `skills/fleet/SKILL.md` (skill): over 5000 tokens, description over 1024 characters, and a reference reached only through another reference.
 
 **Skill script tests:** `skills/fleet` (6 scripts), `skills/ghreport` (1), `skills/ghsync` (1) and `skills/marathon` (1) are tested from outside the skill folder (`skills/assess/tests/`, `tests/`); those tests won't ship with the skill. Fix: move or copy the tests into each skill's folder.
 

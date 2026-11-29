@@ -49,7 +49,7 @@ close_open_min_ratio = 0.9
 window_days = 90
 
 # Backlog work-in-progress limit (issue #812), read through `load_backlog_wip`:
-# how many filed backlog items stay open at once (default 3); `assess-pr` lists
+# how many filed backlog items stay open at once (default 3); `assess-followup` lists
 # the items over it as "Next up" instead of filing them. `mode` (issue #814),
 # read through `load_backlog_mode`, is what the scheduled reconcile workflow may
 # write: "propose" (default, the status line of each item's status comment only),
@@ -293,7 +293,7 @@ DEFAULT_BACKLOG_WIP = 3
 
 
 def load_backlog_wip(repo_root: Path) -> int:
-    """``[backlog] wip`` (#812): how many backlog items ``assess-pr`` keeps open at once.
+    """``[backlog] wip`` (#812): how many backlog items ``assess-followup`` keeps open at once.
 
     A whole number of 0 or more; ``DEFAULT_BACKLOG_WIP`` (3) when the key is absent, the
     section is not a table, or the value is not such a number (a ``bool`` included).

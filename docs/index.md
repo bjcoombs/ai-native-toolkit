@@ -39,7 +39,7 @@ Team-orchestration library skills (invoked by the workflow skills, not standalon
 
 - [`assess`](../skills/assess/SKILL.md) - the orchestrator and practice scorer.
 - [`assess-findings`](../skills/assess-findings/SKILL.md) - renders the report from the deterministic `run-context.json` and the practice scorecard.
-- [`assess-pr`](../skills/assess-pr/SKILL.md) - the end-of-run offers (open a PR, track the Top 3 Actions, freeze a CI gate), including the [uninstall steps](../skills/assess/references/uninstall.md) that remove what a run wrote.
+- [`assess-followup`](../skills/assess-followup/SKILL.md) - the end-of-run offers (open a PR, track the Top 3 Actions, freeze a CI gate), including the [uninstall steps](../skills/assess/references/uninstall.md) that remove what a run wrote.
 
 The deterministic core's command-line entry points are listed in [`skills/assess/scripts/README.md`](../skills/assess/scripts/README.md). Its per-module reference is each module's docstring under `skills/assess/scripts/lib/`, and its seam map, with a link to every long module reference, is [`skills/assess/scripts/lib/README.md`](../skills/assess/scripts/lib/README.md); its test suites are mapped to the modules they pin in [`skills/assess/tests/README.md`](../skills/assess/tests/README.md).
 

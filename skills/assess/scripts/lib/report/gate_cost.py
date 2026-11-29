@@ -15,7 +15,7 @@ when the listing hit ``PR_LIMIT``, so the counts are lower bounds. ``private``
 is ``None`` when ``gh`` cannot say. No remote, no ``gh``, no auth, a failed read or zero merged
 pull requests degrade to ``{"available": False, "reason"}``.
 
-Actions cost of the CI gate the assess-pr skill offers, so the offer can state it.
+Actions cost of the CI gate the assess-followup skill offers, so the offer can state it.
 Counts pull requests merged in the last `WINDOW_DAYS` (30) days with `gh pr list
 --state merged` via `gh_cli` (not `git log --merges`, which reads zero on a
 squash-merging repository), filtering `mergedAt` in Python because the search
