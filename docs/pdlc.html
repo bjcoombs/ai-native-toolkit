@@ -86,7 +86,6 @@ svg.ico{width:13px;height:13px;flex:none}
 .title{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:11px;color:var(--soft)}
 #loadword{font-family:var(--display);font-weight:800;font-size:12.5px;color:var(--ink);text-align:right}
 .over #loadword{color:var(--warn)}
-.over #loadword{color:var(--warn)}
 #meterbox{position:relative;margin:2px 0 0}
 #meter{height:11px;border:1.5px solid var(--ink);border-radius:4px;display:flex;overflow:hidden}
 #limit{position:absolute;left:29.4%;top:-2px;height:15px;border-left:3px solid var(--bad)}
@@ -572,7 +571,7 @@ function coach(){
     : many ? MANY
     : slipT > 0 ? slipMsg
     : L > 1 ? (S.escaped ? 'Overloaded: bad work is being waved through to customers. Add a gate.' : 'Overloaded. Bad work will be waved through. Add a gate.')
-    : stacked() ? FASTER
+    : stacked() ? `${FASTER} A gate takes work off your desk.`
     : n === 7 ? 'Sustainable: you catch it all, and work waits for you. Add a gate to go faster.'
     : !S.revealed ? 'Add another gate: a shorter queue, and one more speed you can keep.'
     : code > 0 ? 'Two more gates can go in: one reads the code, one checks what was asked.'
@@ -581,7 +580,7 @@ function coach(){
     : 'Some wait remains: is it the right change? Only you decide.';
   if ($('coach').textContent !== text) $('coach').textContent = text;
   $('coach').classList.toggle('slip', !gone && !many && text === slipMsg && !note);
-  $('coach').classList.toggle('faster', text === FASTER);
+  $('coach').classList.toggle('faster', text.startsWith(FASTER));
   $('coach').classList.toggle('many', many);
   $('coach').classList.toggle('flag', !!gone);
 }
@@ -817,7 +816,13 @@ function step(dt){
       }
       if (it.state === 'run' && it.a >= front()){
         // a full stack takes no more on screen than the model says is waiting
-        if (queue.length >= target()) it.state = 'done';
+        if (queue.length >= target()){
+          // a full stack: overloaded, some of what arrives is waved straight through and counted; the rest waits beyond the screen
+          const f = Line.flow(S);
+          owedW += f.waved;
+          if (owedW >= 1){ owedW -= 1; const r = Line.atPerson(S, it.c, true); it.state = 'go'; it.esc = r === 'escaped'; it.waved = true; it.d = 0; waveT = .4; counts(); }
+          else it.state = 'done';
+        }
         else { it.state = 'queue'; it.waited = 0; queue.push(it); }
       }
     } else if (it.state === 'hold'){
@@ -852,7 +857,8 @@ function step(dt){
   // your gate: one at a time, however many are waiting and however fast the rest goes
   serveT += dt;
   // below what the model says is waiting you fill up again, and the last one is not snatched: judgement always takes a while
-  const ease = queue.length === 1 ? 4 : queue.length < target() ? 1.3 : 1;
+  // the gentler fill keeps a stack in view; at a target of one it would cut what the person gets through, so it stops there
+  const ease = target() < 2 ? 1 : queue.length === 1 ? 4 : queue.length < target() ? 1.3 : 1;
   if (queue.length && serveT >= f.checkTime * pace * ease){
     serveT = 0; pace = .8 + Math.random()*.4;
     owedW += f.waved;
