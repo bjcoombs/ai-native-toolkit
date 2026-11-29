@@ -1566,7 +1566,7 @@
                   "reason"
                 ]
               },
-              "description": "Guardrails stated (lib/instructions/guardrails.py): the gates the repository configures at HEAD (a ruff or flake8 complexity limit, the coverage floor from coverage_gate, pre-commit hooks, mypy strict) and whether a graded instruction file states each one's rule and threshold on one line.",
+              "description": "Guardrails stated (lib/instructions/guardrails.py): the gates the repository configures at HEAD (a ruff or flake8 complexity limit, the coverage floor from coverage_gate, pre-commit hooks that can fail, mypy strict) and whether a graded instruction file states each one's rule and threshold on one line.",
               "properties": {
                 "available": {
                   "type": "boolean"
@@ -1664,6 +1664,13 @@
                     "integer"
                   ],
                   "description": "A list of strings; counts-only output keeps only its length."
+                },
+                "masked_hooks": {
+                  "type": [
+                    "array",
+                    "integer"
+                  ],
+                  "description": "Ids of the pre-commit hooks that discard their own failure, so hold no gate (#1751); counts-only output keeps only the number."
                 }
               }
             },

@@ -549,7 +549,7 @@ GUARDRAILS: JsonDict = {
     "description": (
         "Guardrails stated (lib/instructions/guardrails.py): the gates the repository configures at HEAD "
         "(a ruff or flake8 complexity limit, the coverage floor from coverage_gate, pre-commit "
-        "hooks, mypy strict) and whether a graded instruction file states each one's rule and "
+        "hooks that can fail, mypy strict) and whether a graded instruction file states each one's rule and "
         "threshold on one line."),
     "properties": {
         "available": {"type": "boolean"},
@@ -583,6 +583,9 @@ GUARDRAILS: JsonDict = {
                                 "apply, so the tally reads it not applicable (#1407)."),
         "instruction_files_read": _field(_INT, "Graded instruction files read."),
         "not_read": _STRINGS,
+        "masked_hooks": _field(
+            {"type": ["array", "integer"]}, "Ids of the pre-commit hooks that discard their own failure, so "
+            "hold no gate (#1751); counts-only output keeps only the number."),
     },
 }
 

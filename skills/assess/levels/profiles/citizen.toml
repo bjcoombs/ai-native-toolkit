@@ -38,9 +38,9 @@
 # History: skills/assess/changes/history/profile_citizen.md, newest entry first.
 version = "profile-citizen-2026.11.24"
 
-# The decisions the report leads with for the citizen developer building the
-# app (#1645, lib/scoring/lead_decisions.py), in order; every other row and
-# Step follows in model order. It picks decisions only and moves no score or Step.
+# The decisions that open the report's and the fleet page's capability section,
+# for the citizen developer (#1645, lib/scoring/lead_decisions.py), in order.
+# The rest follow, Steps first. They pick decisions only and move no score or Step.
 # - layer-0-instructions: whether the agent building the app knows how to build and test it.
 # - layer-5-ci: whether a broken change is caught before anyone depends on it.
 # - secrets-guard: whether a credential can leak from the app's history.

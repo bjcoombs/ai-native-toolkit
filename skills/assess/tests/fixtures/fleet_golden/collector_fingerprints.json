@@ -250,11 +250,11 @@
     },
     "core.guardrails": {
       "repos": {
-        "grpa/sub/deep/svc2": "6e69d68f8edc944119589bf54355bdaa3401eb8c79b26ee4dbb3587a1847e260",
-        "grpa/svc1": "6e69d68f8edc944119589bf54355bdaa3401eb8c79b26ee4dbb3587a1847e260",
-        "grpb/lib1": "6b796400a491c769e364e44655049637f3b689020b122cf88897ddb6ce712f40"
+        "grpa/sub/deep/svc2": "16713d82cc2179b69131d48c30029efa5e63eb9305fa5d5afcba2f26d7aae74c",
+        "grpa/svc1": "16713d82cc2179b69131d48c30029efa5e63eb9305fa5d5afcba2f26d7aae74c",
+        "grpb/lib1": "218dcd4a69bdaad69c3b7ebececc3bb7cb50b9dc87ee18af7f3e62659441637a"
       },
-      "revision": 3
+      "revision": 4
     },
     "core.instruction_claims": {
       "repos": {
@@ -382,7 +382,7 @@
         "grpa/svc1": "272de470326d461b72e7f56b659024cff0e821cfbdcba55c26eff25b8256649a",
         "grpb/lib1": "272de470326d461b72e7f56b659024cff0e821cfbdcba55c26eff25b8256649a"
       },
-      "revision": 6
+      "revision": 7
     },
     "core.shared_tooling": {
       "repos": {

@@ -55,6 +55,10 @@ lines (None when the model has none) and ``evidence``, the evidence classes its 
 a row also carries ``hazard``, true when every level marks a harm (#828), since its ``practice``
 counts (repositories at the top level) never count a harm absent:
 model text and class tokens, never a repository's content, so every output mode keeps them.
+``lead`` (#1815) is the model's ``lead_decisions`` (``lib/scoring/lead_decisions.py``) in its
+order, each ``{"row": <index into rows>}`` or ``{"step": <number>}``, numbers only; the script
+draws them first, under "Decisions that lead", and not again. Absent when the model names none
+(an org row it names is not on the page, so it is left out).
 
 **Front screen** (#1255, ``lib/fleet/fleet_front.py``): copied as computed, counts and gate ids
 only; its team links are replaced by the ownership view's team units under the labels above, so
@@ -78,6 +82,7 @@ from typing import Any, TypedDict
 
 from lib.scoring.decision_lines import LINE_KEYS
 from lib.scoring.evidence_classes import EVIDENCE_CLASSES, criteria_classes
+from lib.scoring.lead_decisions import lead_decisions
 from lib.scoring.levels import MaturityModel, Row, StepDef
 from lib.scoring.levels_fields import TRUTH_TAG_TITLES
 from lib.svg_inline import inline_svg, root_class
@@ -111,11 +116,19 @@ class PageTag(TypedDict):
     conditions: list[TagCondition]  # the team-row conditions the model tags with it, in model order
 
 
-class _PackKeys(TypedDict, total=False):
+class PageLead(TypedDict, total=False):
+    """One lead decision: exactly one of the two keys."""
+
+    row: int  # an index into ``rows``
+    step: int  # a Step number
+
+
+class _OptionalKeys(TypedDict, total=False):
+    lead: list[PageLead]  # the model's lead_decisions (#1815); absent when it names none
     packs: list[dict[str, Any]]  # a --pack run's roll-up (#1276), copied from fleet-data.json; absent without
 
 
-class PageBundle(_PackKeys):
+class PageBundle(_OptionalKeys):
     page_version: int
     mode: str
     scan_date: str | None
@@ -330,6 +343,11 @@ def page_bundle(data: Mapping[str, Any], achievements: Mapping[str, Any] | None,
         "front": _front(front, data, label),
         "radar": {"min_share": RADAR_MIN_SHARE, "axes": radar_axes(data, rows)},
     }
+    lead: list[PageLead] = [
+        PageLead(step=int(d["id"])) if d["kind"] == "step" else PageLead(row=rows[d["id"]])
+        for d in lead_decisions(model) if d["named"] and (d["kind"] == "step" or d["id"] in rows)]
+    if lead:
+        bundle["lead"] = lead
     if data.get("packs"):  # each pack's practices fleet-wide: names, titles and counts only
         bundle["packs"] = [{"name": p["name"], "version": p["version"], "repos": p["repos"],
                             "practices": [{k: q[k] for k in ("title", "level", "met", "measured", "not_measured", "polarity")
