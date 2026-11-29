@@ -7,11 +7,13 @@ repository ``walk`` therefore passes ``--no-gitignore`` and the caller keeps the
 files ``tracked_under`` lists, so ignored and untracked files stay out. With no
 repository, or nothing tracked under the root, scc keeps its own ignore rules.
 
-``unread`` finds what is still missing (a ``.ignore``, ``.sccignore`` or
-``.gitmodules`` rule, or a failed walk): it names every tracked, non-excluded
-file no backend read on scc's command line (``probe``), where scc reads it
-whatever the ignore files say. A file scc returns there with at least one code
-line is of a language scc scores and was not read. The ``SccUnread`` block goes
+``unread`` finds what is still missing (a ``.gitmodules`` rule, or a failed
+walk): it names every tracked, non-excluded file no backend read on scc's
+command line (``probe``), where scc reads it whatever the ignore files say. A
+file scc returns there with at least one code line is of a language scc scores
+and was not read. A file the user's ``.ignore`` or ``.sccignore`` excludes is
+left out on purpose and is not counted: ``_user_ignored`` finds those by walking
+with those files honoured and again with them off. The ``SccUnread`` block goes
 to the stats sidecar as ``scc_unread``: None when there is nothing to compare
 with (no scc, no tracked files), ``files`` None when the probe itself failed,
 never a false 0. ``complexity-treemap.py`` writes it, ``run_setup.py`` copies it
@@ -82,13 +84,14 @@ def _run(args: list[str]) -> list[JsonDict] | None:
     return payload
 
 
-def walk(root: Path, exclude_dirs: set[str], tracked_only: bool) -> list[JsonDict] | None:
+def walk(root: Path, exclude_dirs: set[str], tracked_only: bool,
+         extra: tuple[str, ...] = ()) -> list[JsonDict] | None:
     """scc's per-language blocks for the tree under ``root``; None when it failed.
 
     ``tracked_only`` turns scc's ``.gitignore`` handling off: the caller holds
     the result to the tracked files instead.
     """
-    flags = ["--no-gitignore"] if tracked_only else []
+    flags = [*extra, *(["--no-gitignore"] if tracked_only else [])]
     return _run([*flags, f"--exclude-dir={','.join(sorted(exclude_dirs))}", str(root)])
 
 
@@ -115,6 +118,22 @@ def probe(paths: list[Path]) -> list[JsonDict] | None:
     return blocks
 
 
+def _with_code(blocks: list[JsonDict]) -> dict[Path, str]:
+    """``{path: language}`` for the files in ``blocks`` with a code line."""
+    return {Path(f["Location"]).resolve(): str(block.get("Name", ""))
+            for block in blocks for f in block.get("Files", []) if int(f["Code"]) > 0}
+
+
+def _user_ignored(root: Path, exclude_dirs: set[str]) -> set[Path]:
+    """The files ``.ignore`` / ``.sccignore`` keep out of a walk; empty when
+    either walk failed, so an unanswered question never hides a file."""
+    honoured = walk(root, exclude_dirs, True)
+    everything = walk(root, exclude_dirs, True, ("--no-ignore", "--no-scc-ignore"))
+    if honoured is None or everything is None:
+        return set()
+    return set(_with_code(everything)) - set(_with_code(honoured))
+
+
 def unread(root: Path, read: set[Path], exclude_dirs: set[str],
            skip: Callable[[Path, Path], bool]) -> SccUnread | None:
     """The tracked files of an scc language that are not in ``read``.
@@ -137,12 +156,13 @@ def unread(root: Path, read: set[Path], exclude_dirs: set[str],
     blocks = probe(candidates)
     if blocks is None:
         return {"files": None, "languages": {}, "scc_version": version()}
+    missing = _with_code(blocks)
+    if missing:
+        for path in _user_ignored(root, exclude_dirs):
+            missing.pop(path, None)
     languages: dict[str, int] = {}
-    for block in blocks:
-        count = sum(1 for f in block.get("Files", []) if int(f["Code"]) > 0)
-        if count:
-            name = str(block.get("Name", ""))
-            languages[name] = languages.get(name, 0) + count
+    for name in missing.values():
+        languages[name] = languages.get(name, 0) + 1
     return {"files": sum(languages.values()), "languages": dict(sorted(languages.items())),
             "scc_version": version()}
 

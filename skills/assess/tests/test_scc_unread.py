@@ -37,11 +37,13 @@ class FakeScc:
     """``scc`` as 3.7.0 behaves here: a folder walk without ``--no-gitignore``
     returns root-level files only; files named on the command line are read
     whatever any ignore file says. ``hidden`` names stay out of every walk (a
-    ``.sccignore``)."""
+    ``.gitmodules`` rule); ``ignored`` names (``.ignore`` / ``.sccignore``) stay
+    out unless the walk turns both files off."""
 
     def __init__(self, hidden: tuple[str, ...] = (), walk_fails: bool = False,
-                 probe_fails: bool = False) -> None:
+                 probe_fails: bool = False, ignored: tuple[str, ...] = ()) -> None:
         self.hidden, self.walk_fails, self.probe_fails = hidden, walk_fails, probe_fails
+        self.ignored = ignored
         self.walks: list[list[str]] = []
 
     def __call__(self, args: Any, *a: Any, **kw: Any) -> Any:
@@ -57,7 +59,10 @@ class FakeScc:
             self.walks.append(list(args))
             root = targets[0]
             found = root.rglob("*") if "--no-gitignore" in args else root.glob("*")
-            targets = [p for p in found if p.is_file() and p.name not in self.hidden
+            out = self.hidden
+            if not {"--no-ignore", "--no-scc-ignore"} <= set(args):
+                out += self.ignored
+            targets = [p for p in found if p.is_file() and p.name not in out
                        and ".git" not in p.parts]
         blocks: dict[str, list[dict[str, Any]]] = {}
         for p in targets:
@@ -190,6 +195,20 @@ def test_a_file_lizard_read_with_no_code_lines_is_not_unread(treemap, tmp_path, 
     assert _run_main(treemap, monkeypatch, root, tmp_path)["scc_unread"]["files"] == 0
 
 
+def test_files_the_users_scc_ignore_files_exclude_are_not_unread(treemap, tmp_path, monkeypatch):
+    """A ``.ignore`` / ``.sccignore`` exclusion is the user's choice: it raises
+    no anomaly. A file missing for another reason beside it still counts."""
+    root = _allowlist_repo(tmp_path / "repo")
+    _install(treemap, monkeypatch, FakeScc(ignored=("deep.sh",)))
+    stats = _run_main(treemap, monkeypatch, root, tmp_path)
+    assert stats["scc_unread"] == {"files": 0, "languages": {}, "scc_version": "3.7.0"}
+
+    _install(treemap, monkeypatch, FakeScc(ignored=("deep.sh",), hidden=("root.sh",)))
+    monkeypatch.setattr(treemap, "lizard_scores", lambda r, **kw: {
+        (root / ".gitignore").resolve(): (1, 1.0, [])})
+    assert _run_main(treemap, monkeypatch, root, tmp_path)["scc_unread"]["files"] == 1
+
+
 def test_probe_splits_long_file_lists(tmp_path, monkeypatch):
     paths = [_write(tmp_path, f"d/{i:03d}.sh").resolve() for i in range(40)]
     calls: list[int] = []
@@ -281,3 +300,20 @@ def test_real_scc_reads_the_deep_script(treemap, tmp_path):
     scores = treemap.scc_scores(root)
     assert sorted(p.relative_to(root).as_posix() for p in scores
                   if p.suffix == ".sh") == ["root.sh", "skills/a/scripts/deep.sh"]
+
+
+@pytest.mark.skipif(shutil.which("scc") is None, reason="scc not installed")
+def test_real_scc_ignore_files_are_not_unread_but_gitmodules_is(tmp_path):
+    for rel in ("a/plain.sh", "a/ig.sh", "a/b/sccig.sh", "m/sub.sh"):
+        _write(tmp_path, rel)
+    _write(tmp_path, ".ignore", "a/ig.sh\n")
+    _write(tmp_path, "a/.sccignore", "b/\n")
+    _write(tmp_path, ".gitmodules", '[submodule "m"]\n\tpath = m\n\turl = x\n')
+    _git(tmp_path, "init", "-q")
+    _git(tmp_path, "add", "-A")
+    root = tmp_path.resolve()
+    walked = scc_scan.walk(root, {".git"}, True)
+    assert walked is not None
+    read = {Path(f["Location"]).resolve() for block in walked for f in block["Files"]}
+    block = scc_scan.unread(root, read, {".git"}, lambda path, rel: False)
+    assert block is not None and block["languages"] == {"Shell": 1}  # m/sub.sh only
