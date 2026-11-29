@@ -36,15 +36,18 @@ when ``ctx["blocker_actions"]`` is a non-empty list, the rank-1 entry of the fin
 ``action`` text, spacing aside) or a prescribed action (a file it names is a
 ``prescribed_actions`` path) that already moves the condition and so takes rank 1 in its place.
 The condition on any other action does not hold the slot: the card's Start here, rewritten from
-rank 1, would name other work than the gate Blocks names. That entry must also hold
+rank 1, would name other work than the gate Blocks names. The prescribed exception rests on the
+writer's judgement: finalize checks that the path is prescribed, not that work on it moves the
+condition. That entry must also hold
 every key finalize keeps an action by (``ACTION_KEYS``), or finalize would drop it and the card
 would read rank 2. It returns one message on a breach, ``[]`` otherwise, including for no
 actions and a degraded block. ``blocker_status`` reopens a rank-1 blocker action that ``assess_finalize`` would carry forward as
 ``done`` from the previous ``actions.json``: the gate still reads unmet, and a done rank 1 would
 leave the card reading rank 2.
 
-With rank 1 on the blocker, ``lib/card_refresh.py`` rewrites Start here and Done when from
-that action, so the card's Blocks, Start here and Done when lines name one gate after finalize.
+With rank 1 on the blocker action, ``lib/card_refresh.py`` rewrites Start here and Done when from
+it, so the card's Blocks and Start here lines name one gate after finalize. Finalize pins the
+``action`` and not the ``done_when``: Done when names the gate only when the writer copies it too.
 The run context's ``blocker_actions`` comes from ``lib.run.core_scans.blocker_actions``, after
 ``level`` and under the run's model (a narrowed ``--profile`` or ``--levels`` plan keeps it,
 ``scan_plan.FRAME_SCANS``); ``assess_core --opt-in-mutation`` rebuilds it with the recounted level.
