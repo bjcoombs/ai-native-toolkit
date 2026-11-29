@@ -69,6 +69,7 @@ def test_the_handover_report_leads_with_the_decisions_its_profile_names(
     with_field = _report(model)
     section = _section(with_field)
     assert section.index(LEAD_HEADING) < section.index("### Steps")
+    assert "Under Practices, those in place come first." in section
     lead = section.split(LEAD_HEADING, 1)[1].split("### Steps", 1)[0]
     assert _heads(lead) == named
     assert _heads(section)[: len(named)] == named
@@ -78,6 +79,7 @@ def test_the_handover_report_leads_with_the_decisions_its_profile_names(
     without = _report(load_levels(stripped))
     assert without != with_field
     assert LEAD_HEADING not in without
+    assert "Under Practices" not in without
     # the same entries, each once, whichever order they read in
     assert sorted(_heads(_section(without))) == sorted(_heads(section))
     assert len(set(_heads(section))) == len(_heads(section))

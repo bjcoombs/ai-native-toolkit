@@ -15,7 +15,7 @@ from level 1 up; a practice whose level 1 is not measured or set aside says so, 
 A line the model does not carry is left out, so a model written before #1643 still renders its
 evidence. Steps come in Step order; practices fully in place (the level result's ``in_place``
 entries at their top level, ``card_facts.fully_in_place``) come first, then the rest, each in
-model order, so strengths stay before gaps.
+model order, so strengths stay before gaps under Practices.
 
 **Lead decisions** (#1815). When the model names ``lead_decisions`` (a shipped profile;
 ``lib/scoring/lead_decisions.py``), those rows and Steps open the section under
@@ -52,8 +52,11 @@ from lib.scoring.level_tally import default_model
 from lib.scoring.levels import MaturityModel, Row, StepDef
 
 HEADING = "## Capability by Step and practice"
-INTRO = ("Each Step and practice opens with the decision it supports, then the evidence class and what this run "
-         "read, then what that evidence cannot show. Practices in place come first.")
+_SHAPE = ("Each Step and practice opens with the decision it supports, then the evidence class and what this run "
+          "read, then what that evidence cannot show.")
+INTRO = f"{_SHAPE} Practices in place come first."
+# with lead decisions a named gap can read before a practice in place, so the order claim is scoped
+LED_INTRO = f"{_SHAPE} Under Practices, those in place come first."
 LEAD_HEADING = "### Decisions that lead"
 LEAD_INTRO = ("The maturity model names these decisions for its reader. They read first, in its order, "
               "and are not repeated below.")
@@ -199,7 +202,9 @@ def capability_section(level: Any, model: MaturityModel | None) -> str:
     by_row: dict[str, list[Mapping[str, Any]]] = {}
     for cond in conditions:
         by_row.setdefault(str(cond.get("row")), []).append(cond)
-    lines = [HEADING, "", INTRO, ""]
+    named = [(d["kind"], d["id"]) for d in lead_decisions(model)
+             if d["named"] and (d["kind"] == "step" or d["id"] in by_row)]
+    lines = [HEADING, "", LED_INTRO if named else INTRO, ""]
     steps = {str(s["step"]): s for s in sorted(model.get("steps", []), key=lambda s: s["step"])}
     top = {e["row"] for e in fully_in_place(level)}
     known: dict[str, Row] = {r["id"]: r for r in model["rows"]}
@@ -208,8 +213,6 @@ def capability_section(level: Any, model: MaturityModel | None) -> str:
         row = known.get(rid)
         return _practice_entry(row["title"] if row else rid, row or {}, by_row[rid])
 
-    named = [(d["kind"], d["id"]) for d in lead_decisions(model)
-             if d["named"] and (d["kind"] == "step" or d["id"] in by_row)]
     if named:
         lines += [LEAD_HEADING, "", LEAD_INTRO, ""]
         for kind, key in named:

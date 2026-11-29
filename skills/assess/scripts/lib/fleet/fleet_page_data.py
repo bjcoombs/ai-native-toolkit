@@ -116,8 +116,15 @@ class PageTag(TypedDict):
     conditions: list[TagCondition]  # the team-row conditions the model tags with it, in model order
 
 
+class PageLead(TypedDict, total=False):
+    """One lead decision: exactly one of the two keys."""
+
+    row: int  # an index into ``rows``
+    step: int  # a Step number
+
+
 class _OptionalKeys(TypedDict, total=False):
-    lead: list[dict[str, int]]  # the model's lead_decisions (#1815); absent when it names none
+    lead: list[PageLead]  # the model's lead_decisions (#1815); absent when it names none
     packs: list[dict[str, Any]]  # a --pack run's roll-up (#1276), copied from fleet-data.json; absent without
 
 
@@ -336,8 +343,9 @@ def page_bundle(data: Mapping[str, Any], achievements: Mapping[str, Any] | None,
         "front": _front(front, data, label),
         "radar": {"min_share": RADAR_MIN_SHARE, "axes": radar_axes(data, rows)},
     }
-    lead = [{"step": int(d["id"])} if d["kind"] == "step" else {"row": rows[d["id"]]}
-            for d in lead_decisions(model) if d["named"] and (d["kind"] == "step" or d["id"] in rows)]
+    lead: list[PageLead] = [
+        PageLead(step=int(d["id"])) if d["kind"] == "step" else PageLead(row=rows[d["id"]])
+        for d in lead_decisions(model) if d["named"] and (d["kind"] == "step" or d["id"] in rows)]
     if lead:
         bundle["lead"] = lead
     if data.get("packs"):  # each pack's practices fleet-wide: names, titles and counts only
