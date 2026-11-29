@@ -75,7 +75,7 @@ def test_a_gate_is_never_compared_across_models() -> None:
 
 def test_one_model_keeps_the_comparison() -> None:
     since = _since()
-    assert across_models(since, _level(None), "default-2026.11.10") is since
+    assert across_models(since, _level(None), DEFAULT_VERSION) is since
     assert across_models(since, _level(HANDOVER), HANDOVER.model["version"]) is since
     assert across_models(since, _level(HANDOVER), None) is since
     assert across_models(since, {"available": False}, DEFAULT_VERSION) is since
