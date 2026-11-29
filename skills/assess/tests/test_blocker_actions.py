@@ -170,6 +170,11 @@ def test_slot_one_must_hold_the_blocker_unless_a_prescribed_action_moves_it() ->
     prescribed = {"rank": 1, "action": "Fix or delete the doc.", "files": ["src/m0.py"], "condition": "layer-5-ci.1",
                   "done_when": "`src/m0.py` matches its doc", "scope_fence": "the doc only"}
     assert slot_one_errors([prescribed, {**other, "rank": 2}], ctx) == []
+    # the condition on an action that is neither the blocker nor prescribed does not hold the slot
+    unrelated = {**prescribed, "action": "Tidy the docs.", "files": ["src/m2.py"]}
+    assert slot_one_errors([unrelated], ctx) != []
+    # the blocker's own words hold it, whatever their spacing
+    assert slot_one_errors([{**unrelated, "action": f"  {blocker['action']} "}], ctx) == []
     # the condition anywhere below rank 1 does not hold the slot: the card reads rank 1
     assert slot_one_errors([other, {**prescribed, "rank": 2}], ctx) != []
     # a rank 1 that carries the condition but would be dropped for a missing key is refused

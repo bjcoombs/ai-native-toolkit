@@ -32,9 +32,11 @@ decline, the list is ``[]``. That gate has its own Start here, which ``lib/top_c
 
 ``slot_one_errors(actions, ctx)`` is the rule ``assess_finalize.py`` enforces before it writes:
 when ``ctx["blocker_actions"]`` is a non-empty list, the rank-1 entry of the finalize-input
-``actions`` carries the first blocker action's ``condition``. That entry is the blocker action,
-or a prescribed action that already moves the condition and so takes rank 1 in its place; either
-way the card's Start here, rewritten from rank 1, names the gate. That entry must also hold
+``actions`` carries the first blocker action's ``condition`` and is either the blocker action (its
+``action`` text, spacing aside) or a prescribed action (a file it names is a
+``prescribed_actions`` path) that already moves the condition and so takes rank 1 in its place.
+The condition on any other action does not hold the slot: the card's Start here, rewritten from
+rank 1, would name other work than the gate Blocks names. That entry must also hold
 every key finalize keeps an action by (``ACTION_KEYS``), or finalize would drop it and the card
 would read rank 2. It returns one message on a breach, ``[]`` otherwise, including for no
 actions and a degraded block. ``blocker_status`` reopens a rank-1 blocker action that ``assess_finalize`` would carry forward as
@@ -149,6 +151,21 @@ def blocker_status(entry: Mapping[str, Any], status: str, held: str | None) -> s
     return "reopened" if still_open and status == "done" else status
 
 
+def _words(text: Any) -> str:
+    return " ".join(text.split()) if isinstance(text, str) else ""
+
+
+def _stands_in(entry: Mapping[str, Any], ctx: Mapping[str, Any]) -> bool:
+    """``entry`` is the first blocker action (its ``action`` text, spacing aside) or a prescribed
+    action: one of its files is a ``prescribed_actions`` path."""
+    if _words(entry.get("action")) == _words(ctx[BLOCKER_KEY][0].get("action")):
+        return True
+    prescribed, files = ctx.get("prescribed_actions"), entry.get("files")
+    paths = {f for f in files if isinstance(f, str)} if isinstance(files, list) else set()
+    paths |= {entry["path"]} if isinstance(entry.get("path"), str) else set()
+    return isinstance(prescribed, list) and any(isinstance(p, Mapping) and p.get("path") in paths for p in prescribed)
+
+
 def slot_one_errors(actions: Any, ctx: Mapping[str, Any]) -> list[str]:
     """One message when rank 1 of ``actions`` skips the first blocker action; ``[]`` otherwise."""
     cid = slot_one_condition(ctx)
@@ -159,12 +176,12 @@ def slot_one_errors(actions: Any, ctx: Mapping[str, Any]) -> list[str]:
     ranked = sorted((a for a in entries if isinstance(a.get("rank"), int)), key=lambda a: a["rank"])
     if not ranked:
         return []
-    if ranked[0].get("condition") == cid:
+    if ranked[0].get("condition") == cid and _stands_in(ranked[0], ctx):
         missing = sorted(ACTION_KEYS - set(ranked[0]))
         # finalize drops an entry without these, and the card would then read rank 2
         return [f"action rank 1 holds the blocker condition {cid!r} but lacks {', '.join(missing)}"] \
             if missing else []
     return [f"action rank 1 must be the blocker action for condition {cid!r} (blocker_actions[0], the "
-            f"gate that holds Step {ctx[BLOCKER_KEY][0].get('step')} back): copy its action and condition into "
-            f"rank 1, or put the prescribed action that moves {cid!r} at rank 1 with that condition; "
+            f"gate that holds Step {ctx[BLOCKER_KEY][0].get('step')} back): copy its action verbatim and its "
+            f"condition into rank 1, or put the prescribed action that moves {cid!r} at rank 1 with that condition; "
             f"rank 1 names condition {ranked[0].get('condition')!r}"]
