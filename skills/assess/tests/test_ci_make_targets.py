@@ -293,3 +293,10 @@ def test_a_just_parameter_shadows_a_variable() -> None:
 
 def test_dune_runtest_is_unread() -> None:
     assert verdict("dune runtest") is None
+
+
+# Review of #1832, third round: a candidate that may supply the target stays in the reading.
+@pytest.mark.parametrize("root", ["%:\n\t@echo skip $@\n", "T := test\n$(T):\n\techo nothing\n"])
+def test_a_candidate_with_a_pattern_or_unnamed_rule_is_kept(root: str) -> None:
+    files = {"Makefile": root, "sub/Makefile": ".PHONY: test\ntest:\n\tpytest\n"}
+    assert _target("make test", files) is None

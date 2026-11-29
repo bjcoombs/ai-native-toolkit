@@ -271,10 +271,12 @@ class _Walk:
 
 def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool) -> list[RecipeFile | None]:
     """The candidate files the step may use: with the directory not settled, a file read in
-    full that has no recipe for an asked target is left out (the step would fail there)."""
+    full that has no recipe for an asked target, and no pattern rule or rule the reader cannot
+    name that may supply it, is left out (the step would fail there)."""
     if exact:
         return files
-    return [f for f in files if f is None or f.unread or all(t in f.recipes for t in targets)]
+    return [f for f in files if f is None or f.unread or f.dynamic
+            or all(t in f.recipes or any(_matches(p, t) for p in f.patterns) for t in targets)]
 
 
 def _matches(pattern: str, name: str) -> bool:
