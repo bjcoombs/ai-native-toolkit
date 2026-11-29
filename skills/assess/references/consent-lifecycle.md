@@ -1,6 +1,6 @@
 # Consent lifecycle: decline markers, three phases, non-interactive contract
 
-Reference for `/assess`'s consent flow. SKILL.md Steps 2a/2b/2d and the assess-pr skill point here. Two concerns: how a permanent decline is recorded (decline markers with provenance), and how the offers are grouped so a user is never asked 8-10 serial questions (three phases) and a headless run never blocks (the non-interactive contract).
+Reference for `/assess`'s consent flow. SKILL.md Steps 2a/2b/2d and the assess-followup skill point here. Two concerns: how a permanent decline is recorded (decline markers with provenance), and how the offers are grouped so a user is never asked 8-10 serial questions (three phases) and a headless run never blocks (the non-interactive contract).
 
 ## Decline markers carry provenance
 
@@ -45,7 +45,7 @@ The marker JSON shape: `{declined_by, declined_at, plugin_version, reason?}` (`r
 
 - **Phase 1 - tool installs** (SKILL.md Steps 2a + 2b): **one** batched AskUserQuestion covering every optional analysis tool (`scc` plus each per-language dead-code linter). These are read-only system installs; batching them is safe because none modifies the repo.
 - **Phase 3 - mutation pass** (SKILL.md Step 2d): kept **separate** and asked on its own. Unlike Phase 1, the mutation pass *modifies source and runs code*, so it carries a different risk class and must not be bundled into an install question where a user might wave it through. Frame it explicitly as code modification.
-- **Phase 2 - write-back** (assess-pr Steps 5-7): **one** batched AskUserQuestion covering the four write-back offers (open a PR, track findings, freeze a CI gate, file feedback).
+- **Phase 2 - write-back** (assess-followup Steps 5-7): **one** batched AskUserQuestion covering the four write-back offers (open a PR, track findings, freeze a CI gate, file feedback).
 
 The phases are numbered by their risk grouping, not their run order: Phase 1 and 3 happen during Step 2; Phase 2 happens at the end.
 
@@ -56,7 +56,7 @@ When no human can answer - a headless run, a CI job, any non-tty stdin - **every
 Two enforcement surfaces, because the phases straddle the core run (Step 2c, which writes `run-context.json`):
 
 - **Phase 1 (Steps 2a/2b) precedes the core** - `run-context.json` does not exist yet. Here the contract is **orchestration**: if this is a headless/CI run (no human to answer), make no Phase 1 AskUserQuestion calls, install nothing, write no markers. You determine this from your own runtime context.
-- **Phases 3 and 2 (Steps 2d and the assess-pr write-back) follow the core**, so they read the authoritative `interactive` flag from `run-context.json`. That flag is set from the **explicit signal you pass the core**, not a stdin probe: pass `--non-interactive` to `assess_core.py` (or set `ASSESS_NON_INTERACTIVE=1` / `CI`) **only** on the same headless/CI run for which you skipped Phase 1. `sys.stdin.isatty()` is never consulted - the core runs as a subprocess with no controlling terminal, so it would misread a normal interactive `/assess` as headless and silently suppress every offer. With no flag and no CI env, the run is interactive by default.
+- **Phases 3 and 2 (Steps 2d and the assess-followup write-back) follow the core**, so they read the authoritative `interactive` flag from `run-context.json`. That flag is set from the **explicit signal you pass the core**, not a stdin probe: pass `--non-interactive` to `assess_core.py` (or set `ASSESS_NON_INTERACTIVE=1` / `CI`) **only** on the same headless/CI run for which you skipped Phase 1. `sys.stdin.isatty()` is never consulted - the core runs as a subprocess with no controlling terminal, so it would misread a normal interactive `/assess` as headless and silently suppress every offer. With no flag and no CI env, the run is interactive by default.
 
   ```bash
   jq '{interactive, offers}' "$REPO_ROOT/.assess/run-context.json"

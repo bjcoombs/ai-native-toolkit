@@ -22,7 +22,7 @@ name: Backlog reconcile (reusable)
 #   file             also a missing status comment, and one new item per
 #                    unfiled gate of the next Step, under `[backlog] wip`
 #   file-and-close   also closes an item whose condition now holds
-# Reference: skills/assess-pr/references/offer-issue-tracking.md, "6g: The scheduled reconcile".
+# Reference: skills/assess-followup/references/offer-issue-tracking.md, "6g: The scheduled reconcile".
 #
 # Permissions: grant `contents: read` and `issues: write` in the caller, and
 # give the caller a workflow-level `concurrency` group keyed on the repository
@@ -44,7 +44,7 @@ on:
         type: boolean
         default: false
       label:
-        description: The label the filed items carry, as `assess-pr` files them. Empty reads every marked item.
+        description: The label the filed items carry, as `assess-followup` files them. Empty reads every marked item.
         type: string
         default: assess-finding
 

@@ -1,6 +1,6 @@
 """Render the /assess end-of-run Top 3 offers from ``.assess/actions.json`` (#1251): the PR table, the tracker items and the Readiness line.
 
-The assess-pr offers (``skills/assess-pr/SKILL.md`` Steps 5 and 6) used to paste the
+The assess-followup offers (``skills/assess-followup/SKILL.md`` Steps 5 and 6) used to paste the
 report's Top 3 Actions table into the PR body and take each tracker item's title from it.
 The report table is model-written prose; ``actions.json`` (schema 2, written by
 ``assess_finalize.py``) is the durable contract with every field the table shows. This

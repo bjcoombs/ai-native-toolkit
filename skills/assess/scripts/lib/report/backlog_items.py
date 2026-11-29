@@ -1,6 +1,6 @@
 """The condition marker on a filed backlog item, and dedup by condition id (#810).
 
-``assess-pr`` Step 6 files each Top 3 action (and each lettered sub-action) as a tracker
+``assess-followup`` Step 6 files each Top 3 action (and each lettered sub-action) as a tracker
 item. An action that names a maturity-model ``condition`` (``<row id>.<level>``) gets one
 hidden marker line at the end of its body, so a later run can find the item again by the
 condition it moves rather than by its title::
@@ -13,7 +13,7 @@ condition it moves rather than by its title::
   row id and level read apart.
 - ``sub=<letters>``: a sub-item only, the letters of its label (``a`` for ``2a``). The rank
   is left out because it moves between runs; the parent's condition and the letter stay.
-- ``part=<n>``: an item split from one action (``assess-pr`` "One concern per item"), its
+- ``part=<n>``: an item split from one action (``assess-followup`` "One concern per item"), its
   1-based place in the split, so the parts of one action do not share a key.
 - ``model=<levels_version>``: the maturity model the run scored against
   (``run-context.json`` ``level.levels_version``), ``unknown`` when the run has none.

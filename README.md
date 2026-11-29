@@ -412,7 +412,7 @@ Full catalog and per-skill base docs: [`skills/README.md`](skills/README.md).
 | [`/semantic-compress`](skills/semantic-compress/SKILL.md) | Optimize an LLM-directed document while preserving what it does, gated on the `ab-equivalence` library skill's A/B harness. Two transforms in one optimizer family: **compress** (a local core->pointer pass plus an A/B-validated distill loop producing the smallest behaviourally-equivalent document) and **directive-clarity** (rewrites latent-action instructions - bare negations, facts-not-actions, vague pointers - into directives that name the action, validated by a measured directness gain at zero regression). Both rest on a [cognitive-ergonomics](skills/semantic-compress/references/cognitive-ergonomics.md) frame whose claims are hypotheses the harness measures, never asserts. |
 | [`/skill-forge`](skills/skill-forge/SKILL.md) | Harden a skill or agent instruction file (`CLAUDE.md`, `AGENTS.md`, ...) through judge-panel refinement rounds until it clears a 3-tier promotion gate, then promote it. |
 
-Also auto-discovered, but not invoked directly: the library skills `marathon`, `pr-review-merge` and `ab-equivalence`, and the `/assess` render-time helpers `assess-findings` and `assess-pr`.
+Also auto-discovered, but not invoked directly: the library skills `marathon`, `pr-review-merge` and `ab-equivalence`, and the `/assess` render-time helpers `assess-findings` and `assess-followup`.
 
 ### User-invoked skills (slash-command only)
 
@@ -529,7 +529,7 @@ ai-native-toolkit/
 ├── .assess/                           # This repo's own /assess wiki (report, heatmap, hotspots, log)
 ├── skills/                            # One directory per skill - catalog in skills/README.md
 │   ├── assess/                        # SKILL.md, scripts/ (assess_core.py, lib/, renderers), references/, templates/, tests/
-│   ├── assess-findings/ assess-pr/    # /assess render-time helpers
+│   ├── assess-findings/ assess-followup/  # /assess render-time helpers
 │   ├── huddle/ deslop/ skill-forge/ semantic-compress/
 │   ├── ghsync/ ghreport/              # SKILL.md + scripts/*.sh
 │   ├── fleet/                         # SKILL.md + scripts/fleet.py, heatmap.py, fleet_labels.py, fleet_next_steps.py, fleet_include_list.py, fleet_targets_import.py + references/{repos,groups,labels}.schema.json

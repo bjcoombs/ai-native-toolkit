@@ -23,7 +23,7 @@ PAGE = REPO / "docs" / "index.html"
 NOT_USER_INVOCABLE = {
     "ab-equivalence",
     "assess-findings",
-    "assess-pr",
+    "assess-followup",
     "marathon",
     "pr-review-merge",
     "tm-marathon-config-example",

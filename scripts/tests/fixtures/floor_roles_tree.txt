@@ -135,7 +135,7 @@ skills/ab-equivalence/references/ab-equivalence.md
 skills/ab-equivalence/references/equivalence-judge-prompt.md
 skills/ab-equivalence/references/runner-prompt.md
 skills/assess-findings/SKILL.md
-skills/assess-pr/SKILL.md
+skills/assess-followup/SKILL.md
 skills/assess/SKILL.md
 skills/assess/pyproject.toml
 skills/assess/references/actions-schema.md

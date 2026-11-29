@@ -173,7 +173,7 @@ def test_report_labels_scc_ccn_approximate():
 
 # Every place a ccn caveat is spelled out (issue #630): one spelling per case.
 # Each skill is read with its references expanded at their pointers (#1408).
-CCN_CAVEAT_DOCS = ["skills/assess-findings/SKILL.md", "skills/assess-pr/SKILL.md"]
+CCN_CAVEAT_DOCS = ["skills/assess-findings/SKILL.md", "skills/assess-followup/SKILL.md"]
 REPO_ROOT = TOOLKIT_ROOT
 
 

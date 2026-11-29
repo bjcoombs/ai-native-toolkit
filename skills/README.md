@@ -56,7 +56,7 @@ Workflow (personal setup, opt-in - see [Adapting for your workflow](../README.md
 | Skill | Base doc | Description |
 |-------|----------|-------------|
 | `assess-findings` | [`assess-findings/SKILL.md`](./assess-findings/SKILL.md) | Renders the report from the deterministic `run-context.json` and the layer scorecard |
-| `assess-pr` | [`assess-pr/SKILL.md`](./assess-pr/SKILL.md) | The end-of-run offers - open a PR, track the Top 3 Actions, freeze a CI gate |
+| `assess-followup` | [`assess-followup/SKILL.md`](./assess-followup/SKILL.md) | The end-of-run offers - open a PR, track the Top 3 Actions, freeze a CI gate |
 
 ## Team-orchestration library skills
 
