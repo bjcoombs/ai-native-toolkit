@@ -167,7 +167,7 @@ def _runner_env(words: list[str]) -> bool | None:
     """``tox`` / ``nox``: the commands read, else the environment names, else tests. A listing
     or install-only run (before any ``--``) runs none."""
     own = words[1:words.index("--")] if "--" in words else words[1:]
-    if _RUNS_NOTHING[program_name(words[0])] & {w.split("=", 1)[0] for w in own}:
+    if _runs_nothing(program_name(words[0]), own):
         return False
     env = env_commands(words)
     if env is not None:
@@ -367,20 +367,53 @@ _BY_NAME: dict[str, Callable[[list[str]], bool | None]] = {
     "mvn": _maven, "mvnw": _maven, "cargo": _cargo, "go": _go, "composer": _composer}
 
 
-# Arguments that list or compile the tests and run none, by program.
-_RUNS_NOTHING = {"jest": {"--listTests"}, "vitest": {"list"}, "playwright": {"--list"},
-                 "cargo": {"--no-run", "--list"}, "go": {"-c", "-list"}, "rspec": {"--dry-run"}, "mocha": {"--dry-run"},
-                 "nox": {"-l", "--list", "--list-sessions", "--install-only"},
-                 "tox": {"-l", "-a", "--listenvs", "--listenvs-all", "--notest", "list", "l"}}
+# Arguments that list, configure, dry-run or only compile the tests, by program: none runs one.
+_PHP_LISTS = frozenset({
+    "--list-tests", "--list-groups", "--list-suites", "--list-test-files", "--list-tests-xml",
+    "--generate-configuration", "--migrate-configuration", "--check-version"})
+_PM_LISTS = frozenset({"--listTests", "--list", "--list-tests", "--collect-only"})   # forwarded
+_PYTEST_LISTS = frozenset({
+    "--collect-only", "--co", "--setup-plan", "--setup-only", "--fixtures", "--fixtures-per-test",
+    "--markers"})
+_GRADLE_DRY = frozenset({"--dry-run", "-m", "--test-dry-run"})
+_RUNS_NOTHING: dict[str, frozenset[str]] = {
+    "pytest": _PYTEST_LISTS, "py.test": _PYTEST_LISTS,
+    "jest": frozenset({"--listTests", "--showConfig", "--clearCache"}), "vitest": frozenset({"list"}),
+    "mocha": frozenset({"--dry-run", "--list-files", "--list-reporters", "--list-interfaces"}),
+    "playwright": frozenset({"--list"}), "rspec": frozenset({"--dry-run"}),
+    "phpunit": _PHP_LISTS, "pest": _PHP_LISTS, "php": _PHP_LISTS,
+    "ctest": frozenset({"-N", "--show-only", "--print-labels"}),
+    "cargo": frozenset({"--no-run", "--list"}), "go": frozenset({"-c", "-list", "-n"}),
+    "gradle": _GRADLE_DRY, "gradlew": _GRADLE_DRY,
+    "just": frozenset({"-n", "--dry-run"}), "task": frozenset({"-n", "--dry"}),
+    "rake": frozenset({"-n", "--dry-run"}), "turbo": frozenset({"--dry", "--dry-run", "--graph"}),
+    "nx": frozenset({"--dry-run", "--graph"}), "dotnet": frozenset({"--list-tests", "-t"}),
+    "swift": frozenset({"--list-tests", "list"}), "bazel": frozenset({"--nobuild"}),
+    "bazelisk": frozenset({"--nobuild"}), "deno": frozenset({"--no-run"}),
+    "npm": _PM_LISTS, "pnpm": _PM_LISTS, "yarn": _PM_LISTS, "bun": _PM_LISTS,
+    "nox": frozenset({"-l", "--list", "--list-sessions", "--install-only"}),
+    "tox": frozenset({"-l", "-a", "--listenvs", "--listenvs-all", "--notest", "--showconfig",
+                      "list", "l", "config", "c", "depends", "de", "devenv", "d"}),
+}
+# ``go test -run=^$``: a pattern no test name matches, so the packages only compile.
+_GO_NO_MATCH = frozenset({"^$", "'^$'", '"^$"'})
+
+
+def _runs_nothing(name: str, args: list[str]) -> bool:
+    """Whether ``args`` ask ``name`` to list, configure or dry-run rather than run tests."""
+    if _RUNS_NOTHING.get(name, frozenset()) & {w.split("=", 1)[0] for w in args}:
+        return True
+    return name == "go" and any(
+        w.startswith("-run=") and w[5:] in _GO_NO_MATCH
+        or w == "-run" and args[i + 1:i + 2] != [] and args[i + 1] in _GO_NO_MATCH
+        for i, w in enumerate(args))
 
 
 def _toolchain(words: list[str]) -> tuple[bool, bool | None]:
     """``(read, verdict)`` for a test program, build tool or toolchain."""
     name, pos = program_name(words[0]), _positionals(words[1:])
-    if _RUNS_NOTHING.get(name, set()) & {w.split("=", 1)[0] for w in words[1:]}:
-        return True, False
     if name in _TEST_RUNNERS:
-        return True, pos[:1] not in (["install"], ["verify"]) if name == "cypress" else True
+        return True, pos[:1] == ["run"] if name == "cypress" else True
     if name in _BY_NAME:
         return True, _BY_NAME[name](words)
     if is_gradle(words):
@@ -397,6 +430,8 @@ def _toolchain(words: list[str]) -> tuple[bool, bool | None]:
 
 def _tool(words: list[str]) -> bool | None:
     """An unwrapped command, by the program it runs."""
+    if _runs_nothing(program_name(words[0]), words[1:]):
+        return False
     read, verdict = _toolchain(words)
     if read:
         return verdict

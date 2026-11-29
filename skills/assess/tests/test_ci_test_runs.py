@@ -94,6 +94,25 @@ _NO_TESTS += ["mocha --dry-run", "npx mocha --dry-run"]
 _UNREAD += ["npm test --if-present", "yarn test --if-present", "pnpm t --if-present"]
 
 
+# Every runner's list-only, dry-run and compile-only forms run no test.
+_NO_TESTS += [
+    "pytest --setup-plan", "pytest --setup-only", "pytest --fixtures", "pytest --fixtures-per-test",
+    "pytest --markers", "python -m pytest --setup-plan", "jest --showConfig", "jest --clearCache",
+    "mocha --list-files", "mocha --list-reporters", "cypress info", "cypress open",
+    "cypress cache list", "phpunit --list-groups", "phpunit --list-suites",
+    "phpunit --list-test-files", "phpunit --generate-configuration", "vendor/bin/pest --list-tests",
+    "php artisan test --list-tests", "ctest --print-labels", "go test -n ./...",
+    "go test -run=^$ ./...", "go test -run '^$' ./...", "go test -run=^$ -bench=. ./...",
+    "gradle test --test-dry-run", "./gradlew test --dry-run", "just -n test", "just --dry-run test",
+    "task --dry test", "task -n test", "rake -n test", "rake --dry-run spec", "turbo run test --dry",
+    "turbo test --dry=json", "turbo run test --dry-run", "nx test app --dry-run",
+    "nx affected -t test --graph", "dotnet test -t", "swift test list", "bazel test --nobuild //...",
+    "deno test --no-run", "tox config", "tox --showconfig", "tox depends", "tox devenv",
+    "npm test -- --listTests", "yarn test --listTests", "npm run test -- --list",
+]
+_RUNS += ["pytest -n 4", "go test -run=TestX ./...", "cypress run", "go test -run '^TestX$' ./..."]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True
