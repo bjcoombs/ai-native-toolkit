@@ -173,7 +173,7 @@ _TEMPLATE = Path(__file__).resolve().parents[2] / "assess-findings" / "SKILL.md"
 
 def _template_surface() -> str:
     """The findings template's report, up to its first fold."""
-    report = _TEMPLATE.read_text(encoding="utf-8").split("```markdown\n", 1)[1]
+    report = _TEMPLATE.read_text(encoding="utf-8").split("````markdown\n", 1)[1]
     return report.split("\n<details>\n", 1)[0]
 
 
@@ -200,15 +200,10 @@ def test_the_template_sections_follow_the_card_in_order() -> None:
 
 
 def _template_report() -> str:
-    """The findings template's whole report: its ``markdown`` fence, inner fences included."""
-    lines, inner = [], False
-    for line in _TEMPLATE.read_text(encoding="utf-8").split("```markdown\n", 1)[1].splitlines():
-        if line.startswith("```"):
-            if not inner and line == "```":
-                break
-            inner = not inner
-        lines.append(line)
-    return "\n".join(lines)
+    """The findings template's whole report: its four-backtick ``markdown`` fence, so the
+    three-backtick fences inside it stay part of the body (#1794)."""
+    report = _TEMPLATE.read_text(encoding="utf-8").split("````markdown\n", 1)[1]
+    return report.split("\n````\n", 1)[0]
 
 
 SNAPSHOT_SVGS = ("complexity-heatmap", "doc-graph", "step-ladder", "evidence-waffle", "tag-profile",
