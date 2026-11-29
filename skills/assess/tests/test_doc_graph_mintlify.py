@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from lib.docs.doc_graph import DocGraphResult, build_doc_graph
+from lib.docs.doc_graph_layout import group_broken_links
 from lib.docs.doc_mintlify import page_entries
 from lib.run.run_scope import Scope
 
@@ -89,10 +90,27 @@ def test_navigation_entry_with_no_page_is_broken(tmp_path: Path) -> None:
     _site(tmp_path, {"pages": ["index", "guides/install", "guides/gone"]})
     result = build_doc_graph(tmp_path)
 
-    assert ("site/docs.json", "guides/gone") in _broken(result)
+    assert ("site/docs.json", "/guides/gone") in _broken(result)
     kinds = {b["kind"] for b in result.broken_links if b["from"] == "site/docs.json"}
     assert kinds == {"mintlify"}
     assert result.dangling_links == 2
+
+
+def test_navigation_with_no_existing_page_is_still_a_node(tmp_path: Path) -> None:
+    _site(tmp_path, {"pages": ["guides/gone"]})
+    result = build_doc_graph(tmp_path)
+
+    assert ("site/docs.json", "/guides/gone") in _broken(result)
+    assert result.graph is not None
+    assert "site/docs.json" in result.graph
+
+
+def test_a_page_both_listed_and_linked_is_one_missing_target(tmp_path: Path) -> None:
+    _site(tmp_path, {"pages": ["index", "guides/missing"]})
+    result = build_doc_graph(tmp_path)
+
+    assert group_broken_links(result.broken_links) == [
+        {"target": "guides/missing", "sources": ["site/index.mdx", "site/docs.json"]}]
 
 
 def test_entries_that_are_not_page_paths_are_not_broken() -> None:

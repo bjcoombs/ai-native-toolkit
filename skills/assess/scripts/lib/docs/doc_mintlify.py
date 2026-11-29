@@ -21,7 +21,8 @@ Navigation: every string in a ``pages`` list and every ``root`` value, at any
 depth of ``navigation``, is a page; OpenAPI endpoint entries (``GET /pets``) and
 URLs are not. The navigation file joins the graph as a hub node and an entry
 point, as an Obsidian ``.base`` view does, with a ``link`` edge to each page. An
-entry with no page is a broken link of kind ``mintlify``. In a scoped run whose
+entry with no page is a broken link of kind ``mintlify``, its target spelt as a
+route (``/guides/gone``). In a scoped run whose
 scope leaves the navigation file out, no node is added: the listed pages in
 scope are entry points instead.
 
@@ -136,20 +137,23 @@ class MintlifySites:
         for root, site in sorted(self.by_root.items()):
             in_scope = scope is None or scope.contains(site.nav)
             listed: list[str] = []
+            missing = False
             for entry in site.pages:
                 exact = Path(entry).suffix.lower() in _PAGE_SUFFIXES
                 found = _file_for(root, entry, exact=exact)
                 if found is None:
-                    if in_scope:
-                        harvest.add_broken(site.nav, entry.strip("/"), "mintlify")
+                    if in_scope:  # spelt as a route, so it groups with links to it
+                        harvest.add_broken(site.nav, "/" + entry.strip("/"), "mintlify")
+                        missing = True
                 elif found in doc_set:
                     listed.append(rel(found))
-            if not listed:
-                continue
             if not in_scope:
                 entries.extend(listed)
                 continue
+            if not (listed or missing):
+                continue
             hub = rel(site.nav)
+            graph.add_node(hub)  # the source of its broken entries, edges or not
             graph.add_edges_from(((hub, page) for page in listed), kind="link")
             entries.append(hub)
         return entries
