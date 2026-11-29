@@ -124,7 +124,8 @@ so it gives the doc no `explicit-links` ownership in doc freshness.
 `doc_mintlify.py` reads a site's navigation file (`mint.json`, or a `docs.json` with
 Mintlify's `$schema`, or `theme` with `navigation`) from any folder above a doc. The file
 joins the graph as a hub node and entry point, counted in `doc_count` as a `.base` view
-is, with a `link` edge to each listed page. A listed page that does not exist is a broken
+is, with a `link` edge to each listed page. A scoped run that leaves the file out adds no
+node and takes the listed pages in scope as entry points. A listed page that does not exist is a broken
 link of kind `mintlify`. In a doc under the site folder a `/route` link resolves against
 that folder (exact file, `route.mdx`, `route.md`, `route/index.mdx`), and one that matches
 nothing is broken. The full rules and what is not read are in the module docstring.

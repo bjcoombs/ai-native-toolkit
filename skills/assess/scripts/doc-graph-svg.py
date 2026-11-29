@@ -47,7 +47,7 @@ import argparse
 import html
 import math
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -181,7 +181,7 @@ def _radial_positions(graph: nx.DiGraph, entries: set[str], cx: float, cy: float
 
 
 def _render_ghosts(broken_links: list[BrokenLink], pos: Positions, radius: Callable[[str], float],
-                   show_labels: bool = False) -> str:
+                   show_labels: bool = False, site_roots: Iterable[str] = ()) -> str:
     """Draw one 'ghost' node per missing file — not per broken link. Several links
     to the same absent target (e.g. README.md and CONTRIBUTING.md both pointing at
     a missing CLAUDE.md) collapse to a single ghost they all tether to, so the map
@@ -195,7 +195,7 @@ def _render_ghosts(broken_links: list[BrokenLink], pos: Positions, radius: Calla
     if not broken_links:
         return ""
     out: list[str] = []
-    for gi, group in enumerate(group_broken_links(broken_links)):
+    for gi, group in enumerate(group_broken_links(broken_links, site_roots)):
         key = group["target"]
         sources = [s for s in group["sources"] if s in pos]
         if not sources:
@@ -513,7 +513,8 @@ def render(result: DocGraphResult, out_path: Path, repo_root: Path, *, layout: s
         parts.extend(_isolated_panel(len(isolated), web_right, cw, ch))
     parts.extend(_edge_lines(graph, pos, painter.radius))
     parts.extend(_node_circles(nodes, pos, painter, show_labels))
-    parts.append(_render_ghosts(result.broken_links, pos, painter.radius, show_labels))
+    parts.append(_render_ghosts(result.broken_links, pos, painter.radius, show_labels,
+                                graph.graph.get("site_roots", ())))
     parts.append(_title(result, n, cw))
     parts.append(_legend(painter.size_label, layout, colour, cw, ch, footer))
     parts.append('</svg>')
@@ -537,7 +538,8 @@ def _title(result: DocGraphResult, n: int, cw: float) -> str:
     """Two centred lines at the top: headline + one-line stats."""
     mid = cw / 2
     links = len(result.broken_links)
-    ghosts = len(group_broken_links(result.broken_links))
+    roots = result.graph.graph.get("site_roots", ()) if result.graph is not None else ()
+    ghosts = len(group_broken_links(result.broken_links, roots))
     if not links:
         broken_clause = ""
     elif ghosts < links:

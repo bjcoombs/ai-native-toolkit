@@ -79,7 +79,9 @@ def classify_node(node: str, entries: set[str], unreachable: set[str], orphans: 
     return "island"
 
 
-def _broken_link_key(src: str, target: str, kind: str | None) -> str:
+def _broken_link_key(
+    src: str, target: str, kind: str | None, site_roots: Iterable[str] = (),
+) -> str:
     """Canonical grouping key for a broken link's missing target.
 
     Mirrors ``lib.docs.doc_links._resolve_mdlink``'s path arithmetic so links that
@@ -90,6 +92,9 @@ def _broken_link_key(src: str, target: str, kind: str | None) -> str:
       ``repo_root / target.lstrip("/")`` branch. Without this, ``/CLAUDE.md`` and
       ``CLAUDE.md`` would key apart and the duplicate ghost this function exists
       to kill would survive for the root-absolute spelling.
+    - A Mintlify route (a markdown link or ``mintlify`` entry starting ``/``,
+      written under one of ``site_roots``) resolves from the nearest such site folder
+      (``""`` is the repo root), as ``lib.docs.doc_mintlify`` resolves it.
     - Any other markdown link resolves relative to the source file's directory
       (``../CLAUDE.md`` from a subdir collapses onto the root ``CLAUDE.md``).
     - A wikilink resolves by note name globally, so it keys on the bare name.
@@ -103,11 +108,16 @@ def _broken_link_key(src: str, target: str, kind: str | None) -> str:
     if not target:
         return target
     if target.startswith("/"):
-        return posixpath.normpath(target.lstrip("/"))
+        site = ""
+        if kind in ("mdlink", "mintlify"):
+            site = max((r for r in site_roots if src.startswith(f"{r}/")), key=len, default="")
+        return posixpath.normpath(posixpath.join(site, target.lstrip("/")))
     return posixpath.normpath(posixpath.join(posixpath.dirname(src), target))
 
 
-def group_broken_links(broken_links: list[BrokenLink]) -> list[GhostGroup]:
+def group_broken_links(
+    broken_links: list[BrokenLink], site_roots: Iterable[str] = (),
+) -> list[GhostGroup]:
     """Collapse broken links by the missing file they point at.
 
     Several links can name the same non-existent target - `README.md` and
@@ -119,11 +129,12 @@ def group_broken_links(broken_links: list[BrokenLink]) -> list[GhostGroup]:
     grouping. Returns ``[{"target", "sources"}]`` ordered by descending source
     count then key, so the most-referenced ghost is rendered first.
     """
+    roots = tuple(site_roots)
     groups: dict[str, list[str]] = {}
     for bl in broken_links:
         src = bl.get("from") or ""
         target = bl.get("target") or "?"
-        key = _broken_link_key(src, target, bl.get("kind"))
+        key = _broken_link_key(src, target, bl.get("kind"), roots)
         sources = groups.setdefault(key, [])
         if src not in sources:
             sources.append(src)

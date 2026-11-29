@@ -133,6 +133,10 @@ class MintlifySites:
         """Add each navigation file's edges and broken entries; return the entry
         points it gives (the hub node, or the listed pages out of scope)."""
         doc_set = set(docs)
+        # Where each site's `/route` links start, for the graph's broken-link grouping.
+        graph.graph["site_roots"] = sorted(
+            "" if r == self.repo_root else r.relative_to(self.repo_root).as_posix()
+            for r in self.by_root)
         entries: list[str] = []
         for root, site in sorted(self.by_root.items()):
             in_scope = scope is None or scope.contains(site.nav)
@@ -176,7 +180,10 @@ def _read_site(folder: Path, readable: Callable[[Path], bool]) -> _Site | None:
             or ("theme" in data and "navigation" in data)
         ):
             continue
-        return _Site(nav, page_entries(data.get("navigation")))
+        try:
+            return _Site(nav, page_entries(data.get("navigation")))
+        except RecursionError:  # nested past what the walk can follow
+            continue
     return None
 
 

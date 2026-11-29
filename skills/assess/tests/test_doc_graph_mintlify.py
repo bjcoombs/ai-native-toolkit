@@ -15,6 +15,7 @@ from lib.docs.doc_graph import DocGraphResult, build_doc_graph
 from lib.docs.doc_graph_layout import group_broken_links
 from lib.docs.doc_mintlify import page_entries
 from lib.run.run_scope import Scope
+from lib.run_context_types import BrokenLink
 
 SCHEMA = "https://mintlify.com/docs.json"
 
@@ -109,8 +110,37 @@ def test_a_page_both_listed_and_linked_is_one_missing_target(tmp_path: Path) -> 
     _site(tmp_path, {"pages": ["index", "guides/missing"]})
     result = build_doc_graph(tmp_path)
 
-    assert group_broken_links(result.broken_links) == [
-        {"target": "guides/missing", "sources": ["site/index.mdx", "site/docs.json"]}]
+    assert result.graph is not None
+    assert group_broken_links(result.broken_links, result.graph.graph["site_roots"]) == [
+        {"target": "site/guides/missing", "sources": ["site/index.mdx", "site/docs.json"]}]
+
+
+def test_the_same_missing_route_in_two_places_stays_two_targets(tmp_path: Path) -> None:
+    _site(tmp_path)
+    _write(tmp_path, "api/docs.json", json.dumps({"$schema": SCHEMA, "navigation": {
+        "pages": ["index"]}}))
+    _write(tmp_path, "api/index.mdx", "[x](/guides/missing)\n")
+    _write(tmp_path, "README.md", "[x](/guides/missing)\n")
+    result = build_doc_graph(tmp_path)
+
+    assert result.graph is not None
+    groups = group_broken_links(result.broken_links, result.graph.graph["site_roots"])
+    assert sorted(g["target"] for g in groups) == [
+        "api/guides/missing", "guides/missing", "site/guides/missing"]
+
+
+def test_a_site_at_the_repository_root_keys_routes_from_the_root() -> None:
+    broken: list[BrokenLink] = [{"from": "index.mdx", "target": "/gone", "kind": "mdlink"}]
+    assert group_broken_links(broken, [""]) == [{"target": "gone", "sources": ["index.mdx"]}]
+
+
+def test_deeply_nested_navigation_does_not_crash(tmp_path: Path) -> None:
+    _site(tmp_path)
+    depth = 5000
+    _write(tmp_path, "site/docs.json", '{"$schema": "%s", "navigation": %s%s}'
+           % (SCHEMA, "[" * depth, "]" * depth))
+
+    assert build_doc_graph(tmp_path).available
 
 
 def test_entries_that_are_not_page_paths_are_not_broken() -> None:
