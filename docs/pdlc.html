@@ -449,7 +449,7 @@ $('ticks').innerHTML = Array.from({length:15}, (_,i) => {
   const p = (a, r) => `${(50 - r*Math.cos(a)).toFixed(1)} ${(50 - r*Math.sin(a)).toFixed(1)}`;
   return `<path d="M${p((i+.12)*Math.PI/15, 42)}A42 42 0 0 1 ${p((i+.88)*Math.PI/15, 42)}"/>`;
 }).join('');
-$('speedo').setAttribute('role', 'img');
+$('speedo').setAttribute('role', 'group');
 $('gates').innerHTML = Line.DUTIES.map(k => `<button type="button" class="gate" id="gate-${k}"></button>`).join('');
 $('duties').innerHTML = Line.DUTIES.map(k => `<button type="button" class="duty" id="duty-${k}"></button>`).join('');
 
@@ -615,8 +615,9 @@ function openSheet(k, from, lead){
     ${!wrong && !S.gates[k] && !later ? '<p><button type="button" class="close off-line add">Add this gate</button></p>' : ''}`;
   sh.hidden = false;
   sh.querySelector('.close').onclick = closeSheet;
+  sh.querySelector('.close').focus({preventScroll:true});
   const act = sh.querySelector('.off-line');
-  if (act) act.onclick = () => act.classList.contains('add') ? addGate(k) : removeGate(k);
+  if (act) act.onclick = () => { if (act.classList.contains('add')){ addGate(k); $('gate-'+k).focus({preventScroll:true}); } else removeGate(k); };
 }
 function closeSheet(){
   if (ended) return;
