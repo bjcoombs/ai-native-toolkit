@@ -108,8 +108,9 @@ def test_your_face_is_drawn_once_per_state_and_named_for_screen_readers() -> Non
     assert not [c for c in page if ord(c) >= 0x1F000], "the page draws its faces; it holds no emoji"
 
 
-def test_the_dial_and_the_waits_use_a_weekly_scale() -> None:
+def test_the_dial_reads_a_month_and_a_live_count_runs_beside_it() -> None:
     page = _page()
-    assert "good features shipped a week" in page
-    assert "a minute" not in page
-    assert "const perWeek = s => speedo(s).good / 7;" in page
+    assert "good features shipped a month" in page
+    assert "a minute" not in page and "a week</span>" not in page
+    assert "const perMonth = s => speedo(s).good / 7 * 4.3;" in page
+    assert '<b id="c-shipped">0</b>good shipped' in page
