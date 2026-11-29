@@ -30,7 +30,9 @@ Writes (when the input carries an ``actions`` array):
     {repo_root}/.assess/actions.json     (durable machine-readable Top 3
                                           action contract for executor agents;
                                           v2 - carries per-action status/mode and
-                                          preserves done state across re-runs)
+                                          preserves done state across re-runs; each
+                                          entry's root or unit scope is set by
+                                          lib/report/action_scope.py, #1648)
 
 Before any write it refuses a Top 3 whose rank 1 skips the next Step's blocker action
 (lib/report/blocker_actions.py, #1646), and stops the run, naming each disclosure id the run's
@@ -67,6 +69,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lib.scoring.action_conditions import condition_errors
 from lib.report.action_identity import match_prior_action, read_prior_action_status
+from lib.report.action_scope import stamp_scopes
 from lib.report.blocker_actions import blocker_status, slot_one_condition, slot_one_errors, stamp_blockers
 from lib.card_lint import done_when_warnings
 from lib.card_refresh import refresh_card
@@ -562,7 +565,8 @@ def finalize_run(*, assess_dir: Path, repo_root: Path | None = None) -> None:
     _finalize_hotspot_actions(assess_dir, hotspot_actions=data.get("hotspot_actions", {}))
     actions = data.get("actions")
     if isinstance(actions, list) and actions:
-        written = _write_actions_contract(assess_dir, stamp_blockers(actions, ctx), run_id=ctx.get("run_id"), held=slot_one_condition(ctx))
+        stamped = stamp_scopes(stamp_blockers(actions, ctx), ctx)  # #1648
+        written = _write_actions_contract(assess_dir, stamped, run_id=ctx.get("run_id"), held=slot_one_condition(ctx))
         for w in done_when_warnings(written):  # the card's Done when lint, on what was written
             print(f"finalize: warning: {w}", file=sys.stderr)
     # The core worded the card before this run's Top 3 existed: name its first open action now.

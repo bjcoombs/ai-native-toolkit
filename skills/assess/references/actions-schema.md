@@ -33,6 +33,7 @@
   "claimed_by": null,
   "completed_sha": null,
   "mode": "characterize_first",
+  "scope": "unit",
   "finding": "hidden_coupling"
 }
 ```
@@ -49,6 +50,7 @@
 | `claimed_by` | string \| null | Identifier of the executor that claimed the action; `null` while unclaimed. |
 | `cost` | object, optional | A removal's measured cost, `{metric, path, value}` (`metric` `always_on_lines`: the instruction lines every session loads), copied from the `gap_actions` proposal. Carried through verbatim. |
 | `completed_sha` | string \| null | The commit SHA that satisfied `done_when`; `null` until done. The next run credits the action under "Closed since last run" when this commit landed after the commit the previous run measured (`lib/since_last_run.py`, #1083); commit `.assess/actions.json` for it to count; an uncommitted file reads "not known", never 0. |
+| `scope` | enum | `root` (repository-wide work, such as a CI or coverage gate) or `unit` (work in the files the action names). Set by finalize, never read from the input. Absent from a contract written before it existed. See below. |
 | `mode` | enum | Deterministic execution posture, derived from `finding`: `characterize_first` \| `verify_then_retire` \| `refactor_safe` \| `remove`. See below. |
 
 ### Recommended (passed through when the LLM supplies them)
@@ -144,6 +146,22 @@ Where several prior entries share a directive, the one sharing a file wins outri
 | `investigate the seam` / `hidden_coupling` / `["src/z.py"]` | nothing, starts `pending` | Text hits both candidates, but the files are disjoint from both. A shared canned phrase is not evidence of shared work. |
 | `investigate the seam`, no `finding`, no `files` | `abc123` | Nothing to compare, so the text stands, and the earlier entry by rank is taken. |
 
+## `scope` derivation
+
+`assess_finalize.py` sets `scope` on every entry, so a tracker item for shared work is not filed against the team that owns one product's code (#1648). The first rule that applies wins:
+
+| Entry | `scope` |
+|-------|---------|
+| A blocker action (`blocker_gate`) | `root` |
+| Names no file, or only shared CI files | `root` |
+| A file finding: it has a `finding`, or names a `prescribed_actions` path | `unit` |
+| Names a `condition`, or is a `gap_actions` proposal (its `action` text, spacing aside) | `root` |
+| Anything else that names files | `unit` |
+
+A `gap_actions` proposal is recognised by its `action` text alone, so a reworded one that no earlier rule takes and that carries no `condition` reads `unit`. `unit` says the work sits in the files named; finalize does not check them against the run's `units` block, so a file outside every discovered unit is `unit` too. `sub_items` carry no `scope` of their own and take their parent's. The field is optional to a reader, so the schema stays `2`.
+
+**Owners on filed items.** `assess_actions_render.py items` and `plan` read the repository's CODEOWNERS file (`.github/`, `.gitlab/`, the root or `docs/`, the first found) and give an item an `owners` list and an `Owner (CODEOWNERS)` line in its Context block. A `root` entry takes the owners of the shared CI files (GitHub Actions workflows, `.gitlab-ci.yml`, `Jenkinsfile`, `.circleci/config.yml`, `azure-pipelines.yml`): where they differ, the owners of the most files, and every owner set of a tie; files with no owner count as one group, and the item names no owner when that group has the most files or ties for them. A `unit` entry takes every owner of every file it names. Only `@` handles are copied, never an email address. Without a CODEOWNERS file, a matching line or a shared CI file, or with unowned CI files leading, the item has neither and is filed as before. Rules: `scripts/lib/report/action_scope.py`.
+
 ## `mode` derivation
 
 `mode` is derived deterministically by the finalize step from the action's `finding` type (`lib.report.gap_actions.action_mode`: `REMOVAL_MODES` for a removal proposal, else `FINDING_MODES` in `lib/keyhole/keyhole_signals.py`) - it is never guessed by the LLM. Each mode traces to one of the write-side tendencies the toolkit guards against:
@@ -160,6 +178,6 @@ An action whose `finding` is absent or unrecognised defaults to `characterize_fi
 ## Versioning
 
 - **v1** (`schema: 1`): `{schema, actions:[{rank, action, done_when, scope_fence, ...}]}`. No lifecycle fields, no `mode`, no top-level `run_id`.
-- **v2** (`schema: 2`): adds per-action `status` / `claimed_by` / `completed_sha` / `mode` and top-level `run_id`.
+- **v2** (`schema: 2`): adds per-action `status` / `claimed_by` / `completed_sha` / `mode` and top-level `run_id`. A per-action `scope` was added later without a schema change (#1648).
 
 The finalize step reads a v1 `actions.json` for carry-forward without error: a v1 entry contributes no lifecycle fields, so a re-run over a v1 contract initialises every action to `pending`.
