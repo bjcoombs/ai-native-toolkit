@@ -89,6 +89,17 @@ class NextStep(TypedDict):
     blockers: list[Blocker]
 
 
+class InstructionGap(TypedDict):
+    """One criterion of the instructions gate that does not hold, or was not measured beside one
+    that does not (#1746, ``lib/scoring/instruction_gaps.py``)."""
+
+    criterion: Literal["file", "check", "claims", "budget"]
+    actual: NotRequired[int | bool]  # the measured value; absent: not measured
+    limit: int | bool  # the value that holds the criterion
+    file: NotRequired[str]  # a claim's file, or the one file that is the whole launch budget
+    line: NotRequired[int]  # a claim's line
+
+
 class InPlace(TypedDict):
     """One practice of a level result's ``in_place`` list (``lib/scoring/level_tally.py``, #1334).
 
@@ -151,6 +162,7 @@ class LevelResult(TypedDict):
     excluded: NotRequired[list[ExcludedCondition]]  # present only when the owner excluded a condition
     declined: NotRequired[list[DeclinedCondition]]  # present only when a decline record applies (#828)
     hazards: NotRequired[list[HazardEntry]]  # present only when a hazard is met (#828); never in the tally
+    instruction_gaps: NotRequired[list[InstructionGap]]  # #1746: present while the instructions gate is unmet
     tags: NotRequired[list[TagRow]]  # #940: every truth tag, in TRUTH_TAGS order; absent before #940
     evidence_coverage: NotRequired[EvidenceCoverage]  # #1642: the evidence classes read; absent before #1642
 

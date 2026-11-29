@@ -46,7 +46,8 @@ precedes every gate line.
    At the top Step the gates are the top Step's; below it, the next Step's
    (``2 of 3 Step 4 gates held``). The commit is left out when the run recorded none;
 3. below the top Step only, the blocking gates, which lead every gate line:
-   ``Blocks Step 4: no coverage gate is enforced.`` (``GATE_GAP``, plus ``headline.gate_note``
+   ``Blocks Step 4: no coverage gate is enforced.`` (``GATE_GAP``, the instructions gate's failing
+   criteria from ``instruction_gaps.gap_words`` in its place (#1746), plus ``headline.gate_note``
    when the gate was not measured or the owner excluded it). A gate held by a met hazard reads
    ``the hazard <id> undermines the <gate> gate``, and one whose condition the repository
    declined reads ``the repository declined <id>, so the <gate> gate cannot hold`` (#828), and
@@ -112,6 +113,7 @@ from lib.card_facts import (CardFact, advisories, blocking_gates, fully_in_place
                              top_step)
 from lib.headline_kinds import HeadlineKind, HeadlineKindError, disclosure_facts, require_kind
 from lib.scoring.gate_words import GATE_GAP, GATE_TASK
+from lib.scoring.instruction_gaps import gap_words, task_words
 from lib.scoring.headline import (GATE_CHANGE, GATE_NOUN, GLOSSARY_URL, gate_note, one_change_ceiling, reason_word,
                                   verified_count)
 from lib.scoring.step_reading import first_measured, next_unread, step_reading, unread_gap
@@ -129,7 +131,8 @@ __all__ = ["FACT_IDS", "GATE_GAP", "GATE_TASK", "PROFILES_URL", "STEP_GATES_URL"
 STEP_GATES_URL = "https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates"
 
 # Each Step gate as a task a person can do (``GATE_TASK``) and as the gap the card's Blocks
-# line names (``GATE_GAP``): ``lib/scoring/gate_words.py`` (#1641).
+# line names (``GATE_GAP``): ``lib/scoring/gate_words.py`` (#1641). The instructions gate words
+# its failing criteria instead: ``lib/scoring/instruction_gaps.py`` (#1746).
 
 
 # Where each shipped profile lives, linked from the profile lines before the lead.
@@ -200,7 +203,7 @@ def read_first_action(assess_dir: Path | None) -> CardAction | None:
     return first_action(payload)
 
 
-def _gap(blocker: Mapping[str, Any]) -> str:
+def _gap(blocker: Mapping[str, Any], level: Mapping[str, Any] | None = None) -> str:
     gate = str(blocker.get("gate", ""))
     noun = GATE_NOUN.get(gate, gate)
     if blocker.get("polarity") == "hazard":  # #828: the gate's own conditions are met
@@ -209,7 +212,8 @@ def _gap(blocker: Mapping[str, Any]) -> str:
         return f"the repository declined {blocker.get('condition', '')}, so the {noun} gate cannot hold"
     if blocker.get("state") == "not_measured":  # #1640: never read as a gate not held
         return unread_gap(noun, reason_word(str(blocker.get("reason", ""))) if blocker.get("reason") else "")
-    return GATE_GAP.get(gate, f"the {gate} gate does not hold yet") + gate_note(blocker)  # type: ignore[arg-type]
+    words = gap_words(level, gate) or GATE_GAP.get(gate, f"the {gate} gate does not hold yet")
+    return words + gate_note(blocker)  # type: ignore[arg-type]
 
 
 def _special_start(level: Mapping[str, Any], blocker: Mapping[str, Any]) -> tuple[str, str] | None:
@@ -376,7 +380,7 @@ def _blocks(level: Mapping[str, Any], model: MaturityModel, rollup: Any) -> str 
     if not gates or not isinstance(nxt, Mapping):
         return None
     lead = f"Step {nxt.get('step')} not measured" if next_unread(level) is not None else f"Blocks Step {nxt.get('step')}"
-    line = f"{lead}: {'; '.join(_gap(b) for b in gates)}."
+    line = f"{lead}: {'; '.join(_gap(b, level) for b in gates)}."
     ceiling = one_change_ceiling(level, model.get("steps", []))
     if ceiling is not None:
         line = f"{line[:-1]}; that one change reaches Step {ceiling}."
@@ -433,7 +437,8 @@ def start_lines(level: Mapping[str, Any], action: CardAction | None) -> tuple[st
         return special
     if first is not None:
         gate = str(first.get("gate", ""))
-        task = GATE_TASK.get(gate, f"make the {gate} gate hold")
+        # the instructions gate names only its failing criteria (#1746)
+        task = ". ".join(task_words(level, gate)) or GATE_TASK.get(gate, f"make the {gate} gate hold")
         return (f"Start here: [{task[:1].upper()}{task[1:]}]({STEP_GATES_URL}){gate_note(first)}",  # type: ignore[arg-type]
                 f"Done when: the next `/assess` run reads that {GATE_CHANGE.get(gate, f'the {gate} gate holds')}.")
     return ("Start here: run `/assess` again after your next change",
