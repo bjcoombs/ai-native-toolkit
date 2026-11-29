@@ -1029,9 +1029,8 @@ def test_action_identity_matches_a_pre_change_prior_on_text(
 def test_action_identity_adds_no_field_to_the_contract(
     tmp_assess_dir: Path,
 ) -> None:
-    """The identity is computed from fields the entries already carry: it writes
-    no key of its own (``mode``, the lifecycle and ``scope`` are finalize's), and
-    the schema version does not move."""
+    """The identity is computed from carried fields: it writes no key of its own
+    (``mode``, ``scope`` and the lifecycle are finalize's); the schema stays."""
     by_rank = _run_finalize(
         tmp_assess_dir,
         [
