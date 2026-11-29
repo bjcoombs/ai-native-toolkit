@@ -16,7 +16,7 @@ How a marathon lead and its builders split the test, review and merge work. The 
 
 ## 3. The lead's merge gate (no merge queue)
 
-With a merge queue on the base branch, the queue runs the base plus the PR on the required checks and the lead enqueues (the Smart Merge section of the skill). Without one, the lead runs this gate before every merge. It does not run the full suite locally: CI is the suite, and the freshness check makes sure CI ran against a base that still holds.
+With a merge queue on the base branch, the queue runs the base plus the PR on the required checks and the lead enqueues (the Smart Merge section of the skill). Without one, the lead runs this gate before every merge. It does not run the full suite locally: CI is the suite, and the freshness check sends a PR back through CI when the base changed a file the PR touches after its green run. It does not prove CI ran on the latest base: a base change to any other file is not re-tested (see Reason below).
 
 **Rule.** For each PR, in this order, stopping at the first failure:
 

@@ -195,7 +195,7 @@ Run the tests your change touches and the project's lint command (`make lint` wh
 
 - Write `Closes #<N>` for each issue the PR resolves.
 - An issue delivered by several PRs gets `Part of #<N>` on every PR but the last, which carries `Closes #<N>`. A decomposed parent issue only ever gets `Part of`.
-- A closing keyword anywhere in the body closes the issue on merge, prose included: "then close #12" or "fixes #12" in a step list closes #12. Name other issues without a closing verb before the number.
+- A closing keyword anywhere in the body closes the issue when the PR merges into the repository's default branch (GitHub ignores the keywords on a PR to any other base), prose included: "then close #12" or "fixes #12" in a step list closes #12. Name other issues without a closing verb before the number.
 - Before merging, compare `closingIssuesReferences` with that intent (Auto-Merge Criterion 6):
   ```bash
   gh pr view $PR --json closingIssuesReferences | jq -r '.closingIssuesReferences[].number' | tr -d '\r'
