@@ -5,7 +5,8 @@ with a bare `python3`, which on some machines is 3.8. `from __future__ import
 annotations` defers annotations only: a builtin or `collections.abc` generic
 subscripted anywhere else (a module-level type alias, a `cast`, a default) is
 evaluated at run time and raises `TypeError: 'type' object is not subscriptable`
-before 3.9. The static test catches that on whatever interpreter CI has; the
+before 3.9; a PEP 604 union such as `str | None` outside an annotation is a
+TypeError before 3.10. The static test catches that on whatever interpreter CI has; the
 live test runs `--help` under every older `python3.x` found on PATH. Below the
 floor, the gate exits with one line naming the version it needs.
 """
@@ -23,6 +24,7 @@ SCRIPTS = sorted((REPO / "skills" / "marathon" / "scripts").glob("*.py"))
 GATE = REPO / "skills" / "marathon" / "scripts" / "merge_gate.py"
 
 BUILTIN_GENERICS = {"list", "dict", "set", "frozenset", "tuple", "type"}
+TYPE_NAMES = BUILTIN_GENERICS | {"str", "int", "float", "bool", "bytes", "object"}
 ABC_GENERICS = {"Callable", "Sequence", "Mapping", "MutableMapping", "Iterable", "Iterator",
                 "Collection", "Set", "MutableSequence", "Generator", "Awaitable"}
 
@@ -40,6 +42,16 @@ def _annotation_ids(tree: ast.AST) -> Set[int]:
     return {id(n) for root in roots for n in ast.walk(root)}
 
 
+def _is_type_operand(node: ast.expr) -> bool:
+    if isinstance(node, ast.Constant) and node.value is None:
+        return True
+    if isinstance(node, ast.Name) and node.id in TYPE_NAMES:
+        return True
+    if isinstance(node, ast.Subscript):
+        return True
+    return isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr) and _is_type_operand(node.left)
+
+
 def _runtime_generics(path: Path) -> Iterator[str]:
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
     skip = _annotation_ids(tree)
@@ -47,7 +59,13 @@ def _runtime_generics(path: Path) -> Iterator[str]:
                  if isinstance(node, ast.ImportFrom) and node.module == "collections.abc"
                  for alias in node.names if alias.name in ABC_GENERICS}
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Subscript) or id(node) in skip:
+        if id(node) in skip:
+            continue
+        if (isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr)
+                and (_is_type_operand(node.left) or _is_type_operand(node.right))):
+            yield f"{path.name}:{node.lineno} X | Y union"
+            continue
+        if not isinstance(node, ast.Subscript):
             continue
         base = node.value
         if isinstance(base, ast.Name) and (base.id in BUILTIN_GENERICS or base.id in abc_names):
@@ -58,7 +76,23 @@ def _runtime_generics(path: Path) -> Iterator[str]:
 def test_no_generic_is_subscripted_at_run_time(script: Path) -> None:
     found = list(_runtime_generics(script))
     assert not found, ("subscripted at run time, a TypeError before Python 3.9; "
-                       f"use the typing alias (typing.List, typing.Callable): {found}")
+                       "or a union, a TypeError before 3.10; "
+                       f"use the typing alias (typing.List, typing.Callable, typing.Optional): {found}")
+
+
+def test_the_static_check_sees_a_runtime_generic_and_a_runtime_union(tmp_path: Path) -> None:
+    sample = tmp_path / "sample.py"
+    sample.write_text("from __future__ import annotations\n"
+                      "from collections.abc import Callable\n"
+                      "A = list[str]\n"
+                      "B = Callable[[int], int]\n"
+                      "C = str | None\n"
+                      "FLAGS = 1 | 2\n"
+                      "def f(x: list[str] | None) -> dict[str, int] | None:\n"
+                      "    y: set[int] | None = None\n"
+                      "    return None\n", encoding="utf-8")
+    lines = sorted(hit.split(" ", 1)[0] for hit in _runtime_generics(sample))
+    assert lines == ["sample.py:3", "sample.py:4", "sample.py:5"]
 
 
 @pytest.mark.parametrize("script", SCRIPTS, ids=lambda p: p.name)
