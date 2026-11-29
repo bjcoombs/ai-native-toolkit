@@ -8,7 +8,8 @@ turn) runs tests and fails the run when they fail, false when every line runs no
 when it is not followed or not settled. Each recipe line runs in its own shell, so a line is
 read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest`` and
 ``cd tests && pytest`` hold, ``pytest; echo done`` and ``pytest || true`` do not, and a ``-``
-line (its failure ignored) never does. A line is classified with
+line (its failure ignored) never does. A line read in full whose tests cannot fail it reads
+false, so ``make test`` whose recipe is ``-pytest`` does not keep its name's credit. A line is classified with
 ``lib.ci.ci_test_command.test_verdict``. The reading is null, never false, for:
 
 - a compound line (``for``, ``if``), or a program the reader cannot expand (``$(PYTEST)``
@@ -74,6 +75,8 @@ _MAX_VISITS = 2000   # targets read per command; past it the reading is null
 _MAX_CHAIN = 150   # prerequisite depth, well inside Python's recursion limit
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
 UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
+# What body_runs refuses that is not a compound: exec, eval, trap, a source, a heredoc, a lone &.
+_UNMODELLED = re.compile(r"(?:^|[;&|]\s*)(?:exec|eval|trap|source|\.)\s|<<|(?<![&>])&(?![&>])")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
 # Long make options that leave what runs as the files say; any other one is not followed.
 _MAKE_LONG_FOLLOWED = frozenset({
@@ -322,7 +325,9 @@ class _Walk:
         if compound:
             return None
         verdicts = [inner(c.text)[1] for c in line_commands(text)]
-        return False if all(v is False for v in verdicts) else None
+        if None in verdicts or _UNMODELLED.search(text):
+            return None
+        return False   # every program read, and no test can fail the line (-pytest, pytest || true)
 
 
 def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool) -> list[RecipeFile | None]:

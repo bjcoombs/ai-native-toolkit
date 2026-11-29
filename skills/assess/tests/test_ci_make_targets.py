@@ -104,9 +104,11 @@ def test_a_one_word_script_path_is_not_measured(tmp_path: Path) -> None:
     # make stops at a failing line; a later line does not hide it
     ("check:\n\tpytest\n\techo done\n", True),
     ("check:\n\tcd tests && pytest\n", True),
-    ("check:\n\t-pytest\n", None),                  # - ignores the failure
-    ("check:\n\tpytest || true\n", None),
-    ("check:\n\tpytest; echo done\n", None),
+    ("check:\n\t-pytest\n", False),                 # - ignores the failure
+    ("check:\n\tpytest || true\n", False),
+    ("check:\n\tpytest; echo done\n", False),
+    ("check:\n\tpytest &\n", None),
+    ("check:\n\texec pytest\n", None),
     ("check:\n\t-ruff check .\n", False),
     ("check:\n\tfor d in a b; do pytest $$d; done\n", None),
     ("check:\n\tif [ -n \"$$CI\" ]; then pytest; fi\n", None),
@@ -186,7 +188,7 @@ def test_a_working_directory_the_line_does_not_show_must_agree() -> None:
     ("alias c := check\n\ncheck:\n  pytest\n", True),
     ('python := "python3"\n\ncheck:\n  {{python}} -m pytest\n', True),
     ("check:\n  {{runner}} unit\n", None),
-    ("check:\n  -pytest\n", None),
+    ("check:\n  -pytest\n", False),
     ("check:\n  #!/usr/bin/env bash\n  set -e\n  pytest\n", None),   # a shebang recipe
     ("set shell := [\"pwsh\", \"-c\"]\n\ncheck:\n  pytest\n", None),
     ("set shell := [\"bash\", \"-uc\"]\n\ncheck:\n  pytest\n", True),
@@ -357,7 +359,7 @@ def test_a_shared_prerequisite_graph_is_read_once_per_target() -> None:
 @pytest.mark.parametrize(("makefile", "expected"), [
     ("Q = @\ncheck:\n\t$(Q)go test ./...\n", True),
     ("Q = @\ncheck:\n\t$(Q)pytest\n", True),
-    ("IGNORE = -\ncheck:\n\t$(IGNORE) pytest\n", None),   # - after expansion ignores the failure
+    ("IGNORE = -\ncheck:\n\t$(IGNORE) pytest\n", False),   # - after expansion ignores the failure
     ("MAKEFLAGS += -n\ncheck:\n\tpytest\n", None),
     ("MAKEFLAGS += --dry-run\ncheck:\n\tpytest\n", None),
     ("MAKEFLAGS += --no-print-directory -rR\ncheck:\n\tpytest\n", True),
@@ -450,3 +452,10 @@ def test_just_no_cd_and_required_arguments() -> None:
 def test_a_long_prerequisite_chain_reads_null_without_raising() -> None:
     lines = [f"t{i}: t{i + 1}\n\techo {i}" for i in range(400)] + ["t400:\n\tpytest"]
     assert _target("make t0", {"Makefile": "\n".join(lines) + "\n"}) is None
+
+
+# Review of #1832, ninth round: a fully read test recipe that cannot fail drops the name's credit.
+@pytest.mark.parametrize("recipe", ["-pytest", "pytest || true", "pytest; echo done"])
+def test_a_masked_test_recipe_reads_unmet(tmp_path: Path, recipe: str) -> None:
+    block = _scan(tmp_path, {"Makefile": f".PHONY: test\ntest:\n\t{recipe}\n"}, "run: make test")
+    assert block["enforced_test_runs"] is False
