@@ -268,3 +268,28 @@ def test_a_script_path_with_a_suffix_reads_by_its_name(text: str, expected: bool
 def test_review_cases(files: dict[str, str], expected: bool | None) -> None:
     command = "just check" if "justfile" in files else "make check"
     assert _target(command, files) is expected
+
+
+# Review of #1832, second round: make runs the last recipe of a redefined rule, and a
+# variable-named first rule is the default goal.
+def test_a_redefined_rule_runs_its_last_recipe() -> None:
+    files = {"Makefile": "include common.mk\ntest:\n\techo local\n", "common.mk": "test: lint\n\tpytest\nlint:\n\truff check .\n"}
+    assert _target("make test", files) is False
+    double = {"Makefile": "test::\n\tpytest\ntest::\n\techo local\n"}
+    assert _target("make test", double) is True
+    prereqs = {"Makefile": "check: unit\ncheck:\n\truff check .\nunit:\n\tpytest\n"}
+    assert _target("make check", prereqs) is True
+
+
+def test_a_variable_named_first_rule_leaves_the_default_unread() -> None:
+    files = {"Makefile": "BIN = app\n$(BIN): main.go\n\tgo build\ntest:\n\tpytest\n"}
+    assert _target("make", files) is None
+
+
+def test_a_just_parameter_shadows_a_variable() -> None:
+    files = {"justfile": "cmd := 'pytest'\n\ntest cmd:\n  {{cmd}} tests\n"}
+    assert _target("just test x", files) is None
+
+
+def test_dune_runtest_is_unread() -> None:
+    assert verdict("dune runtest") is None

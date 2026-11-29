@@ -14,11 +14,14 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   ``.ONESHELL``, ``.IGNORE``, ``.RECIPEPREFIX``, ``.SHELLFLAGS`` without ``-c``, a ``SHELL``
   that is not a POSIX shell, ``MAKEFLAGS`` with ``-i`` and an include the reader cannot
   read make the file unread; a rule or recipe line inside a conditional makes that rule unread.
-  ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a rule whose target is a
+  A single-colon target defined twice keeps the merged prerequisites and only the last
+  recipe with lines, as make does; ``::`` rules stay separate. A first rule whose target is a
+  variable makes the default goal ``UNRESOLVED``. ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a rule whose target is a
   variable (``$(TESTS):``) or a top-level ``$(eval ...)`` / ``$(foreach ...)`` line.
 - **just**: ``name := "literal"`` variables, ``alias``, ``import`` of a literal path,
   dependencies before (``check: lint``) and after (``check: && test``) the body, and the
-  number of parameters a recipe takes. A shebang or ``[script]`` recipe, a dependency with
+  number of parameters a recipe takes (a parameter's ``{{name}}`` is ``UNRESOLVED``, whatever a
+  variable of that name holds). A shebang or ``[script]`` recipe, a dependency with
   arguments, an attribute other than ``_SAFE_ATTRIBUTES`` and a ``set shell`` that is not a
   POSIX shell (or ``windows-shell`` / ``script-interpreter``) are unread.
 
@@ -47,6 +50,7 @@ class Recipe:
     lines: list[tuple[str, bool]] = field(default_factory=list)   # (command, ignored)
     after: list[str] = field(default_factory=list)
     params: int | None = 0   # just: how many arguments it takes; None for a variadic one
+    names: list[str] = field(default_factory=list)   # just: the parameter names
     unread: bool = False
 
 
@@ -157,6 +161,7 @@ class _MakeReader:
         self.rule_depth = 0
         self.goal: str | None = None
         self.phony: list[str] = []
+        self.double: set[str] = set()
 
     def assign(self, name: str, op: str | None, value: str) -> None:
         reason = _file_unread(name, value)
@@ -169,12 +174,16 @@ class _MakeReader:
         elif op != "?" or name not in self.values:
             self.values[name] = value
 
-    def rule(self, targets: list[str], prereqs: list[str], inline: str) -> None:
+    def rule(self, targets: list[str], prereqs: list[str], inline: str, double: bool = False) -> None:
         recipe = Recipe(prereqs=prereqs, unread=bool(self.depth))
         if inline:
             recipe.lines.append(_strip_prefix(inline))
         self.rules, self.rule_depth = [recipe], self.depth
         for target in targets:
+            if double:
+                self.double.add(target)
+            if "$" in target and self.file.default is None:
+                self.file.default = UNRESOLVED   # $(BIN): main.go is the default goal, not read
             if target == ".PHONY":
                 self.phony += prereqs
             self.file.dynamic = self.file.dynamic or "$" in target
@@ -212,13 +221,26 @@ class _MakeReader:
         rule = _parse_rule(line)
         assign = _ASSIGN.match(line) if rule is None else None
         if rule is not None:
-            self.rule(*rule)
+            self.rule(*rule, double=re.match(r"^[^\s:#=][^:#=]*?\s*::(?!=)", line) is not None)
         else:
             self.rules = None
             if assign:
                 self.assign(assign.group(1), assign.group(2), assign.group(3).split(" #", 1)[0].strip())
 
+    def _merge(self) -> None:
+        """A single-colon target defined twice: make merges the prerequisites and runs only
+        the last recipe with lines ("overriding recipe for target"); ``::`` rules stay apart."""
+        for target, recipes in self.file.recipes.items():
+            if target in self.double or len(recipes) < 2:
+                continue
+            with_lines = [r for r in recipes if r.lines]
+            self.file.recipes[target] = [Recipe(
+                prereqs=[p for r in recipes for p in r.prereqs],
+                lines=list(with_lines[-1].lines) if with_lines else [],
+                unread=any(r.unread for r in recipes))]
+
     def finish(self) -> RecipeFile:
+        self._merge()
         values = {k: v for k, v in self.values.items() if k not in self.ambiguous} | self.overrides
         for target, recipes in self.file.recipes.items():
             for recipe in recipes:
@@ -282,6 +304,11 @@ def _attributes(line: str) -> set[str]:
     return {re.split(r"[(:\s]", a.strip(), maxsplit=1)[0] for a in line.strip()[1:-1].split(",") if a.strip()}
 
 
+def _param_names(text: str) -> list[str]:
+    words = re.findall(r"""[^\s'"=]+(?:=(?:'[^']*'|"[^"]*"|\S+))?""", text)
+    return [w.split("=", 1)[0].lstrip("$+*") for w in words]
+
+
 def _params(text: str) -> int | None:
     words = re.findall(r"""[^\s'"=]+(?:=(?:'[^']*'|"[^"]*"|\S+))?""", text)
     if any(w.lstrip("$").startswith(("+", "*")) for w in words):
@@ -327,7 +354,7 @@ def _just_body(recipe: Recipe, body: list[str], values: dict[str, str]) -> None:
 
         def sub(match: re.Match[str]) -> str:
             name = match.group(1).strip()
-            return values.get(name, UNRESOLVED)
+            return UNRESOLVED if name in recipe.names else values.get(name, UNRESOLVED)
         command, ignored = _strip_prefix(line.replace("{{{{", "\0"))
         recipe.lines.append((_INTERPOLATION.sub(sub, command).replace("\0", "{{"), ignored))
 
@@ -346,7 +373,7 @@ class _JustReader:
             self.file.unread = "set " + name
 
     def recipe(self, match: re.Match[str]) -> list[str]:
-        recipe = Recipe(params=_params(match.group(3)),
+        recipe = Recipe(params=_params(match.group(3)), names=_param_names(match.group(3)),
                         unread=bool(self.attrs - _SAFE_ATTRIBUTES) or "script" in self.attrs)
         _deps(match.group(4), recipe)
         name = match.group(2)

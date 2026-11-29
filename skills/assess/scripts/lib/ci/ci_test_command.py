@@ -63,7 +63,8 @@ UNREAD_RUNNERS = frozenset({
 # Toolchain subcommands that run tests and name no test word.
 _UNREAD_SUBS = frozenset({"vstest", "coverage", "coveralls", "drive"})
 _TEST_RUNNERS = (TEST_PROGRAMS | {"pytest", "py.test"}) - {"tox", "nox"}
-_TEST_WORDS = frozenset({"test", "tests", "spec", "specs", "e2e", "unittest", "unittests", "pytest"})
+_TEST_WORDS = frozenset({
+    "test", "tests", "spec", "specs", "e2e", "unittest", "unittests", "pytest", "runtest"})
 _CHECKISH = frozenset({"check", "checks", "verify", "validate", "ci", "all"})
 _QUALITY = LINT_WORDS | TYPE_PROGRAMS | {
     "typecheck", "typechecks", "types", "fmt", "format", "style", "prettier", "black", "isort"}
