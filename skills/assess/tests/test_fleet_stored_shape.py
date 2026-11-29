@@ -114,6 +114,9 @@ def test_an_older_scan_is_found_by_its_shape_or_a_meaning_change() -> None:
     assert older_scan(SCANS["fresh"], 3, 4)  # a version whose meaning changes are listed
     assert older_scan(SCANS["fresh"], None, 4)
     assert not older_scan({}, 1, 1)
+    degraded = {"instruction_claims": {"available": False, "reason": "error"}}
+    assert not older_scan(degraded, 4, 4)  # a current scan that failed lacks the count too
+    assert older_scan(degraded, 3, 4)
 
 
 def test_rescore_leaves_the_step_of_an_older_scan_unmeasured() -> None:

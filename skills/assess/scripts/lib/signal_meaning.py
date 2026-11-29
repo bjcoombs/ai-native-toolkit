@@ -17,7 +17,8 @@ scanned at an earlier version reads each such signal as absent, never as a value
 - ``older_scan(scans, then, now)`` (#1816): a stored scan came from an older scanner, so
   re-scoring it applies the new rules and not the new reading. True when ``stale_paths`` is not
   the empty set (None, an unknown version, counts as older), or when its ``instruction_claims`` block lacks ``unchecked``, the shape 4.0.0 wrote
-  (which shared ``signals_schema_version`` 4 with the code that added the count).
+  (which shared ``signals_schema_version`` 4 with the code that added the count). A degraded
+  block (``available: false``) lacks the count at any version, so it is not read as that shape.
 
 A pure rename is aliased instead (``lib/signal_aliases.py``). ``tests/test_signal_meaning.py``
 fails when ``SIGNALS_SCHEMA_VERSION`` moves without an entry here, so a bump cannot ship
@@ -65,7 +66,7 @@ def stale_paths(then: object, now: object) -> frozenset[str] | None:
 def older_scan(scans: Any, then: object, now: object) -> bool:
     """``scans``, stored at version ``then``, came from an older scanner than one at ``now``."""
     claims = scans.get("instruction_claims") if isinstance(scans, Mapping) else None
-    if isinstance(claims, Mapping) and "unchecked" not in claims:
+    if isinstance(claims, Mapping) and claims.get("available") is not False and "unchecked" not in claims:
         return True
     return stale_paths(then, now) != frozenset()
 
