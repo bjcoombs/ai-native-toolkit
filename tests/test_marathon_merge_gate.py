@@ -528,3 +528,18 @@ def test_a_review_posted_during_the_gate_is_read(fx: Fixture) -> None:
     gh = StubGh(head, pr_later={"latestReviews": [{"state": "CHANGES_REQUESTED", "author": {"login": "claude"}}]})
     assert run_gate(fx, gh, "--merge") == 2
     assert not gh.merged()
+
+
+def test_a_changes_request_hidden_behind_a_later_comment_still_holds(fx: Fixture, capsys) -> None:
+    head = fx.pr({"source.txt": "b\n", "generated.txt": "B\n"})
+    gh = StubGh(head, pr={"reviewDecision": "CHANGES_REQUESTED"})
+    assert run_gate(fx, gh, "--merge") == 2
+    assert not gh.merged()
+    assert "changes requested" in capsys.readouterr().out
+
+
+def test_a_negative_review_wait_is_refused(fx: Fixture) -> None:
+    fx.pr({"source.txt": "b\n"})
+    with pytest.raises(SystemExit):
+        mg.main([str(PR), "--repo", "acme/widgets", "--checkout", str(fx.checkout), "--closes", "12",
+                 "--review-check", "claude-review", "--review-wait", "-1"], gh=StubGh(fx.head))

@@ -69,7 +69,7 @@ THREADS_QUERY = (
     " reviewThreads(first: 100) { nodes { isResolved } pageInfo { hasNextPage } } } } }"
 )
 PR_FIELDS = ("number,state,title,headRefName,headRefOid,isCrossRepository,"
-             "closingIssuesReferences,latestReviews")
+             "closingIssuesReferences,latestReviews,reviewDecision")
 REVIEW_OK = ("success", "skipped")
 
 
@@ -213,6 +213,9 @@ class Gate:
 
     def review_state(self, pr: dict[str, Any]) -> list[str]:
         self.threads()
+        # reviewDecision keeps a changes request that a later comment review hides from latestReviews.
+        if pr.get("reviewDecision") == "CHANGES_REQUESTED":
+            raise Held("changes requested (review decision); dismiss a stale bot review first")
         for review in pr.get("latestReviews") or []:
             if review.get("state") == "CHANGES_REQUESTED":
                 who = (review.get("author") or {}).get("login", "a reviewer")
@@ -360,6 +363,8 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
         p.error("state the review gate: --review-check <name> --review-wait <min>, or --no-review-check")
     if args.review_check and args.review_wait is None:
         p.error("--review-check needs --review-wait <min>, the project's max wait for re-review")
+    if args.review_wait is not None and args.review_wait < 0:
+        p.error("--review-wait cannot be negative")
     return args
 
 
