@@ -25,7 +25,7 @@ With a merge queue on the base branch, the queue runs the base plus the PR on th
 3. **Lint.** Run the project's lint command in that worktree.
 4. **Regeneration diff.** Run the project's regeneration command, if it has one (`make regen` in this toolkit's repository), and hold on any diff it leaves: a generated file the PR left stale.
 5. **Review state.** No review thread is open, every required check is green, and `closingIssuesReferences` matches the PR's intent (`pr-review-merge` Auto-Merge Criterion 6).
-6. **Merge pinned to the gated head**, so a push after the gate cannot merge ungated. Delete the head branch only after the merge call confirms the merge: deleting the branch of an unmerged PR closes the PR.
+6. **Merge pinned to the gated head**, so a push after the gate cannot merge ungated: `gh pr merge $PR --squash --admin --match-head-commit "$GATED_SHA"`, never the unpinned `--admin` merge in Smart Merge. Delete the head branch only after the merge call confirms the merge: deleting the branch of an unmerged PR closes the PR.
 
 **Gates run one at a time.** Two concurrent gates each test the base without the other's PR, so a conflict between them passes both, and they compete for the CPU the builders use.
 
