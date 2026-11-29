@@ -89,6 +89,29 @@ retro that guts the instructions while leaving the marker comment intact still
 goes red, and a marked file that moves is followed to its new path rather than
 read as a deletion.
 
+## Retired
+
+A marked file can be retired: deleted on purpose, with its obligation ended
+rather than moved. The paths below are the retired files, one
+repository-relative path per line:
+
+```floor-retired
+```
+
+A marked file deleted between the base and the head passes removal detection
+only when its exact path is listed here on the head side. Every other deletion
+fails as before, and so does a move into a path no component can live at. The
+list is part of this file, so adding an entry is a floor change and takes
+effect only with the maintainer's sign-off (clause iii); that approval is what
+authorises the retirement.
+
+Each entry stays verifiable. An entry is a plain path (no glob, no empty, `.`
+or `..` segment, no leading or trailing `/`, no backslash, never this file,
+listed once), a listed path must not exist on the head side (a dangling
+symlink counts as present), and an entry the pull request adds must name a file that was marked at
+the base. A file brought back to a retired path therefore fails until its
+entry is removed, so an old entry never retires a file nobody signed off.
+
 ## The merge queue
 
 `main` may merge through GitHub's merge queue, which tests a temporary branch
