@@ -10,7 +10,7 @@ Blocks Step 2: the instruction files name 0 check commands.
 
 Since last run: gate changes [not known](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#not-measured); closed actions not known (no baseline is committed yet, and this run's result cannot be recorded as one).
 
-Start here: [Name the command that checks a change, such as `make check`, in an instruction file](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
+Start here: [Name the command that checks a change, such as `make check`, in an instruction file (0 named)](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
 
 Done when: the next `/assess` run reads that instructions name a check in 200 lines, no claim untrue.
 

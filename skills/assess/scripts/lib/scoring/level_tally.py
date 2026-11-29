@@ -197,7 +197,7 @@ holding a gate:
   hold (not gates of a Step already held), once each, in Step order. Both read gates only, like
   `step`. `ceiling_step` is null and `held_above` empty when `next_step` is null.
 - `instruction_gaps` (#1746, `lib/scoring/instruction_gaps.py`): present only while the next
-  Step's instructions gate is unmet, one entry per unmet criterion with its measured value.
+  Step's instructions gate is unmet, its criteria that do not hold or were not measured.
 - `in_place` (#1334, `in_place`): the practices already in place, in model order, each
   `{row, level, top, gates, why?}`. A row is listed when every condition of it holds (`top`, at
   its top `level`; a hazard condition holds when it reads unmet) or when a gate of a Step already

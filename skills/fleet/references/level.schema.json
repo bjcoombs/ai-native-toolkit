@@ -495,7 +495,12 @@
             "type": "object",
             "properties": {
               "criterion": {
-                "type": "string"
+                "enum": [
+                  "file",
+                  "check",
+                  "claims",
+                  "budget"
+                ]
               },
               "actual": {
                 "type": [
@@ -517,7 +522,6 @@
               }
             },
             "required": [
-              "actual",
               "criterion",
               "limit"
             ],

@@ -26,8 +26,8 @@ and the 200-line budget of the text Claude Code loads at launch, the root file w
 unscoped rules (``nested_instructions.budget.claude_code.lines``), not one file's length.
 A file that makes no checkable claim has none that does not hold, so the words never ask for one
 (#1695). The top card's Blocks and Start here lines and the blocker action word only the criteria
-that fail (``lib/scoring/instruction_gaps.py``, #1746) and read these fixed words when the level
-result lists none. ``headline`` and ``top_card`` re-export the tables under their old names. Tests: ``tests/test_cumulative_gates.py``.
+that fail (``lib/scoring/instruction_gaps.py``, #1746). When the level result lists none, the
+card reads these fixed words and the blocker action the manifest's fixes. ``headline`` and ``top_card`` re-export the tables under their old names. Tests: ``tests/test_cumulative_gates.py``.
 """
 from __future__ import annotations
 

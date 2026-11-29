@@ -90,10 +90,11 @@ class NextStep(TypedDict):
 
 
 class InstructionGap(TypedDict):
-    """One unmet criterion of the instructions gate (#1746, ``lib/scoring/instruction_gaps.py``)."""
+    """One criterion of the instructions gate that does not hold, or was not measured beside one
+    that does not (#1746, ``lib/scoring/instruction_gaps.py``)."""
 
-    criterion: str  # "file", "check", "claims" or "budget"
-    actual: int | bool  # the measured value
+    criterion: Literal["file", "check", "claims", "budget"]
+    actual: NotRequired[int | bool]  # the measured value; absent: not measured
     limit: int | bool  # the value that holds the criterion
     file: NotRequired[str]  # a claim's file, or the one file that is the whole launch budget
     line: NotRequired[int]  # a claim's line

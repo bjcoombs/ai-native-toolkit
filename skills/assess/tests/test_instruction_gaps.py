@@ -1,6 +1,7 @@
 """The card and the blocker action name each failing criterion of the instructions gate (#1746)."""
 from __future__ import annotations
 
+import copy
 from typing import Any
 
 import pytest
@@ -9,7 +10,7 @@ from lib.counts_only.content_free import counts_only
 from lib.plain_english import critical_words, lint
 from lib.profiles import run_level
 from lib.report.blocker_actions import build_blocker_actions
-from lib.scoring.level_tally import default_model
+from lib.scoring.level_tally import default_model, level_result
 from lib.top_card import card_lines
 
 MODEL = default_model()
@@ -63,7 +64,7 @@ def test_a_single_loaded_file_over_budget_is_named() -> None:
 def test_no_named_check_only() -> None:
     blocks, start, action = _card(_ctx(named=0))
     assert blocks == "Blocks Step 2: the instruction files name 0 check commands."
-    assert action == "Name the command that checks a change, such as `make check`, in an instruction file."
+    assert action == "Name the command that checks a change, such as `make check`, in an instruction file (0 named)."
     assert action.rstrip(".") in start
     for text in (blocks, start, action):
         assert BUDGET not in text and CLAIM not in text and "commit" not in text.lower()
@@ -72,7 +73,7 @@ def test_no_named_check_only() -> None:
 def test_a_failed_claim_names_its_file_and_line() -> None:
     blocks, start, action = _card(_ctx(claims=(("AGENTS.md", 12),)))
     assert blocks == "Blocks Step 2: 1 instruction claim does not hold, at `AGENTS.md:12`."
-    assert action == "Correct the instruction claim that does not hold, at `AGENTS.md:12`."
+    assert action == "Correct 1 instruction claim that does not hold, at `AGENTS.md:12`."
     assert action.rstrip(".") in start
     for text in (blocks, start, action):
         assert NO_CHECK not in text and BUDGET not in text and "commit" not in text.lower()
@@ -119,3 +120,29 @@ def test_counts_only_keeps_the_signal_and_the_numbers() -> None:
     assert level["instruction_gaps"] == [{"criterion": "budget", "actual": 230, "limit": 200, "file": "AGENTS.md"}]
     [kept] = counts_only({"level": level})["level"]["instruction_gaps"]
     assert {k: kept[k] for k in ("criterion", "actual", "limit")} == {"criterion": "budget", "actual": 230, "limit": 200}
+
+
+def test_a_criterion_not_measured_is_said_on_the_blocks_line_and_gives_no_task() -> None:
+    ctx = _ctx(named=0)
+    ctx["nested_instructions"] = {"available": False, "reason": "not_registered"}
+    blocks, start, action = _card(ctx)
+    assert blocks == ("Blocks Step 2: the instruction files name 0 check commands; "
+                      "the launch budget was not measured.")
+    assert "budget" not in start + action and "200" not in start + action
+    assert lint(blocks) == []
+
+
+def test_a_path_that_would_close_its_code_span_is_left_out() -> None:
+    blocks, start, _ = _card(_ctx(claims=(("a`](x)/AGENTS.md", 3),), lines=230, files=("b`](y).md",)))
+    assert "](x)" not in blocks + start and "](y)" not in blocks + start
+    assert "1 instruction claim does not hold;" in blocks and "the instructions loaded at launch are" in blocks
+
+
+def test_a_caller_model_that_wants_exactly_one_failed_claim_reads_the_fixed_words() -> None:
+    model = copy.deepcopy(MODEL)
+    for row in model["rows"]:
+        for level in row["levels"]:
+            for c in level["criteria"]:
+                if c["signal"] == "instruction_claims.failed":
+                    c["value"] = 1
+    assert "instruction_gaps" not in level_result(model, _ctx())
