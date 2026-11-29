@@ -1,7 +1,9 @@
 """Compare current complexity stats against a prior run.
 
 Identifies hotspot transitions:
-    graduated:    was in prior top_hotspots, absent from current
+    graduated:    was in prior top_hotspots, scored by this run, absent from current
+    not_measured: was in prior top_hotspots, not scored by this run
+    retired:      was in prior top_hotspots, path no longer tracked (moved or deleted)
     regressed:    in both, and its worst function got worse - or, with the worst
                   function flat or unknown, the aggregate ccn or LOC-and-churn
                   got worse
@@ -20,8 +22,15 @@ null for file-level backends (scc), where the aggregate rule still applies.
 No LLM calls. Pure set operations + arithmetic.
 
 Compares current complexity stats against a prior run and classifies hotspot
-transitions: graduated (was in top list, now absent), regressed, restructured, new,
-and persistent. Pure set operations + arithmetic, no LLM.
+transitions: graduated, not measured, retired, regressed, restructured, new and
+persistent. Pure set operations + arithmetic, no LLM.
+
+A hotspot that left the top list graduates only when the sidecar's `files` list
+shows this run scored it (#1774); otherwise, including a sidecar with no such
+list, it is `not_measured`. `retire_departed` then moves the paths the caller
+says are gone to `retired`, with the new path where one is known. A file earlier
+recorded as not measured is passed back as `unmeasured`, so it graduates once a
+run scores it.
 
 Regression keys on the worst single function (`max_fn_ccn`), not the file's `ccn`,
 because `ccn` is a sum over functions: extracting helpers raises it while the worst
@@ -47,6 +56,7 @@ a helper extraction.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -64,6 +74,13 @@ class HotspotTransition:
     max_fn_ccn_delta: float | None = None
 
 
+@dataclass(frozen=True)
+class RetiredTransition(HotspotTransition):
+    # Where git's rename map says the file went; None for a deletion or an
+    # unrecorded move.
+    moved_to: str | None = None
+
+
 @dataclass
 class StatsDiff:
     graduated: list[HotspotTransition] = field(default_factory=list)
@@ -71,6 +88,8 @@ class StatsDiff:
     restructured: list[HotspotTransition] = field(default_factory=list)
     new: list[HotspotTransition] = field(default_factory=list)
     persistent: list[HotspotTransition] = field(default_factory=list)
+    not_measured: list[HotspotTransition] = field(default_factory=list)
+    retired: list[RetiredTransition] = field(default_factory=list)
 
     def summary(self) -> dict[str, int]:
         return {
@@ -79,6 +98,8 @@ class StatsDiff:
             "restructured": len(self.restructured),
             "new": len(self.new),
             "persistent": len(self.persistent),
+            "not_measured": len(self.not_measured),
+            "retired": len(self.retired),
         }
 
 
@@ -102,8 +123,14 @@ def hotspot_commits(h: JsonDict) -> int:
     return int(val or 0)
 
 
-def diff_stats(*, prior: JsonDict | None, current: JsonDict) -> StatsDiff:
-    """Compute hotspot transitions between two stats snapshots."""
+def diff_stats(
+    *, prior: JsonDict | None, current: JsonDict, unmeasured: Iterable[str] = (),
+) -> StatsDiff:
+    """Compute hotspot transitions between two stats snapshots.
+
+    ``unmeasured`` names files an earlier run recorded as not measured; they are
+    classified again beside the prior top list.
+    """
     diff = StatsDiff()
 
     current_hotspots = {h["path"]: h for h in current.get("top_hotspots", [])}
@@ -114,9 +141,11 @@ def diff_stats(*, prior: JsonDict | None, current: JsonDict) -> StatsDiff:
 
     prior_hotspots = {h["path"]: h for h in prior.get("top_hotspots", [])}
 
-    for path in prior_hotspots:
+    scored = {row["path"] for row in current.get("files", [])}
+    for path in dict.fromkeys([*prior_hotspots, *unmeasured]):
         if path not in current_hotspots:
-            diff.graduated.append(HotspotTransition(path=path))
+            departed = diff.graduated if path in scored else diff.not_measured
+            departed.append(HotspotTransition(path=path))
 
     for path, current_h in current_hotspots.items():
         if path not in prior_hotspots:
@@ -134,6 +163,21 @@ def diff_stats(*, prior: JsonDict | None, current: JsonDict) -> StatsDiff:
         classify(transition, diff)
 
     return diff
+
+
+def retire_departed(
+    diff: StatsDiff, *, gone: Callable[[str, bool], bool],
+    moved_to: Callable[[str], str | None],
+) -> None:
+    """Move every departed hotspot whose path is gone to ``diff.retired``.
+
+    ``gone(path, scored)`` says whether the repository no longer holds the path;
+    ``moved_to`` names where it went, or None.
+    """
+    for departed, scored in ((diff.graduated, True), (diff.not_measured, False)):
+        lost = [t.path for t in departed if gone(t.path, scored)]
+        diff.retired.extend(RetiredTransition(path=p, moved_to=moved_to(p)) for p in lost)
+        departed[:] = [t for t in departed if t.path not in lost]
 
 
 def _max_fn_delta(prior_h: JsonDict, current_h: JsonDict) -> float | None:

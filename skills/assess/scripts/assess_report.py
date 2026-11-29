@@ -38,7 +38,8 @@ It renders:
   disclosure follows them, so its ``<details>`` fold never sits above a ``lying_map``
   finding, #1254), and
 - the Structure Drift section (``lib/report/structure_drift_report.py``),
-- the regression deltas (graduated / new / regressed / restructured / persistent), and
+- the regression deltas (graduated / new / regressed / restructured / persistent /
+  retired / not measured), and
 - "How this was measured": the scans that ran and were skipped, with the catalog link
   (``lib/report/measured_appendix.py``, #794).
 
@@ -102,7 +103,11 @@ DIFF_CATEGORIES = [
     ("regressed", "Regressed", "worst function, complexity or churn increased"),
     ("restructured", "Restructured", "worst function fell while summed complexity rose"),
     ("persistent", "Persistent", "still in the hotspot list"),
+    ("retired", "Retired", "path moved or deleted"),
+    ("not_measured", "Not measured", "still there, not scored this run"),
 ]
+# Left out when empty, so a run with no such departure reads as before.
+DIFF_OPTIONAL = frozenset({"retired", "not_measured"})
 
 REPORT_HEADER = Template("""# Deterministic Assessment Snapshot: $repo_name
 
@@ -363,6 +368,8 @@ def _format_transition(category: str, entry: dict[str, Any]) -> str:
     the worst-function change (when known) leads, then summed CCN and LOC.
     """
     path = entry.get("path", "?")
+    if category == "retired" and entry.get("moved_to"):
+        return f"  - `{path}` (moved to `{entry['moved_to']}`)"
     if category not in ("regressed", "restructured"):
         return f"  - `{path}`"
     bits = []
@@ -406,6 +413,8 @@ def render_diff_section(ctx: dict[str, Any]) -> str:
     for key, label, gloss in DIFF_CATEGORIES:
         entries = detail.get(key, [])
         count = summary.get(key, len(entries))
+        if key in DIFF_OPTIONAL and not count:
+            continue
         lines.append(f"- **{label}** ({gloss}): {count}")
         for entry in entries[:MAX_DIFF_ROWS]:
             lines.append(_format_transition(key, entry))

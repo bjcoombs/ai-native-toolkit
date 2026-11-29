@@ -171,6 +171,8 @@ def test_build_run_context_second_run_sees_diff(tmp_path: Path) -> None:
     repo.mkdir()
     assess_dir = repo / ".assess"
     assess_dir.mkdir()
+    (repo / "src").mkdir()
+    (repo / "src" / "legacy.go").write_text("package main\n", encoding="utf-8")
 
     # First run state - persist prior stats
     prior_stats = {
@@ -192,6 +194,7 @@ def test_build_run_context_second_run_sees_diff(tmp_path: Path) -> None:
         ],
         "top_complex": [{"path": "src/new.go", "ccn": 18}],
         "top_large": [{"path": "src/new.go", "loc": 400}],
+        "files": [{"path": "src/legacy.go"}, {"path": "src/new.go"}],
     }
     (assess_dir / "complexity-stats.json").write_text(json.dumps(current_stats), encoding="utf-8")
 

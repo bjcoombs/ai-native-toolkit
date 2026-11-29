@@ -14,5 +14,11 @@
   "top_large": [
     {"path": "src/api/handler.go", "loc": 700},
     {"path": "src/new/feature.go", "loc": 500}
+  ],
+  "files": [
+    {"path": "src/api/handler.go", "ccn": 1},
+    {"path": "src/legacy/parser.go", "ccn": 1},
+    {"path": "src/new/feature.go", "ccn": 1},
+    {"path": "src/util/helpers.go", "ccn": 1}
   ]
 }

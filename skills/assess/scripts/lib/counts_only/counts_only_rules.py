@@ -152,7 +152,8 @@ EXTRA_FIELD_NAMES: Final = frozenset({
     "minutes_per_run", "minutes_per_month", "capped", "private", "branch", "doc",
     "format", "build_system", "build_files", "actual", "claimed", "parsed",
     # diff and hotspot wiki
-    "graduated", "new", "persistent", "regressed", "restructured", "ccn_delta",
+    "graduated", "new", "persistent", "regressed", "restructured", "retired",
+    "not_measured", "moved_to", "ccn_delta",
     "commits_delta", "loc_delta", "max_fn_ccn_delta", "files_scored", "behind",
     "dirty", "valid", "broken_at_entry", "priority",
     # stats_summary: the size split by path class (#820; its fields are lib.run_context_types_size)

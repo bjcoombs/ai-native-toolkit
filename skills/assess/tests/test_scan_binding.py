@@ -18,8 +18,8 @@ from lib.run import scan_binding as sb
 from lib.run import scan_registry as sr
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
-DIFF_READS = 'reads = ["prior", "current", "excluded_as_generated"]\n'
-REORDERED = 'reads = ["current", "prior", "excluded_as_generated"]\n'
+DIFF_READS = 'reads = ["prior", "current", '
+REORDERED = 'reads = ["current", "prior", '
 MESSAGE = ("scan 'diff' position 0: the manifest read 'current' does not bind to "
            "parameter 'prior' of its callable")
 

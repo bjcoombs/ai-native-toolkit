@@ -7376,7 +7376,10 @@
       "reads": [
         "prior",
         "current",
-        "excluded_as_generated"
+        "excluded_as_generated",
+        "repo_root",
+        "assess_dir",
+        "rename_map"
       ],
       "network": false,
       "private": true,

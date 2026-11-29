@@ -7,8 +7,8 @@ Writes this run's wiki through `wiki_writer`: `write_run_wiki` writes a page per
 top hotspot (status from the stats diff, first-flagged date, the `Has test file` row
 from `_has_sibling_test`, marker debt and accretion in the briefing; "Stale promissory
 markers: not run under profile <name>" when a scan plan left that scan out, #1268), retires orphan and
-excluded-before-finalize pages, adds graduated hotspots to `index.md` with their current
-metrics, saves `first-flagged.json`, replaces a superseded unfinalized log entry and
+excluded-before-finalize pages, stamps and indexes the hotspots that left the top list (graduated, not
+measured or retired, #1774), saves `first-flagged.json`, replaces a superseded unfinalized log entry and
 appends this run's (opening with the `since_last_run` bullets when given, #1083),
 then verifies the log chain. The hot-file test index comes in as
 `hot_test_index`, built once by the scan table and shared with `test_focus`. It
@@ -28,6 +28,12 @@ from typing import Any
 from lib.artifact_schema import ARTIFACT_SCHEMA_VERSION
 from lib.testing.sibling_tests import TestIndex, has_sibling_test, shared_name_keys
 from lib.complexity.stats_diff import StatsDiff, hotspot_commits
+from lib.report.hotspot_pages import (
+    GRADUATED_STATUS,
+    NOT_MEASURED_STATUS,
+    retired_status,
+    stamp_departed,
+)
 from lib.report.wiki_state import (
     drop_superseded_log_entry,
     retire_excluded_unfinalized,
@@ -45,6 +51,7 @@ from lib.report.wiki_writer import (
     append_log_entry,
     format_ccn,
     prune_orphan_hotspots,
+    read_hotspot_page_entries,
     write_hotspot_page,
     write_index,
     verify_log_chain,
@@ -83,10 +90,8 @@ def _marker_debt_sentence(debt: dict[str, Any] | None) -> str:
 
 
 def _hotspot_status_map(diff: StatsDiff) -> dict[str, str]:
-    """Which paths are graduated, new, regressed, restructured, persistent."""
+    """Which ranked paths are new, regressed, restructured, persistent."""
     status_map: dict[str, str] = {}
-    for h in diff.graduated:
-        status_map[h.path] = "graduated"
     for h in diff.new:
         status_map[h.path] = "new"
     for h in diff.regressed:
@@ -193,24 +198,40 @@ def _write_current_hotspot_pages(
     return hotspot_entries
 
 
-def _graduated_hotspot_entries(
-    diff: StatsDiff, current: dict[str, Any], first_flagged_map: dict[str, str], run_date: str,
+def _departed_hotspot_entries(
+    assess_dir: Path, diff: StatsDiff, current: dict[str, Any],
+    first_flagged_map: dict[str, str], run_date: str,
 ) -> list[HotspotEntry]:
-    """Index entries for this run's graduated hotspots, with current metrics."""
+    """Index entries for the hotspots that left the top list this run.
+
+    Status and last-seen date are read from the page `stamp_departed` just wrote,
+    so the two agree. Only a graduated file was scored, so only it carries
+    current metrics.
+    """
     current_locs, current_ccns = _current_metrics_by_path(current)
-    return [
-        HotspotEntry(
-            path=h.path,
-            # Graduated means it was a prior hotspot; if we have no recorded
-            # first-flagged date, it predates this run - "unknown", not today.
-            first_flagged=first_flagged_map.get(h.path, "unknown"),
-            last_seen=run_date,
-            status="graduated",
-            ccn=current_ccns.get(h.path),
-            loc=current_locs.get(h.path),
-        )
-        for h in diff.graduated
+    pages = read_hotspot_page_entries(assess_dir)
+    departed = [
+        *((h.path, GRADUATED_STATUS, run_date) for h in diff.graduated),
+        *((h.path, NOT_MEASURED_STATUS, "unknown") for h in diff.not_measured),
+        *((h.path, retired_status(h.moved_to), "unknown") for h in diff.retired),
     ]
+    entries = []
+    for path, status, last_seen in departed:
+        page = pages.get(path)
+        scored = status == GRADUATED_STATUS
+        entries.append(HotspotEntry(
+            path=path,
+            # A departed path was a prior hotspot; with no recorded date (a
+            # moved file's moves to its new path) the page holds it, else
+            # "unknown", not today.
+            first_flagged=first_flagged_map.get(
+                path, page.first_flagged if page else "unknown"),
+            last_seen=page.last_seen if page else last_seen,
+            status=page.status if page else status,
+            ccn=current_ccns.get(path) if scored else None,
+            loc=current_locs.get(path) if scored else None,
+        ))
+    return entries
 
 
 def _current_metrics_by_path(current: dict[str, Any]) -> tuple[dict[str, int], dict[str, int]]:
@@ -275,29 +296,32 @@ def write_run_wiki(
         accretion_by_file=accretion_by_file, hot_test_index=hot_test_index,
     )
 
+    # Stamp the pages of the hotspots that left the top list (#1774), so a moved
+    # file's page names its new path before the pruner sees it.
+    retired_departed = stamp_departed(
+        assess_dir, run_date=run_date,
+        graduated=[h.path for h in diff.graduated],
+        not_measured=[h.path for h in diff.not_measured],
+        retired=[(h.path, h.moved_to) for h in diff.retired],
+    )
+
     # Prune orphan hotspot pages: any page from a prior run whose source file no
     # longer exists on disk is stamped retired (history preserved) so no active
     # page keeps describing a deleted file. Runs after the current top hotspots
     # are (re)written, so a file that is still a live hotspot has just had its
     # page refreshed and won't be touched.
-    pruned_hotspots = prune_orphan_hotspots(assess_dir, repo_root)
+    pruned_hotspots = sorted(
+        {*retired_departed, *prune_orphan_hotspots(assess_dir, repo_root)})
     retired_excluded, dropped_first_flagged = retire_excluded_unfinalized(
         assess_dir, excluded_unfinalized, first_flagged_map,
     )
 
-    # Also surface graduated hotspots in the index. Carry the file's actual
-    # current metrics across the three top-N lists in `current` - graduating
-    # off `top_hotspots[:10]` means the file fell out of the composite
-    # ranking, NOT that its LOC or CCN dropped to zero. A graduated file
-    # almost always still appears in `top_complex` (top 10 by raw CCN) or
-    # `top_large` (top 10 by raw LOC) since those are wider views, so we
-    # can recover real numbers in the common case. Merge metrics per-path
-    # because top_complex entries carry only `ccn` and top_large entries
-    # carry only `loc` - only top_hotspots carries both. When a metric
-    # genuinely isn't present in any list, leave it as None - the wiki
-    # renders None as "-" rather than misleading zeros (issue #52 Bug 1).
-    hotspot_entries.extend(
-        _graduated_hotspot_entries(diff, current, first_flagged_map, run_date))
+    # Also surface departed hotspots in the index. A graduated row carries the
+    # file's current metrics from the three top-N lists in `current` - falling
+    # out of `top_hotspots` does NOT mean its LOC or CCN dropped to zero, and a
+    # metric in no list stays None, rendered "-" (issue #52 Bug 1).
+    hotspot_entries.extend(_departed_hotspot_entries(
+        assess_dir, diff, current, first_flagged_map, run_date))
 
     # Persist the updated first-flagged map for future runs
     save_first_flagged(assess_dir, first_flagged_map)
@@ -323,6 +347,8 @@ def write_run_wiki(
         restructured_count=len(diff.restructured),
         new_count=len(diff.new),
         persistent_count=len(diff.persistent),
+        retired_count=len(diff.retired),
+        not_measured_count=len(diff.not_measured),
         top_action=top_action,
         plugin_version=plugin_version,
         run_id=run_id,

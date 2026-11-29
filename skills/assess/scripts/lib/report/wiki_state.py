@@ -13,20 +13,24 @@ finds the previous run-context when this run measures the same commit on the sam
 `excluded_after_unfinalized_run` and `retire_excluded_unfinalized` handle the files only
 a never-finalized superseded run flagged and config now excludes (#356);
 `sweep_superseded_history` and `drop_superseded_log_entry` remove that run's history
-rows and log entry (#355, #421). Tests: `tests/test_wiki_state.py`,
+rows and log entry (#355, #421); `drop_departed` and `unmeasured_hotspots` serve the
+hotspot diff (#1774). Tests: `tests/test_wiki_state.py`,
 `tests/test_run_wiki.py` (index rows), `tests/test_log_supersede.py`.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 from lib.assess_config import is_user_excluded
 from lib.complexity.stats_diff import StatsDiff
 from lib.report.wiki_writer import (
+    NOT_MEASURED_STATUS,
     last_log_entry_is_unfinalized_run,
+    read_hotspot_page_entries,
     retire_excluded_hotspots,
     supersede_unfinalized_log_entry,
     sweep_superseded_history_rows,
@@ -138,7 +142,7 @@ def excluded_after_unfinalized_run(
     as ``provisional_first_flagged``: the inherited paths plus the ones this run
     flags for the first time, minus ``excluded``. ``excluded`` is the sorted
     inherited paths now matched by a config exclude and no longer a top hotspot;
-    they are removed from ``diff.graduated`` here so the rotated prior stats do
+    they are removed from the departed lists here so the rotated prior stats do
     not carry them into index.md. Must run before the hotspot loop stamps new
     first-flagged dates.
     """
@@ -147,9 +151,24 @@ def excluded_after_unfinalized_run(
     excluded = sorted(
         p for p in inherited - current_hot if is_user_excluded(Path(p), *excludes)
     )
-    diff.graduated = [h for h in diff.graduated if h.path not in excluded]
+    drop_departed(diff, lambda path: path in excluded)
     fresh = {h.path for h in diff.new if h.path not in first_flagged_map}
     return (inherited | fresh) - set(excluded), excluded
+
+
+def drop_departed(diff: StatsDiff, dropped: Callable[[str], bool]) -> None:
+    """Remove from every departed list the paths ``dropped`` names."""
+    diff.graduated = [h for h in diff.graduated if not dropped(h.path)]
+    diff.not_measured = [h for h in diff.not_measured if not dropped(h.path)]
+    diff.retired = [h for h in diff.retired if not dropped(h.path)]
+
+
+def unmeasured_hotspots(assess_dir: Path) -> list[str]:
+    """Paths whose page records them as not measured (#1774)."""
+    return sorted(
+        path for path, page in read_hotspot_page_entries(assess_dir).items()
+        if page.status == NOT_MEASURED_STATUS
+    )
 
 
 def retire_excluded_unfinalized(

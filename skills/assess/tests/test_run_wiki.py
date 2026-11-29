@@ -144,6 +144,14 @@ def test_unfinalized_actions_pointer_carries_no_placeholder_marker() -> None:
         assert marker not in lowered
 
 
+def _scored(repo: Path, *paths: str) -> list[dict]:
+    """Put ``paths`` on disk and return them as the sidecar's scored ``files``."""
+    for path in paths:
+        (repo / path).parent.mkdir(parents=True, exist_ok=True)
+        (repo / path).write_text("package main\n", encoding="utf-8")
+    return [{"path": path} for path in paths]
+
+
 def test_graduated_index_row_carries_current_metrics(tmp_path: Path) -> None:
     """Issue #52 Bug 1: when a file graduates off top_hotspots[:10] but is
     still present in top_complex or top_large, the index row must show its
@@ -182,6 +190,7 @@ def test_graduated_index_row_carries_current_metrics(tmp_path: Path) -> None:
             {"path": "src/legacy.go", "loc": 1096},
         ],
     }
+    current_stats["files"] = _scored(repo, "src/legacy.go", "src/giant.go")
     (assess_dir / "complexity-stats.json").write_text(json.dumps(current_stats), encoding="utf-8")
 
     build_and_publish_run(repo_root=repo, run_date="2026-05-29")
@@ -369,6 +378,7 @@ def test_generated_header_exclusion_is_not_recorded_as_graduation(tmp_path: Path
         "top_complex": [], "top_large": [],
         "excluded_generated": [{"path": "db/schema.sql", "reason": "generated-header"}],
     }
+    current_stats["files"] = _scored(repo, "src/legacy.go")
     (assess_dir / "complexity-stats.json").write_text(json.dumps(current_stats), encoding="utf-8")
 
     ctx = build_and_publish_run(repo_root=repo, run_date="2026-09-18")
@@ -403,6 +413,7 @@ def test_generated_header_free_name_glob_is_not_recorded_as_graduation(tmp_path:
         "top_hotspots": [{"path": "src/new.go", "loc": 400, "ccn": 18, "commits": 4}],
         "top_complex": [], "top_large": [], "excluded_generated": [],
     }
+    current_stats["files"] = _scored(repo, "src/legacy.go")
     (assess_dir / "complexity-stats.json").write_text(json.dumps(current_stats), encoding="utf-8")
 
     ctx = build_and_publish_run(repo_root=repo, run_date="2026-09-19")
@@ -434,9 +445,11 @@ def test_index_keeps_graduated_row_absent_from_later_diff(tmp_path: Path) -> Non
     new = {"path": "src/new.go", "loc": 600, "ccn": 80, "commits": 4}
     new_later = {"path": "src/new.go", "loc": 650, "ccn": 85, "commits": 6}
 
+    scored = _scored(repo, "src/legacy.go", "src/new.go")
+
     # Run one: legacy graduates, new enters.
     (assess_dir / "complexity-stats.prior.json").write_text(json.dumps(_stats([legacy])), encoding="utf-8")
-    (assess_dir / "complexity-stats.json").write_text(json.dumps(_stats([new])), encoding="utf-8")
+    (assess_dir / "complexity-stats.json").write_text(json.dumps({**_stats([new]), "files": scored}), encoding="utf-8")
     build_and_publish_run(repo_root=repo, run_date="2026-05-29")
     index_one = (assess_dir / "index.md").read_text(encoding="utf-8")
     assert "graduated" in next(r for r in index_one.splitlines() if "src/legacy.go" in r)
@@ -484,7 +497,9 @@ def _run(repo: Path, top: list[dict], day: str, **extra: object) -> dict:
     current = assess_dir / "complexity-stats.json"
     if current.exists():
         (assess_dir / "complexity-stats.prior.json").write_text(current.read_text(encoding="utf-8"), encoding="utf-8")
-    current.write_text(json.dumps({**_stats(top), **extra}), encoding="utf-8")
+    # The run scores every source file on disk that config does not exclude.
+    scored = [{"path": p.relative_to(repo).as_posix()} for p in sorted(repo.rglob("*.go"))]
+    current.write_text(json.dumps({**_stats(top), "files": scored, **extra}), encoding="utf-8")
     return build_and_publish_run(repo_root=repo, run_date=day)
 
 
@@ -521,36 +536,38 @@ def test_index_row_for_path_graduated_in_an_earlier_run(tmp_path: Path) -> None:
 
 
 def test_index_row_for_deleted_file(tmp_path: Path) -> None:
-    """The run that drops a deleted file counts it graduated, as diff.graduated
-    does, while its page is retired; every later run carries the page's
-    retired status."""
+    """The run that drops a deleted file retires it, never counting it
+    graduated (#1774), and every later run carries that row."""
     hot = {"path": "src/hot.go", "loc": 900, "ccn": 90, "commits": 9}
     repo, assess_dir = _absent_repo(tmp_path, hot["path"])
     _run(repo, [hot, _KEEP], "2026-06-01")
     _seeded(assess_dir, hot["path"])
     (repo / hot["path"]).unlink()
     ctx = _run(repo, [_KEEP], "2026-06-08")
-    assert [g["path"] for g in ctx["diff_detail"]["graduated"]] == [hot["path"]]
+    assert ctx["diff_detail"]["graduated"] == []
+    assert [g["path"] for g in ctx["diff_detail"]["retired"]] == [hot["path"]]
     row = _index_row(assess_dir, hot["path"])
-    assert row is not None and "| graduated |" in row
+    assert row is not None and "| 2026-06-01 | retired - file deleted |" in row
     _run(repo, [_KEEP], "2026-06-15")
     row = _index_row(assess_dir, hot["path"])
-    assert row is not None and "| retired - file deleted |" in row
+    assert row is not None and "| 2026-06-01 | retired - file deleted |" in row
 
 
 def test_index_row_for_file_excluded_by_config_after_finalized_run(tmp_path: Path) -> None:
-    """A config exclude after a run on another day is outside #356: the core
-    counts the file graduated, and later runs carry it as graduated."""
+    """A config exclude after a run on another day is outside #356: the file
+    is still there but not scored, so it reads "not measured" (#1774)."""
     hot = {"path": "vendor/fin.go", "loc": 900, "ccn": 90, "commits": 9}
     repo, assess_dir = _absent_repo(tmp_path, hot["path"])
     _run(repo, [hot, _KEEP], "2026-06-01")
     _seeded(assess_dir, hot["path"])
     (assess_dir / "config.toml").write_text('exclude_dirs = ["vendor"]\n', encoding="utf-8")
-    ctx = _run(repo, [_KEEP], "2026-06-08")
-    assert [g["path"] for g in ctx["diff_detail"]["graduated"]] == [hot["path"]]
-    _run(repo, [_KEEP], "2026-06-15")
+    kept = {"files": [{"path": "src/keep.go"}]}
+    ctx = _run(repo, [_KEEP], "2026-06-08", **kept)
+    assert ctx["diff_detail"]["graduated"] == []
+    assert [g["path"] for g in ctx["diff_detail"]["not_measured"]] == [hot["path"]]
+    _run(repo, [_KEEP], "2026-06-15", **kept)
     row = _index_row(assess_dir, hot["path"])
-    assert row is not None and "| 2026-06-08 | graduated |" in row
+    assert row is not None and "| 2026-06-01 | not measured |" in row
 
 
 def test_index_drops_file_excluded_before_finalize(tmp_path: Path) -> None:
