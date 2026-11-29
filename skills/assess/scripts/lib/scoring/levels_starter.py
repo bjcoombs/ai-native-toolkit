@@ -48,6 +48,11 @@ FIELD_GUIDE = """\
 #   - aggregation: for a team row, how /fleet joins its repositories. "min" is
 #     the level every repository reaches. "share" with share = 0.75 is the
 #     level three quarters of them reach.
+#   - decides (optional): one line, the decision the practice supports, in
+#     plain words. The report leads the practice with it.
+#   - blind_to (optional): one line, what this evidence cannot show and which
+#     evidence class (static, runtime or practice) would show it. The report
+#     ends the practice with it.
 # - [[rows.levels]]: the levels of a row, numbered 1, 2, 3 with no gap. A
 #   repository reaches a level when every criterion of it and of each lower
 #   level holds.
@@ -62,6 +67,7 @@ FIELD_GUIDE = """\
 # - [[steps]]: the autonomy Steps, numbered 1, 2, 3. Step 1 has no gates. Each
 #   later Step keeps the gates below it and adds one. A gate is
 #   { id, row, level }: it holds when that row reaches that level.
+#   A Step may carry decides and blind_to lines too, as a practice does.
 #
 # The notes below come from {source}.
 

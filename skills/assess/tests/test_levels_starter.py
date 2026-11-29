@@ -28,7 +28,7 @@ def test_each_copy_loads_with_levels_and_keeps_every_row(tmp_path: Path, profile
 
 def test_the_field_guide_names_every_field() -> None:
     for field in ("version", "[[rows]]", "id", "title", "scope", "aggregation", "share", "[[rows.levels]]",
-                  "truth", "criteria", "signal", "op", "value", "requires", "polarity", "[[steps]]"):
+                  "truth", "criteria", "signal", "op", "value", "requires", "polarity", "[[steps]]", "decides", "blind_to"):
         assert f"{field}" in FIELD_GUIDE
     assert all(line.startswith("#") for line in FIELD_GUIDE.strip().splitlines())
 
