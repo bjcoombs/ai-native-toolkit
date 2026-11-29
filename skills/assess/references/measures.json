@@ -6669,7 +6669,7 @@
         },
         {
           "code": "no_remote",
-          "means": "In platform.reason: the repository has no GitHub or GitLab remote, so there are no merged changes to read there.",
+          "means": "In platform.reason: the repository has no remote the scan recognises as GitHub or GitLab, so no merged changes were read there.",
           "next_step": "Nothing to change if the repository is local only; the history counts still read.",
           "carried_in": "unmeasured_reason"
         },
@@ -6684,11 +6684,6 @@
           "means": "The checkout is a shallow clone, so the history counts would be cut short and are not taken.",
           "next_step": "Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it.",
           "carried_in": "unmeasured_reason"
-        },
-        {
-          "code": "offline",
-          "means": "It reads GitHub or GitLab, and an --offline /assess run makes no network call.",
-          "next_step": "Run /assess without --offline, with gh or glab signed in."
         }
       ],
       "evidence": [],

@@ -156,7 +156,8 @@ def test_commented_ci_steps_and_unrelated_mcp_paths_are_not_evidence(tmp_path: P
         ".github/workflows/ci.yml": "jobs:\n  t:\n    steps:\n      # - uses: atlassian/gajira-create@v3\n"
                                     "      - run: make test\n",
         ".mcp.json": json.dumps({"mcpServers": {"files": {
-            "command": "npx", "args": ["server-filesystem", "/workspace/nonlinear-models"]}}}),
+            "command": "npx", "args": ["server-filesystem", "/workspace/nonlinear-models",
+                                       "/data/linear-models", "/srv/jira_exports"]}}}),
     }
     assert tracker_kinds(_repo(tmp_path, files, []), {"available": False}) == []
 
@@ -164,7 +165,7 @@ def test_commented_ci_steps_and_unrelated_mcp_paths_are_not_evidence(tmp_path: P
 def test_an_mcp_server_is_matched_on_its_package_or_url(tmp_path: Path) -> None:
     files = {".mcp.json": json.dumps({"mcpServers": {
         "tickets": {"command": "npx", "args": ["-y", "@linear/mcp-server"]},
-        "work": {"url": "https://mcp.atlassian.example.invalid/v1/sse"}}})}
+        "work": {"url": "https://mcp.atlassian.com/v1/sse"}}})}
     kinds = tracker_kinds(_repo(tmp_path, files, []), {"available": False})
     assert kinds == [{"kind": "jira", "evidence": ["mcp"]}, {"kind": "linear", "evidence": ["mcp"]}]
 
@@ -320,3 +321,11 @@ def test_headless_run_reports_offline_counts_and_null_platform_counts(jira_repo:
     assert block["trackers"] == [{"kind": "jira", "evidence": ["sdk"]}]
     assert block["platform"]["changes_read"] is None
     assert block["platform"]["reason"] == "network"
+
+
+def test_the_catalog_lists_offline_once_for_a_nested_network_reason() -> None:
+    from lib.manifest import check_manifest as cm
+    from lib.report.catalog import _reasons
+    collector = next(c for c in cm.collectors(cm.core_manifest()) if c["id"] == "core.tracker_evidence")
+    codes = [r["code"] for r in _reasons("tracker_evidence", collector, "registered")]
+    assert codes.count("offline") == 1 and "network" in codes

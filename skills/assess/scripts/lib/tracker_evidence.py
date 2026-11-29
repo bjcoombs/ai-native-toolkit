@@ -20,8 +20,9 @@ matched, sorted:
   the tracker, ``CI_PATTERNS``, comment lines left out (the Atlassian Jira actions, an Atlassian cloud host, the
   Jira REST path, the Linear API host).
 - ``mcp``: an MCP server in ``.mcp.json``, ``.cursor/mcp.json`` or ``.vscode/mcp.json``
-  whose name, ``url``, ``command`` or ``args`` holds the tracker's word standing alone,
-  ``MCP_NAMES``.
+  named for the tracker (the whole word), whose ``url`` is the tracker's host, or whose
+  ``command`` or ``args`` name a tracker MCP package, ``MCP_NAMES``; other argument text, such as
+  a path, is not read.
 
 All of it is committed configuration, the ``config_text`` evidence class.
 
@@ -134,13 +135,17 @@ CI_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("linear", re.compile(r"\bapi[.]linear[.]app\b")),
 )
 
-# An MCP server named for a tracker: (slug, a word in its name, url, command or args). The word
-# stands alone (no letter either side), so a path such as /workspace/nonlinear-models is no match.
-MCP_NAMES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("jira", re.compile(r"(?<![a-z])(?:jira|atlassian)(?![a-z])")),
-    ("linear", re.compile(r"(?<![a-z])linear(?![a-z])")),
+# An MCP server for a tracker: (slug, its server name, its url host, a package in command or
+# args). The name is matched as a whole word; ``linear`` is a common word, so a path in args such
+# as /data/linear-models is never read, only a tracker package or the tracker's own host.
+MCP_NAMES: tuple[tuple[str, re.Pattern[str], re.Pattern[str], re.Pattern[str]], ...] = (
+    ("jira", re.compile(r"(?<![a-z])(?:jira|atlassian)(?![a-z])"),
+     re.compile(r"(?:^|[/.@])(?:[\w-]+[.])?atlassian[.](?:com|net)\b"),
+     re.compile(r"(?:^|[\s\"'/@])(?:@atlassian/[\w.-]+|mcp-atlassian|atlassian-mcp[\w.-]*|mcp-jira|jira-mcp[\w.-]*)")),
+    ("linear", re.compile(r"(?<![a-z])linear(?![a-z])"),
+     re.compile(r"(?:^|[/.@])(?:[\w-]+[.])?linear[.]app\b"),
+     re.compile(r"(?:^|[\s\"'/@])(?:@linear/[\w.-]+|mcp-linear|linear-mcp[\w.-]*)")),
 )
-_MCP_FIELDS = ("url", "command", "args")
 _MCP_FILES = frozenset({".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json"})
 _GITLAB_CI = ".gitlab-ci.yml"
 _WORKFLOWS = ".github/workflows/"
@@ -278,16 +283,14 @@ def _mcp_trackers(text: str) -> set[str]:
                 servers.update(doc[key])
     found: set[str] = set()
     for name, settings in servers.items():
-        parts = [str(name)]
+        url, packages = "", ""
         if isinstance(settings, dict):
-            for field in _MCP_FIELDS:
-                value = settings.get(field)
-                if isinstance(value, str):
-                    parts.append(value)
-                elif isinstance(value, list):
-                    parts += [v for v in value if isinstance(v, str)]
-        blob = " ".join(parts).lower()
-        found |= {slug for slug, pattern in MCP_NAMES if pattern.search(blob)}
+            url = str(settings.get("url") or "").lower()
+            args = settings.get("args")
+            words = [settings.get("command"), *(args if isinstance(args, list) else [])]
+            packages = " ".join(w for w in words if isinstance(w, str)).lower()
+        found |= {slug for slug, named, host, package in MCP_NAMES
+                  if named.search(str(name).lower()) or host.search(url) or package.search(packages)}
     return found
 
 
