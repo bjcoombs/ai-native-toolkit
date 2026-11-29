@@ -129,3 +129,14 @@ def test_a_handover_run_leads_with_its_named_decisions_and_scores_as_without_the
     bare = ModelChoice(stripped, choice.kind, choice.name)  # type: ignore[arg-type]
     assert run_level(HANDOVER_MET, choice) == run_level(HANDOVER_MET, bare)
     assert rules_sha256(choice.model) == rules_sha256(bare.model)
+
+
+def test_a_layered_pack_row_follows_the_named_entries_in_the_run_model() -> None:
+    from lib.pack_layering import layer_packs
+    from lib.packs import Pack
+
+    base = parse_levels(_with_lead([{"row": "runbook"}]))
+    pack_row = {**copy.deepcopy(base["rows"][0]), "id": "pager", "title": "Pager", "decides": "Who is woken at night."}
+    pack: Pack = {"name": "team", "version": "1", "kind": "practice", "checks": [], "rows": [pack_row], "sha256": "0"}
+    model = layer_packs(base, "x.toml", [pack])
+    assert lead_order(model) == [{"row": "runbook"}, {"row": "owner-file"}, {"row": "pager"}, {"step": 1}, {"step": 2}]

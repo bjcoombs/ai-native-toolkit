@@ -15,7 +15,9 @@ order the report reads: the named entries, then every other row and Step that ca
 ``decides`` line, in model order (rows, then Steps). A model without the field, the default
 model among them, leads in model order. ``lead_decisions(model)`` gives the same order with
 each entry's kind, id, name (a row's title or a Step's name), ``decides`` line and whether the
-profile named it, for the renderer (#1644).
+profile named it, for the renderer (#1644). Pass the run's own model (``ModelChoice.model``),
+so the rows of each ``--pack`` follow in their layered place; the shipped model a ``level`` block
+names (``profiles.model_for_level``) holds no pack row.
 
 The field selects decisions only. It never changes a level, a condition, the tally or a Step,
 and ``lib.fleet.fleet_method`` leaves it out of the rules hash. Where report sections go is
