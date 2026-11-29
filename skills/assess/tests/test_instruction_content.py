@@ -135,6 +135,18 @@ def test_stale_path_skips_tree_cells_property_names_and_version_branches(tmp_pat
     (".gitignore", True),          # known dotfile name
     (".nvmrc", True),
     (".github", True),
+    (".agents", True),
+    (".aider", True),
+    (".amazonq", True),
+    (".cargo", True),
+    (".changeset", True),
+    (".codex", True),
+    (".continue", True),
+    (".gemini", True),
+    (".kiro", True),
+    (".roo", True),
+    (".storybook", True),
+    (".windsurf", True),
     (".env", True),
     (".env.local", True),          # variant of .env
     (".eslintrc.json", True),      # known extension

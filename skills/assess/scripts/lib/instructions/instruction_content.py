@@ -21,9 +21,9 @@ here:
   (``release/2.x``), tree-drawing cells (any box-drawing character), a missing
   leading-dot word that is neither a known dotfile name nor ends in a known
   extension (a property such as ``.slug``), ALL_CAPS names (environment
-  variables are often external), and fenced code. A path also resolves relative to the instruction file's
-  directory or as the tail of a tracked path (``lib/foo.py`` for
-  ``skills/x/lib/foo.py``).
+  variables are often external), and fenced code. A path also resolves relative
+  to the instruction file's directory or as the tail of a tracked path
+  (``lib/foo.py`` for ``skills/x/lib/foo.py``).
 - **Directory-tree blocks** and **repository-overview sections**: Gloaguen et
   al. (2026, https://arxiv.org/html/2602.11988v1) found repository overviews did
   not help agents while context files raised cost 19-23%.
@@ -73,15 +73,16 @@ clj lua r jl ipynb csv tsv png jpg jpeg gif pdf dockerfile tpl j2 nix bzl
 # Leading-dot names that are files or directories even with no tracked match.
 # Any other leading-dot word (``.slug``) is usually a property name.
 _KNOWN_DOTFILES = frozenset("""
-.assess .babelrc .bash_profile .bashrc .browserslistrc .circleci .claude .clang-format
-.clang-tidy .clinerules .coveragerc .cursor .cursorrules .devcontainer .dockerignore
-.editorconfig .env .envrc .eslintignore .eslintrc .flake8 .gcloudignore .git
-.gitattributes .github .gitignore .gitkeep .gitleaksignore .gitmodules .helmignore
-.htaccess .husky .idea .java-version .lintstagedrc .mailmap .mocharc .node-version
-.npmignore .npmrc .nvmrc .nycrc .prettierignore .prettierrc .pylintrc .python-version
-.releaserc .rspec .ruby-version .shellcheckrc .stylelintrc .swcrc .terraformignore
-.tool-versions .trivyignore .venv .vscode .vscodeignore .watchmanconfig .windsurfrules
-.yamllint .yarnrc .zshrc
+.agents .aider .amazonq .assess .babelrc .bash_profile .bashrc .browserslistrc .cargo
+.changeset .circleci .clang-format .clang-tidy .claude .clinerules .codex .continue
+.coveragerc .cursor .cursorrules .devcontainer .dockerignore .editorconfig .env .envrc
+.eslintignore .eslintrc .flake8 .gcloudignore .gemini .git .gitattributes .github
+.gitignore .gitkeep .gitleaksignore .gitmodules .helmignore .htaccess .husky .idea
+.java-version .kiro .lintstagedrc .mailmap .mocharc .node-version .npmignore .npmrc
+.nvmrc .nycrc .prettierignore .prettierrc .pylintrc .python-version .releaserc .roo
+.rspec .ruby-version .shellcheckrc .storybook .stylelintrc .swcrc .terraformignore
+.tool-versions .trivyignore .venv .vscode .vscodeignore .watchmanconfig .windsurf
+.windsurfrules .yamllint .yarnrc .zshrc
 """.split())
 
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
