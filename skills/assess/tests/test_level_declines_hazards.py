@@ -24,7 +24,7 @@ from lib.scoring.levels import LevelsError, MaturityModel, parse_levels
 
 DOC = "doc_staleness.summary.stale_pct"  # git_history: counted
 INSTR = "layer_grades.instruction_file_present"
-CI = "ci_checks.enforced_check_runs"
+CI = "ci_checks.enforced_test_runs"
 INSTRUCTIONS = "layer-0-instructions.1"
 
 
@@ -202,7 +202,7 @@ def test_a_hazard_not_measured_blocks_nothing() -> None:
 
 
 def test_an_unmet_gate_condition_stays_the_one_blocker_and_the_hazard_is_still_listed() -> None:
-    signals = {**_signals(10), "ci_checks": {"enforced_check_runs": False}}
+    signals = {**_signals(10), "ci_checks": {"enforced_test_runs": False}}
     result = lt.level_result(_hazard_model(), signals)
     assert result["next_step"] is not None
     assert [b["condition"] for b in result["next_step"]["blockers"]] == ["ci.1"]

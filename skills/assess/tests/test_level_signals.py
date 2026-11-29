@@ -88,7 +88,7 @@ def instructed_repo(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Any]:
     return _scans(_commit(repo))
 
 
-_CI_WORKFLOW = "on: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make check\n"
+_CI_WORKFLOW = "on: pull_request\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make test\n"
 
 
 @pytest.fixture(scope="module")
@@ -546,7 +546,7 @@ _LOCKED = {**_UNLOCKED, "package-lock.json": "{}"}
 
 def test_layer_five_level_one_reads_ci_not_the_instruction_file(tmp_path: Path) -> None:
     """Issue #698: a CI test job is level 1 with no instruction file; level 2 is the setup."""
-    ci = _CI_WORKFLOW.replace("make check", "make test")
+    ci = _CI_WORKFLOW
     unlocked = _ci_repo(tmp_path / "unlocked", ci, instructions=True, extra=_UNLOCKED)
     assert unlocked["ci_checks"]["test_or_lint_configured"] is True
     assert unlocked["ci_checks"]["enforced_check_runs"] is True
@@ -565,7 +565,7 @@ def test_layer_five_level_two_does_not_read_the_named_check(tmp_path: Path) -> N
     layer5 = next(r for r in load_default_levels()["rows"] if r["id"].startswith("layer-5-"))
     read = {c["signal"] for lv in layer5["levels"] for c in lv["criteria"]}
     assert not read & {"agent_environment.check.named_total", "agent_environment.layer5_cap.applies"}
-    ci = _CI_WORKFLOW.replace("make check", "make test")
+    ci = _CI_WORKFLOW
     unnamed = _ci_repo(tmp_path / "unnamed", ci, instructions=False,
                        extra={**_LOCKED, "CLAUDE.md": "# Project\n\nNotes.\n"})
     assert unnamed["agent_environment"]["check"]["named_total"] == 0
@@ -576,7 +576,7 @@ def test_layer_five_level_two_does_not_read_the_named_check(tmp_path: Path) -> N
 
 def test_layer_five_level_two_needs_a_lockfile_even_with_setup(tmp_path: Path) -> None:
     """Issue #786: committed setup does not stand in for a lockfile at Layer 5 level 2."""
-    ci = _CI_WORKFLOW.replace("make check", "make test")
+    ci = _CI_WORKFLOW
     setup = _ci_repo(tmp_path / "setup", ci, instructions=True,
                      extra={**_UNLOCKED, "init.sh": "#!/bin/sh\nnpm install\n"})
     env = setup["agent_environment"]
@@ -593,20 +593,20 @@ def test_layer_five_is_unknown_on_a_ci_system_the_scanner_cannot_read(tmp_path: 
     assert (scans["ci_checks"]["basis"], scans["ci_checks"]["unread_ci_files"]) == ("unread_ci_system", 1)
     row = _row(_run({"r": scans}), "layer-5-ci")
     assert (row["status"], row["level"]) == ("unknown", None)
-    assert "ci_checks.enforced_check_runs" in row["missing_signals"]
+    assert "ci_checks.enforced_test_runs" in row["missing_signals"]
     layer3 = _row(_run({"r": scans}), "layer-3-linters")
     assert (scans["ci_checks"]["lint_runs"], scans["ci_checks"]["lint_basis"]) == (
         None, "unread_ci_system")
     assert (layer3["status"], layer3["level"]) == ("unknown", None)
     assert "ci_checks.lint_runs" in layer3["missing_signals"]
-    both = _ci_repo(tmp_path / "both", _CI_WORKFLOW.replace("make check", "make test"),
+    both = _ci_repo(tmp_path / "both", _CI_WORKFLOW,
                     instructions=False, extra={"Jenkinsfile": "sh 'pytest'\n"})
     assert _row(_run({"r": both}), "layer-5-ci")["repos"]["r"]["levels"][0]["met"] is True
 
 
 def test_layer_five_is_zero_without_a_ci_check_even_when_a_check_is_named(tmp_path: Path) -> None:
     """The accepted regression: a named check alone no longer reaches any Layer 5 level."""
-    deploy = _CI_WORKFLOW.replace("make check", "make deploy")
+    deploy = _CI_WORKFLOW.replace("make test", "make deploy")
     for name, workflow in (("none", None), ("deploy", deploy)):
         scans = _ci_repo(tmp_path / name, workflow, instructions=True)
         assert scans["agent_environment"]["layer5_cap"]["applies"] is False
@@ -638,28 +638,28 @@ def test_layer_five_is_unknown_when_ci_jobs_come_only_from_includes(tmp_path: Pa
     assert scans["ci_checks"]["basis"] == "included_jobs"
     row = _row(_run({"r": scans}), "layer-5-ci")
     assert (row["status"], row["level"]) == ("unknown", None)
-    assert "ci_checks.enforced_check_runs" in row["missing_signals"]
+    assert "ci_checks.enforced_test_runs" in row["missing_signals"]
 
 
 def test_layer_five_level_one_needs_an_enforced_check(tmp_path: Path) -> None:
     """Issue #775: a CI check that cannot fail its job does not meet Layer 5 level 1."""
-    masked = _ci_repo(tmp_path / "masked", _CI_WORKFLOW.replace("make check", "pytest || true"),
+    masked = _ci_repo(tmp_path / "masked", _CI_WORKFLOW.replace("make test", "pytest || true"),
                       instructions=False)
     assert masked["ci_checks"]["test_or_lint_configured"] is True
     assert masked["ci_checks"]["enforced_check_runs"] is False
     assert _row(_run({"r": masked}), "layer-5-ci")["level"] == 0
-    plain = _ci_repo(tmp_path / "plain", _CI_WORKFLOW.replace("make check", "pytest"), instructions=False,
+    plain = _ci_repo(tmp_path / "plain", _CI_WORKFLOW.replace("make test", "pytest"), instructions=False,
                      extra=_LOCKED)
     assert _row(_run({"r": plain}), "layer-5-ci")["level"] >= 1
 
 
-def test_layer_five_is_unknown_on_a_scan_without_enforced_check_runs(tmp_path: Path) -> None:
-    """A stored scan from before #775 has no enforced_check_runs: unknown, never 0."""
-    scans = _ci_repo(tmp_path / "old", _CI_WORKFLOW.replace("make check", "make test"), instructions=False)
-    del scans["ci_checks"]["enforced_check_runs"]
+def test_layer_five_is_unknown_on_a_scan_without_enforced_test_runs(tmp_path: Path) -> None:
+    """A stored scan from before #1775 has no enforced_test_runs: unknown, never 0."""
+    scans = _ci_repo(tmp_path / "old", _CI_WORKFLOW, instructions=False)
+    del scans["ci_checks"]["enforced_test_runs"]
     row = _row(_run({"r": scans}), "layer-5-ci")
     assert row["status"] == "unknown"
-    assert "ci_checks.enforced_check_runs" in row["missing_signals"]
+    assert "ci_checks.enforced_test_runs" in row["missing_signals"]
 
 
 def test_no_instruction_file_is_zero_but_a_missing_block_is_unknown(

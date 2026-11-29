@@ -20,8 +20,8 @@ from test_assess_finalize import _seed_log_md
 from test_top_card import KNOWN, _cond, _level
 
 MODEL = default_model()
-CI_FIX = ("Add a CI step that runs your test or lint command on pull requests, without || true, "
-          "continue-on-error or allow_failure.")
+CI_FIX = ("Add a CI step that runs your tests (pytest, npm test, make test) on pull requests, "
+          "without || true, continue-on-error or allow_failure. A linter alone does not count.")
 
 
 def _blocker(state: str = "unmet", **extra: Any) -> dict[str, Any]:

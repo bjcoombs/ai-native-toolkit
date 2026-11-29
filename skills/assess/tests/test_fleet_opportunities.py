@@ -41,7 +41,7 @@ aggregation = "min"
 
   [[rows.levels]]
   level = 1
-  criteria = [{ signal = "ci_checks.enforced_check_runs", op = "eq", value = true }]
+  criteria = [{ signal = "ci_checks.enforced_test_runs", op = "eq", value = true }]
 """
 
 
@@ -52,7 +52,7 @@ def model(text: str = LEVELS) -> MaturityModel:
 def _row(repo: str, *, instr: bool = False, ci: bool | None = False, sources: tuple[str, ...] = ()) -> FleetRow:
     scans: JsonDict = {
         "layer_grades": {"available": True, "instruction_file_present": instr},
-        "ci_checks": ({"available": True, "enforced_check_runs": ci} if ci is not None
+        "ci_checks": ({"available": True, "enforced_test_runs": ci} if ci is not None
                       else {"available": False, "reason": "unavailable"}),
         "shared_tooling": {"available": True, "ci_source_ids": list(sources), "marketplace_ids": [],
                            "ci_includes": [{"id": i, "kind": "gitlab_project", "tracked": True} for i in sources]},
@@ -83,7 +83,7 @@ def _data(rows: list[FleetRow], privacy: Privacy = Privacy(), m: MaturityModel |
 def test_biggest_lift_is_the_criterion_that_lifts_the_most_repositories() -> None:
     lift = _opps(fleet())["biggest_lift"]
     assert lift is not None
-    assert (lift["row"], lift["level"], lift["signal"]) == ("ci", 1, "ci_checks.enforced_check_runs")
+    assert (lift["row"], lift["level"], lift["signal"]) == ("ci", 1, "ci_checks.enforced_test_runs")
     assert lift["repo_count"] == 5
     assert lift["repos"] == ["grp/a", "grp/b", "grp/c", "grp/ci-templates", "grp/e"]
     assert lift["change"] and lift["done_when"]
@@ -167,8 +167,8 @@ def test_an_unknown_level_never_counts_as_a_lift() -> None:
 
 
 def test_a_level_needing_two_changes_is_not_a_single_lift() -> None:
-    two = LEVELS.replace('criteria = [{ signal = "ci_checks.enforced_check_runs", op = "eq", value = true }]',
-                         'criteria = [{ signal = "ci_checks.enforced_check_runs", op = "eq", value = true }, '
+    two = LEVELS.replace('criteria = [{ signal = "ci_checks.enforced_test_runs", op = "eq", value = true }]',
+                         'criteria = [{ signal = "ci_checks.enforced_test_runs", op = "eq", value = true }, '
                          '{ signal = "layer_grades.instruction_file_present", op = "eq", value = true }]')
     opps = _opps(fleet(), model(two))
     lift = opps["biggest_lift"]
@@ -335,10 +335,10 @@ def test_a_level_repeating_a_signal_lifts_on_the_unmet_criterion() -> None:
 
 
 def test_a_lift_without_wording_names_its_criterion() -> None:
-    plain = LEVELS.replace('signal = "ci_checks.enforced_check_runs", op = "eq", value = true',
-                           'signal = "ci_checks.enforced_check_runs", op = "in", value = [true]')  # no wording
+    plain = LEVELS.replace('signal = "ci_checks.enforced_test_runs", op = "eq", value = true',
+                           'signal = "ci_checks.enforced_test_runs", op = "in", value = [true]')  # no wording
     data = _data(fleet(), m=model(plain))
     assert data["opportunities"] is not None and data["opportunities"]["biggest_lift"] is not None
     assert data["opportunities"]["biggest_lift"]["change"] is None
     section = opportunities_section(data, None) or ""
-    assert "The condition to meet: `ci_checks.enforced_check_runs`." in section
+    assert "The condition to meet: `ci_checks.enforced_test_runs`." in section

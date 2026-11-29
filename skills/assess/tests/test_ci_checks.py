@@ -91,7 +91,7 @@ def test_no_ci_files_is_false_with_basis_no_ci(tmp_path: Path) -> None:
                      "merged_check_commands": 0, "test_or_lint_configured": False, "basis": "no_ci",
                      "enforced_check_runs": False, "enforced_basis": "no_ci",
                      "masked_check_commands": 0, "off_trigger_check_commands": 0,
-                     "lint_runs": False, "lint_basis": "no_ci",
+                     "lint_runs": False, "lint_basis": "no_ci", "enforced_test_runs": False, "test_basis": "no_ci",
                      "unread_ci_files": 0}
 
 

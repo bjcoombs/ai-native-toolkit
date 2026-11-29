@@ -533,7 +533,8 @@ SCANS: tuple[ScanSpec, ...] = (
     # check is found but a CI file pulls jobs this run cannot read (an unresolved
     # include:, a remote reusable workflow; GitLab includes resolve offline against
     # `reposync_root`, #766; under --platform, GitLab's merged configuration where one did
-    # not, #796). enforced_check_runs (#775) leaves out masked
+    # not, #796). enforced_check_runs (#775, and
+    # enforced_test_runs, #1775) leaves out masked
     # checks and checks off the ordinary triggers (lib/ci/ci_masking.py,
     # lib/ci/ci_triggers.py); Layer 5 level 1 of the default maturity model reads it.
     # lint_runs (#782) is the same test for lint lines; Layer 3 level 1 reads it.

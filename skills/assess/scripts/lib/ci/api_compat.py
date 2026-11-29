@@ -28,7 +28,7 @@ as text, and Python test files are parsed with ``ast``, never imported.
   name bound to one, on the other (``assert set(__all__) == set(EXPECTED_ALL)``; never ``dir(mod)``), or a JavaScript or TypeScript test that compares ``Object.keys`` of a
   module to a snapshot or a literal array or object (``expect(Object.keys(api)).toMatchSnapshot()``;
   never ``.toEqual(Object.keys(other))``). It counts when
-  CI runs tests: ``ci_checks.enforced_check_runs`` is true (the layer-5 reading).
+  CI runs tests: ``ci_checks.enforced_test_runs`` is true (the layer-5 reading, #1775).
 - **Declared only (``declared``, listed, never counted).** A tool named in a build file
   (``pom.xml``, a Gradle build, ``package.json``, a Makefile, ``pyproject.toml``, ``Cargo.toml``,
   ``buf.yaml``, ``api-extractor.json``) or a file under ``hack/``, ``scripts/``, ``build/`` or
@@ -49,7 +49,7 @@ a YAML alias as a whole value or a flow-sequence item (never a shell glob), a me
 ``!reference``, is unsettled.
 
 ``present`` is true when a tool runs, or a pinning test is tracked and CI runs tests. Otherwise
-null when it cannot be settled: ``tests_not_read`` (a pinning test, and ``enforced_check_runs``
+null when it cannot be settled: ``tests_not_read`` (a pinning test, and ``enforced_test_runs``
 null or the ``ci_checks`` block absent) or ``ci_not_read`` (a tool is declared or found in an
 unsettled form, and a tracked CI file of a system this reader does not parse, a GitLab top-level
 ``include:`` or a follower reading it could not settle may run it). Else false.
@@ -743,7 +743,7 @@ def scan_api_compat(repo_root: Path, ci_checks: Mapping[str, object] | None = No
         if tool not in reached:
             declared.setdefault(tool, []).append(rel)
     pins = _pins(tracked, read_local)
-    tests_run = ci_checks.get("enforced_check_runs") if isinstance(ci_checks, Mapping) else None
+    tests_run = ci_checks.get("enforced_test_runs") if isinstance(ci_checks, Mapping) else None
     block = ApiCompatBlock(
         files_read=len(files), tools_run=len(reached), pinning_tests=len(pins), declared_only=len(declared),
         present=bool(run_rows) or (bool(pins) and tests_run is True),

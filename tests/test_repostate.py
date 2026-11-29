@@ -210,6 +210,67 @@ def test_protection_detection_end_to_end(tmp_path):
     assert "lockedrepo" not in attention
 
 
+# A token without admin rights gets 404 "Not Found" from the protection read
+# whether or not the branch is protected; only the branch read (read access)
+# can tell. hidelocked's branch says classic protection is on, hideopen's says
+# it is off, and hideblind's branch read is refused.
+GH_STUB_HIDDEN_PROTECTION = """\
+#!/usr/bin/env bash
+sub=$1; shift || true
+case "$sub" in
+  auth) exit 0 ;;
+  repo)
+    cat <<'JSON'
+[{"name":"hidelocked","isArchived":false,"defaultBranchRef":{"name":"main"}},
+ {"name":"hideopen","isArchived":false,"defaultBranchRef":{"name":"main"}},
+ {"name":"hideblind","isArchived":false,"defaultBranchRef":{"name":"main"}}]
+JSON
+    exit 0 ;;
+esac
+path=$1
+case "$path" in
+  users/*) echo "Organization" ;;
+  user/teams) echo "" ;;
+  *pulls*) echo '[]' ;;
+  *actions/runs*) echo '{"workflow_runs":[]}' ;;
+  *alerts*) echo 0 ;;
+  */branches/*/protection) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  */hidelocked/branches/*) echo '{"name":"main","protected":true,"protection":{"enabled":true}}' ;;
+  */hideopen/branches/*) echo '{"name":"main","protected":false,"protection":{"enabled":false}}' ;;
+  */hideblind/branches/*) echo "gh: Not Found (HTTP 404)" >&2; exit 1 ;;
+  repos/testorg/*) echo '{"default_branch":"main"}' ;;
+  *) echo "" ;;
+esac
+"""
+
+
+def test_hidden_protection_read_asks_the_branch(tmp_path):
+    """A non-admin 404 "Not Found" on protection is not "unprotected" (#1814).
+
+    The branch read decides: protection enabled reads protected, disabled reads
+    unprotected, and a refused branch read stays unknown.
+    """
+    stub_dir = tmp_path / "bin"
+    stub_dir.mkdir()
+    gh = stub_dir / "gh"
+    gh.write_text(GH_STUB_HIDDEN_PROTECTION, newline="\n")
+    gh.chmod(0o755)
+    root = tmp_path / "root"
+    root.mkdir()
+    env = dict(os.environ)
+    env["PATH"] = f"{stub_dir}{os.pathsep}{env['PATH']}"
+    res = subprocess.run(
+        [BASH, str(REPOSTATE), "--org", "testorg", "--root", str(root),
+         "--quiet", "--no-file"],
+        capture_output=True, text=True, timeout=90, env=env,
+    )
+    assert res.returncode == 0, res.stderr
+    assert "| hidelocked | 0 | none | 0 | 0 | 0 | protected |" in res.stdout
+    assert "| hideopen | 0 | none | 0 | 0 | 0 | unprotected |" in res.stdout
+    assert "| hideblind | 0 | none | 0 | 0 | 0 | unknown |" in res.stdout
+    assert "1 with an unprotected default branch" in res.stdout
+
+
 def test_limit_truncates_before_querying(tmp_path):
     """--limit must actually cap the repos queried, not silently no-op."""
     stub_dir = tmp_path / "bin"
