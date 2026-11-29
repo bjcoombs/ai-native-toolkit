@@ -20,11 +20,15 @@ shapes = [
 revision = 1
 unknown_reasons = [
   { code = "not_a_repo", block = "tracker_evidence", means = "The path is not a git checkout, or git failed, so neither the history nor the tracked files were read.", next_step = "Nothing to change: there is no history to read." },
-  { code = "no_commits", block = "tracker_evidence", means = "The repository has no commits yet, so there is no history to read.", next_step = "Nothing to change: the history counts read once there are commits." },
-  { code = "shallow_unknown", block = "tracker_evidence", means = "Git could not confirm the checkout is a full clone, so the history counts are not taken.", next_step = "Nothing to change in the repository; run the scan on a full clone." },
-  { code = "no_git", block = "tracker_evidence", means = "git is not installed where the scan ran.", next_step = "Install git where the scan runs." },
-  { code = "git_timeout", block = "tracker_evidence", means = "A git read of the history took longer than the scan allows.", next_step = "Nothing to change in the repository; a shorter --window reads less history." },
-  { code = "shallow_clone", block = "tracker_evidence", means = "The checkout is a shallow clone, so the history counts would be cut short and are not taken.", next_step = "Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it." },
+  { code = "no_commits", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "The repository has no commits yet, so there is no history to read.", next_step = "Nothing to change: the history counts read once there are commits." },
+  { code = "shallow_unknown", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "Git could not confirm the checkout is a full clone, so the history counts are not taken.", next_step = "Nothing to change in the repository; run the scan on a full clone." },
+  { code = "no_git", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "git is not installed where the scan ran.", next_step = "Install git where the scan runs." },
+  { code = "git_timeout", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "A git read of the history took longer than the scan allows.", next_step = "Nothing to change in the repository; a shorter --window reads less history." },
+  { code = "network", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "In platform.reason: the merged-change sample was not read, because a headless run reads it only with --platform.", next_step = "Run /assess with gh or glab signed in, or a headless run with --platform." },
+  { code = "offline", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "In platform.reason: an --offline run makes no network call, so the merged-change sample was not read.", next_step = "Nothing to change; run without --offline to read the platform counts." },
+  { code = "no_remote", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "In platform.reason: the repository has no GitHub or GitLab remote, so there are no merged changes to read there.", next_step = "Nothing to change if the repository is local only; the history counts still read." },
+  { code = "unsupported_host", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "In platform.reason: the remote's host is not GitHub or a GitLab that glab reaches, so its merged changes were not read.", next_step = "Nothing to change if the host is neither; for a self-managed GitLab, sign glab in to the host." },
+  { code = "shallow_clone", carried_in = "unmeasured_reason", block = "tracker_evidence", means = "The checkout is a shallow clone, so the history counts would be cut short and are not taken.", next_step = "Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it." },
 ]
   [entries.privacy]
   "tracker_evidence.reason" = "reason"

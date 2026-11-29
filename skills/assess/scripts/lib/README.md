@@ -122,7 +122,7 @@ agent) trusts the boundary deliberately rather than being surprised by the seam:
   and its client evidence from the `agent_building` block, so a tracker added to `PACKAGES`
   becomes a tracker kind here too; its platform counts read the sample's `title` and
   `headRefName` (`PR_FIELDS`) or GitLab's `title` and `source_branch`, so dropping either from
-  the sample's read turns those counts to zero. It types the sample structurally and never
+  the sample's read misses the keys only that field carries and lowers those counts. It types the sample structurally and never
   imports the platform clients, which keeps it an offline scan.
 
 None of these is a refactor task. They are recorded here so the seam is owned: if any is

@@ -10,7 +10,7 @@ from __future__ import annotations
 from lib.run_context_types import JsonDict
 
 _COUNT_OR_NULL: JsonDict = {"type": ["integer", "null"]}
-_STRINGS: JsonDict = {"type": ["array", "integer"]}
+_STRINGS: JsonDict = {"type": ["array", "integer"], "items": {"type": "string"}}
 
 
 def _counts(source: str, what: str) -> JsonDict:
@@ -21,10 +21,15 @@ def _counts(source: str, what: str) -> JsonDict:
             "source": {"type": "string", "enum": [source],
                        "description": "The evidence class of the counts."},
             "changes_read": {**_COUNT_OR_NULL,
-                             "description": "Merged changes read; null when none could be read."},
+                             "description": "Changes read: first-parent commits for history (one "
+                                            "per merged change on a squash or merge-commit "
+                                            "branch), sampled merged changes for platform; null "
+                                            "when none could be read."},
             "changes_with_key": {**_COUNT_OR_NULL,
-                                 "description": "Changes carrying a key of a family seen on at least "
-                                                "two changes; null when none could be read."},
+                                 "description": "Changes carrying a key of a counted family, one seen "
+                                                "on at least two changes; a change whose only key "
+                                                "is a one-off is not counted. Null when none could "
+                                                "be read."},
             "capped": {"type": "boolean",
                        "description": "The read stopped at its cap, so older changes were not read."},
             "families": {
@@ -42,8 +47,10 @@ def _counts(source: str, what: str) -> JsonDict:
                 }},
             },
             "reason": {"type": "string",
-                       "description": "Why the counts are null (a reason code such as network, "
-                                      "offline, no_remote or shallow_clone)."},
+                       "description": "Why the counts are null, a reason code. History: "
+                                      "not_a_repo, no_commits, shallow_clone, shallow_unknown, "
+                                      "no_git or git_timeout. Platform: the sample's code, such "
+                                      "as network, offline, no_remote or unsupported_host."},
         },
     }
 
@@ -62,7 +69,8 @@ TRACKER_EVIDENCE: JsonDict = {
             "items": {"type": "object", "properties": {
                 "kind": {"type": "string", "description": "The tracker: jira or linear."},
                 "evidence": {**_STRINGS,
-                             "description": "Evidence kinds, sorted: ci, config, mcp, sdk."},
+                             "description": "Evidence kinds, sorted: ci, config, mcp, sdk. A list "
+                                            "of strings; counts-only output keeps it."},
             }},
         },
         "history": _counts("git_history", "First-parent commit subjects of the history window, "

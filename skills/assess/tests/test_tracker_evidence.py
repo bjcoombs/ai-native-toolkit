@@ -97,6 +97,15 @@ def test_standards_versions_and_branch_words_are_not_keys(text: str) -> None:
     assert change_keys(text, text) == set()
 
 
+def test_bot_branches_long_numbers_and_go_keys() -> None:
+    assert change_keys(None, "renovate/actions-checkout-4.x") == set()
+    assert change_keys(None, "dependabot/npm/abc-1") == set()
+    assert change_keys(None, "topic/checkout-4.x") == set()
+    assert change_keys("ABC-12345678 large tracker", None) == {"ABC"}
+    assert change_keys("GO-42 a Jira project named GO", None) == {"GO"}
+    assert change_keys("Build with go-1.22", "go-1.22") == set()
+
+
 def test_the_denylist_names_the_standards() -> None:
     assert {"UTF", "SHA", "ISO", "RFC", "CVE"} <= NOT_KEYS
 
@@ -140,6 +149,24 @@ def test_tracker_kinds_read_sdk_config_ci_and_mcp_evidence(tmp_path: Path) -> No
     kinds = tracker_kinds(repo, {"available": True, "issue_trackers": ["jira", "github"]})
     assert kinds == [{"kind": "jira", "evidence": ["ci", "config", "mcp", "sdk"]},
                      {"kind": "linear", "evidence": ["ci", "config"]}]
+
+
+def test_commented_ci_steps_and_unrelated_mcp_paths_are_not_evidence(tmp_path: Path) -> None:
+    files = {
+        ".github/workflows/ci.yml": "jobs:\n  t:\n    steps:\n      # - uses: atlassian/gajira-create@v3\n"
+                                    "      - run: make test\n",
+        ".mcp.json": json.dumps({"mcpServers": {"files": {
+            "command": "npx", "args": ["server-filesystem", "/workspace/nonlinear-models"]}}}),
+    }
+    assert tracker_kinds(_repo(tmp_path, files, []), {"available": False}) == []
+
+
+def test_an_mcp_server_is_matched_on_its_package_or_url(tmp_path: Path) -> None:
+    files = {".mcp.json": json.dumps({"mcpServers": {
+        "tickets": {"command": "npx", "args": ["-y", "@linear/mcp-server"]},
+        "work": {"url": "https://mcp.atlassian.example.invalid/v1/sse"}}})}
+    kinds = tracker_kinds(_repo(tmp_path, files, []), {"available": False})
+    assert kinds == [{"kind": "jira", "evidence": ["mcp"]}, {"kind": "linear", "evidence": ["mcp"]}]
 
 
 def test_an_untracked_config_file_and_a_git_host_tracker_are_not_evidence(tmp_path: Path) -> None:

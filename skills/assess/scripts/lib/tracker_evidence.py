@@ -17,29 +17,34 @@ matched, sorted:
 - ``config``: a git-tracked tracker config file or folder, ``CONFIG_PATHS`` (``.acli/``,
   ``.jira.yml``, ``.jira.d/``, ``.linear/`` and similar).
 - ``ci``: a CI file (``.gitlab-ci.yml``, ``.github/workflows/*.yml``) with a step that calls
-  the tracker, ``CI_PATTERNS`` (the Atlassian Jira actions, an Atlassian cloud host, the
+  the tracker, ``CI_PATTERNS``, comment lines left out (the Atlassian Jira actions, an Atlassian cloud host, the
   Jira REST path, the Linear API host).
 - ``mcp``: an MCP server in ``.mcp.json``, ``.cursor/mcp.json`` or ``.vscode/mcp.json``
-  whose name or settings name the tracker, ``MCP_NAMES``.
+  whose name, ``url``, ``command`` or ``args`` holds the tracker's word standing alone,
+  ``MCP_NAMES``.
 
 All of it is committed configuration, the ``config_text`` evidence class.
 
 Keys (``history`` and ``platform``, one ``KeyCounts`` each). A key is ``KEY_RE``: an
 uppercase letter, one to nine more uppercase letters or digits, a hyphen and an integer
-not starting with 0, with no letter or digit either side and no ``.<digit>`` after (so a
-version such as ``NODE-18.2`` is not a key). Subjects and titles are matched as written;
+not starting with 0, with no letter or digit either side and no ``.<digit>`` or ``.X`` after
+(so a version such as ``NODE-18.2`` or ``CHECKOUT-4.X`` is not a key). Subjects and titles are matched as written;
 branch names are case-folded to upper first, since branches are usually lowercase. A family
 in ``NOT_KEYS`` is never a key: standards (``UTF-8``, ``SHA-256``, ``ISO-8601``, ``RFC-``,
 ``CVE-``), licences, languages and the words branch names open with (``issue-17``,
 ``fix-3``). A family counts only when keys of it appear on at least ``MIN_FAMILY_CHANGES``
 (2) changes, so a one-off token is not a tracker. ``changes_with_key`` is the changes
 carrying a key of a counted family; ``families`` lists each counted family with its change
-count, most first, at most ``MAX_FAMILIES``. Key shape alone cannot name the tracker (Jira
+count, most first, at most ``MAX_FAMILIES``. Dependency-bot branches
+(``BOT_BRANCH_PREFIXES``: ``dependabot/``, ``renovate/``) are not read for keys. Known limit: a
+word and a number that recur in branch names (``fix/retry-2``, ``chore/retry-3``) read as a
+family; a tracker kind found beside it is what tells a reader the family is a tracker's. Key shape alone cannot name the tracker (Jira
 and Linear keys look alike), so a family's ``tracker`` is the one tracker kind found, and
 ``unattributed`` when none or more than one was.
 
 - ``history`` (``git_history``, offline): the first-parent commits of HEAD in the history
-  window (anchored at HEAD's committer time, as ``ai_usage`` and ``concurrency`` are), at
+  window (anchored at HEAD's committer time, as ``ai_usage`` and ``concurrency`` are): one per
+  merged change on a squash or merge-commit branch, one per commit otherwise; at
   most ``HISTORY_CAP`` (``capped`` says the cap was reached). Each commit's subject is read,
   plus the branch a merge subject carries (GitHub ``Merge pull request #N from
   owner/<branch>``, GitLab ``Merge branch '<branch>'``, ``merge_branch``). A shallow clone
@@ -84,7 +89,11 @@ UNATTRIBUTED = "unattributed"
 
 TRACKER_SLUGS: frozenset[str] = frozenset(slug for slug, kind in PACKAGES.values() if kind == "tracker")
 
-KEY_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,9})-[1-9][0-9]{0,6}(?![A-Za-z0-9]|[.][0-9])")
+KEY_RE = re.compile(r"(?<![A-Za-z0-9])([A-Z][A-Z0-9]{1,9})-[1-9][0-9]*(?![A-Za-z0-9]|[.](?:[0-9]|X\b))")
+
+# Dependency-bot branches name a package and its version line (renovate/actions-checkout-4.x),
+# reused for every update, so their branch names are never read for keys.
+BOT_BRANCH_PREFIXES = ("dependabot/", "renovate/")
 
 # Families that are never tracker keys: standards and identifiers, licences, languages and
 # runtimes, and the words a branch name opens with.
@@ -96,7 +105,7 @@ NOT_KEYS: frozenset[str] = frozenset({
     # licences
     "GPL", "LGPL", "AGPL", "MPL", "BSD", "CC", "APACHE", "EPL",
     # languages and runtimes, as in python-3 or node-18
-    "PYTHON", "PY", "NODE", "JAVA", "JDK", "JRE", "GO", "PHP", "RUBY", "NET", "IOS", "ANDROID",
+    "PYTHON", "PY", "NODE", "JAVA", "JDK", "JRE", "PHP", "RUBY", "NET", "IOS", "ANDROID",
     # branch-name words and host references
     "ISSUE", "ISSUES", "FIX", "FIXES", "BUG", "BUGFIX", "HOTFIX", "FEAT", "FEATURE", "CHORE",
     "DOC", "DOCS", "TEST", "TESTS", "REVERT", "BUMP", "PATCH", "RELEASE", "VERSION", "VER",
@@ -125,11 +134,13 @@ CI_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("linear", re.compile(r"\bapi[.]linear[.]app\b")),
 )
 
-# An MCP server named for a tracker: (slug, substrings of its name or settings, lowercased).
-MCP_NAMES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("jira", ("jira", "atlassian")),
-    ("linear", ("linear",)),
+# An MCP server named for a tracker: (slug, a word in its name, url, command or args). The word
+# stands alone (no letter either side), so a path such as /workspace/nonlinear-models is no match.
+MCP_NAMES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("jira", re.compile(r"(?<![a-z])(?:jira|atlassian)(?![a-z])")),
+    ("linear", re.compile(r"(?<![a-z])linear(?![a-z])")),
 )
+_MCP_FIELDS = ("url", "command", "args")
 _MCP_FILES = frozenset({".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json"})
 _GITLAB_CI = ".gitlab-ci.yml"
 _WORKFLOWS = ".github/workflows/"
@@ -183,7 +194,9 @@ def _families(text: str) -> set[str]:
 def change_keys(subject: str | None, branch: str | None) -> set[str]:
     """The key families on one change: its subject or title as written, its branch case-folded."""
     found = _families(subject) if subject else set()
-    return found | (_families(branch.upper()) if branch else set())
+    if not branch or branch.lower().startswith(BOT_BRANCH_PREFIXES):
+        return found
+    return found | _families(branch.upper())
 
 
 def count_keys(changes: Iterable[set[str]], tracker: str) -> tuple[int, list[KeyFamily]]:
@@ -265,9 +278,22 @@ def _mcp_trackers(text: str) -> set[str]:
                 servers.update(doc[key])
     found: set[str] = set()
     for name, settings in servers.items():
-        blob = f"{name} {json.dumps(settings)}".lower()
-        found |= {slug for slug, needles in MCP_NAMES if any(n in blob for n in needles)}
+        parts = [str(name)]
+        if isinstance(settings, dict):
+            for field in _MCP_FIELDS:
+                value = settings.get(field)
+                if isinstance(value, str):
+                    parts.append(value)
+                elif isinstance(value, list):
+                    parts += [v for v in value if isinstance(v, str)]
+        blob = " ".join(parts).lower()
+        found |= {slug for slug, pattern in MCP_NAMES if pattern.search(blob)}
     return found
+
+
+def _uncommented(text: str) -> str:
+    """CI text without its YAML comment lines, so a commented-out step is not a tracker call."""
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
 
 
 def _is_ci_file(rel: str) -> bool:
@@ -301,12 +327,13 @@ def tracker_kinds(repo_root: Path, agent_building: Mapping[str, Any]) -> list[Tr
             continue
         if (slug := _config_slug(rel)) is not None and not path.is_symlink():
             add(slug, "config")
-        if _is_ci_file(rel) and (text := _read(path)) is not None:
+        if _is_ci_file(rel) and (raw := _read(path)) is not None:
+            steps = _uncommented(raw)
             for slug, pattern in CI_PATTERNS:
-                if pattern.search(text):
+                if pattern.search(steps):
                     add(slug, "ci")
-        if rel in _MCP_FILES and (text := _read(path)) is not None:
-            for slug in _mcp_trackers(text):
+        if rel in _MCP_FILES and (mcp := _read(path)) is not None:
+            for slug in _mcp_trackers(mcp):
                 add(slug, "mcp")
     return [{"kind": slug, "evidence": sorted(kinds)} for slug, kinds in sorted(evidence.items())]
 

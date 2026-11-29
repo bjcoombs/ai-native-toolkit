@@ -1929,7 +1929,7 @@
             "properties": {
               "reason": {
                 "type": "string",
-                "description": "'code: sentence'. The codes name the missing piece: not_a_repo (the path is not a git checkout, or git failed, so neither the history nor the tracked files were read); no_commits (the repository has no commits yet, so there is no history to read); shallow_unknown (git could not confirm the checkout is a full clone, so the history counts are not taken); no_git (git is not installed where the scan ran); git_timeout (a git read of the history took longer than the scan allows); shallow_clone (the checkout is a shallow clone, so the history counts would be cut short and are not taken). A counts-only document keeps only the leading code, or unavailable when the reason has no code."
+                "description": "'code: sentence'. The codes name the missing piece: not_a_repo (the path is not a git checkout, or git failed, so neither the history nor the tracked files were read). A counts-only document keeps only the leading code, or unavailable when the reason has no code."
               }
             },
             "required": [
@@ -1960,7 +1960,10 @@
                       "array",
                       "integer"
                     ],
-                    "description": "Evidence kinds, sorted: ci, config, mcp, sdk."
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Evidence kinds, sorted: ci, config, mcp, sdk. A list of strings; counts-only output keeps it."
                   }
                 }
               }
@@ -1981,14 +1984,14 @@
                     "integer",
                     "null"
                   ],
-                  "description": "Merged changes read; null when none could be read."
+                  "description": "Changes read: first-parent commits for history (one per merged change on a squash or merge-commit branch), sampled merged changes for platform; null when none could be read."
                 },
                 "changes_with_key": {
                   "type": [
                     "integer",
                     "null"
                   ],
-                  "description": "Changes carrying a key of a family seen on at least two changes; null when none could be read."
+                  "description": "Changes carrying a key of a counted family, one seen on at least two changes; a change whose only key is a one-off is not counted. Null when none could be read."
                 },
                 "capped": {
                   "type": "boolean",
@@ -2017,7 +2020,7 @@
                 },
                 "reason": {
                   "type": "string",
-                  "description": "Why the counts are null (a reason code such as network, offline, no_remote or shallow_clone)."
+                  "description": "Why the counts are null, a reason code. History: not_a_repo, no_commits, shallow_clone, shallow_unknown, no_git or git_timeout. Platform: the sample's code, such as network, offline, no_remote or unsupported_host."
                 }
               }
             },
@@ -2037,14 +2040,14 @@
                     "integer",
                     "null"
                   ],
-                  "description": "Merged changes read; null when none could be read."
+                  "description": "Changes read: first-parent commits for history (one per merged change on a squash or merge-commit branch), sampled merged changes for platform; null when none could be read."
                 },
                 "changes_with_key": {
                   "type": [
                     "integer",
                     "null"
                   ],
-                  "description": "Changes carrying a key of a family seen on at least two changes; null when none could be read."
+                  "description": "Changes carrying a key of a counted family, one seen on at least two changes; a change whose only key is a one-off is not counted. Null when none could be read."
                 },
                 "capped": {
                   "type": "boolean",
@@ -2073,7 +2076,7 @@
                 },
                 "reason": {
                   "type": "string",
-                  "description": "Why the counts are null (a reason code such as network, offline, no_remote or shallow_clone)."
+                  "description": "Why the counts are null, a reason code. History: not_a_repo, no_commits, shallow_clone, shallow_unknown, no_git or git_timeout. Platform: the sample's code, such as network, offline, no_remote or unsupported_host."
                 }
               }
             }

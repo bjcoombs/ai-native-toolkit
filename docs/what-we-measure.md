@@ -1366,7 +1366,12 @@ Outside issue trackers, such as Jira or Linear, that the repository shows eviden
   - `shallow_unknown`: Git could not confirm the checkout is a full clone, so the history counts are not taken. Nothing to change in the repository; run the scan on a full clone.
   - `no_git`: git is not installed where the scan ran. Install git where the scan runs.
   - `git_timeout`: A git read of the history took longer than the scan allows. Nothing to change in the repository; a shorter --window reads less history.
+  - `network`: In platform.reason: the merged-change sample was not read, because a headless run reads it only with --platform. Run /assess with gh or glab signed in, or a headless run with --platform.
+  - `offline`: In platform.reason: an --offline run makes no network call, so the merged-change sample was not read. Nothing to change; run without --offline to read the platform counts.
+  - `no_remote`: In platform.reason: the repository has no GitHub or GitLab remote, so there are no merged changes to read there. Nothing to change if the repository is local only; the history counts still read.
+  - `unsupported_host`: In platform.reason: the remote's host is not GitHub or a GitLab that glab reaches, so its merged changes were not read. Nothing to change if the host is neither; for a self-managed GitLab, sign glab in to the host.
   - `shallow_clone`: The checkout is a shallow clone, so the history counts would be cut short and are not taken. Nothing to change in the repository; a full clone (git fetch --unshallow) lets the scan read it.
+  - `offline`: It reads GitHub or GitLab, and an --offline /assess run makes no network call. Run /assess without --offline, with gh or glab signed in.
 
 ### `understanding`: Keyhole blocks: understanding
 
