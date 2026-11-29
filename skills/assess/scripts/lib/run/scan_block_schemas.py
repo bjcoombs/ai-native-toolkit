@@ -189,7 +189,7 @@ CI_CHECKS: JsonDict = {
     "description": (
         "Does CI run a test or lint check (lib/ci/ci_checks.py), read from the git-tracked CI "
         "files and the GitLab includes resolved offline (lib/ci/ci_includes.py: local files, and "
-        "project or component files of clones in the --ghsync-root). test_or_lint_configured is true "
+        "project or component files of clones in the --reposync-root). test_or_lint_configured is true "
         "when an own or included CI line runs one, false when none does and every include "
         "resolved, and null (unknown) when a CI file pulls jobs from a file this run could not "
         "read (an unresolved GitLab include, a reusable workflow in another repository); basis "

@@ -17,7 +17,7 @@ Blocks ``assess_core.py`` assembles through its own table entries are listed as
 Exit codes:
     0  document written
     2  usage error: unknown scan name, bad --window, --out inside the target,
-       a target or --ghsync-root that is not a directory, a --scope that is missing,
+       a target or --reposync-root that is not a directory, a --scope that is missing,
        outside the target or a pattern that matches nothing, --scope with --units or a --scans unit scan, an unreadable or invalid
        --fleet-config (the message names the key), a --pack that does not load, or a
        malformed --period or one without --platform
@@ -25,7 +25,7 @@ Exit codes:
 Run:
     uv run assess_signals.py <repo> --out FILE.json [--scans a,b,c] [--window 6mo]
         [--counts-only [--hash-paths | --hash-salt VALUE]] [--fleet-config FILE] [--platform]
-        [--ghsync-root DIR] [--scope PATH ... | --units] [--pack FILE ...] [--jobs N]
+        [--reposync-root DIR] [--scope PATH ... | --units] [--pack FILE ...] [--jobs N]
         [--period YYYY-MM-DD..YYYY-MM-DD]
 
 ``--period A..B`` (#1668, with ``--platform``) reads every change merged in that absolute
@@ -35,9 +35,10 @@ block is absent and no census call is made.
 ``--jobs N`` (#1381) runs at most N scans at a time (``lib/run/scan_pool.py``; default the CPU
 count capped at 8); the document is the same for every N, and 1 runs them one by one.
 
-``--ghsync-root DIR`` names the ghsync root holding the target: GitLab
+``--reposync-root DIR`` names the reposync root holding the target: GitLab
 ``include: project:`` and ``component:`` files are then read from the clones
-under it (``lib/ci/ci_includes.py``, #766). ``fleet.py`` passes its ROOT.
+under it (``lib/ci/ci_includes.py``, #766). ``fleet.py`` passes its ROOT. Its old name,
+``--ghsync-root``, still works and prints a deprecation warning (#1717).
 
 ``--scope PATH`` (#866) measures one folder of the target, as ``assess_core --scope``
 does; repeat it, or pass a glob such as ``skills/*-review``, to measure several folders
@@ -155,11 +156,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
              "machine, not the repository. The target's .assess/config.toml never turns it on.",
     )
     parser.add_argument(
-        "--ghsync-root", metavar="DIR",
-        help="The ghsync root (<root>/<path>/<repo>-main) holding the target: GitLab include: "
+        "--reposync-root", metavar="DIR",
+        help="The reposync root (<root>/<path>/<repo>-main) holding the target: GitLab include: "
              "project: and component: files are read from the clones under it (lib/ci/ci_includes.py). "
              "Without it only local: includes resolve.",
     )
+    # The old name of --reposync-root (#1717): still read, with a warning on stderr.
+    parser.add_argument("--ghsync-root", dest="deprecated_root", metavar="DIR", help=argparse.SUPPRESS)
     parser.add_argument(
         "--pack", action="append", default=[], metavar="FILE",
         help="A practice pack (<name>.pack.toml, lib/packs.py) whose checks are evaluated offline "
@@ -181,6 +184,10 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     add_cli_arguments(parser)
     parsed = parser.parse_args(argv)
     validate_cli_args(parser, parsed)
+    if parsed.deprecated_root is not None:
+        print("warning: --ghsync-root is deprecated; use --reposync-root", file=sys.stderr)
+        if parsed.reposync_root is None:
+            parsed.reposync_root = parsed.deprecated_root
     return parsed
 
 
@@ -211,11 +218,11 @@ def main(argv: list[str] | None = None) -> int:
     except PackError as e:
         print(f"error: --pack: {e}", file=sys.stderr)
         return 2
-    ghsync_root: Path | None = None
-    if args.ghsync_root is not None:
-        ghsync_root = Path(args.ghsync_root).resolve()
-        if not ghsync_root.is_dir():
-            print(f"error: --ghsync-root {args.ghsync_root} is not a directory", file=sys.stderr)
+    reposync_root: Path | None = None
+    if args.reposync_root is not None:
+        reposync_root = Path(args.reposync_root).resolve()
+        if not reposync_root.is_dir():
+            print(f"error: --reposync-root {args.reposync_root} is not a directory", file=sys.stderr)
             return 2
     try:
         scope = _scope(repo_root, args.scope)
@@ -243,7 +250,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     warn_missing_packages()  # a no-uv run: say how to install what the layer blocks need
     document = build_document(repo_root, requested, args.window, fleet_config=fleet_config,
-                              platform=args.platform, ghsync_root=ghsync_root,
+                              platform=args.platform, reposync_root=reposync_root,
                               scope=scope, units=args.units,
                               managed_settings=args.managed_settings, packs=packs, jobs=args.jobs,
                               period=period)

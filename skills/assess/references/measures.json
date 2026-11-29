@@ -3937,7 +3937,7 @@
       "collector": "core.ci_checks",
       "reads": [
         "repo_root",
-        "ghsync_root",
+        "reposync_root",
         "gitlab_merged_ci",
         "external_ci",
         "gitlab_include_renames"
@@ -4136,7 +4136,7 @@
       "collector": "core.ci_model_jobs",
       "reads": [
         "repo_root",
-        "ghsync_root"
+        "reposync_root"
       ],
       "headless_reads": null,
       "network": false,
@@ -5697,7 +5697,7 @@
       "reads": [
         "repo_root",
         "fleet_config",
-        "ghsync_root",
+        "reposync_root",
         "gitlab_merged_ci"
       ],
       "headless_reads": null,
@@ -5944,7 +5944,7 @@
       "reads": [
         "repo_root",
         "scope",
-        "ghsync_root",
+        "reposync_root",
         "github_secret_scanning"
       ],
       "headless_reads": null,
@@ -5990,7 +5990,7 @@
         {
           "code": "ci_includes_unresolved",
           "means": "No secrets scan was found in the CI read. A GitLab include that could hold one, a local, project or remote file, was not read.",
-          "next_step": "Clone the included project beside this one (/ghsync), or add the secrets scan to the repository's own .gitlab-ci.yml."
+          "next_step": "Clone the included project beside this one (/reposync), or add the secrets scan to the repository's own .gitlab-ci.yml."
         }
       ],
       "evidence": [
@@ -7152,7 +7152,7 @@
       ],
       "reads": [
         "repo_root",
-        "ghsync_root",
+        "reposync_root",
         "gitlab_merged_ci",
         "external_ci",
         "gitlab_include_renames"
@@ -7182,7 +7182,7 @@
       ],
       "reads": [
         "repo_root",
-        "ghsync_root"
+        "reposync_root"
       ],
       "network": false,
       "private": false,
@@ -7547,17 +7547,6 @@
       "offline": "not_measured"
     },
     {
-      "name": "ghsync_root",
-      "title": "ghsync root for GitLab includes",
-      "publishes": [],
-      "reads": [
-        "repo_root"
-      ],
-      "network": false,
-      "private": true,
-      "offline": "unchanged"
-    },
-    {
       "name": "github_secret_scanning",
       "title": "GitHub secret scanning",
       "publishes": [
@@ -7576,7 +7565,7 @@
       "publishes": [],
       "reads": [
         "repo_root",
-        "ghsync_root"
+        "reposync_root"
       ],
       "network": true,
       "private": true,
@@ -7588,7 +7577,7 @@
       "publishes": [],
       "reads": [
         "repo_root",
-        "ghsync_root"
+        "reposync_root"
       ],
       "network": true,
       "private": true,
@@ -8060,6 +8049,17 @@
       "offline": "unchanged"
     },
     {
+      "name": "reposync_root",
+      "title": "reposync root for GitLab includes",
+      "publishes": [],
+      "reads": [
+        "repo_root"
+      ],
+      "network": false,
+      "private": true,
+      "offline": "unchanged"
+    },
+    {
       "name": "review_automation",
       "title": "AI review committed in CI",
       "publishes": [
@@ -8068,7 +8068,7 @@
       "reads": [
         "repo_root",
         "fleet_config",
-        "ghsync_root",
+        "reposync_root",
         "gitlab_merged_ci"
       ],
       "network": false,
@@ -8220,7 +8220,7 @@
       "reads": [
         "repo_root",
         "scope",
-        "ghsync_root",
+        "reposync_root",
         "github_secret_scanning"
       ],
       "network": false,

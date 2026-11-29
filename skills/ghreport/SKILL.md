@@ -1,17 +1,17 @@
 ---
 name: ghreport
-description: "Read-only org repo state report for GitHub or GitLab. Reuses ghsync's repo discovery (on GitHub, teams union org-repo-list; on GitLab, every group you belong to with nested subgroups and shared projects) but, instead of cloning, queries each repo's remote state - on GitHub open PRs, CI on the default branch, open security alerts (Dependabot / code-scanning / secret-scanning) and branch protection; on GitLab open merge requests, the latest default-branch pipeline, open vulnerabilities and default-branch protection - plus org or group settings (two-factor enforcement, push rules, default branch protection for new projects, org rulesets), and rolls it into a terminal summary plus a timestamped markdown file. Endpoints the token or tier cannot read are reported as no-access / unknown, never as a clean zero. TRIGGER when the user types /ghreport, asks 'what state are the org's repos in', wants an org health report or repo state snapshot, asks about open PRs / failing GitHub Actions / security alerts across a whole org or personal account, or asks the same of GitLab: 'what state are our GitLab projects in', open merge requests / failing pipelines / vulnerabilities across a GitLab group or self-hosted GitLab host."
+description: "Read-only org repo state report for GitHub or GitLab. Reuses reposync's repo discovery (on GitHub, teams union org-repo-list; on GitLab, every group you belong to with nested subgroups and shared projects) but, instead of cloning, queries each repo's remote state - on GitHub open PRs, CI on the default branch, open security alerts (Dependabot / code-scanning / secret-scanning) and branch protection; on GitLab open merge requests, the latest default-branch pipeline, open vulnerabilities and default-branch protection - plus org or group settings (two-factor enforcement, push rules, default branch protection for new projects, org rulesets), and rolls it into a terminal summary plus a timestamped markdown file. Endpoints the token or tier cannot read are reported as no-access / unknown, never as a clean zero. TRIGGER when the user types /ghreport, asks 'what state are the org's repos in', wants an org health report or repo state snapshot, asks about open PRs / failing GitHub Actions / security alerts across a whole org or personal account, or asks the same of GitLab: 'what state are our GitLab projects in', open merge requests / failing pipelines / vulnerabilities across a GitLab group or self-hosted GitLab host."
 ---
 
 # ghreport: what state are an org's repos in?
 
-`ghsync` answers "do I have all the code locally and up to date?" `ghreport`
+`reposync` answers "do I have all the code locally and up to date?" `ghreport`
 answers the companion question: "across everything I can see, what needs
 attention right now?" It is **read-only** - it never clones, pulls, or mutates
 anything.
 
-It reuses `ghsync`'s discovery so the team-union / org-repo-list logic lives in
-exactly one place: `ghreport` shells out to `ghsync --porcelain` to get the
+It reuses `reposync`'s discovery so the team-union / org-repo-list logic lives in
+exactly one place: `ghreport` shells out to `reposync --porcelain` to get the
 deduplicated repo list, then queries each repo's remote state over `gh api`
 (GitHub) or `glab api` (GitLab, `--provider gitlab`).
 
@@ -49,7 +49,7 @@ Protection cells read `empty`, no pipeline or protection call is made, and the
 headline counts it. Emptiness alone does not put it under Needs attention:
 pipeline and protection are not judged, but merge requests and vulnerabilities
 are still queried, and open vulnerabilities GitLab kept from earlier scans
-still list it. (`ghsync`'s discovery already skips projects listed as empty,
+still list it. (`reposync`'s discovery already skips projects listed as empty,
 so this covers a project emptied between discovery and the query.)
 
 `no-access` on vulnerabilities is the common case, not a fault: it means the
@@ -141,7 +141,7 @@ into the script paths below when it loads the skill, so each path is already
 absolute:
 
 ```bash
-# Org is derived from the directory you run in, exactly like ghsync. To report
+# Org is derived from the directory you run in, exactly like reposync. To report
 # on the "meridianhub" org, run from a directory named meridianhub:
 cd ~/dev/github.com/meridianhub
 bash "${CLAUDE_SKILL_DIR}/scripts/ghreport.sh"
@@ -224,12 +224,12 @@ replaying one shows the same warning; the report itself is unchanged.
 ## Requirements
 
 - **GitHub:** `gh` and `jq` on `PATH`, and `gh auth status` authenticated (the
-  same prerequisites as `ghsync`; discovery is delegated to it). A GitLab run
+  same prerequisites as `reposync`; discovery is delegated to it). A GitLab run
   never calls `gh`.
 - For a **GitHub Enterprise** host, set `GH_HOST` or `gh auth login --hostname`
-  first, as with `ghsync`.
+  first, as with `reposync`.
 - **GitLab:** `glab` and `jq` on `PATH`, and `glab auth status --hostname <host>`
-  authenticated. ghsync's preflight checks this first: an unauthenticated or
+  authenticated. reposync's preflight checks this first: an unauthenticated or
   unreachable host exits non-zero with one error line naming the host, before
   any API call.
 - **Windows:** the script is bash, so run it under Git Bash, which ships with

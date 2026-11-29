@@ -147,7 +147,7 @@ def test_unknown_flag_exits_nonzero():
     assert res.returncode != 0
 
 
-# A `gh` stub covering every call the real ghsync discovery AND ghreport's
+# A `gh` stub covering every call the real reposync discovery AND ghreport's
 # per-repo queries make, so the full pipeline runs offline. openrepo has no
 # branch protection (gh emits the real "(HTTP 404)" string); lockedrepo is
 # protected. This exercises the query path the hand-written fixtures bypass -
@@ -182,7 +182,7 @@ esac
 
 
 def test_protection_detection_end_to_end(tmp_path):
-    """Full pipeline (real ghsync + stubbed gh): the unprotected signal must fire.
+    """Full pipeline (real reposync + stubbed gh): the unprotected signal must fire.
 
     Guards the MUST-FIX regression where the 404 grep matched `(404)` instead
     of the `(HTTP 404)` gh actually emits, so `unprotected` was dead code.
@@ -233,20 +233,20 @@ def test_limit_truncates_before_querying(tmp_path):
     assert len(data_rows) == 1, data_rows
 
 
-def test_missing_ghsync_exits_nonzero(tmp_path):
-    """Discovery mode with no resolvable ghsync.sh must fail clearly, not hang."""
+def test_missing_reposync_exits_nonzero(tmp_path):
+    """Discovery mode with no resolvable reposync.sh must fail clearly, not hang."""
     isolated = tmp_path / "isolated"
     isolated.mkdir()
     shutil.copy(GHREPORT, isolated / "ghreport.sh")
     env = dict(os.environ)
-    env["HOME"] = str(tmp_path / "fakehome")  # no ~/.claude/skills/ghsync there
+    env["HOME"] = str(tmp_path / "fakehome")  # no ~/.claude/skills/reposync there
     env.pop("CLAUDE_PLUGIN_ROOT", None)
     res = subprocess.run(
         [BASH, str(isolated / "ghreport.sh"), "--org", "demo", "--root", str(tmp_path)],
         capture_output=True, text=True, timeout=30, env=env,
     )
     assert res.returncode != 0
-    assert "ghsync.sh not found" in res.stderr
+    assert "reposync.sh not found" in res.stderr
 
 
 # ---- org settings ------------------------------------------------------------

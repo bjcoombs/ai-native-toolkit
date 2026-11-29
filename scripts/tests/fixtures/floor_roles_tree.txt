@@ -286,8 +286,8 @@ skills/deslop/SKILL.md
 skills/deslop/references/full-checklist.md
 skills/ghreport/SKILL.md
 skills/ghreport/scripts/ghreport.sh
-skills/ghsync/SKILL.md
-skills/ghsync/scripts/ghsync.sh
+skills/reposync/SKILL.md
+skills/reposync/scripts/reposync.sh
 skills/huddle/SKILL.md
 skills/marathon/SKILL.md
 skills/marathon/forge/corpus.md
@@ -341,6 +341,6 @@ tests/contract/test_start_gate.py
 tests/contract/test_tiers.py
 tests/contract/test_verifier.py
 tests/test_ghreport.py
-tests/test_ghsync_porcelain.py
+tests/test_reposync_porcelain.py
 tests/test_plugin_contract.py
 tests/test_skill_forge_instruction_files.py

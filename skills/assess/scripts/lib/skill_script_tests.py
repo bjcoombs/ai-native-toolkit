@@ -28,7 +28,7 @@ a test that would catch the change, because nothing in the folder asks for one.
 A skill with scripts and no test beside them is ``untested``. **Tested elsewhere** (information
 only): a test file outside the skill folder with a line that names the skill folder's name as a
 path segment and, after it on the same line, one of the skill's script file names
-(``"fleet" / "scripts" / "fleet.py"``, ``skills/ghsync/scripts/ghsync.sh``) is listed under
+(``"fleet" / "scripts" / "fleet.py"``, ``skills/reposync/scripts/reposync.sh``) is listed under
 ``tested_elsewhere``, up to
 ``ELSEWHERE_MAX``. It changes nothing: those tests do not ship with the skill, so the skill still
 reads untested, and the report says where its tests are and to move or copy them into the folder.
@@ -187,7 +187,7 @@ def _test_index(repo: Path, head: str | None, dirs: frozenset[str],
 def _elsewhere(repo: Path, folder: Path, scripts: list[str],
                outside: tuple[tuple[Path, tuple[str, ...]], ...]) -> list[str]:
     """Outside test files with a line that names one of ``scripts`` after the skill folder's name
-    as a path segment (``"fleet" / "scripts" / "fleet.py"``, ``skills/ghsync/scripts/ghsync.sh``)."""
+    as a path segment (``"fleet" / "scripts" / "fleet.py"``, ``skills/reposync/scripts/reposync.sh``)."""
     name = re.escape(folder.name)
     alternatives = "|".join(re.escape(s) for s in sorted(set(scripts)))
     path_like = re.compile(rf"[\"'/\\]{name}[\"'/\\].*?(?<![\w.-])(?:{alternatives})(?![\w-])")

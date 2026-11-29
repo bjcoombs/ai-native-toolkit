@@ -1,6 +1,6 @@
-"""ghsync's GitLab provider: discovery, fail-fast, flag validation and side effects.
+"""reposync's GitLab provider: discovery, fail-fast, flag validation and side effects.
 
-The fixture and stubs live in `ghsync_gitlab_env.py`.
+The fixture and stubs live in `reposync_gitlab_env.py`.
 """
 
 import json
@@ -8,8 +8,8 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ghsync_gitlab_env import (
-    GHSYNC,
+from reposync_gitlab_env import (
+    REPOSYNC,
     HOST,
     SUB_TREE,
     SYNCED,
@@ -79,7 +79,7 @@ def test_ssh_clone_url_drops_web_port(env: Env, tmp_path: Path) -> None:
         "--from-list",
         str(saved),
         "--quiet",
-        env={"GHSYNC_GIT_PROTOCOL": "ssh"},
+        env={"REPOSYNC_GIT_PROTOCOL": "ssh"},
         root=env.root,
     )
     assert res.returncode == 0, res.stdout + res.stderr
@@ -88,6 +88,20 @@ def test_ssh_clone_url_drops_web_port(env: Env, tmp_path: Path) -> None:
         env.git("config", "remote.origin.url", cwd=checkout)
         == f"git@{HOST}:grp/alpha.git"
     )
+
+
+@pytest.mark.parametrize("variable", ["REPOSYNC_GIT_PROTOCOL", "GHSYNC_GIT_PROTOCOL"])
+def test_ssh_protocol_variable_and_its_old_name(env: Env, tmp_path: Path, variable: str) -> None:
+    """#1717: the old variable name still selects SSH, and warns; the new one does not."""
+    saved = tmp_path / "list.txt"
+    saved.write_text("grp/alpha\n", newline="\n")
+    res = env.run("--host", HOST, "--from-list", str(saved), "--quiet",
+                  env={variable: "ssh"}, root=env.root)
+    assert res.returncode == 0, res.stdout + res.stderr
+    checkout = env.checkout("grp/alpha")
+    assert env.git("config", "remote.origin.url", cwd=checkout) == f"git@{HOST}:grp/alpha.git"
+    warned = "GHSYNC_GIT_PROTOCOL is deprecated; use REPOSYNC_GIT_PROTOCOL" in res.stderr
+    assert warned is (variable == "GHSYNC_GIT_PROTOCOL")
 
 
 def test_list_repos_names_each_project(env: Env) -> None:
@@ -197,7 +211,7 @@ def test_failed_membership_call_fails(env: Env) -> None:
 )
 def test_rejected_flag_combinations(env: Env, args: list[str], needle: str) -> None:
     res = subprocess.run(
-        [BASH, str(GHSYNC), *args, "--list-repos"],
+        [BASH, str(REPOSYNC), *args, "--list-repos"],
         capture_output=True,
         text=True,
         env=env.env,
@@ -212,7 +226,7 @@ def test_rejected_flag_combinations(env: Env, args: list[str], needle: str) -> N
 
 def test_help_documents_gitlab_flags(env: Env) -> None:
     res = subprocess.run(
-        [BASH, str(GHSYNC), "--help"],
+        [BASH, str(REPOSYNC), "--help"],
         capture_output=True,
         text=True,
         env=env.env,

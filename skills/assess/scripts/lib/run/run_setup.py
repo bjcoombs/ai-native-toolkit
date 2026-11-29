@@ -184,10 +184,10 @@ def fleet_config(repo_root: Path) -> FleetConfig:
     return repo_fleet_config(repo_root)
 
 
-def ghsync_root(repo_root: Path) -> Path | None:
-    """The ghsync root GitLab ``project:`` includes resolve against (#766): none in an
+def reposync_root(repo_root: Path) -> Path | None:
+    """The reposync root GitLab ``project:`` includes resolve against (#766): none in an
     interactive run (only ``local:`` includes resolve); the headless signals run provides
-    ``--ghsync-root``."""
+    ``--reposync-root``."""
     return None
 
 

@@ -1,6 +1,6 @@
-"""Shared fixture for the behavioural contract of ghsync's GitLab provider (`--provider gitlab`).
+"""Shared fixture for the behavioural contract of reposync's GitLab provider (`--provider gitlab`).
 
-Runs the real `ghsync.sh` offline. `glab` is stubbed on PATH and serves
+Runs the real `reposync.sh` offline. `glab` is stubbed on PATH and serves
 GitLab REST JSON from files this module writes; `git clone` of
 `https://gl.test/<path>.git` (or the ssh forms) is rewritten by a throwaway
 global git config (`GIT_CONFIG_GLOBAL`) with `url.<base>.insteadOf` onto
@@ -23,9 +23,9 @@ Fixture tree on the host `gl.test`:
 
 The tests are split over several files so that `--dist loadfile` can run
 them on separate workers and Windows CI shards:
-- `test_ghsync_gitlab.py`
-- `test_ghsync_gitlab_sync.py`
-- `test_ghsync_gitlab_from_list.py`
+- `test_reposync_gitlab.py`
+- `test_reposync_gitlab_sync.py`
+- `test_reposync_gitlab_from_list.py`
 """
 import json
 import os
@@ -37,7 +37,7 @@ import pytest
 from gitbash import BASH, IS_WINDOWS, base_env, write_script
 
 REPO = Path(__file__).resolve().parent.parent
-GHSYNC = REPO / "skills" / "ghsync" / "scripts" / "ghsync.sh"
+REPOSYNC = REPO / "skills" / "reposync" / "scripts" / "reposync.sh"
 HOST = "gl.test"
 
 SYNCED = [
@@ -301,7 +301,7 @@ class Env:
     def run(
         self, *args: str, env: dict[str, str] | None = None, root: Path | None = None
     ) -> subprocess.CompletedProcess[str]:
-        cmd = [BASH, str(GHSYNC), "--provider", "gitlab", *args]
+        cmd = [BASH, str(REPOSYNC), "--provider", "gitlab", *args]
         if root is not None:
             cmd += ["--root", str(root)]
         return subprocess.run(

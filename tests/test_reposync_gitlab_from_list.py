@@ -1,12 +1,12 @@
-"""ghsync's GitLab provider: `--from-list` and the project path rules.
+"""reposync's GitLab provider: `--from-list` and the project path rules.
 
-The fixture and stubs live in `ghsync_gitlab_env.py`.
+The fixture and stubs live in `reposync_gitlab_env.py`.
 """
 
 from pathlib import Path
 
 import pytest
-from ghsync_gitlab_env import HOST, SYNCED, Env, _checkouts, _path_without_glab
+from reposync_gitlab_env import HOST, SYNCED, Env, _checkouts, _path_without_glab
 
 
 @pytest.fixture
@@ -93,7 +93,7 @@ def test_from_list_with_scheme_host(env: Env, tmp_path: Path) -> None:
 
 
 def test_from_list_skips_reserved_root_entry(env: Env, tmp_path: Path) -> None:
-    """A path under ghsync's own root entry is never cloned, and nothing in
+    """A path under reposync's own root entry is never cloned, and nothing in
     that entry or in the other checkouts is removed by a later sync."""
     legacy = env.root / ".gh_sync_tmp"
     legacy.mkdir()
@@ -177,7 +177,7 @@ def test_dot_leading_project_is_synced(env: Env) -> None:
         ("grp/x.atom", False),
         (".git/proj", False),
         ("grp.git/proj", False),
-        # ghsync's own root entries, rejected as a first segment in any case.
+        # reposync's own root entries, rejected as a first segment in any case.
         (".gh_sync_tmp/proj", False),
         (".gh_archived_repos/proj", False),
         (".gh_sync_tmp", False),

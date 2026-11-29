@@ -28,8 +28,8 @@ Layers, narrowest first:
   split by concern into ``test_foo_<family>.py`` files, none named after
   ``foo.py``; the scan lives in :mod:`lib.testing.import_credit`), then, for a
   skill's script only, a test file outside the skill folder that names it
-  (``MATCH_ELSEWHERE``: ``tests/test_ghsync.py`` for
-  ``skills/ghsync/scripts/ghsync.sh``, by the ``tested_elsewhere`` matcher of
+  (``MATCH_ELSEWHERE``: ``tests/test_reposync.py`` for
+  ``skills/reposync/scripts/reposync.sh``, by the ``tested_elsewhere`` matcher of
   :mod:`lib.skill_script_tests`, so the two checks agree in one run, #1233), then
   a bounded flat tree holding the bare name (``MATCH_FLAT``, weaker).
 - :func:`has_sibling_test` - the yes/no/unknown verdict the hotspot page and the

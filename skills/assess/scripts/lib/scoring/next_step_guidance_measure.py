@@ -123,7 +123,7 @@ MEASURE_HINTS = {
                  "file the run could not read. The check may live there (`basis: included_jobs`). That file is a GitLab "
                  "`include:` whose template is not cloned in the fleet root. It can also be a "
                  "`template:` or `remote:` include, or a reusable workflow from another "
-                 "repository. Clone the template into the same ghsync root to let the fleet read "
+                 "repository. Clone the template into the same reposync root to let the fleet read "
                  "it. `enforced_check_runs` is also unknown when the scan cannot settle the "
                  "check's triggers (`enforced_basis: unknown_trigger`). Examples are no `on:` "
                  "key, a `workflow_call` nobody calls, or a GitLab `rules: if:` on a custom "

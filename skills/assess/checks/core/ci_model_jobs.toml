@@ -9,7 +9,7 @@ summary = "Each GitHub Actions or GitLab CI job that calls a model API. Signs ar
 issues = [1242, 850]
 callable = "lib.ci.ci_model_jobs:scan_ci_model_jobs"
 publishes = ["ci_model_jobs"]
-reads = ["repo_root", "ghsync_root"]
+reads = ["repo_root", "reposync_root"]
 stage = "post_offers"
 headless = { ci_model_jobs = "registered" }
 whys.ci_model_jobs = "A CI job that calls a model costs money on every run. If it runs on every merge and every pull request update, the cost grows with the number of changes agents make, not with changes to the prompts it tests."

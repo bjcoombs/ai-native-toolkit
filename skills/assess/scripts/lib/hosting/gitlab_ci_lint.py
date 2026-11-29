@@ -1,7 +1,7 @@
 """GitLab's merged CI configuration, read through the CI lint API (issue #796, #766 part 2).
 
 ``lib/ci/ci_includes.py`` resolves a ``.gitlab-ci.yml`` include offline when the
-included file is cloned in the ghsync root. An include it cannot read (a
+included file is cloned in the reposync root. An include it cannot read (a
 template project that is not cloned, a ``template:`` or ``remote:`` file)
 leaves ``ci_checks.test_or_lint_configured`` null. This module asks GitLab for the
 merged configuration of exactly those repositories, so ``ci_checks`` and
@@ -46,7 +46,7 @@ the merge pulled in: a ``component`` item's ``location``, or a ``file`` item's
 ``include:`` entry.
 
 GitLab's merged CI configuration through the CI lint API (#796, #766 part 2): the private
-`network` spec `gitlab_merged_ci` (`read_merged_ci(repo_root, ghsync_root)`; offline the
+`network` spec `gitlab_merged_ci` (`read_merged_ci(repo_root, reposync_root)`; offline the
 runner calls `no_merged_ci`, which reads nothing). Asked only when
 `ci_includes.resolve_includes` left an include unresolved (`not_needed` otherwise: a
 template resolved offline wins) and `gitlab_cli.open_gitlab` finds a GitLab remote
@@ -72,7 +72,7 @@ from lib.hosting.gitlab_cli import glab_api, open_gitlab
 from lib.ci.merged_ci import NOT_NEEDED, NOT_READ, MergedCi
 
 
-def no_merged_ci(_repo_root: Path, _ghsync_root: Path | None = None) -> MergedCi:
+def no_merged_ci(_repo_root: Path, _reposync_root: Path | None = None) -> MergedCi:
     """The offline reading: nothing asked."""
     return NOT_READ
 
@@ -107,10 +107,10 @@ def include_sources(includes: object) -> tuple[str, ...]:
     return tuple(out)
 
 
-def read_merged_ci(repo_root: Path, ghsync_root: Path | None = None) -> MergedCi:
+def read_merged_ci(repo_root: Path, reposync_root: Path | None = None) -> MergedCi:
     """The merged configuration of ``repo_root`` when an include did not resolve offline."""
     root = repo_root.resolve()
-    resolution = resolve_includes(root, ghsync_root)
+    resolution = resolve_includes(root, reposync_root)
     if not resolution.includes:
         return NOT_READ  # no GitLab CI file, or one with no include: nothing to merge
     if resolution.unresolved == 0:

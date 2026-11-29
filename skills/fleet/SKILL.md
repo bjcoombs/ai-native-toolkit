@@ -1,11 +1,11 @@
 ---
 name: fleet
-description: "Run the headless /assess signals across every repository under a ghsync root (or in a list file) and write one counts-only JSON line per repository, deterministically and without writing to any target. Each repository runs assess_signals.py in its own process from a worker pool; one that cannot be scanned is a failed row with a reason token and never stops the run. No model in the gathering path; an optional post-gather step (--label) has a small model label each repository (service, library, infrastructure, mirror, docs, other) into a separate labels.jsonl for display and filtering only. Each counts-only run is kept in a dated run history and can be compared with an earlier run (level movement apart from measured-set movement). TRIGGER when the user types /fleet, wants to measure a team, group or whole estate rather than one repository, asks to run /assess signals across all repos in a ghsync checkout or a list of repos, wants per-repository signal JSONL for a fleet roll-up, wants the repositories in a fleet run labelled or grouped by kind, or asks what moved since the last fleet run or sprint."
+description: "Run the headless /assess signals across every repository under a reposync root (or in a list file) and write one counts-only JSON line per repository, deterministically and without writing to any target. Each repository runs assess_signals.py in its own process from a worker pool; one that cannot be scanned is a failed row with a reason token and never stops the run. No model in the gathering path; an optional post-gather step (--label) has a small model label each repository (service, library, infrastructure, mirror, docs, other) into a separate labels.jsonl for display and filtering only. Each counts-only run is kept in a dated run history and can be compared with an earlier run (level movement apart from measured-set movement). TRIGGER when the user types /fleet, wants to measure a team, group or whole estate rather than one repository, asks to run /assess signals across all repos in a reposync checkout or a list of repos, wants per-repository signal JSONL for a fleet roll-up, wants the repositories in a fleet run labelled or grouped by kind, or asks what moved since the last fleet run or sprint."
 ---
 
-# fleet: headless signals across a ghsync root
+# fleet: headless signals across a reposync root
 
-`/assess` measures one repository; `ghsync` mirrors an estate. `fleet` joins
+`/assess` measures one repository; `reposync` mirrors an estate. `fleet` joins
 them: it runs the headless signals entry point (`assess_signals.py`) on every
 repository and writes one JSON line per repository plus a run stamp, the same
 way every time, so two people measuring the same estate get the same numbers.
@@ -23,7 +23,7 @@ into the path below when it loads the skill. It needs the `assess` skill beside
 it (the plugin ships both) and Python 3.11+:
 
 ```bash
-# every repository under a ghsync root
+# every repository under a reposync root
 uv run "${CLAUDE_SKILL_DIR}/scripts/fleet.py" ~/dev/gitlab.example.com --out fleet-out
 
 # the repositories in a list file
@@ -83,8 +83,8 @@ two agent systems it is `unknown`.
 
 | Flag | Meaning |
 |------|---------|
-| `ROOT` | A ghsync root: `<root>/<path>/<repo>-main` with a sibling `worktree/`, where `<path>` is the repo name (GitHub) or the `path_with_namespace` at any depth (GitLab). |
-| `--from-list FILE` | Scan the repositories listed in FILE instead of discovering them. One entry per line: a `<repo>-main` checkout, its repository directory, a plain git checkout, or (with `ROOT`) a path relative to the root such as `ghsync --porcelain` output. Blank lines and `#` comments are ignored. |
+| `ROOT` | A reposync root: `<root>/<path>/<repo>-main` with a sibling `worktree/`, where `<path>` is the repo name (GitHub) or the `path_with_namespace` at any depth (GitLab). |
+| `--from-list FILE` | Scan the repositories listed in FILE instead of discovering them. One entry per line: a `<repo>-main` checkout, its repository directory, a plain git checkout, or (with `ROOT`) a path relative to the root such as `reposync --porcelain` output. Blank lines and `#` comments are ignored. |
 | `--out DIR` | Output directory (required). The run writes `DIR/repos.jsonl`, `DIR/groups.jsonl`, `DIR/agent_clusters.json`, `DIR/run.json`, `DIR/fleet-data.json`, `DIR/achievements.json`, with `--levels` `DIR/level.json`, `DIR/condition_effect.json` and `DIR/demotions.json`, and the diagrams (`DIR/report.md`) with the fleet page (`DIR/fleet-view.html`); a `DIR` inside any target is refused. |
 | `--levels FILE` | A maturity model in the `lib/scoring/levels.py` TOML format (an invalid maturity model exits 2); its `version` is stamped in `run.json`, with `rules_sha256`, the hash of the rules it holds (#952), so two files under one `version` are told apart. Each group row carries every maturity model row's whole level, or `unknown`, and the aggregation rule used. Signal paths: see [group roll-up](references/groups.md#output-groupsjsonl). |
 | `--profile NAME` | A shipped maturity-model profile instead of a `--levels` file: `handover` (the bar a production team expects before it takes a repository over) or `citizen` (the lighter bar while a citizen developer builds), from `skills/assess/levels/profiles/`. It is that file passed as `--levels`, so everything `--levels` enables applies; with `--levels` too, or an unknown name, the run exits 2. |
@@ -111,7 +111,7 @@ two agent systems it is `unknown`.
 | `--history-dir DIR` | Run history root (default `${XDG_DATA_HOME:-~/.local/share}/ai-native-toolkit/fleet`). |
 | `--history-org NAME` | The `<org>` directory in the history (default: from the repository ids). |
 | `--no-history` | Do not keep this run in the history. |
-| `--discovered FILE` | What ghsync discovered: its `--porcelain` output (one path per line) or `--porcelain-json` output (one object per line). `report.md` and `run.json` then say how many of these repositories were assessed and count each gap. Needs `ROOT`; a malformed line exits 2 and names the line. See [Coverage](#coverage---discovered). |
+| `--discovered FILE` | What reposync discovered: its `--porcelain` output (one path per line) or `--porcelain-json` output (one object per line). `report.md` and `run.json` then say how many of these repositories were assessed and count each gap. Needs `ROOT`; a malformed line exits 2 and names the line. See [Coverage](#coverage---discovered). |
 | `--name-agent-clusters` | Name the member repositories and groups of each cluster in `DIR/agent_clusters.json`. Off by default, in counts-only and `--full` alike: a cluster then carries counts and SDK slugs only. See [agent clusters](references/agent-clusters.md#output-agent_clustersjson). |
 | `--targets FILE` | Targets (TOML) for [`achievements.json`](references/achievements.md#output-achievementsjson): each `[[target]]` names a `view`, a `unit` and a `step` above Step 1 (see the [targets file format](references/achievements.md#output-achievementsjson)). Needs `--levels` with `[[steps]]`. An invalid file, an old `row`/`level`/`share` file, or a unit not in the run exits 2 before any scan. Not part of the run stamp, so changing a target never stops runs comparing. |
 | `--first-achievements` | Also credit `first` achievements in [`achievements.json`](references/achievements.md#output-achievementsjson) (a unit reaching a level no unit of its view and kind has held on that row in this fleet's history). Off by default (#772), since it compares a unit with its peers. Not part of the run stamp. |
@@ -148,7 +148,7 @@ python -m pip install --user networkx grimp lizard==1.23.0
 # only if rg is neither on PATH nor installed by winget
 $env:RG_PATH = "C:\tools\ripgrep\rg.exe"
 
-# every repository under a ghsync root
+# every repository under a reposync root
 python "${CLAUDE_SKILL_DIR}/scripts/fleet.py" "$HOME\dev\gitlab.example.com" --out fleet-out
 
 # the repositories in a list file
@@ -156,7 +156,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/fleet.py" --from-list repos.txt --out fleet-
 ```
 <!-- chat-skip:end -->
 
-`ghsync` and `ghreport` are bash scripts and need Git Bash on Windows. Without
+`reposync` and `ghreport` are bash scripts and need Git Bash on Windows. Without
 it, clone the repositories any other way, write one checkout path per line to a
 list file, and pass it with `--from-list`.
 
@@ -171,7 +171,7 @@ list file, and pass it with `--from-list`.
 - [`condition_effect.json` and `demotions.json`](references/condition-effect.md): each condition's estimated effect on agent outcomes, and the exit rule's demotions.
 - [Database projection and publishing](references/publish.md): the artifact database writes, access rules, size guard and the publish step.
 - [`agent_clusters.json`](references/agent-clusters.md): agent clusters.
-- [`run.json`](references/run.md): the run stamp, and `fleet_include_list.py`, which writes a ghsync `--from-list` file of the CI include projects the run could not read.
+- [`run.json`](references/run.md): the run stamp, and `fleet_include_list.py`, which writes a reposync `--from-list` file of the CI include projects the run could not read.
 - [`--fleet-config`](references/fleet-config.md): the `--fleet-config` sections and keys.
 - [`--platform`](references/platform.md): the platform pass.
 - [Run history and comparison](references/history.md): the run history, `--compare` and `compare.json`.
@@ -179,7 +179,7 @@ list file, and pass it with `--from-list`.
 
 ## GitLab includes
 
-Each scan of a ROOT run (and of a `--from-list` run given ROOT) gets `assess_signals.py --ghsync-root ROOT`. The top-level `include:` of a repository's `.gitlab-ci.yml` is then resolved offline (`skills/assess/scripts/lib/ci/ci_includes.py`, #766): `local:` files of the same checkout, `project: <path>` / `file:` / `ref:` files from the clone `ROOT/<path>/<last segment>-main` (each segment matched ignoring case, as GitLab paths are, so the result is the same on every OS), and `component: <host>/<project>/<name>@<version>` from `templates/<name>.yml` (or `templates/<name>/template.yml`) of the clone of `<project>`, each nested include in turn to a bounded depth. A pinned `ref:` is read at that ref when the clone holds it; a pin it does not hold (or a CI-variable ref) is `ref_missing`, never read at another version. A `$[[ inputs.<name> ]]` ref takes the include's `inputs:` value, else the component's spec default; with neither it is `input_ref`. No `ref:` reads the clone's HEAD (`ref_basis: head`). `scans.ci_checks` then counts the check lines of the resolved files (`included_check_commands`) and lists one record per include item in `includes` (`kind`, `id`, `status`, `ref_basis`, `depth`; no file name or text), with `resolved_includes` and `unresolved_includes`. `test_or_lint_configured` is true when an own or included line runs a check, false when every include resolved and none does, and null while any include is unresolved: a template that is not cloned (`status: not_cloned`), a `template:` or `remote:` include (`not_offline`; the toolkit's own regression gate template is `toolkit_gate` instead, known to run no project tests), a pin the clone does not hold, a glob, or a depth or file-count limit. A `project:` or `component:` path resolves from ROOT, so ROOT is the ghsync root that holds each `path_with_namespace`; a fleet ROOT below it (one group's directory) reads `not_cloned` for those includes, which is unknown rather than wrong. `scans.review_automation` matches the include entries of resolved files the same way it matches the repository's own. No `gh` or `glab` call is made. With `--delete-after` no root is passed, since a template clone could be deleted before a repository that includes it is scanned, so those includes stay unknown.
+Each scan of a ROOT run (and of a `--from-list` run given ROOT) gets `assess_signals.py --reposync-root ROOT`. The top-level `include:` of a repository's `.gitlab-ci.yml` is then resolved offline (`skills/assess/scripts/lib/ci/ci_includes.py`, #766): `local:` files of the same checkout, `project: <path>` / `file:` / `ref:` files from the clone `ROOT/<path>/<last segment>-main` (each segment matched ignoring case, as GitLab paths are, so the result is the same on every OS), and `component: <host>/<project>/<name>@<version>` from `templates/<name>.yml` (or `templates/<name>/template.yml`) of the clone of `<project>`, each nested include in turn to a bounded depth. A pinned `ref:` is read at that ref when the clone holds it; a pin it does not hold (or a CI-variable ref) is `ref_missing`, never read at another version. A `$[[ inputs.<name> ]]` ref takes the include's `inputs:` value, else the component's spec default; with neither it is `input_ref`. No `ref:` reads the clone's HEAD (`ref_basis: head`). `scans.ci_checks` then counts the check lines of the resolved files (`included_check_commands`) and lists one record per include item in `includes` (`kind`, `id`, `status`, `ref_basis`, `depth`; no file name or text), with `resolved_includes` and `unresolved_includes`. `test_or_lint_configured` is true when an own or included line runs a check, false when every include resolved and none does, and null while any include is unresolved: a template that is not cloned (`status: not_cloned`), a `template:` or `remote:` include (`not_offline`; the toolkit's own regression gate template is `toolkit_gate` instead, known to run no project tests), a pin the clone does not hold, a glob, or a depth or file-count limit. A `project:` or `component:` path resolves from ROOT, so ROOT is the reposync root that holds each `path_with_namespace`; a fleet ROOT below it (one group's directory) reads `not_cloned` for those includes, which is unknown rather than wrong. `scans.review_automation` matches the include entries of resolved files the same way it matches the repository's own. No `gh` or `glab` call is made. With `--delete-after` no root is passed, since a template clone could be deleted before a repository that includes it is scanned, so those includes stay unknown.
 
 ## `--delete-after`
 
@@ -189,7 +189,7 @@ platform read), its checkout
 (`<repo>/<repo>-main`) is removed when all of these hold, and kept otherwise:
 
 - the row is `ok` (a failed scan keeps its clone for diagnosis and a retry);
-- the checkout is in the ghsync layout, not a symlink, and a main clone (a
+- the checkout is in the reposync layout, not a symlink, and a main clone (a
   `.git` directory at its work-tree root, not a linked worktree);
 - `git status --porcelain --ignored` is empty: no change, no untracked or
   ignored file (a local `.env` keeps the clone);
@@ -202,19 +202,19 @@ platform read), its checkout
 Then the sibling `worktree/` and the repository directory are removed only if
 empty. A check that cannot run keeps the clone. stderr prints the deleted and
 kept counts and each kept repository with its reason token (`scan_not_ok`,
-`not_ghsync_layout`, `symlink`, `not_a_main_clone`, `holds_protected_path`,
+`not_reposync_layout`, `symlink`, `not_a_main_clone`, `holds_protected_path`,
 `local_changes`, `stash`, `unpushed_commits`, `linked_worktrees`, `git_error`,
 `delete_error`). Deletion never changes `repos.jsonl` or `run.json`.
 
 ## Coverage: `--discovered`
 
-A repository ghsync never cloned leaves no row, so on its own a run cannot say what it
-missed. `--discovered FILE` reconciles the run against ghsync's discovery listing and
+A repository reposync never cloned leaves no row, so on its own a run cannot say what it
+missed. `--discovered FILE` reconciles the run against reposync's discovery listing and
 reports "N of M discoverable repositories were assessed", each gap named and counted:
 
 ```bash
-# /ghsync's discovery listing (its --porcelain output works too), then the run against it
-ghsync.sh --org my-org --porcelain-json > discovered.jsonl
+# /reposync's discovery listing (its --porcelain output works too), then the run against it
+reposync.sh --org my-org --porcelain-json > discovered.jsonl
 fleet.py ~/dev/github.com/my-org --discovered discovered.jsonl --out fleet-out
 ```
 
@@ -224,7 +224,7 @@ Each discovered path lands in one bucket, the first that matches:
 |-------------------------|------|
 | `assessed` | its row is `ok` |
 | `failed_scan` | its row is `failed`: cloned, but it could not be scanned (the reason is in `repos.jsonl`). A `missing_checkout` row (a `--from-list` entry with no clone) is not a scan and falls through to the buckets below |
-| `archived_or_empty` | `archived` is true or `default_branch` is empty: ghsync skips both |
+| `archived_or_empty` | `archived` is true or `default_branch` is empty: reposync skips both |
 | `excluded_by_filters` | a `<repo>-main` checkout under `ROOT` this run was not given, such as one a `--from-list` run left out |
 | `not_cloned` | anything else: discovered, but there is no checkout |
 
@@ -233,11 +233,11 @@ one-segment GitHub path `svc` is the row `<root name>/svc`, and two paths naming
 row count once. `not_in_listing` counts the rows
 no discovered path names; they are left out of the other counts.
 
-ghsync's listing leaves archived and empty repositories out, so `archived_or_empty` counts
-the listing's own archived or branchless lines plus the paths in ghsync's archived-repos
-cache, `ROOT/.gh_archived_repos`, that the listing lacks. The cache reflects ghsync's last
+reposync's listing leaves archived and empty repositories out, so `archived_or_empty` counts
+the listing's own archived or branchless lines plus the paths in reposync's archived-repos
+cache, `ROOT/.gh_archived_repos`, that the listing lacks. The cache reflects reposync's last
 run against ROOT, so a listing narrower than that run picks up every archived path in the
-cache, including ones outside the listing's scope. ghsync records no cache of empty
+cache, including ones outside the listing's scope. reposync records no cache of empty
 repositories, so an empty one appears only when your list includes it.
 
 `report.md` gives the coverage line first, above every section and diagram, and

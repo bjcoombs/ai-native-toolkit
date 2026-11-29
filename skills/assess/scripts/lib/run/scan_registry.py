@@ -340,9 +340,9 @@ SCANS: tuple[ScanSpec, ...] = (
     # The fleet settings sections (#706): the repository's own `.assess/config.toml`
     # sections here; the headless signals run provides them merged with `--fleet-config`.
     _spec("fleet_config", rs.fleet_config),
-    # The ghsync root GitLab includes resolve against (#766, lib/ci/ci_includes.py):
-    # None here; the headless signals run provides `--ghsync-root`.
-    _spec("ghsync_root", rs.ghsync_root),
+    # The reposync root GitLab includes resolve against (#766, lib/ci/ci_includes.py):
+    # None here; the headless signals run provides `--reposync-root`.
+    _spec("reposync_root", rs.reposync_root),
     _spec("measured_commit", rs.measured_commit),
     _spec("superseded", rs.superseded_run),
     # Files first flagged only by a never-finalized run and now excluded (#356).
@@ -531,7 +531,7 @@ SCANS: tuple[ScanSpec, ...] = (
     # test or lint command (check_command.is_check_command); null when no
     # check is found but a CI file pulls jobs this run cannot read (an unresolved
     # include:, a remote reusable workflow; GitLab includes resolve offline against
-    # `ghsync_root`, #766; under --platform, GitLab's merged configuration where one did
+    # `reposync_root`, #766; under --platform, GitLab's merged configuration where one did
     # not, #796). enforced_check_runs (#775) leaves out masked
     # checks and checks off the ordinary triggers (lib/ci/ci_masking.py,
     # lib/ci/ci_triggers.py); Layer 5 level 1 of the default maturity model reads it.

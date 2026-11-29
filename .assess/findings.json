@@ -81,7 +81,7 @@
         "skills/fleet/scripts/fleet.py",
         "tests/test_ghreport.py",
         "tests/test_ghreport_gitlab.py",
-        "tests/test_ghsync_gitlab.py"
+        "tests/test_reposync_gitlab.py"
       ]
     },
     {

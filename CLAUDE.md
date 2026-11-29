@@ -4,7 +4,7 @@ In-repo contract for agents editing `ai-native-toolkit`. Repo-specific rules onl
 
 ## Scope of this repo
 
-Source for the `ai-native-toolkit` Claude Code plugin. Portable skills (`/assess`, `/huddle`, `/deslop`, `/ghsync`, `/skill-forge`, `/semantic-compress`, `/doc-contradictions`), user-invoked framework skills (`/6hats`, `/understand`), opt-in personal workflow skills (`/tm`, `/issues`, `/refine`, `/fix-pr`, `/fix-develop`, `/marathon-config-example`), and team-orchestration library skills (`marathon`, `pr-review-merge`, `ab-equivalence`) composed by the other skills rather than invoked standalone. Every component is a skill under `skills/<name>/SKILL.md` or an agent under `agents/`; there is no `commands/` directory.
+Source for the `ai-native-toolkit` Claude Code plugin. Portable skills (`/assess`, `/huddle`, `/deslop`, `/reposync`, `/skill-forge`, `/semantic-compress`, `/doc-contradictions`), user-invoked framework skills (`/6hats`, `/understand`), opt-in personal workflow skills (`/tm`, `/issues`, `/refine`, `/fix-pr`, `/fix-develop`, `/marathon-config-example`), and team-orchestration library skills (`marathon`, `pr-review-merge`, `ab-equivalence`) composed by the other skills rather than invoked standalone. Every component is a skill under `skills/<name>/SKILL.md` or an agent under `agents/`; there is no `commands/` directory.
 
 The deliverable is markdown, plus a Python deterministic core under `skills/assess/scripts/` (with `lib/`) and a standalone-skill build under `scripts/`. No application runtime. The pytest suites, the ruff + mypy gates and the floor checks gate merge.
 
@@ -113,7 +113,11 @@ Read by `/tm`, `/issues`, `marathon`, `pr-review-merge` and `/fix-pr`. Without i
 
 **CodeRabbit** (`coderabbitai[bot]`):
 - Re-reviews on push: no - rate-limited, check often `null`; never gates merge.
-- Not a required status check. Fix code and push; it resolves its own threads. **Never reply in CodeRabbit threads.**
+- Not a required status check. Follows the `pr-review-merge` review stop rule: fix code, push, then resolve its threads via GraphQL. **Never reply in CodeRabbit threads.**
+
+**cubic** (`cubic-dev-ai[bot]`, check `cubic · AI code reviewer`):
+- Re-reviews on push: no - advisory; never gates merge.
+- Not a required status check. Same rules as CodeRabbit: the review stop rule, fix code, push, resolve its threads via GraphQL. **Never reply in cubic threads.**
 
 **claude-review** (`claude[bot]`, advisory AI review workflow):
 - Re-reviews on push: yes
@@ -127,7 +131,7 @@ No human reviewers on this repo.
 ### CI Patterns
 
 - **Required (merge-gating) checks**: `skills/assess pytest`, `scripts/ pytest`, `plugin contract pytest`, `ruff + mypy gates`, `Validate PR title`, `floor enforcement`, `floor self-anchor`, `windows suites + smoke runs`.
-- **Non-blocking checks**: `CodeRabbit`, `Auto-label from PR title`, `canary suite (semantic layer)`, `canary path filter`, `floor sign-off summary`, `floor sign-off` (gates indirectly via `floor enforcement`), `build`, `mutmut (assess core)`, `CodeQL (python)`, `CodeQL (javascript-typescript)`, `CodeQL (actions)`, `CodeQL`, `pip-audit`, `claude-review` (confirm its `Commit:` line matches the head).
+- **Non-blocking checks**: `CodeRabbit`, `cubic · AI code reviewer`, `Auto-label from PR title`, `canary suite (semantic layer)`, `canary path filter`, `floor sign-off summary`, `floor sign-off` (gates indirectly via `floor enforcement`), `build`, `mutmut (assess core)`, `CodeQL (python)`, `CodeQL (javascript-typescript)`, `CodeQL (actions)`, `CodeQL`, `pip-audit`, `claude-review` (confirm its `Commit:` line matches the head).
 - **`AI-readiness regression gate`**: effectively required and re-runs on every base advance; not in the branch-protection list, but `gh pr merge` is refused while it runs. Wait for it per PR, or merge with `--admin` once the eight required checks are green. Once `main` has a merge queue, enqueue instead (`gh pr merge <n> --match-head-commit <sha>`, never `--admin`, which either merges past the queue or is refused).
 - **Hot file on every PR**: `.claude-plugin/plugin.json` `.version`. Assign each teammate its target version at spawn (final) and merge sequentially, highest wins. Never give parallel PRs identical bumps: the last-merging PR bumps one step higher (or the wave bumps once at the end) so the standalone bundle republishes.
 

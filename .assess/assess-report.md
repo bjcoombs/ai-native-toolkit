@@ -43,7 +43,7 @@ skills/assess-followup: a coverage gate is enforced. Learn from: skills/assess, 
 
 _A readiness snapshot, not a verdict._ · Keyhole: 68 structural concerns (16 hidden coupling, 3 stale doc over complex code, 37 unactioned intent, 12 accretion ratchet), 3 safe zones.
 
-The toolkit still clears every Step gate on its own repository: CI runs the tests unmasked, ruff's `C901` at 15 and strict mypy gate both packages, coverage is enforced at 93% and 91%, and all six configured gates are stated in `CLAUDE.md`, so an agent learns the rules before it trips them. This snapshot is the first with scc, and it brought `skills/ghsync/scripts/ghsync.sh` and `skills/ghreport/scripts/ghreport.sh` into view for the first time: the two shell skills now lead the hotspot list. The next step is housekeeping rather than structure: 113 untracked suppressions now hold the linter practice at Partly in place, and 35 of them are the `# noqa: E402` lines in the two prescribed Python files below.
+The toolkit still clears every Step gate on its own repository: CI runs the tests unmasked, ruff's `C901` at 15 and strict mypy gate both packages, coverage is enforced at 93% and 91%, and all six configured gates are stated in `CLAUDE.md`, so an agent learns the rules before it trips them. This snapshot is the first with scc, and it brought `skills/reposync/scripts/reposync.sh` and `skills/ghreport/scripts/ghreport.sh` into view for the first time: the two shell skills now lead the hotspot list. The next step is housekeeping rather than structure: 113 untracked suppressions now hold the linter practice at Partly in place, and 35 of them are the `# noqa: E402` lines in the two prescribed Python files below.
 
 _Note: Mutation testing was not run. The "Coverage gates and truth pressure" practice is capped at Partly in place, and truth pressure remains unproven._
 
@@ -73,7 +73,7 @@ Action 3 is the accretion fix where it is safe. `ghreport.sh` was invisible to e
 
 [![Complexity hotspot](./complexity-heatmap.svg)](./complexity-heatmap.svg)
 
-The two shell skills, `ghsync.sh` and `ghreport.sh`, now lead the hotspots beside `complexity-treemap.py` and `fleet.py`; per-function ccn p95 is 10, under the ruff `C901` gate at 15.
+The two shell skills, `reposync.sh` and `ghreport.sh`, now lead the hotspots beside `complexity-treemap.py` and `fleet.py`; per-function ccn p95 is 10, under the ruff `C901` gate at 15.
 
 No hatching visible - mutation analysis was not run. The hatching would mark covered-but-unpinned code (tests that execute without constraining). Run `/assess` and accept the mutation offer to enable it.
 
@@ -137,7 +137,7 @@ Each tick is one merged change, oldest first, so a run of ticks merged without r
 - **Churn window chosen:** last 12mo
 - **Complexity profile:** per-function ccn p95 10 (max 64, `scan_ci_checks` in `skills/assess/scripts/lib/ci_checks.py`); file-aggregate ccn p95 117 (max 300); p95 est. tokens 8,184 (max 50,044; code 23,492, data 50,044); p95 NLOC 426 (max 6,124; code 1,644, data 6,124)
 - **Top hotspots** (composite `sqrt(effective_ccn) × sqrt(1 + commits) × sqrt(est_tokens)`, with `effective_ccn` the file aggregate weighted toward its worst function: a sub-linear blend of complexity, recent churn, and context-window size, so a file high on *multiple* axes - big AND complex AND churning - is the worst keyhole and leads; a frozen-but-complex file ranks below an equally-sized active one; a churny-but-trivial file can't top on churn alone; and a big-but-simple-stable file can't top on size alone; a co-change breadth term was tested and left out, see the assess skill's `references/hotspot-cochange-experiment.md`). `est_tokens` is the char-based estimate (~chars/4), `ccn` here is the **file aggregate**; the worst single function per file is in parentheses:
-  1. `skills/ghsync/scripts/ghsync.sh` - 16,221 est. tokens (1,134 NLOC), ccn ~224 (approximate), 12 commits in window
+  1. `skills/reposync/scripts/reposync.sh` - 16,221 est. tokens (1,134 NLOC), ccn ~224 (approximate), 12 commits in window
   2. `skills/assess/scripts/complexity-treemap.py` - 17,550 est. tokens (808 NLOC), aggregate ccn 203 (worst function `write_stats` 15), 81 commits in window
   3. `skills/fleet/scripts/fleet.py` - 11,781 est. tokens (648 NLOC), aggregate ccn 164 (worst function `main` 54), 39 commits in window
 - **Size units:** NLOC above; `fleet.py` is 863 physical lines and `ghreport.sh` 997.
@@ -154,14 +154,14 @@ Coverage gate: `scripts/pyproject.toml:47` (`[tool.coverage.report] fail_under` 
 
 | File | Risk | Test Signal | Suggested Action |
 |------|------|-------------|------------------|
-| `skills/ghsync/scripts/ghsync.sh` | High | Unsupported (no report; no sibling or parallel-tree test found) | Measure coverage |
+| `skills/reposync/scripts/reposync.sh` | High | Unsupported (no report; no sibling or parallel-tree test found) | Measure coverage |
 | `skills/assess/scripts/complexity-treemap.py` | High | Test file present, coverage unmeasured | Measure coverage |
 | `skills/fleet/scripts/fleet.py` | High | Test file present, coverage unmeasured | Measure coverage |
 | `skills/ghreport/scripts/ghreport.sh` | Medium | Unsupported (no report; no sibling or parallel-tree test found) | Measure coverage |
 | `skills/assess/scripts/lib/ci_checks.py` | Medium | Test file present, coverage unmeasured | Measure coverage |
 | `skills/assess/scripts/lib/scan_registry.py` | Medium | Test file present, coverage unmeasured | Measure coverage |
 
-The shell skills do have tests, under `tests/test_ghsync*.py` and `tests/test_ghreport*.py`; the scan reads only sibling and parallel-tree paths, so it does not see them.
+The shell skills do have tests, under `tests/test_reposync*.py` and `tests/test_ghreport*.py`; the scan reads only sibling and parallel-tree paths, so it does not see them.
 
 #### Doc navigability
 
@@ -214,7 +214,7 @@ The headline and the keyhole summary measure **different things and are never co
 
 **Skill disclosure:** `agents/assess-layer-scorer.md` (agent): body over 500 lines, over 5000 tokens. `skills/assess/SKILL.md`, `skills/assess-findings/SKILL.md`, `skills/assess-followup/SKILL.md`, `skills/deslop/SKILL.md` (skills): over 5000 tokens. `skills/fleet/SKILL.md` (skill): over 5000 tokens, description over 1024 characters, and a reference reached only through another reference.
 
-**Skill script tests:** `skills/fleet` (6 scripts), `skills/ghreport` (1), `skills/ghsync` (1) and `skills/marathon` (1) are tested from outside the skill folder (`skills/assess/tests/`, `tests/`); those tests won't ship with the skill. Fix: move or copy the tests into each skill's folder.
+**Skill script tests:** `skills/fleet` (6 scripts), `skills/ghreport` (1), `skills/reposync` (1) and `skills/marathon` (1) are tested from outside the skill folder (`skills/assess/tests/`, `tests/`); those tests won't ship with the skill. Fix: move or copy the tests into each skill's folder.
 
 **Contributor files:** no contributing guide (the guide lives under `docs/contributing/`, with no root `CONTRIBUTING.md`) and no security policy. Next: a `CONTRIBUTING.md` that says how to build, test and shape a change, and a `SECURITY.md` that says how to report a vulnerability privately.
 
@@ -329,7 +329,7 @@ _... 5 more omitted; top 10 ranked rows in `.assess/run-context.json` `attention
 
 ### Additional Opportunities
 
-- Generate a line-coverage report where `/assess` can read it, and read it for `skills/ghsync/scripts/ghsync.sh`, `skills/assess/scripts/complexity-treemap.py` and `skills/fleet/scripts/fleet.py` first. (https://github.com/bjcoombs/ai-native-toolkit/issues/1210)
+- Generate a line-coverage report where `/assess` can read it, and read it for `skills/reposync/scripts/reposync.sh`, `skills/assess/scripts/complexity-treemap.py` and `skills/fleet/scripts/fleet.py` first. (https://github.com/bjcoombs/ai-native-toolkit/issues/1210)
 - Bring `.github/claude-review-instructions.md` to at most 200 always-on lines (252 now), keeping its check command. (https://github.com/bjcoombs/ai-native-toolkit/issues/1211)
 - Link the nine `skills/assess/scripts/lib/docs/*.md` module references from `skills/assess/scripts/lib/README.md`. (https://github.com/bjcoombs/ai-native-toolkit/issues/1212)
 - Bring the remaining untracked suppressions in the test tree (`skills/assess/tests/test_fleet_history.py` holds 7) under the cap. (https://github.com/bjcoombs/ai-native-toolkit/issues/1213)

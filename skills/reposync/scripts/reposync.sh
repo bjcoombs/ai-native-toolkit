@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ===================================================================
-# ghsync.sh - Bulk clone + sync every repo you can access on GitHub or GitLab
+# reposync.sh - Bulk clone + sync every repo you can access on GitHub or GitLab
 #
 # Discovers every repository you can access, deduplicates them, and clones
 # or fast-forward updates each into a worktree-friendly layout. Built for
@@ -44,7 +44,7 @@ set -euo pipefail
 # answers the API and save the list, then run --from-list <file> wherever
 # git can reach the host. --from-list makes no API call.
 #
-# Usage: ./ghsync.sh [--provider github|gitlab] [--root DIR] [--quiet]
+# Usage: ./reposync.sh [--provider github|gitlab] [--root DIR] [--quiet]
 #                    [--limit N] [--dry-run] [--list-repos] [--porcelain]
 #                    [--partial | --filter SPEC] [--shallow-since DATE]
 #                    [--active-since DURATION] [--porcelain-json]
@@ -106,7 +106,7 @@ set -euo pipefail
 #                    format; blank lines and # comments are ignored) instead
 #                    of discovering them. Clone URLs are built from --host:
 #                    https://<host>/<path>.git, or git@<host>:<path>.git when
-#                    GHSYNC_GIT_PROTOCOL=ssh. Needs no glab.
+#                    REPOSYNC_GIT_PROTOCOL=ssh. Needs no glab.
 # ===================================================================
 
 # Under Git Bash on Windows a native jq.exe writes CRLF line endings, and every
@@ -122,10 +122,11 @@ case "${OSTYPE:-}" in
         ;;
 esac
 
-# Names ghsync owns directly under the root, lowercase. The archived-repos
+# Names reposync owns directly under the root, lowercase. The archived-repos
 # cache is written on every real sync. The legacy status directory is no
-# longer created, but older ghsync versions still remove it at the start and
-# end of each run against the same root, so a checkout there would be lost.
+# longer created, but older versions (named ghsync before #1717) still remove
+# it at the start and end of each run against the same root, so a checkout
+# there would be lost.
 # gitlab_reject_unsafe_paths skips any path whose first segment is one of
 # these, so add a new root entry here, not as a bare literal.
 ARCHIVED_CACHE_NAME=".gh_archived_repos"
@@ -166,10 +167,21 @@ gitlab_only_flags=()
 # root, which also keys dedupe, the status files and the blacklist.
 PROVIDER=github
 
+# The environment variables were named GHSYNC_* before the rename to reposync
+# (#1717). An old name still works when the new one is unset, with a warning.
+if [ -z "${REPOSYNC_BLACKLIST+x}" ] && [ -n "${GHSYNC_BLACKLIST+x}" ]; then
+    echo "warning: GHSYNC_BLACKLIST is deprecated; use REPOSYNC_BLACKLIST" >&2
+    REPOSYNC_BLACKLIST=$GHSYNC_BLACKLIST
+fi
+if [ -z "${REPOSYNC_GIT_PROTOCOL+x}" ] && [ -n "${GHSYNC_GIT_PROTOCOL+x}" ]; then
+    echo "warning: GHSYNC_GIT_PROTOCOL is deprecated; use REPOSYNC_GIT_PROTOCOL" >&2
+    export REPOSYNC_GIT_PROTOCOL=$GHSYNC_GIT_PROTOCOL
+fi
+
 # Repositories to never sync (oversized, checkout issues, etc.).
-# Override per-machine by exporting GHSYNC_BLACKLIST as a space-separated
+# Override per-machine by exporting REPOSYNC_BLACKLIST as a space-separated
 # list of repository paths (for GitHub, the repo name) before running.
-read -r -a REPO_BLACKLIST <<< "${GHSYNC_BLACKLIST:-}"
+read -r -a REPO_BLACKLIST <<< "${REPOSYNC_BLACKLIST:-}"
 
 while [[ $# -gt 0 ]]; do
   case $1 in
@@ -790,7 +802,7 @@ read_from_list() {
 # default) would read .GIT as a stray git directory. A real project trips
 # this only through that case-folded .git rule (GitLab allows grp/.GIT); a
 # hand-edited --from-list line with a quote, a space, an absolute path or
-# ../ does. A first segment that names one of ghsync's own root entries
+# ../ does. A first segment that names one of reposync's own root entries
 # (RESERVED_ROOT_ENTRIES, in any case) is skipped too, so a checkout never
 # shares a directory with the archived-repos cache or the legacy status
 # directory; the same names deeper down (grp/.gh_sync_tmp) are safe.
@@ -823,7 +835,7 @@ gitlab_reject_unsafe_paths() {
 # on --host (host:8443) is the web and API port, so it stays in the HTTPS
 # URL but is dropped for SSH; set a custom SSH port in ~/.ssh/config.
 gitlab_clone_url() {
-    if [ "${GHSYNC_GIT_PROTOCOL:-https}" = ssh ]; then
+    if [ "${REPOSYNC_GIT_PROTOCOL:-https}" = ssh ]; then
         echo "git@${GITLAB_HOST%%:*}:$1.git"
     else
         echo "$GITLAB_SCHEME://$GITLAB_HOST/$1.git"
@@ -1188,19 +1200,19 @@ temp_dir=""
 # abort, and the trap's status then becomes the script's, so an abort exited
 # 0 with nothing on stdout and --porcelain read as an empty org (#1673). The
 # trap cannot see the abort, so every deliberate success after this point
-# goes through exit_ok (or sets ghsync_finished at the end of the script),
+# goes through exit_ok (or sets reposync_finished at the end of the script),
 # and the trap turns any other 0 into 1. A bare `exit 0` after this line
 # therefore exits 1: use exit_ok.
-ghsync_finished=false
+reposync_finished=false
 exit_ok() {
-    ghsync_finished=true
+    reposync_finished=true
     exit 0
 }
 on_exit() {
     local rc=$?
     rm -f "$all_repos_file" "$archived_repos_file" "$meta_file" "$meta_out_file" "$meta_out_file.heads"
     [ -z "$temp_dir" ] || rm -rf "$temp_dir"
-    if [ "$rc" -eq 0 ] && [ "$ghsync_finished" != true ]; then
+    if [ "$rc" -eq 0 ] && [ "$reposync_finished" != true ]; then
         rc=1
     fi
     exit "$rc"
@@ -1302,9 +1314,9 @@ fi
 temp_dir=$(mktemp -d)
 mkdir -p "$temp_dir/status"
 status_dir="$temp_dir/status"
-GHSYNC_STATUS_DIR="$status_dir"
+REPOSYNC_STATUS_DIR="$status_dir"
 
-export QUIET_MODE DRY_RUN GITHUB_DEV_PATH ORG PROVIDER GITLAB_HOST GITLAB_SCHEME GHSYNC_STATUS_DIR
+export QUIET_MODE DRY_RUN GITHUB_DEV_PATH ORG PROVIDER GITLAB_HOST GITLAB_SCHEME REPOSYNC_STATUS_DIR
 export CLONE_FILTER CLONE_SHALLOW_SINCE
 
 # Progress indicator
@@ -1380,7 +1392,7 @@ update_worktrees() {
                         elif git pull --ff-only origin "$current_branch" &>/dev/null; then
                             clear_line
                             echo "*** Updated worktree: $repo:$worktree"
-                            echo "$repo:$worktree" >> "${GHSYNC_STATUS_DIR}/worktree_updated"
+                            echo "$repo:$worktree" >> "${REPOSYNC_STATUS_DIR}/worktree_updated"
                         else
                             clear_line
                             echo "*** Failed to update worktree: $repo:$worktree"
@@ -1408,7 +1420,7 @@ ensure_worktree_structure() {
         clear_line
         echo "*** Repository $repo exists but doesn't have the worktree structure"
         echo "*** To fix: move it aside and run this script again"
-        echo "$repo" >> "${GHSYNC_STATUS_DIR}/wrong_structure"
+        echo "$repo" >> "${REPOSYNC_STATUS_DIR}/wrong_structure"
         return 1
     fi
 
@@ -1432,7 +1444,7 @@ update_repo() {
             cd "$main_path" &>/dev/null || {
                 clear_line
                 echo "*** Failed to cd to $main_path"
-                echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed"
+                echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed"
                 exit 1
             }
 
@@ -1443,7 +1455,7 @@ update_repo() {
             if ! git rev-parse --git-dir > /dev/null 2>&1; then
                 clear_line
                 echo "*** $repo is not a valid git repository"
-                echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed"
+                echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed"
                 exit 1
             fi
 
@@ -1459,7 +1471,7 @@ update_repo() {
                     clear_line
                     echo "*** $repo has uncommitted changes (will fetch but not pull)"
                 fi
-                echo "$repo" >> "${GHSYNC_STATUS_DIR}/uncommitted"
+                echo "$repo" >> "${REPOSYNC_STATUS_DIR}/uncommitted"
                 has_uncommitted=true
                 can_update=false
             fi
@@ -1480,7 +1492,7 @@ update_repo() {
                     clear_line
                     echo "*** $repo is not on default branch ($current_branch != $default_branch)"
                 fi
-                echo "$repo ($current_branch)" >> "${GHSYNC_STATUS_DIR}/skipped"
+                echo "$repo ($current_branch)" >> "${REPOSYNC_STATUS_DIR}/skipped"
                 non_default_branch=true
                 can_update=false
             fi
@@ -1490,7 +1502,7 @@ update_repo() {
                     clear_line
                     echo "*** Failed to fetch updates for $repo"
                 fi
-                echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed"
+                echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed"
                 exit 1
             fi
 
@@ -1498,7 +1510,7 @@ update_repo() {
                 if ! git branch -r | grep -q "origin/$default_branch"; then
                     clear_line
                     echo "*** Remote branch $default_branch does not exist for $repo"
-                    echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed"
+                    echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed"
                     exit 1
                 fi
 
@@ -1509,23 +1521,23 @@ update_repo() {
                     if [ "$DRY_RUN" = true ]; then
                         clear_line
                         echo "*** [DRY-RUN] Would update $repo"
-                        echo "$repo" >> "${GHSYNC_STATUS_DIR}/updated"
+                        echo "$repo" >> "${REPOSYNC_STATUS_DIR}/updated"
                     elif git pull --ff-only origin "$default_branch" &>/dev/null; then
                         if [ "$QUIET_MODE" = false ]; then
                             clear_line
                             echo "*** Updated $repo"
                         fi
-                        echo "$repo" >> "${GHSYNC_STATUS_DIR}/updated"
+                        echo "$repo" >> "${REPOSYNC_STATUS_DIR}/updated"
                     else
                         if [ "$QUIET_MODE" = false ]; then
                             clear_line
                             echo "*** Failed to update $repo"
                         fi
-                        echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed"
+                        echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed"
                         exit 1
                     fi
                 else
-                    echo "$repo" >> "${GHSYNC_STATUS_DIR}/current"
+                    echo "$repo" >> "${REPOSYNC_STATUS_DIR}/current"
                 fi
 
                 update_worktrees "$repo" "$default_branch"
@@ -1546,7 +1558,7 @@ update_repo() {
         else
             clear_line
             echo "*** $repo exists but is not a valid git repository"
-            echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed"
+            echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed"
         fi
     else
         # Clone new repo. The progress lines are per-repository chatter, so
@@ -1560,7 +1572,7 @@ update_repo() {
             if [ "$QUIET_MODE" = false ]; then
                 echo "*** [DRY-RUN] Would clone $repo into proper structure"
             fi
-            echo "$repo" >> "${GHSYNC_STATUS_DIR}/updated"
+            echo "$repo" >> "${REPOSYNC_STATUS_DIR}/updated"
         else
             mkdir -p "$main_path"
             mkdir -p "$repo_path/worktree"
@@ -1571,7 +1583,7 @@ update_repo() {
                 printf '%s\n' "$clone_out"
             fi
             if [ "$clone_ok" = true ]; then
-                echo "$repo" >> "${GHSYNC_STATUS_DIR}/updated"
+                echo "$repo" >> "${REPOSYNC_STATUS_DIR}/updated"
                 if [ "$QUIET_MODE" = false ]; then
                     clear_line
                     echo "*** Cloned $repo"
@@ -1583,9 +1595,9 @@ update_repo() {
                 # too long"; name the cause so it is not lost in the output.
                 case "$clone_out" in
                     *"Filename too long"*)
-                        echo "$repo (failed: path too long, see core.longpaths)" >> "${GHSYNC_STATUS_DIR}/failed" ;;
+                        echo "$repo (failed: path too long, see core.longpaths)" >> "${REPOSYNC_STATUS_DIR}/failed" ;;
                     *)
-                        echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed" ;;
+                        echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed" ;;
                 esac
                 # Remove only what this clone created: the checkout, the empty
                 # worktree dir, then each parent directory left empty up to
@@ -1603,7 +1615,7 @@ update_repo() {
 }
 
 # Clean up status files
-rm -f "${GHSYNC_STATUS_DIR}"/{updated,failed,skipped,uncommitted,current,worktree_updated,wrong_structure} 2>/dev/null || true
+rm -f "${REPOSYNC_STATUS_DIR}"/{updated,failed,skipped,uncommitted,current,worktree_updated,wrong_structure} 2>/dev/null || true
 
 # Apply limit if specified
 if [ "$REPO_LIMIT" -gt 0 ] && [ "$REPO_LIMIT" -lt "$total_repos" ]; then
@@ -1642,7 +1654,7 @@ for repo in "${repo_paths[@]}"; do
         " || {
             clear_line
             echo "*** Timeout processing $repo"
-            echo "$repo" >> "${GHSYNC_STATUS_DIR}/failed"
+            echo "$repo" >> "${REPOSYNC_STATUS_DIR}/failed"
             show_progress
         }
     } &
@@ -1703,4 +1715,4 @@ fi
 
 # Cleanup
 rm -rf "$temp_dir"
-ghsync_finished=true
+reposync_finished=true
