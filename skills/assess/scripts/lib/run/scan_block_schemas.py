@@ -36,6 +36,7 @@ from __future__ import annotations
 
 from lib.ci.ci_includes import KINDS, RENAME_BASES, STATUSES
 from lib.ci.merged_ci import MERGED_STATUSES
+from lib.run.scan_block_schemas_ci_tests import CI_TEST_FIELDS
 from lib.run.scan_block_schemas_controls import CHANGE_CONTROLS
 from lib.run.scan_block_schemas_tracker import TRACKER_EVIDENCE
 from lib.run_context_types import JsonDict
@@ -316,18 +317,7 @@ CI_CHECKS: JsonDict = {
         "off_trigger_check_commands": _field(
             _INT, "Unmasked CI check lines whose workflow or job does not run on ordinary changes "
             "(workflow_dispatch or schedule only, a manual GitLab job)."),
-        "enforced_test_runs": _field(
-            {"type": ["boolean", "null"]},
-            "Layer 5 level 1 (#1775): true when a CI line runs tests that can fail their job on "
-            "ordinary changes, null when none does but an unread command or one of the "
-            "enforced_check_runs null cases may run them, else false. A linter or type checker "
-            "alone reads false."),
-        "test_basis": _field(
-            {"enum": ["enforced_test", "included_jobs", "unknown_trigger", "check_may_pass",
-                      "script_not_found", "check_target", "unread_ci_system", "external_ci",
-                      "external_ci_marker", "not_enforced", "no_test_command", "no_ci"]},
-            "The reason for enforced_test_runs: as enforced_basis, with enforced_test (true) and "
-            "no_test_command (false)."),
+        **CI_TEST_FIELDS,
         "lint_runs": _field(
             {"type": ["boolean", "null"]},
             "Layer 3 level 1 (issue #782): true when a CI line runs a linter that can fail its job "
