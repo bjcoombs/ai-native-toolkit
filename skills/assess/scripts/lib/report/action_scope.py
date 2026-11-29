@@ -21,11 +21,12 @@ it. Only ``@`` handles count: an email address is not copied into a tracker item
 - ``root``: the owners of the shared CI files the checkout holds (GitHub Actions workflows,
   ``.gitlab-ci.yml``, ``Jenkinsfile``, ``.circleci/config.yml``, ``azure-pipelines.yml``). Where
   they differ, the owners of the most files, so one product's own workflow does not draw the
-  item; every owner set of a tie.
+  item; every owner set of a tie. Files with no owner count as one group, and no owner is named
+  when that group has the most files or ties for them.
 - ``unit``: every owner of every file the entry names.
 
 ``[]`` means file the item as it would be filed without CODEOWNERS: no file, no matching entry,
-no shared CI file, or an ``actions.json`` written before ``scope`` existed.
+no shared CI file, unowned shared CI files leading, or an ``actions.json`` written before ``scope`` existed.
 Tests: ``tests/test_action_scope.py``.
 """
 from __future__ import annotations
@@ -52,7 +53,7 @@ _HANDLE = re.compile(r"@[\w.-]+(?:/[\w.-]+)*")
 
 
 def _files(entry: Mapping[str, Any]) -> list[str]:
-    return sorted(posixpath.normpath(p) for p in action_paths(entry))
+    return sorted({posixpath.normpath(p) for p in action_paths(entry)})
 
 
 def _ci(files: Sequence[str] | frozenset[str]) -> list[str]:
@@ -98,6 +99,9 @@ def action_owners(entry: Mapping[str, Any], repo_root: Path) -> list[str]:
         return []
     if scope == UNIT:
         return list(dict.fromkeys(o for f in _files(entry) for o in _handles(text, f)))
-    owned = Counter(h for f in _ci(repo_files(repo_root)) if (h := _handles(text, f)))
-    most = max(owned.values(), default=0)
-    return list(dict.fromkeys(o for handles, n in owned.items() if n == most for o in handles))
+    # () is the vote of a file no handle owns
+    votes = Counter(tuple(sorted(set(_handles(text, f)))) for f in _ci(repo_files(repo_root)))
+    most = max(votes.values(), default=0)
+    if votes[()] == most:
+        return []
+    return sorted({o for handles, n in votes.items() if n == most for o in handles})

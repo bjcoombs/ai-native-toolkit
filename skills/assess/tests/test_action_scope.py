@@ -116,6 +116,29 @@ def test_root_owners_are_those_of_most_shared_ci_files_and_all_of_a_tie(tmp_path
     assert action_owners({"scope": "root"}, repo) == ["@acme/platform"]
 
 
+@pytest.mark.parametrize("unowned", [["ci.yml", "lint.yml"], ["ci.yml", "lint.yml", "docs.yml"]])
+def test_unowned_shared_ci_files_vote_so_product_workflows_do_not_draw_a_root_item(
+    tmp_path: Path, unowned: list[str],
+) -> None:
+    repo = _monorepo(tmp_path, ".github/workflows/billing.yml @acme/billing\n.github/workflows/search.yml @acme/search\n")
+    for name in [*unowned, "billing.yml", "search.yml"]:
+        (repo / ".github/workflows" / name).write_text("x\n", encoding="utf-8")
+    assert action_owners({"scope": "root"}, repo) == []  # unowned files tie or lead
+
+
+def test_one_owner_set_written_in_two_orders_counts_once(tmp_path: Path) -> None:
+    repo = _monorepo(tmp_path, ".github/workflows/ci.yml @a @b\n.github/workflows/lint.yml @b @a\n"
+                               ".github/workflows/billing.yml @acme/billing\n")
+    for name in ("lint.yml", "billing.yml"):
+        (repo / ".github/workflows" / name).write_text("x\n", encoding="utf-8")
+    assert action_owners({"scope": "root"}, repo) == ["@a", "@b"]
+
+
+def test_one_ci_file_spelled_two_ways_is_still_a_root_action() -> None:
+    files = [".github/workflows/ci.yml", "./.github/workflows/ci.yml"]
+    assert action_scope({"finding": "lying_map", "files": files}, {}) == "root"
+
+
 def test_owners_of_a_unit_action_and_the_cases_that_name_none(tmp_path: Path) -> None:
     repo = _monorepo(tmp_path)
     both = {"scope": "unit", "files": ["plugins/search/src/find.py", "plugins/billing/src/pay.py"]}
