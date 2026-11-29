@@ -391,8 +391,9 @@ def render_trend(runs: Sequence[TrendRun], steps: Sequence[int] = ()) -> str:
         body.extend(parts)
         cursor += height
     desc = ("Line chart of each fleet group's lowest Step over its measured repositories across dated "
-            "fleet runs, oldest on the left, never an average; a line breaks where the maturity-model "
-            "version changes, older runs without stored Steps are named, not drawn, and runs where a "
-            "group has no measured repository are listed on a hatched note, not drawn at Step 0.")
+            "fleet runs. The oldest run is on the left, and a point is never an average. A line "
+            "breaks where the maturity-model version changes. Older runs without stored Steps are "
+            "named, not drawn. A hatched note lists runs where a group has no measured repository; "
+            "they are not drawn at Step 0.")
     return svg.document(WIDTH, float(int(cursor + PAD)), TITLE, desc, body, scope=SCOPES["trend"],
                         style=svg.theme_style(SERIES_ROLES), defs=THEMED_HATCH)

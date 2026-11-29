@@ -67,7 +67,11 @@ def _kind(sentence: str, rules: dict) -> str:
 
 
 def _too_long(rule: dict, sentence: str, words: list, rules: dict) -> bool:
-    return len(_words(sentence)) > rule["max_words"]
+    if "description" not in rule["applies_to"]:
+        return len(_words(sentence)) > rule["max_words"]
+    # A description's list items, split at a semicolon, are measured one at a time.
+    marks = "".join(re.escape(m) for m in rules["sentences"]["description_item_marks"])
+    return any(len(_words(item)) > rule["max_words"] for item in re.split(rf"[{marks}]", sentence))
 
 
 def _stacked(rule: dict, sentence: str, words: list, rules: dict) -> bool:
@@ -99,11 +103,14 @@ def _passive(rule: dict, sentence: str, words: list, rules: dict) -> bool:
 
 def _ing_noun(rule: dict, sentence: str, words: list, rules: dict) -> bool:
     d = rule["detect"]
+    joins = {*d["after_determiners"], *d["after_prepositions"], *d["determiner_then"]}
     for i, w in enumerate(words[1:], start=1):
         if not w.endswith("ing") or w in d["not_ing_forms"] or len(w) < 5:
             continue
         before = words[i - 1]
         after = words[i + 1] if i + 1 < len(words) else None
+        if w in d["participial_adjectives"] and after is not None and after not in joins:
+            continue  # an adjective before its noun
         if before in d["after_prepositions"] or (
             before in d["after_determiners"] and (after is None or after in d["determiner_then"])
         ):
@@ -218,6 +225,37 @@ def test_clean_fixture_passes():
 ])
 def test_passive_in_a_description_is_advice_not_a_breach(sentence):
     assert _check(sentence, _rules()) == [("active-voice", "advice", sentence)]
+
+
+def test_a_description_list_measures_each_item_but_an_instruction_is_one_sentence():
+    item = " ".join(["word"] * 20)
+    assert _check(f"The scan found {item}; {item}.", _rules()) == []
+    long_item = " ".join(["word"] * 26)
+    assert [r for r, _, _ in _check(f"The scan found {long_item}; x.", _rules())] == ["description-length"]
+    assert ("instruction-length", "breach") in {(r, s) for r, s, _ in _check(f"Run {item}; {item}.", _rules())}
+
+
+def test_the_passive_is_used_is_flagged():
+    # A short regular participle fails the ending check's length guard, so the file lists it (#1735).
+    sentence = "A lock file is used for every build."
+    assert _check(sentence, _rules()) == [("active-voice", "advice", sentence)]
+
+
+@pytest.mark.parametrize("sentence", [
+    "The scan reads a list of existing files.",
+    "The report names the check for missing tests.",
+    "The page shows the number of failing jobs.",
+])
+def test_a_participial_adjective_before_its_noun_is_no_ing_noun(sentence):
+    assert _check(sentence, _rules()) == []
+
+
+@pytest.mark.parametrize("sentence", [
+    "The scan stops after missing the deadline.",
+    "The job ends without failing.",
+])
+def test_a_listed_adjective_used_as_a_noun_is_still_flagged(sentence):
+    assert ("no-ing-nouns", "breach", sentence) in _check(sentence, _rules())
 
 
 @pytest.mark.parametrize("sentence", [

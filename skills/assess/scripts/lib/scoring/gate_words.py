@@ -56,10 +56,9 @@ GATE_NOUN = {
 }
 
 GATE_TASK = {
-    "instructions": "commit an instruction file, such as AGENTS.md, that names the agent's check, loads at "
-                    "most 200 lines at launch and keeps claims true",
+    "instructions": "commit an AGENTS.md or CLAUDE.md that names the agent's check, stays true and loads at most 200 lines",
     "ci_runs_tests": "make CI turn red when a check breaks",
-    "review": "commit an AI review step in CI, or review each change before it is merged",
+    "review": "commit an AI review step in CI, or review each change before you merge it",
     "linters": "run a linter in CI",
     "secrets_guard": "configure a secrets guard, such as a secret scan in pre-commit or CI",
     "coverage_gate": "enforce a coverage gate in CI",

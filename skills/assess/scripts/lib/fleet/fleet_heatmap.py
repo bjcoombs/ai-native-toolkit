@@ -315,7 +315,7 @@ def render_heatmap(groups: Sequence[GroupRow], columns: Sequence[Column],
         if comparison["note"]:
             notes.append(comparison["note"])
         else:
-            notes.append("change since the earlier run is shown under each level: +n / -n, "
+            notes.append("under each level, the change since the earlier run: +n / -n, "
                          "= unchanged, new, was n / was ? (the level was known / unknown)")
         if comparison["removed_groups"]:
             notes.append("groups in the earlier run only: " + ", ".join(comparison["removed_groups"]))

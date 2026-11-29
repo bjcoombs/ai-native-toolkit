@@ -59,6 +59,10 @@ class TestAssessBuild:
         # skills/assess/changes/ is release tooling input (#1011), not skill content.
         assert not any(n.startswith("assess/changes/") for n in assess_zip.namelist())
 
+    def test_plain_language_rules_present(self, assess_zip):
+        # lib/plain_language.py reads the copy beside the skill first (#1735).
+        assert "assess/references/plain-language-rules.yaml" in assess_zip.namelist()
+
     def test_scripts_present(self, assess_zip):
         names = assess_zip.namelist()
         assert any(n.startswith("assess/scripts/") for n in names)

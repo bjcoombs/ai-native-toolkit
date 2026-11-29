@@ -173,8 +173,8 @@ def coverage_line(coverage: Coverage | None, scanned: int) -> str:
     c = coverage
     text = (f"**Coverage:** {c['assessed']} of {c['discoverable']} discoverable repositories were "
             f"assessed. Not yet assessed: {c['archived_or_empty']} archived or empty (skipped by "
-            f"ghsync), {c['not_cloned']} discovered but not cloned, {c['failed_scan']} cloned but "
-            f"could not be scanned, {c['excluded_by_filters']} excluded by filters.")
+            f"ghsync); {c['not_cloned']} discovered but not cloned; {c['failed_scan']} cloned but "
+            f"could not be scanned; {c['excluded_by_filters']} excluded by filters.")
     if c["not_in_listing"]:
         text += (f" {_repos(c['not_in_listing'])} scanned here "
                  f"{'is' if c['not_in_listing'] == 1 else 'are'} not in the listing and not counted above.")

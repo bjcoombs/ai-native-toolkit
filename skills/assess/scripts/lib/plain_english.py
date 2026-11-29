@@ -25,6 +25,12 @@ null reading means). The ``why``
 and ``whys`` texts are left out: each was approved by the maintainer under #939, so a shorter
 one is proposed and joins the lint only once approved, by its key in ``APPROVED_WHYS``.
 
+``rendered_lines()`` (#1735) is every string code renders as prose: ``fixed_lines()``, the
+next-step guidance and measure hints, the shipped models' ``decides`` and ``blind_to`` lines and
+the prose in the top card's and the fleet page's sources (``lib/plain_language_pages.py``). ``tests/test_plain_english.py`` lints it, and
+``tests/test_plain_language.py`` applies the plain-language rules file to it
+(``lib/plain_language.py``).
+
 ``untranslated_tokens(english, translation)`` serves the findings template's translation rule
 (the labelled translation under the English summary, #1174): it returns each token of the
 English that must appear unchanged in the translation and does not, in order. Those are the
@@ -42,7 +48,7 @@ import re
 from typing import TypedDict
 
 
-__all__ = ["APPROVED_WHYS", "CRITICAL_WORDS", "CRITICAL_WORD_EXEMPT", "IDIOMS", "MAX_WORDS", "MANIFEST_PROSE", "PlainIssue", "fixed_lines", "lint",
+__all__ = ["APPROVED_WHYS", "CRITICAL_WORDS", "CRITICAL_WORD_EXEMPT", "IDIOMS", "MAX_WORDS", "MANIFEST_PROSE", "PlainIssue", "fixed_lines", "lint", "rendered_lines",
            "critical_words", "manifest_lines", "untranslated_tokens"]
 
 # Long sentences are the first thing a reader in a second language loses track of.
@@ -135,6 +141,43 @@ def fixed_lines() -> dict[str, str]:
         out.update({f"{source}.{k}": str(v) for k, v in table.items()})
     out.update(_rendered())
     return out
+
+
+def _guidance_lines() -> dict[str, str]:
+    """The next-step guidance for every criterion of the shipped models, and each measure hint."""
+    from lib.scoring.levels import load_levels
+    from lib.scoring.next_step_guidance import guidance, measure_hint
+    from lib.scoring.next_step_guidance_outside import ELSEWHERE_CONDITIONS, ELSEWHERE_SIGNALS, not_found_note
+    from lib.scoring.signal_grades import DEFAULT_LEVELS
+    out: dict[str, str] = {}
+    for path in (DEFAULT_LEVELS, *sorted((DEFAULT_LEVELS.parent / "profiles").glob("*.toml"))):
+        model = load_levels(path)
+        for row in model["rows"]:
+            for level in row["levels"]:
+                for c in level["criteria"]:
+                    words = guidance(c["signal"], c["op"], c["value"])
+                    key = f"guidance.{c['signal']}.{c['op']}.{c['value']}"
+                    if words:
+                        out[f"{key}.change"], out[f"{key}.done_when"] = words["change"], words["done_when"]
+                    out[f"hint.{c['signal'].split('.', 1)[0]}"] = measure_hint(c["signal"])
+        for kind, entries in (("row", model["rows"]), ("step", model.get("steps", []))):
+            for entry in entries:
+                name = entry.get("id", entry.get("step"))
+                for line in ("decides", "blind_to"):
+                    if isinstance(entry.get(line), str):
+                        out[f"{path.stem}.{kind}.{name}.{line}"] = str(entry.get(line))
+    for where in (*ELSEWHERE_CONDITIONS.values(), *ELSEWHERE_SIGNALS.values()):
+        out[f"not_found.{where[:24]}"] = not_found_note(where)
+    return out
+
+
+def rendered_lines() -> dict[str, str]:
+    """Every string /assess code renders as prose (#1735): ``fixed_lines()``, the next-step
+    guidance and measure hints, the shipped models' ``decides`` and ``blind_to`` lines, and the
+    prose in the top card's and the fleet page's sources (``lib.plain_language_pages``). ``lint``
+    and the plain-language rules (``lib.plain_language``) read it."""
+    from lib.plain_language_pages import card_source_lines, page_lines
+    return {**fixed_lines(), **_guidance_lines(), **card_source_lines(), **page_lines()}
 
 
 _LINK_TARGET = re.compile(r"\]\(([^)]+)\)")

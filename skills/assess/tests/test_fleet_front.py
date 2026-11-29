@@ -77,7 +77,7 @@ def _lifts(*entries: tuple[str, int]) -> dict[str, Any]:
 def test_gates_are_summed_and_ranked_most_repositories_first_then_by_id() -> None:
     ranked = gate_lifts(_lifts(("b", 2), ("a", 1), ("c", 3), ("a", 1), ("instructions", 4)))
     assert [(g["gate"], g["repos"]) for g in ranked] == [("instructions", 4), ("c", 3), ("a", 2), ("b", 2)]
-    assert ranked[0]["task"].startswith("commit an instruction file")  # the top card's wording (#1252)
+    assert ranked[0]["task"].startswith("commit an AGENTS.md or CLAUDE.md")  # the top card's wording (#1252)
     assert ranked[1]["task"] == "make the c gate hold"
     assert gate_lifts({}) == []
 

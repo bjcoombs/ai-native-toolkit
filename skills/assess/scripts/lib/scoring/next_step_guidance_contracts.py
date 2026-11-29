@@ -12,8 +12,9 @@ from __future__ import annotations
 
 CONTRACT_FLAGS: dict[str, tuple[str, str]] = {
     "doc_staleness.kept_true.present": (
-        "Add a CI step that regenerates the generated files and docs and then runs "
-        "`git diff --exit-code`, or run the doc examples as tests (`pytest --doctest-modules`).",
+        "Add a CI step that regenerates generated files and docs, then runs "
+        "`git diff --exit-code`. Tests that run the doc examples (`pytest --doctest-modules`) "
+        "also count.",
         "A CI job regenerates files and stops on a diff, runs a verify script paired with an "
         "update script, or runs doc examples as tests."),
     "api_compat.present": (
@@ -22,10 +23,10 @@ CONTRACT_FLAGS: dict[str, tuple[str, str]] = {
         "check its output and `exit 1` when it lists a change. `japicmp` needs an `--error-on-*` "
         "flag or a `breakBuild*` setting set to true. Or commit a test that pins the public exports "
         "(`assert set(__all__) == set(EXPECTED_ALL)`) and run the tests in CI.",
-        "A CI job runs a compatibility tool that turns the job red on a breaking change, or a committed test "
-        "compares the public exports with a fixed list and CI runs the tests."),
+        "A CI job runs a compatibility tool that turns it red on a breaking change. Or a committed "
+        "test compares the public exports with a fixed list, and CI runs it."),
 }
 
 API_COMPAT_HINT = ("Not measured (`tests_not_read`) when a test pins the public exports but whether "
-                   "CI runs tests is not settled, and (`ci_not_read`) when a compatibility tool is "
+                   "CI runs tests is not settled. Not measured (`ci_not_read`) when a compatibility tool is "
                    "named in a build file and a CI file this reader cannot follow may run it.")

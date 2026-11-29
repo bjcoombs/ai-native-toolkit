@@ -218,6 +218,8 @@ SKILLS: dict[str, dict[str, Any]] = {
             "references/assess-layer-scorer.md": "agents/assess-layer-scorer.md",
             "references/assess-findings.md": "skills/assess-findings/SKILL.md",
             "references/assess-followup.md": "skills/assess-followup/SKILL.md",
+            # lib/plain_language.py reads the rules beside this skill first (#1735).
+            "references/plain-language-rules.yaml": "skills/deslop/references/plain-language-rules.yaml",
             # The two sub-skills point at their own references/ files (#1408). Each
             # lands beside its sub-skill body, so the pointer resolves unchanged.
             **_sub_skill_references(

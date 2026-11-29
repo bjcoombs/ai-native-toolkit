@@ -9139,7 +9139,7 @@
       "name": "candidate_dead_weight",
       "title": "Candidate dead weight",
       "order": 8,
-      "action": "check that the code is used, and delete it if it is not",
+      "action": "check whether anything calls the code before you delete it",
       "mode": "verify_then_retire",
       "concern": true,
       "inputs": [

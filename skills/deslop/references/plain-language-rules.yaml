@@ -1,5 +1,6 @@
 # Plain-language rules for `/deslop --plain`. Data only: no code, no anchors, no
-# tags, so a linter can apply the file with no model. No /assess code reads it yet.
+# tags, so a linter can apply the file with no model. The /assess test suite applies
+# it to the text /assess code renders.
 #
 # Each rule has an `id` that findings cite, a `statement` a writer follows, and
 # `applies_to`, which maps a sentence kind to a severity: `breach` must be fixed,
@@ -15,6 +16,10 @@ source: >-
 sentences:
   # A sentence ends at one of these marks followed by a space or the end of the text.
   end_marks: [".", "!", "?"]
+  # In a description, a semicolon separates the items of a list, and the length
+  # rule measures each item as its own sentence. In an instruction, it joins two
+  # instructions (see `one-instruction`).
+  description_item_marks: [";"]
   # A backticked span (a command, a path, an id) counts as one word.
   code_span_is_one_word: true
   # A sentence is an instruction when its first word is one of these verbs, or it
@@ -62,9 +67,11 @@ rules:
       # One of these words may stand between the be form and the participle.
       may_come_between: [not, then, also, always, never, now, only, first, still]
       participle_endings: [ed, en]
-      irregular_participles: [built, done, found, given, held, kept, known, left,
-                              made, met, put, read, run, said, seen, sent, set,
-                              shown, taken, told, written]
+      # Participles the ending check misses: irregular forms, and short regular
+      # ones such as "used" that the length guard skips ("is used" is passive).
+      irregular_participles: [built, done, found, given, held, kept, known, led,
+                              left, made, met, put, read, run, said, seen, sent,
+                              set, shown, taken, told, used, written]
       # Words with a participle ending that are not participles.
       not_participles: [open, often, even, seven, ten, then, red, need, seed,
                         speed, hundred, token, green, between, indeed,
@@ -83,6 +90,11 @@ rules:
       # `determiner_then` follows ("the testing of", "the merging is").
       after_determiners: [a, an, its, our, the, their, these, this, those, your]
       determiner_then: [of, is, are, was, were]
+      # These -ing words are adjectives when a noun follows them ("a list of
+      # existing files", "the check for missing tests"). One is a noun use only
+      # when the sentence ends, or a determiner or preposition follows it.
+      participial_adjectives: [existing, failing, following, matching, missing,
+                               pending, remaining]
       not_ing_forms: [anything, bring, ceiling, during, evening, everything,
                       king, morning, nothing, ring, sibling, something, spring,
                       string, strings, thing, things, wing]

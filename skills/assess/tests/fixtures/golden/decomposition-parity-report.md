@@ -10,7 +10,7 @@ Blocks Step 2: no committed instruction file names the agent's check, loads at m
 
 Since last run: gate changes [not known](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#not-measured); closed actions not known (no baseline is committed yet, and this run's result cannot be recorded as one).
 
-Start here: [Commit an instruction file, such as AGENTS.md, that names the agent's check, loads at most 200 lines at launch and keeps claims true](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
+Start here: [Commit an AGENTS.md or CLAUDE.md that names the agent's check, stays true and loads at most 200 lines](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
 
 Done when: the next `/assess` run reads that instructions name a check in 200 lines, no claim untrue.
 
@@ -194,7 +194,7 @@ Each Step and practice opens with the decision it supports, then the evidence cl
 
 **CI ignores test failures**: hazard not measured.
 
-- Decides: Whether CI lets a test step end red without stopping the change; while it does, the CI test gate does not hold.
+- Decides: Whether CI lets a test step end red while the change goes on. While it does, the CI test gate does not hold.
 - Evidence (static): 1 condition, not measured 1.
 - Limits: Static evidence shows the setting that ignores a red step, not how often it hid one. Runtime evidence from CI runs would show that.
 

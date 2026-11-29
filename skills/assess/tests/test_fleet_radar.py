@@ -204,7 +204,7 @@ def test_a_parent_and_its_child_both_draw_but_no_total_counts_a_repository_twice
     assert "ownership view, in Grp, 2 repositories" in radars[1]
     # the same two repositories sit in both units: counted once, not once per level of nesting
     assert fr.in_place(view).startswith("In place: 2 of the run's 2 repositories ")
-    assert "Units nest: a unit counts every repository below it" in fr.caption(view)
+    assert "Units nest: a unit counts every repository below it." in fr.caption(view)
     assert "| Practice | Grp | Sub (in Grp) |" in fr.table(view)
     flat = fr.radar_view(_data([_unit("ownership/a", "A", 2, {"docs": (1, 2)})], total=2))
     assert "Units nest" not in fr.caption(flat)
