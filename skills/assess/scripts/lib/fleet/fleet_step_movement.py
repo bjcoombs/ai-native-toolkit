@@ -27,13 +27,21 @@ sentence, never by its path. Two hashed runs that share no repository id (anothe
 every repository added and removed. A stored Step this model lacks (an earlier model with more
 Steps) gets its own row and column, so the cells still sum to the repositories in both runs.
 
+**Older scans (#1816).** A re-score applies this run's rules to stored signals; it cannot read
+the commit again. When the earlier scan came from an older scanner
+(``signal_meaning.older_scan``), the re-scored Step settles nothing, whether or not it equals the
+Step now. A move on the same clean commit, neither run reading the platform, is not the
+repository's and counts in ``rule_only``. Any other move, and every repository of an older run
+without ``level.json``, sits in the ``not_comparable`` row: neither up, down nor same. That row is
+drawn only when it holds a count.
+
 No repository is named, so the SVG reads the same in ``--full``, counts-only and hashed
 output (a hashed run joins only under one ``--hash-salt``).
 
-`step_moves(model, earlier, data, reasons)` -> `StepMoves` (`comparable`, `reasons`, `steps`,
-`split`, `rescored`, `cells`: `then`, `now`, `count`, `rule_only`; lanes are Step numbers as
-strings or `not_measured`, `added`, `removed`). `render(moves)` -> `step-movement.svg`, the
-stable entry point the fleet page (#946) calls; `in_place(moves)` the report's opening line.
+`step_moves(model, earlier, data, reasons, rows)` (``rows``: this run's repository rows) ->
+`StepMoves` (`comparable`, `reasons`, `steps`, `split`, `rescored`, `cells`: `then`, `now`,
+`count`, `rule_only`; lanes are Step numbers as strings or `not_measured`, `added`, `removed`,
+and for `then` `not_comparable`). `render(moves)` -> `step-movement.svg`, the stable entry point the fleet page (#946) calls; `in_place(moves)` the report's opening line.
 Tests: `tests/test_fleet_step_diagrams.py`.
 """
 from __future__ import annotations
@@ -52,6 +60,7 @@ from lib.fleet.fleet_level import repo_level
 from lib.fleet.runner import STATUS_OK, FleetRow
 from lib.scoring.levels import MaturityModel
 from lib.signal_aliases import aliased
+from lib.signal_meaning import older_scan
 from lib.vocabulary import IN_PLACE
 
 FILE = "step-movement.svg"
@@ -65,7 +74,11 @@ NO_JOIN = ("the two runs hashed repository ids under different salts, so no repo
            "(compare runs that used one --hash-salt)")
 
 NOT_MEASURED, ADDED, REMOVED = "not_measured", "added", "removed"
-LANE_TEXT = {NOT_MEASURED: "Not measured", ADDED: "New in this run", REMOVED: "Not in this run"}
+NOT_COMPARABLE = "not_comparable"  # a row only: an older scan the move cannot be read from (#1816)
+LANE_TEXT = {NOT_MEASURED: "Not measured", NOT_COMPARABLE: "Not comparable", ADDED: "New in this run",
+             REMOVED: "Not in this run"}
+OLDER_NOTE = ("Not comparable: an older scanner wrote the earlier scan. "
+              "Its move cannot be read, so it counts as neither up nor down.")
 
 PAD = 16.0
 HEAD_W = 150.0
@@ -80,7 +93,7 @@ ROLES: dict[str, tuple[str, str]] = {
 
 
 class MoveCell(TypedDict):
-    then: str  # a Step number as a string, or not_measured / added
+    then: str  # a Step number as a string, or not_measured / not_comparable / added
     now: str  # a Step number as a string, or not_measured / removed
     count: int
     rule_only: int  # of ``count``, the moves the rule change alone explains
@@ -106,6 +119,19 @@ def _rescored(model: MaturityModel, row: FleetRow) -> int | None:
     return repo_level(model, cast(FleetRow, {**row, "scans": aliased(scans)}))["step"]
 
 
+def _older(then: FleetRow, now: FleetRow | None) -> bool:
+    version = then.get("signals_schema_version")
+    current = now.get("signals_schema_version") if now is not None else None
+    return then["status"] == STATUS_OK and older_scan(then.get("scans"), version,
+                                                     version if current is None else current)
+
+
+def _same_commit(then: FleetRow, now: FleetRow | None) -> bool:
+    """Both runs scanned one clean commit, so the repository's files are the same."""
+    return (now is not None and bool(then.get("head_sha")) and then.get("head_sha") == now.get("head_sha")
+            and then.get("dirty") is False and now.get("dirty") is False)
+
+
 def _rule_bridge(model: MaturityModel, earlier: FleetRun, data: Mapping[str, Any],
                  reasons: Sequence[str]) -> tuple[list[str], bool]:
     """``(blocking, rescored)``: the comparison's reasons that are not rule reasons, and whether the
@@ -124,8 +150,9 @@ def _rule_bridge(model: MaturityModel, earlier: FleetRun, data: Mapping[str, Any
 
 
 def step_moves(model: MaturityModel, earlier: FleetRun | str, data: Mapping[str, Any],
-               reasons: Sequence[str] = ()) -> StepMoves:
-    """The grid's counts (see the module docstring). ``reasons`` are the comparison's."""
+               reasons: Sequence[str] = (), rows: Sequence[FleetRow] = ()) -> StepMoves:
+    """The grid's counts (see the module docstring). ``reasons`` are the comparison's, ``rows``
+    this run's repository rows."""
     steps = sorted(s["step"] for s in model.get("steps", []))
     if isinstance(earlier, str):
         return {"comparable": False, "reasons": [UNREADABLE], "steps": steps, "split": False,
@@ -140,6 +167,8 @@ def step_moves(model: MaturityModel, earlier: FleetRun | str, data: Mapping[str,
         return {"comparable": False, "reasons": [NO_JOIN], "steps": steps, "split": False,
                 "rescored": rescored, "cells": []}
     stored = earlier.steps
+    current = {row["repo"]: row for row in rows}
+    platform = bool(earlier.stamp.get("platform"))  # comparability holds both runs to one setting
     counts: Counter[tuple[str, str]] = Counter()
     rules: Counter[tuple[str, str]] = Counter()
     for key in sorted(set(then_rows) | set(now)):
@@ -151,15 +180,22 @@ def step_moves(model: MaturityModel, earlier: FleetRun | str, data: Mapping[str,
             counts[(ADDED, _lane(now[key]))] += 1
         else:
             cell = (_lane(then), _lane(now[key]))
+            moved = then is not None and now[key] is not None and then != now[key]
+            by_rules = stored is not None and moved and again == now[key]
+            if (then is not None and now[key] is not None and (moved or stored is None)
+                    and _older(then_rows[key], current.get(key))):
+                by_rules = (stored is not None and not platform
+                            and _same_commit(then_rows[key], current.get(key)))
+                if not by_rules:
+                    cell = (NOT_COMPARABLE, cell[1])
             counts[cell] += 1
-            rules[cell] += (stored is not None and then is not None and now[key] is not None
-                            and then != now[key] and again == now[key])
+            rules[cell] += by_rules
     # a stored Step this model lacks (an earlier model had more Steps) gets its own row and column
     steps = sorted(set(steps) | {int(lane) for cell in counts for lane in cell if lane.isdigit()})
-    rows = [*map(str, steps), NOT_MEASURED, ADDED]
+    lanes = [*map(str, steps), NOT_MEASURED, NOT_COMPARABLE, ADDED]
     cols = [*map(str, steps), NOT_MEASURED, REMOVED]
     cells: list[MoveCell] = [{"then": r, "now": c, "count": counts[(r, c)], "rule_only": rules[(r, c)]}
-                             for r in rows for c in cols if counts[(r, c)]]
+                             for r in lanes for c in cols if counts[(r, c)]]
     return {"comparable": True, "reasons": [], "steps": steps, "split": stored is not None,
             "rescored": rescored, "cells": cells}
 
@@ -173,8 +209,10 @@ def in_place(moves: StepMoves) -> str:
         return f"{IN_PLACE} this run, which cannot be compared with the earlier one."
     both = [c for c in moves["cells"] if c["then"] != ADDED and c["now"] != REMOVED]
     same = sum(c["count"] for c in both if c["then"] == c["now"])
+    apart = sum(c["count"] for c in both if c["then"] == NOT_COMPARABLE)
+    tail = f" {_plural(apart)} not comparable." if apart else ""
     return (f"{IN_PLACE} {_plural(sum(c['count'] for c in both))} in both runs, "
-            f"{same} of them at the same Step.")
+            f"{same} of them at the same Step.{tail}")
 
 
 def _fill(then: str, now: str, count: int) -> str:
@@ -207,7 +245,8 @@ def _cell(x: float, y: float, then: str, now: str, cell: MoveCell | None) -> str
 
 def render(moves: StepMoves) -> str:
     """``step-movement.svg``: the grid, or the reasons the runs are not compared."""
-    rows = [*map(str, moves["steps"]), NOT_MEASURED, ADDED]
+    apart = any(c["then"] == NOT_COMPARABLE for c in moves["cells"])
+    rows = [*map(str, moves["steps"]), NOT_MEASURED, *([NOT_COMPARABLE] if apart else []), ADDED]
     cols = [*map(str, moves["steps"]), NOT_MEASURED, REMOVED]
     width = max(MIN_W, PAD * 2 + HEAD_W + CELL_W * len(cols))
     limit = int((width - 2 * PAD) / svg.CHAR_W)
@@ -241,6 +280,8 @@ def render(moves: StepMoves) -> str:
     if moves["rescored"]:
         notes.append("The earlier run used other maturity-model rules, so its scans were scored again "
                      "under this run's rules.")
+    if apart:
+        notes.append(OLDER_NOTE)
     if not moves["split"]:
         notes.append("The earlier run kept no Step results, so moves from rule changes are not split out.")
     for note in notes:

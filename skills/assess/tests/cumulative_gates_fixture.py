@@ -16,7 +16,7 @@ def step3_signals() -> dict[str, Any]:
     return {
         "layer_grades": {"instruction_file_present": True},
         "agent_environment": {"available": True, "check": {"named_total": 1}},
-        "instruction_claims": {"total": 3, "verified": 3, "failed": 0},
+        "instruction_claims": {"total": 3, "verified": 3, "failed": 0, "unchecked": 0},
         "nested_instructions": {"available": True, "budget": {"claude_code": {"files": ["CLAUDE.md"], "lines": 40}}},
         "ci_checks": {"enforced_test_runs": True, "test_basis": "enforced_test", "lint_runs": True},
         "review_evidence": {"present": True},

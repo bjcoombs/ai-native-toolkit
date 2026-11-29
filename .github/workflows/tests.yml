@@ -158,8 +158,10 @@ jobs:
       # Read-only job: don't persist the checkout token for later steps
       # (defense-in-depth; the workflow already restricts permissions to
       # contents: read).
+      # Full history: the secrets scan, the last step, reads the commits of the change.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Install uv
@@ -214,3 +216,20 @@ jobs:
       - name: Mypy type gate (scripts)
         run: uv run --locked mypy
         working-directory: scripts
+
+      # Secrets scan (#1798), in a required job so a finding blocks the merge. It scans
+      # the commits of the pull request, push or merge group; TruffleHog reads the
+      # first two from the event, and base/head below are empty except on merge_group.
+      # --no-verification: verifying would send each match, from anyone's pull request,
+      # to an outside service. Findings print a detector, path and line, never the value.
+      # A false positive takes a `trufflehog:ignore` comment on its line
+      # (docs/contributing/ci.md, "Security scanning"). The action is pinned to a commit
+      # and the image to a digest: move both together.
+      - name: Secrets scan
+        if: ${{ !cancelled() }}
+        uses: trufflesecurity/trufflehog@3bd2b5887eb0efb8fa18bfd1d296032924e4ffdc  # v3.99.9
+        with:
+          version: 3.99.9@sha256:2ec535840f860aa27f11fee20222fb790326ecd66325c96bd49d02ec6af46eca
+          base: ${{ github.event.merge_group.base_sha }}
+          head: ${{ github.event.merge_group.head_sha }}
+          extra_args: --no-verification --fail-on-scan-errors --exclude-paths=.github/secrets-scan-exclude.txt

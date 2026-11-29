@@ -28,6 +28,8 @@ join under this run's key (another `--hash-salt`). A row whose new criterion rea
 signal the stored scans lack re-scores as unknown in the earlier runs: neutral, never a
 slip. Pure signal renames are read under their new name (`SIGNAL_ALIASES` in
 `lib/signal_aliases.py`), so a rename causes no Recount line.
+A repository whose stored scan came from an older scanner (4.0.0's, for example) has no Step
+in the re-scored entry (#1816), so it neither reaches nor loses a Step target on it.
 `--compare`, `trend.svg` and the heat map's compare view still refuse across a
 maturity-model change.
 

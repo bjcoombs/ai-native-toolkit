@@ -21,6 +21,11 @@ stored row holds no scans while ok: the caller then passes the entry over. A has
 are, so they always join their own entry's keys; ``fleet_achievements_runs`` passes over
 such an entry when none of its ids is one of this run's (another salt).
 
+**Older scans (#1816).** The rows' cells are re-scored as stored, but the Step of a repository
+whose stored scan came from an older scanner (``signal_meaning.older_scan``) is left unmeasured:
+a block the new rules read may lack a field (4.0.0's ``instruction_claims`` without
+``unchecked`` re-scores as Step 1), so the replay never reads a Step reached or lost from it.
+
 **Signal aliases.** ``SIGNAL_ALIASES`` (``lib.signal_aliases``, re-exported here) maps an old signal path to its new name for pure
 renames. #783 renamed two signals that read configuration text but were named as if
 something ran: ``ci_checks.test_or_lint_runs`` is ``ci_checks.test_or_lint_configured``
@@ -109,6 +114,7 @@ from lib.fleet.fleet_next_steps import code, text
 from lib.scoring.levels import MaturityModel
 from lib.signal_aliases import SIGNAL_ALIASES as SIGNAL_ALIASES
 from lib.signal_aliases import aliased as aliased
+from lib.signal_meaning import MEANING_CHANGES, older_scan
 
 RULES = "rules"
 DOWN, UP, NOW_MEASURED, NOT_MEASURED = "down", "up", "now_measured", "not_measured"
@@ -174,7 +180,12 @@ def rescore(data: FleetData, rows: Sequence[FleetRow], model: MaturityModel,
         cells[repo["key"]] = [{**cell, "value": Privacy().value(cell["value"])}
                               for cell in repo_cells(team_rows, scanned)]
         results = level_results(model, [scanned])
-        steps[repo["key"]] = public_steps(step_fields(model, [scanned], results)[scanned["repo"]], Privacy())
+        older = row["status"] == STATUS_OK and older_scan(row["scans"], row.get("signals_schema_version"),
+                                                          max(MEANING_CHANGES))
+        fields = step_fields(model, [scanned], results)[scanned["repo"]]
+        if older:  # an older scan settles no Step (#1816)
+            fields = {**fields, "step": None, "next_step": None, "gate_blockers": []}
+        steps[repo["key"]] = public_steps(fields, Privacy())
         tags[repo["key"]] = public_tags(tag_fields(model, results)[scanned["repo"]], Privacy())
         held[repo["key"]] = roll_up_members(cells[repo["key"]], rows_at_top(results[scanned["repo"]]))
     repos: list[DataRepo] = [cast(DataRepo, {**{k: v for k, v in repo.items() if k in _REPO_KEYS},
