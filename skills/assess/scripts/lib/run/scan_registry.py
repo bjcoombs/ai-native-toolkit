@@ -324,12 +324,13 @@ SCANS: tuple[ScanSpec, ...] = (
     _spec("current", rs.current_stats),
     _spec("prior", rs.prior_stats),
     _spec("excluded_as_generated", rs.generated_paths),
+    # Historical path -> current path from git's rename detection, built once:
+    # it names where a departed hotspot moved, re-keys the first-flagged map and
+    # folds co-change history in keyhole.
+    _spec("rename_map", rs.rename_map),
     _spec("diff", rs.stats_diff),
     _spec("instruction_grading", rs.instruction_grading),
     _spec("instruction_files", rs.graded_instruction_files),
-    # Historical path -> current path from git's rename detection, built once:
-    # it re-keys the first-flagged map and folds co-change history in keyhole.
-    _spec("rename_map", rs.rename_map),
     _spec("first_flagged", rs.first_flagged),
     # `.assess/config.toml` excludes, loaded once and read by every scan.
     _spec("excludes", rs.config_excludes),

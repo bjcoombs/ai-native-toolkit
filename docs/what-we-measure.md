@@ -1476,7 +1476,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `decline` | Declined optional tools | `assess_dir`, `plugin_version` | `decline_markers`, `reoffer_mutation`, `decline_disclosures` | no |
 | `delivery` | Delivery figures | `merged_sample`, `review_reality`, `fleet_config`, `gitlab_note_facts` | `delivery` | yes |
 | `deploy_controls` | Production deployment reviewers | `repo_root` | `deploy_controls` | yes |
-| `diff` | Stats diff against the prior run | `prior`, `current`, `excluded_as_generated` | private input | no |
+| `diff` | Stats diff against the prior run | `prior`, `current`, `excluded_as_generated`, `repo_root`, `assess_dir`, `rename_map` | private input | no |
 | `doc_claims` | Doc claims | `repo_root`, `instruction_files`, `scope`, `excludes` | `doc_claims` | no |
 | `doc_graph` | Doc graph | `repo_root`, `excludes`, `scope`, `working_notes` | `doc_graph` | no |
 | `doc_join` | Doc and complexity join | `current`, `doc_staleness`, `repo_root` | private input | no |

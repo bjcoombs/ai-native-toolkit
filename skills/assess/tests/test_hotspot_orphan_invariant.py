@@ -185,7 +185,7 @@ def excl_repo(tmp_path: Path) -> Path:
     return repo
 
 
-def _stats(assess_dir: Path, paths: list[str]) -> None:
+def _stats(assess_dir: Path, paths: list[str], scored: tuple[str, ...] = ()) -> None:
     current = assess_dir / "complexity-stats.json"
     if current.exists():
         shutil.copy(current, assess_dir / "complexity-stats.prior.json")
@@ -194,6 +194,9 @@ def _stats(assess_dir: Path, paths: list[str]) -> None:
         "ccn": {"max": 1, "mean": 1},
         "top_hotspots": [{"path": p, "loc": 1, "ccn": 1, "commits": 1} for p in paths],
         "top_complex": [], "top_large": [],
+        # Every file not excluded by config is scored.
+        "files": [{"path": p} for p in ["src/hot.py", "gen/big.py", "vendor/fin.py"]
+                  if p in scored or p in paths],
     }), encoding="utf-8")
 
 
@@ -238,7 +241,8 @@ def test_core_retires_page_excluded_after_unfinalized_run(excl_repo: Path) -> No
     assert flagged == {"src/hot.py": "2026-09-17", "vendor/fin.py": "2026-09-17"}
     index = (assess / "index.md").read_text(encoding="utf-8")
     assert "gen/big.py" not in index
-    assert [p["path"] for p in ctx["diff_detail"]["graduated"]] == ["vendor/fin.py"]
+    assert [p["path"] for p in ctx["diff_detail"]["not_measured"]] == ["vendor/fin.py"]
+    assert ctx["diff_detail"]["graduated"] == []
     assert ctx["retired_excluded_hotspots"] == ["gen/big.py"]
     assert ctx["dropped_first_flagged"] == ["gen/big.py"]
     assert verify_log_chain(assess) == (True, None)
