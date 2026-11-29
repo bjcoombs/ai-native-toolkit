@@ -75,6 +75,7 @@ from lib.card_lint import done_when_warnings
 from lib.card_refresh import refresh_card
 from lib.scoring.headline import as_headline
 from lib.headline_kinds import disclosure_errors
+from lib.report.lead_opening import lead_errors
 from lib.report.evidence_check import check_evidence, describe
 from lib.report.gap_actions import action_mode
 from lib.testing.mutation_cap import layer6_cap_violation
@@ -552,7 +553,8 @@ def finalize_run(*, assess_dir: Path, repo_root: Path | None = None) -> None:
     ctx = _load_run_context(assess_dir)
     root = assess_dir.parent if repo_root is None else repo_root
     tolerated = _validate_finalize_input(data, ctx, repo_root=root)
-    if errors := disclosure_errors(ctx.get("headline"), assess_dir / "assess-report.md"):
+    report = assess_dir / "assess-report.md"
+    if errors := disclosure_errors(ctx.get("headline"), report) + lead_errors(ctx, report):
         raise FinalizeValidationError("; ".join(errors))
     target = _log_target(assess_dir, ctx.get("run_id") or data.get("run_id"))
     _validate_no_earlier_same_date_placeholders(assess_dir, target)

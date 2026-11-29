@@ -21,7 +21,8 @@ model order, so strengths stay before gaps under Practices.
 ``lib/scoring/lead_decisions.py``), those rows and Steps open the section under
 ``LEAD_HEADING``, in the model's order, and are not repeated under Steps or Practices; a named
 row the level lists no condition for is left out, as any such row is. A model without the field
-has no such heading. A row whose conditions the level result does not list
+has no such heading. ``lead_entries(level, model)`` is those entries alone, which the written
+report must open with (``lib/report/lead_opening.py``, #1825). A row whose conditions the level result does not list
 (an org row on a single-repository run) is left out; a row the level lists that the model does
 not define (a ``--pack`` row, whose pack the run context names but does not hold) follows the
 model's rows under its id, with its evidence and no lines, as "In place" names it. A practice
@@ -191,43 +192,66 @@ def capability_model(ctx: Mapping[str, Any]) -> MaturityModel | None:
     return model or default_model()
 
 
+def _rows(conditions: Sequence[Mapping[str, Any]]) -> dict[str, list[Mapping[str, Any]]]:
+    by_row: dict[str, list[Mapping[str, Any]]] = {}
+    for cond in conditions:
+        by_row.setdefault(str(cond.get("row")), []).append(cond)
+    return by_row
+
+
+def _named(by_row: Mapping[str, Any], model: MaturityModel) -> list[tuple[str, str]]:
+    """The model's lead decisions as ``(kind, id)``, less a named row the level lists nothing for."""
+    return [(d["kind"], d["id"]) for d in lead_decisions(model)
+            if d["named"] and (d["kind"] == "step" or d["id"] in by_row)]
+
+
+def _steps(model: MaturityModel) -> dict[str, StepDef]:
+    return {str(s["step"]): s for s in sorted(model.get("steps", []), key=lambda s: s["step"])}
+
+
+def _render(kind: str, key: str, level: Mapping[str, Any], model: MaturityModel) -> list[str]:
+    """One Step's or practice's entry."""
+    conditions = _conditions(level)
+    if kind == "step":
+        return _step_entry(_steps(model)[key], level, {str(c.get("id")): c for c in conditions})
+    row: Row | None = next((r for r in model["rows"] if r["id"] == key), None)
+    return _practice_entry(row["title"] if row else key, row or {}, _rows(conditions)[key])
+
+
+def lead_entries(level: Any, model: MaturityModel | None) -> str:
+    """The entries the section opens with under ``LEAD_HEADING``, without its heading or intro;
+    ``""`` when the model names none, or there is no model or level to read."""
+    if model is None or not isinstance(level, Mapping) or not _conditions(level):
+        return ""
+    named = _named(_rows(_conditions(level)), model)
+    return "\n".join(line for kind, key in named for line in _render(kind, key, level, model)).rstrip()
+
+
 def capability_section(level: Any, model: MaturityModel | None) -> str:
     """The section for ``level`` under ``model``; ``CUSTOM_LINE`` when ``model`` is None; ``""`` with no level."""
     if not isinstance(level, Mapping) or not _conditions(level):
         return ""
     if model is None:
         return f"{HEADING}\n\n{CUSTOM_LINE}\n\n"
-    conditions = _conditions(level)
-    by_id = {str(c.get("id")): c for c in conditions}
-    by_row: dict[str, list[Mapping[str, Any]]] = {}
-    for cond in conditions:
-        by_row.setdefault(str(cond.get("row")), []).append(cond)
-    named = [(d["kind"], d["id"]) for d in lead_decisions(model)
-             if d["named"] and (d["kind"] == "step" or d["id"] in by_row)]
+    by_row = _rows(_conditions(level))
+    named = _named(by_row, model)
     lines = [HEADING, "", LED_INTRO if named else INTRO, ""]
-    steps = {str(s["step"]): s for s in sorted(model.get("steps", []), key=lambda s: s["step"])}
-    top = {e["row"] for e in fully_in_place(level)}
-    known: dict[str, Row] = {r["id"]: r for r in model["rows"]}
-
-    def practice(rid: str) -> list[str]:
-        row = known.get(rid)
-        return _practice_entry(row["title"] if row else rid, row or {}, by_row[rid])
-
     if named:
-        lines += [LEAD_HEADING, "", LEAD_INTRO, ""]
-        for kind, key in named:
-            lines += _step_entry(steps[key], level, by_id) if kind == "step" else practice(key)
-    rest = [step for key, step in steps.items() if ("step", key) not in named]
+        lines += [LEAD_HEADING, "", LEAD_INTRO, "", lead_entries(level, model), ""]
+    steps = _steps(model)
+    rest = [key for key in steps if ("step", key) not in named]
     if rest:
         lines += ["### Steps", ""]
-        for step in rest:
-            lines += _step_entry(step, level, by_id)
+        for key in rest:
+            lines += _render("step", key, level, model)
     # the model's rows in its order, then rows only the level lists (a --pack row), by id
+    top = {e["row"] for e in fully_in_place(level)}
+    known = {r["id"] for r in model["rows"]}
     ids = [r["id"] for r in model["rows"] if r["id"] in by_row] + [i for i in by_row if i not in known]
     ids = [i for i in ids if ("row", i) not in named]
     ordered = [i for i in ids if i in top] + [i for i in ids if i not in top]
     if ordered:
         lines += ["### Practices", ""]
         for rid in ordered:
-            lines += practice(rid)
+            lines += _render("row", rid, level, model)
     return "\n".join(lines).rstrip() + "\n\n"
