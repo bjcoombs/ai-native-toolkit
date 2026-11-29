@@ -44,7 +44,9 @@ def test_an_unmet_gate_becomes_an_action_with_the_manifest_fix_and_its_condition
     assert action["gate"] == "ci_runs_tests"
     assert action["step"] == 3
     assert action["action"] == CI_FIX  # the check manifest's fix, never the writer's words
-    assert action["done_when"] == "the next `/assess` run reads `layer-5-ci.1` met, so the CI runs tests gate holds"
+    # the repository's own terms first; the re-run criterion follows, never alone
+    assert action["done_when"] == ("CI turns red on a broken check; the next `/assess` run reads `layer-5-ci.1` met, "
+                                   "so the CI runs tests gate holds")
     assert action["why"] == "A check that never stops a merge checks nothing."
 
 
@@ -75,6 +77,7 @@ def test_every_unmet_gate_in_step_order_and_a_caller_gate_reads_the_fixed_task()
     assert actions[0]["action"] == "Commit an AI review step in CI, or review merged changes before they land."
     assert actions[1]["action"] == "Make the own_gate gate hold."
     assert actions[1]["why"] == ""
+    assert actions[1]["done_when"] == "the next `/assess` run reads `own-row.1` met, so the own_gate holds"
 
 
 def test_counts_only_keeps_the_ids_and_the_step_and_drops_the_words() -> None:

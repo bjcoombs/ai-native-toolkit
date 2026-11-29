@@ -13,8 +13,11 @@ turns each gate blocker of ``level.next_step.blockers`` whose condition is **unm
   each once, joined by one space, as ``level_tally`` joins a hazard's fix. A condition whose
   criteria the manifest does not list (a caller's own model) reads the gate's fixed task
   (``gate_words.GATE_TASK``) as a sentence instead. The report writer never words it;
-- ``done_when``: ``the next `/assess` run reads `<condition>` met, so the <noun> gate holds``,
-  naming the gate (``GATE_NOUN``) so the card's Done when line names the gate Blocks names;
+- ``done_when``: ``<state>; the next `/assess` run reads `<condition>` met, so the <noun> gate
+  holds``. ``<state>`` is the gate's end state in the repository's own terms
+  (``gate_words.GATE_CHANGE``), so a maintainer without the plugin can check it and the re-run is
+  never the only criterion; a caller's own gate has none. The gate is named (``GATE_NOUN``) so
+  the card's Done when line names the gate Blocks names;
 - ``why``: the condition's ``why`` in the level result, ``""`` when it has none.
 
 Not measured is not failed: a gate whose condition reads ``not_measured`` gives no action, nor
@@ -46,7 +49,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from lib.run_context_types_blocker import BlockerAction
-from lib.scoring.gate_words import GATE_NOUN, GATE_TASK
+from lib.scoring.gate_words import GATE_CHANGE, GATE_NOUN, GATE_TASK
 from lib.scoring.levels import MaturityModel
 from lib.scoring.step_reading import first_measured
 
@@ -82,6 +85,11 @@ def _unmet(b: Any) -> bool:
         and bool(b.get("condition")) and bool(b.get("gate"))
 
 
+def _done_when(cid: str, gate: str) -> str:
+    state = f"{GATE_CHANGE[gate]}; " if gate in GATE_CHANGE else ""
+    return f"{state}the next `/assess` run reads `{cid}` met, so the {_gate_name(gate)} holds"
+
+
 def build_blocker_actions(level: Any, model: MaturityModel | None = None) -> list[BlockerAction]:
     """One action per unmet gate blocker of ``level``'s next Step under ``model`` (the default
     when None), in Step order; ``[]`` when none, or when the first measured gate is not unmet."""
@@ -103,7 +111,7 @@ def build_blocker_actions(level: Any, model: MaturityModel | None = None) -> lis
         why = whys.get(cid)
         out.append({"condition": cid, "gate": gate, "step": step,
                     "action": _fix(cid, gate, model),
-                    "done_when": f"the next `/assess` run reads `{cid}` met, so the {_gate_name(gate)} holds",
+                    "done_when": _done_when(cid, gate),
                     "why": why if isinstance(why, str) else ""})
     return out
 

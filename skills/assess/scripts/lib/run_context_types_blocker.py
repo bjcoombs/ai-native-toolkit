@@ -15,5 +15,5 @@ class BlockerAction(TypedDict):
     gate: str  # the Step gate id
     step: int  # the Step the gate holds back
     action: str  # the check manifest's fix of the condition's criteria
-    done_when: str  # the next run reads the condition met, naming the gate
+    done_when: str  # the gate's end state, then the next run reading the condition met
     why: str  # the condition's why from the level result; "" when it has none
