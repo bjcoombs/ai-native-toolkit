@@ -51,15 +51,24 @@ query_repo() {
     code_scanning=$(gh api "repos/$ORG/$repo/code-scanning/alerts?state=open&per_page=100" --jq 'length' 2>/dev/null) || code_scanning="no-access"
     secret_scanning=$(gh api "repos/$ORG/$repo/secret-scanning/alerts?state=open&per_page=100" --jq 'length' 2>/dev/null) || secret_scanning="no-access"
 
-    # Branch protection, in a single API call: success -> protected; a 404
-    # ("Branch not protected (HTTP 404)") means genuinely no protection ->
-    # unprotected; anything else (typically 403) means we were denied and must
-    # stay "unknown" rather than claim a clean state.
-    local protection="unknown" prot_out
+    # Branch protection: success -> protected; 404 "Branch not protected"
+    # means genuinely no protection -> unprotected. A token without admin gets
+    # 404 "Not Found" whether or not the branch is protected, so that answer
+    # asks the branch read (read access): its protection.enabled decides, and
+    # a refused or silent branch read stays "unknown". Anything else
+    # (typically 403) means we were denied and must stay "unknown" rather
+    # than claim a clean state.
+    local protection="unknown" prot_out branch_json
     if prot_out=$(gh api "repos/$ORG/$repo/branches/$default_branch/protection" 2>&1); then
         protection="protected"
-    elif echo "$prot_out" | grep -q "HTTP 404"; then
+    elif echo "$prot_out" | grep -q "Branch not protected (HTTP 404)"; then
         protection="unprotected"
+    elif echo "$prot_out" | grep -q "HTTP 404" \
+         && branch_json=$(gh api "repos/$ORG/$repo/branches/$default_branch" 2>/dev/null); then
+        protection=$(echo "$branch_json" | jq -r '
+            if (.protection|type)=="object" and .protection.enabled==true then "protected"
+            elif (.protection|type)=="object" and .protection.enabled==false then "unprotected"
+            else "unknown" end' 2>/dev/null) || protection="unknown"
     fi
 
     jq -n \

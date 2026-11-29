@@ -144,7 +144,7 @@ assemble() {
 legend_github() {
     echo "- **CI**: latest completed run per workflow on the default branch (\`pass\` / \`fail\` / \`none\`)."
     echo "- **n/a** in an alert column: the alert API returned no access - the feature is disabled on the repo or admin access is required. Either way it is not the same as a confirmed zero."
-    echo "- **Protection**: \`unknown\` means the protection API denied access; \`unprotected\` means it confirmed no protection."
+    echo "- **Protection**: \`unknown\` means neither the protection API nor the branch read could say; \`unprotected\` means one of them confirmed no protection."
 }
 
 # Terminal summary plus the markdown file, shared by both providers.

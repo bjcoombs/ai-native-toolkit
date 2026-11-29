@@ -22,7 +22,7 @@ deduplicated repo list, then queries each repo's remote state over `gh api`
 | Open PRs | `repos/{o}/{r}/pulls?state=open` | count (drafts noted) |
 | CI on default branch | latest completed run per workflow on the default branch | `pass` / `fail` (names the failing workflows) / `none` |
 | Security alerts | Dependabot + code-scanning + secret-scanning, `?state=open` | three counts, or `n/a` (no-access) |
-| Branch protection | `repos/{o}/{r}/branches/{default}/protection` | `protected` / `unprotected` / `unknown` |
+| Branch protection | `repos/{o}/{r}/branches/{default}/protection`, then `repos/{o}/{r}/branches/{default}` on a 404 "Not Found" | `protected` / `unprotected` / `unknown` |
 
 ### On GitLab
 
@@ -125,7 +125,11 @@ key and no name or owner is written.
 Security-alert and branch-protection endpoints require admin on the repo. When
 the caller is denied (`403`/`404`), `repostate` reports `n/a` (alerts) or
 `unknown` (protection) - **never** a clean `0`. Reporting "no access" as "no
-problems" would be a dangerous lie, so the two are kept distinct. A repo whose
+problems" would be a dangerous lie, so the two are kept distinct. Only a 404
+"Branch not protected" reads `unprotected` straight away: a token without admin
+gets 404 "Not Found" on a protected branch too, so that answer asks the branch
+read, which needs only read access. Its `protection.enabled` gives `protected`
+or `unprotected`; a refused or silent branch read stays `unknown`. A repo whose
 own metadata can't be read at all is listed as `could not assess`.
 
 On GitLab the rule is stricter: any failed call (`401`, `403`, `404`, `500`,
