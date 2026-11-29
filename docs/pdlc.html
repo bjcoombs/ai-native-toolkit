@@ -316,9 +316,8 @@ const Line = (() => {
     const features = 1 - DECK.filter(d => d === 'dup' || d === 'done').length / DECK.length;
     return {good: per * Math.max(0, features - f.escaped / n), escaped: per * f.escaped / n};
   }
-  // the scale on screen: good features a week, small whole-team numbers, made up like every other
-  const perWeek = s => speedo(s).good / 7;
-  const perMonth = s => speedo(s).good / 7 * 4.3;   // whole numbers on screen: still a step up with every tool
+  // the scale on screen: good features a month in whole numbers, still a step up with every tool; made up like every other
+  const perMonth = s => speedo(s).good / 7 * 4.3;
   const WEEK = 60 / 7;           // seconds of the animation that stand for a week on that scale
   const deal = s => {
     const kind = DECK[s.dealt++ % DECK.length];
@@ -396,7 +395,7 @@ const Line = (() => {
     for (const k in l) l[k] = Math.round(l[k]);
     return {shipped: Math.round(n - escaped - dropped), caught: Math.round(caught), escaped: Math.round(escaped), wrongPast: Math.round(wrongPast), tidied: Math.round(tidied), loops: l};
   }
-  return {speedo, perWeek, perMonth, WEEK, flow, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
+  return {speedo, perMonth, WEEK, flow, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
 })();
 if (typeof module !== 'undefined') module.exports = Line;
 </script>
@@ -548,7 +547,7 @@ function dial(){
   $('rate').textContent = Math.round(Line.perMonth(S));
   $('needle').style.transform = `rotate(${share * 180 - 90}deg)`;
   [...$('ticks').children].forEach((t,i) => t.classList.toggle('lit', (i + .5) / 15 <= share));
-  $('speedo').setAttribute('aria-label', `${$('c-shipped').textContent} good features have reached customers this session and ${$('c-escaped').textContent} bad changes escaped. About ${Math.round(Line.perMonth(S))} good features shipped a month, illustration. Bad changes escaping do not count.`);
+  $('speedo').setAttribute('aria-label', `${still.matches ? `In this picture about ${$('c-shipped').textContent} good features reach customers and ${$('c-escaped').textContent} bad changes escape` : `${$('c-shipped').textContent} good features have reached customers this session and ${$('c-escaped').textContent} bad changes escaped`}. About ${Math.round(Line.perMonth(S))} good features shipped a month, illustration. Bad changes escaping do not count.`);
 }
 function judgeRow(past){
   const miss = Line.missJudge(S);
