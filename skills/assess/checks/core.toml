@@ -122,6 +122,7 @@ fragments = [
   "contributor_files",
   "secrets_guard",
   "backlog_ready",
+  "tracker_evidence",
   "gap_actions",
   "agent_consistency",
   "ai_usage",

@@ -23,6 +23,7 @@ from lib.testing.coverage_gate import CoverageGateBlock
 from lib.hosting.delivery import DeliveryBlock
 from lib.hosting.merged_census import ChangeCensusBlock
 from lib.hosting.deploy_controls import DeployControlsBlock
+from lib.run_context_types_tracker import TrackerEvidenceBlock
 from lib.hosting.change_controls import ChangeControlsBlock, ChangeControlsBranch
 from lib.instructions.guardrails import GuardrailsBlock
 from lib.scoring.layer_grades import LayerGradesBlock
@@ -36,7 +37,8 @@ TYPED = {"ai_usage": AiUsageBlock, "ci_checks": CiChecksBlock, "coverage_gate": 
          "agent_consistency": AgentConsistencyBlock, "layer_grades": LayerGradesBlock,
          "agent_outcome": AgentOutcomeBlock, "concurrency": ConcurrencyBlock,
          "review_reality": ReviewRealityBlock, "change_census": ChangeCensusBlock,
-         "deploy_controls": DeployControlsBlock, "change_controls": ChangeControlsBlock}
+         "deploy_controls": DeployControlsBlock, "change_controls": ChangeControlsBlock,
+         "tracker_evidence": TrackerEvidenceBlock}
 
 
 @pytest.mark.parametrize("name", sorted(BLOCK_SCHEMAS))
@@ -159,6 +161,20 @@ def test_change_census_blocks_validate_complete_and_incomplete() -> None:
     _validate(counts_only_scans({"change_census": incomplete}))
     with pytest.raises(jsonschema.ValidationError):
         jsonschema.validate({**complete, "population": "sample"}, described_block("change_census"))
+
+
+def test_tracker_evidence_blocks_validate_full_and_counts_only() -> None:
+    history = {"source": "git_history", "changes_read": 9, "changes_with_key": 4, "capped": False,
+               "families": [{"family": "ABC", "changes": 4, "tracker": "jira"}]}
+    platform = {"source": "platform", "changes_read": None, "changes_with_key": None,
+                "capped": False, "families": [], "reason": "network"}
+    full = {"available": True, "trackers": [{"kind": "jira", "evidence": ["sdk"]}],
+            "history": history, "platform": platform}
+    _validate({"tracker_evidence": full})
+    _validate(counts_only_scans({"tracker_evidence": full}))
+    with pytest.raises(jsonschema.ValidationError):
+        jsonschema.validate({**full, "history": {**history, "source": "platform"}},
+                            described_block("tracker_evidence"))
 
 
 def test_deploy_controls_blocks_validate_and_null_counts_carry_a_reason() -> None:
