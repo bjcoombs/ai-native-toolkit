@@ -209,18 +209,21 @@ def _gradle(words: list[str]) -> bool | None:
     return _combine(verdicts) if verdicts else False
 
 
+def _optional(words: list[str], verdict: bool | None) -> bool | None:
+    """``--if-present``: a missing script exits 0, and package.json is not read here."""
+    return None if verdict and "--if-present" in words else verdict
+
+
 def _package_script(head: str, words: list[str]) -> bool | None:
     pos = _positionals(words[1:])
     if not pos:
         return False
     if pos[0] in ("run", "run-script"):
-        verdict = _name_verdict(pos[1]) if len(pos) > 1 else False
-        # --if-present: a missing script exits 0, and package.json is not read here
-        return None if verdict and "--if-present" in words else verdict
+        return _optional(words, _name_verdict(pos[1]) if len(pos) > 1 else False)
     if pos[0] in ("workspace", "workspaces"):
         return None   # which script runs where is not read
     if pos[0] in _PM_TEST:
-        return True
+        return _optional(words, True)
     if pos[0] in _PM_NO_TESTS:
         return False
     return False if head == "npm" else _name_verdict(pos[0])
@@ -366,7 +369,7 @@ _BY_NAME: dict[str, Callable[[list[str]], bool | None]] = {
 
 # Arguments that list or compile the tests and run none, by program.
 _RUNS_NOTHING = {"jest": {"--listTests"}, "vitest": {"list"}, "playwright": {"--list"},
-                 "cargo": {"--no-run", "--list"}, "go": {"-c", "-list"}, "rspec": {"--dry-run"},
+                 "cargo": {"--no-run", "--list"}, "go": {"-c", "-list"}, "rspec": {"--dry-run"}, "mocha": {"--dry-run"},
                  "nox": {"-l", "--list", "--list-sessions", "--install-only"},
                  "tox": {"-l", "-a", "--listenvs", "--listenvs-all", "--notest", "list", "l"}}
 

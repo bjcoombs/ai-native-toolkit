@@ -90,6 +90,10 @@ _UNREAD += ["make clean-test", "make test-report", "npm run test:report", "make 
 _RUNS += ["tox -e py312 -- -l", "make test-coverage"]
 
 
+_NO_TESTS += ["mocha --dry-run", "npx mocha --dry-run"]
+_UNREAD += ["npm test --if-present", "yarn test --if-present", "pnpm t --if-present"]
+
+
 @pytest.mark.parametrize("text", _RUNS)
 def test_a_test_command_runs_tests(text: str) -> None:
     assert verdict(text) is True
