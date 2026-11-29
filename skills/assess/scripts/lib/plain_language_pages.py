@@ -33,7 +33,8 @@ MIN_WORDS = 2  # a short label ("The rubric") still meets the glossary
 NOT_PAGES = re.compile(r"_schema\.py$|^fleet_cli_args\.py$")
 # The modules that word the top card, relative to ``lib/``.
 CARD_SOURCES = ("top_card.py", "headline_kinds.py", "card_facts.py", "card_refresh.py", "exec_summary.py",
-                "scoring/headline.py", "scoring/step_reading.py", "model_change.py", "since_last_run.py")
+                "scoring/headline.py", "scoring/step_reading.py",
+                "scoring/instruction_gaps.py", "model_change.py", "since_last_run.py")
 _LIB = Path(__file__).resolve().parent
 _FLEET = _LIB / "fleet"
 _TAG = re.compile(r"<[^>]*>")

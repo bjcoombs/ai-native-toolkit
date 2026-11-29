@@ -12,7 +12,7 @@ Reads the ``repos.jsonl`` rows ``lib/fleet/runner.py`` builds and writes one
 - ``agent_building``: scanned repositories per agent-building class
   (``lib/fleet/fleet_agent_building.group_counts``, #689), null when no repository's
   block is available; additive, so rows written before it lack the key;
-- the group settings joined from ghreport's settings fragments (#565);
+- the group settings joined from repostate's settings fragments (#565);
 - each maturity model row's whole level, or ``unknown``, with the aggregation rule used,
   evaluated by ``lib/scoring/levels.py`` (#563), and the row's ``top_level`` (its number of
   levels, #684), so a history entry can be read as a share of top level without the
@@ -36,7 +36,7 @@ Maturity model inputs:
   ``lib/scoring/level_signals.py`` validates (``nested_instructions.available``). A
   failed repository joins the roll-up with no signals, so its level is unknown
   and a ``min`` team row never reads better than the evidence allows.
-- ``org`` rows run against the group's ghreport fragment (#565), the
+- ``org`` rows run against the group's repostate fragment (#565), the
   ``level_signals.ORG_PATHS`` namespace: ``scope``, ``provider`` and
   ``<setting>.value`` / ``.reason`` (``two_factor.value`` is ``"on"`` or
   ``"off"``). A value of ``"unknown"`` becomes an unavailable block, so the
@@ -59,7 +59,7 @@ shared CI sources and marketplaces through `shared_tooling.distinct_ids` (scanne
 only; null with no available block, `shared_tooling_repos` counting the evidence), the agent-building class counts (`fleet_agent_building.group_counts`, #689; `NotRequired`, absent in older rows), the joined settings, and each maturity model row's level through `levels.evaluate` with its
 `top_level` (the row's number of levels, #684, so a history entry reads as a share of top
 level without the model file; additive and `NotRequired`, absent in older rows), with
-no threshold config of its own. `load_settings` reads ghreport settings fragments
+no threshold config of its own. `load_settings` reads repostate settings fragments
 (#565) from a file, an array or a directory (a render dir's `settings/`), keyed by
 `scope`, and raises `SettingsError` on a directory with no `*.json` fragment file;
 `settings_for` joins a group to the exact scope or the nearest ancestor;
@@ -144,14 +144,14 @@ class GroupRow(TypedDict):
 
 def _fragments_in(path: Path) -> list[Path]:
     if path.is_dir():
-        nested = path / "settings"  # a ghreport --render-dir
+        nested = path / "settings"  # a repostate --render-dir
         folder = nested if nested.is_dir() else path
         return sorted(folder.glob("*.json"))
     return [path]
 
 
 def load_settings(path: Path) -> dict[str, JsonDict]:
-    """ghreport settings fragments by scope, from a file (object or array) or a directory."""
+    """repostate settings fragments by scope, from a file (object or array) or a directory."""
     if not path.exists():
         raise SettingsError(f"settings {path}: not found")
     files = _fragments_in(path)

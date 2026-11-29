@@ -26,7 +26,7 @@ In place: 5 of 7 practices measured for this group, each with the roll-up rule i
 
 In place: nothing confirmed for this practice yet; the level is not measured. This is a measurement gap: the run could not measure every signal the level depends on.
 
-- No ghreport settings matched this group: pass ghreport's settings to the fleet run with `--settings`.
+- No repostate settings matched this group: pass repostate's settings to the fleet run with `--settings`.
 
 ## Agent instructions
 

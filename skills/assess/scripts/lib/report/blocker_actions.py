@@ -12,7 +12,9 @@ turns each gate blocker of ``level.next_step.blockers`` whose condition is **unm
   condition (manifest keys ``<row>.<level>:<signal>``, ``lib.manifest.manifest_whys.condition_fixes``),
   each once, joined by one space, as ``level_tally`` joins a hazard's fix. A condition whose
   criteria the manifest does not list (a caller's own model) reads ``Make the <gate> gate hold.``
-  instead. The report writer never words it;
+  instead. While the level result lists ``instruction_gaps``, the instructions gate's action is
+  one sentence per failing criterion with its measured value, and no other
+  (``lib/scoring/instruction_gaps.py``, #1746). The report writer never words it;
 - ``done_when``: ``<state>; the next `/assess` run reads `<condition>` met, so the <noun> gate
   holds``. ``<state>`` is the gate's end state in the repository's own terms
   (``gate_words.GATE_CHANGE``), so a maintainer without the plugin can check it and the re-run is
@@ -41,9 +43,10 @@ writer's judgement: finalize checks that the path is prescribed, not that work o
 condition. That entry must also hold
 every key finalize keeps an action by (``ACTION_KEYS``), or finalize would drop it and the card
 would read rank 2. It returns one message on a breach, ``[]`` otherwise, including for no
-actions and a degraded block. ``blocker_status`` reopens a rank-1 blocker action that ``assess_finalize`` would carry forward as
-``done`` from the previous ``actions.json``: the gate still reads unmet, and a done rank 1 would
-leave the card reading rank 2.
+actions and a degraded block. ``blocker_status`` reopens a blocker action, at any rank, and the rank-1 action holding the first
+blocker condition, that ``assess_finalize`` would carry forward as ``done`` from the previous
+``actions.json``: the gate still reads unmet, and a done rank 1 would leave the card reading rank 2. ``stamp_blockers`` marks each blocker action with its gate
+(``blocker_gate``), the identity ``lib/report/action_identity.py`` carries its lifecycle by.
 
 With rank 1 on the blocker action, ``lib/card_refresh.py`` rewrites Start here and Done when from
 it, so the card's Blocks and Start here lines name one gate after finalize. Finalize pins the
@@ -60,11 +63,12 @@ from typing import Any
 
 from lib.run_context_types_blocker import BlockerAction
 from lib.scoring.gate_words import GATE_CHANGE, GATE_NOUN
+from lib.scoring.instruction_gaps import task_words
 from lib.scoring.levels import MaturityModel
 from lib.scoring.step_reading import first_measured
 
 __all__ = ["ACTION_KEYS", "BLOCKER_KEY", "blocker_status", "build_blocker_actions", "slot_one_condition",
-           "slot_one_errors"]
+           "slot_one_errors", "stamp_blockers"]
 
 BLOCKER_KEY = "blocker_actions"
 # The keys finalize needs to keep an action (``assess_finalize.ACTION_REQUIRED_KEYS``; a test pins the copy).
@@ -131,8 +135,9 @@ def build_blocker_actions(level: Any, model: MaturityModel | None = None) -> lis
     for b in filter(_unmet, gates):
         cid, gate = str(b["condition"]), str(b["gate"])
         why = whys.get(cid)
+        tasks = " ".join(f"{t}." for t in task_words(level, gate))  # only the failing criteria (#1746)
         out.append({"condition": cid, "gate": gate, "step": step,
-                    "action": _fix(cid, gate, model),
+                    "action": tasks or _fix(cid, gate, model),
                     "done_when": _done_when(cid, gate, model),
                     "why": why if isinstance(why, str) else ""})
     return out
@@ -148,14 +153,40 @@ def slot_one_condition(ctx: Mapping[str, Any]) -> str | None:
 
 
 def blocker_status(entry: Mapping[str, Any], status: str, held: str | None) -> str:
-    """``reopened`` for a rank-1 action carried ``done`` while this run still reads ``held``, its
-    blocker condition, unmet; else ``status``. Left ``done``, the card would read rank 2."""
-    still_open = held is not None and entry.get("rank") == 1 and entry.get("condition") == held
+    """``reopened`` for an action carried ``done`` while this run still reads its gate unmet: a
+    blocker action at any rank (``blocker_gate``, stamped only from this run's unmet gates), or the
+    rank-1 action holding ``held``, the first blocker condition; else ``status``."""
+    still_open = "blocker_gate" in entry or (
+        held is not None and entry.get("rank") == 1 and entry.get("condition") == held)
     return "reopened" if still_open and status == "done" else status
 
 
 def _words(text: Any) -> str:
     return " ".join(text.split()) if isinstance(text, str) else ""
+
+
+def stamp_blockers(actions: Sequence[Any], ctx: Mapping[str, Any]) -> list[Any]:
+    """``actions`` with ``blocker_gate`` on each entry that is a blocker action (its condition and
+    its ``action`` text, spacing aside), and on no other: carry-forward then reads it by gate and
+    condition, not by text that holds measured values (#1746). Two gates can block on one condition
+    with one text, so each gate is given once: first to the entry holding its ``done_when``, then
+    to the rest in rank order."""
+    block = ctx.get(BLOCKER_KEY)
+    blockers = [b for b in block if isinstance(b, Mapping)] if isinstance(block, list) else []
+    out: list[Any] = [{k: v for k, v in a.items() if k != "blocker_gate"} if isinstance(a, Mapping) else a
+                      for a in actions]
+    entries = sorted((a for a in out if isinstance(a, dict)), key=lambda a: str(a.get("rank")))
+    for exact in (True, False):
+        for a in entries:
+            if "blocker_gate" in a:
+                continue
+            found = next((b for b in blockers if b.get("condition") == a.get("condition")
+                          and _words(b.get("action")) == _words(a.get("action"))
+                          and (not exact or _words(b.get("done_when")) == _words(a.get("done_when")))), None)
+            if found is not None:
+                a["blocker_gate"] = found.get("gate")
+                blockers.remove(found)
+    return out
 
 
 def _stands_in(entry: Mapping[str, Any], ctx: Mapping[str, Any]) -> bool:

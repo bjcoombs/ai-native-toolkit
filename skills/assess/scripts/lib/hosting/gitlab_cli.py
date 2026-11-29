@@ -87,7 +87,7 @@ exact rule keeps the exact rule's `name`, so a config_drift snapshot of that rul
 the wildcards' settings, never a renamed rule. It reuses a
 `protected_branches(project)` read when given one (config_drift reads the list once per
 scan). `protected_branches` reads `PROTECTED_PAGE` (100) rules a page until a short page
-ends the list (as `ghreport.sh` does with `--paginate`), so an exact rule and every
+ends the list (as `repostate.sh` does with `--paginate`), so an exact rule and every
 wildcard on any page merge; a refused or malformed later page raises, never a partial
 merge, and a list still full after `PROTECTED_MAX_PAGES` (20) pages raises `truncated`.
 None comes only from that complete list with no cover. A 403 or 404 raises

@@ -89,7 +89,7 @@ jobs:
           set -o pipefail
           uv run --python 3.15 --with pytest --with pyyaml --with jsonschema --with "pytest-xdist>=3.6,<4" \
             pytest -ra -p no:cacheprovider -n auto --dist loadfile tests/ \
-            --ignore-glob='tests/test_reposync*.py' --ignore-glob='tests/test_ghreport*.py' \
+            --ignore-glob='tests/test_reposync*.py' --ignore-glob='tests/test_repostate*.py' \
             2>&1 | tee "$RUNNER_TEMP/py315-contract.log"
 
       # A crash is told apart from an ordinary test failure by the log: the

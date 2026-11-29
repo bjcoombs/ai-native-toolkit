@@ -4537,7 +4537,7 @@
       "ccn": 72.0
     },
     {
-      "path": "tests/ghreport_gitlab_env.py",
+      "path": "tests/repostate_gitlab_env.py",
       "ccn": 41.0
     },
     {
@@ -4597,15 +4597,15 @@
       "ccn": 32.0
     },
     {
-      "path": "tests/test_ghreport.py",
+      "path": "tests/test_repostate.py",
       "ccn": 80.0
     },
     {
-      "path": "tests/test_ghreport_gitlab.py",
+      "path": "tests/test_repostate_gitlab.py",
       "ccn": 65.0
     },
     {
-      "path": "tests/test_ghreport_gitlab_settings.py",
+      "path": "tests/test_repostate_gitlab_settings.py",
       "ccn": 29.0
     },
     {

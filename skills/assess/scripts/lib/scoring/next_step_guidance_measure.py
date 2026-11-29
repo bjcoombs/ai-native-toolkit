@@ -1,7 +1,7 @@
 """Why a signal can be unavailable, the text ``next_step_guidance.measure_hint`` returns (#1735).
 
 ``MEASURE_HINTS`` holds one hint per block, keyed by a signal's first path segment, and
-``SETTING_HINT`` the hint for a group setting ghreport could not read. ``NEEDS`` words a block a
+``SETTING_HINT`` the hint for a group setting repostate could not read. ``NEEDS`` words a block a
 missing tool leaves unavailable. The secrets guard and coverage gate hints on an unread GitLab
 include are ``next_step_guidance_includes``'s (#1350); the backlog, repo guard and API
 compatibility hints sit beside their wording. The texts follow the plain-language rules
@@ -186,6 +186,6 @@ MEASURE_HINTS = {
     "repo_guards": GUARD_HINT,
     "api_compat": API_COMPAT_HINT,
 }
-SETTING_HINT = ("ghreport could not read this setting (token scope or provider tier); rerun "
-                 "ghreport with access to group settings and pass them to the fleet run with "
+SETTING_HINT = ("repostate could not read this setting (token scope or provider tier); rerun "
+                 "repostate with access to group settings and pass them to the fleet run with "
                  "`--settings`.")

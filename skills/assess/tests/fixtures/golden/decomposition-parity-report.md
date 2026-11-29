@@ -6,11 +6,11 @@ _Generated <<normalized>>._
 
 Holding: 0 of 1 Step 2 gates held · 0 of 10 [measured catalogue conditions](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#catalogue-coverage) met, 0 [verified](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#evidence-grade).
 
-Blocks Step 2: no committed instruction file names the agent's check, loads at most 200 lines at launch and keeps every claim true.
+Blocks Step 2: the instruction files name 0 check commands.
 
 Since last run: gate changes [not known](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/glossary.md#not-measured); closed actions not known (no baseline is committed yet, and this run's result cannot be recorded as one).
 
-Start here: [Commit an instruction file, such as AGENTS.md, that names the agent's check. Keep its claims true and what it loads at launch at most 200 lines](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
+Start here: [Name the command that checks a change, such as `make check`, in an instruction file (0 named)](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md#step-gates)
 
 Done when: the next `/assess` run reads that instructions name a check in 200 lines, no claim untrue.
 

@@ -1,4 +1,4 @@
-"""Tests for the ghreport skill.
+"""Tests for the repostate skill.
 
 The assembler (headline counts + table + needs-attention rendering) is the
 testable core, and it is exercised offline through the script's own
@@ -18,7 +18,7 @@ import pytest
 from gitbash import BASH, IS_WINDOWS
 
 REPO = Path(__file__).resolve().parent.parent
-GHREPORT = REPO / "skills" / "ghreport" / "scripts" / "ghreport.sh"
+REPOSTATE = REPO / "skills" / "repostate" / "scripts" / "repostate.sh"
 
 # One fragment per signal the assembler must distinguish.
 FRAGMENTS = {
@@ -71,7 +71,7 @@ def fragments_dir(tmp_path):
 
 def _render(fragments_dir, root, *extra):
     return subprocess.run(
-        [BASH, str(GHREPORT), "--render-dir", str(fragments_dir),
+        [BASH, str(REPOSTATE), "--render-dir", str(fragments_dir),
          "--org", "demo", "--root", str(root), *extra],
         capture_output=True, text=True, timeout=60,
     )
@@ -134,20 +134,20 @@ def test_no_file_writes_nothing(fragments_dir, tmp_path):
 
 
 def test_help_exits_zero():
-    res = subprocess.run([BASH, str(GHREPORT), "--help"],
+    res = subprocess.run([BASH, str(REPOSTATE), "--help"],
                          capture_output=True, text=True, timeout=30)
     assert res.returncode == 0
     assert "--render-dir" in res.stdout
-    assert "ghreport.sh" in res.stdout
+    assert "repostate.sh" in res.stdout
 
 
 def test_unknown_flag_exits_nonzero():
-    res = subprocess.run([BASH, str(GHREPORT), "--bogus"],
+    res = subprocess.run([BASH, str(REPOSTATE), "--bogus"],
                          capture_output=True, text=True, timeout=30)
     assert res.returncode != 0
 
 
-# A `gh` stub covering every call the real reposync discovery AND ghreport's
+# A `gh` stub covering every call the real reposync discovery AND repostate's
 # per-repo queries make, so the full pipeline runs offline. openrepo has no
 # branch protection (gh emits the real "(HTTP 404)" string); lockedrepo is
 # protected. This exercises the query path the hand-written fixtures bypass -
@@ -197,7 +197,7 @@ def test_protection_detection_end_to_end(tmp_path):
     env = dict(os.environ)
     env["PATH"] = f"{stub_dir}{os.pathsep}{env['PATH']}"
     res = subprocess.run(
-        [BASH, str(GHREPORT), "--org", "testorg", "--root", str(root),
+        [BASH, str(REPOSTATE), "--org", "testorg", "--root", str(root),
          "--quiet", "--no-file"],
         capture_output=True, text=True, timeout=90, env=env,
     )
@@ -222,7 +222,7 @@ def test_limit_truncates_before_querying(tmp_path):
     env = dict(os.environ)
     env["PATH"] = f"{stub_dir}{os.pathsep}{env['PATH']}"
     res = subprocess.run(
-        [BASH, str(GHREPORT), "--org", "testorg", "--root", str(root),
+        [BASH, str(REPOSTATE), "--org", "testorg", "--root", str(root),
          "--quiet", "--no-file", "--limit", "1"],
         capture_output=True, text=True, timeout=90, env=env,
     )
@@ -237,12 +237,12 @@ def test_missing_reposync_exits_nonzero(tmp_path):
     """Discovery mode with no resolvable reposync.sh must fail clearly, not hang."""
     isolated = tmp_path / "isolated"
     isolated.mkdir()
-    shutil.copy(GHREPORT, isolated / "ghreport.sh")
+    shutil.copy(REPOSTATE, isolated / "repostate.sh")
     env = dict(os.environ)
     env["HOME"] = str(tmp_path / "fakehome")  # no ~/.claude/skills/reposync there
     env.pop("CLAUDE_PLUGIN_ROOT", None)
     res = subprocess.run(
-        [BASH, str(isolated / "ghreport.sh"), "--org", "demo", "--root", str(tmp_path)],
+        [BASH, str(isolated / "repostate.sh"), "--org", "demo", "--root", str(tmp_path)],
         capture_output=True, text=True, timeout=30, env=env,
     )
     assert res.returncode != 0
@@ -313,7 +313,7 @@ def _run_with_org(tmp_path, responses, *extra, path_first=None):
     env.update(PATH=path, GH_DATA=str(data),
                GH_LOG=str(tmp_path / "gh.log"))
     return subprocess.run(
-        [BASH, str(GHREPORT), "--org", "testorg", "--root", str(root), "--quiet", *extra],
+        [BASH, str(REPOSTATE), "--org", "testorg", "--root", str(root), "--quiet", *extra],
         capture_output=True, text=True, timeout=90, env=env,
     ), root
 
@@ -531,7 +531,7 @@ def test_keep_fragments_capture_then_replay_is_identical(tmp_path):
     replay_root = tmp_path / "replay"
     replay_root.mkdir()
     rep = subprocess.run(
-        [BASH, str(GHREPORT), "--render-dir", str(keep), "--org", "testorg",
+        [BASH, str(REPOSTATE), "--render-dir", str(keep), "--org", "testorg",
          "--root", str(replay_root), "--quiet"],
         capture_output=True, check=False, text=True, timeout=60,
     )
@@ -561,7 +561,7 @@ def test_keep_fragments_with_render_dir_is_rejected(fragments_dir, tmp_path):
 
 
 def test_help_names_the_capture_route():
-    res = subprocess.run([BASH, str(GHREPORT), "--help"],
+    res = subprocess.run([BASH, str(REPOSTATE), "--help"],
                          capture_output=True, check=False, text=True, timeout=30)
     assert "--keep-fragments DIR" in res.stdout
     assert "--render-dir DIR" in res.stdout
@@ -585,7 +585,7 @@ def test_interrupted_capture_has_no_marker_and_replay_warns(tmp_path):
     env = dict(os.environ)
     env.update(PATH=f"{stub_dir}{os.pathsep}{env['PATH']}", GH_DATA=str(data), GH_LOG=str(log))
     proc = subprocess.Popen(
-        [BASH, str(GHREPORT), "--org", "testorg", "--root", str(tmp_path), "--quiet",
+        [BASH, str(REPOSTATE), "--org", "testorg", "--root", str(tmp_path), "--quiet",
          "--no-file", "--keep-fragments", str(keep)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env, start_new_session=True,
     )

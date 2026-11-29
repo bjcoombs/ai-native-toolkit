@@ -175,7 +175,7 @@ def test_unknown_names_unmeasured_signals_and_reads_as_a_measurement_gap(tmp_pat
     assert "The repository scan did not complete in each of them" in instructions
     assert "cap the group at level 1" in instructions and "`grpa/svc2` (now 340)" in instructions
     grpb = _pages(tmp_path / "b")["teams/grpb.md"]
-    assert "No ghreport settings matched this group" in grpb
+    assert "No repostate settings matched this group" in grpb
 
 
 def test_steps_are_single_change_with_repository_native_done_when(tmp_path):
@@ -372,7 +372,7 @@ def test_measure_hints():
     assert "`scan_failed`" in measure_hint("observability.rung")   # headless since #699
     assert "`not_git_root`" in measure_hint("doc_staleness.summary.stale_pct")
     assert "shallow clone" in measure_hint("doc_staleness.summary.stale_pct")
-    assert "ghreport" in measure_hint("two_factor.value")
+    assert "repostate" in measure_hint("two_factor.value")
     assert "`coverage_gate` scan" in measure_hint("coverage_gate.configured")
     assert "${{ env.COV_MIN }}" in measure_hint("coverage_gate.threshold_meets_minimum")
     assert "`no_grimp`" in measure_hint("structure.modularity_q")

@@ -35,7 +35,7 @@ parts actually unmet: `parts` reads a repository's `layer5_cap.unmet` tokens, th
 passes their union across the repositories a step lists and annotates each repository
 with its own. `guidance` returns `None` for a signal or shape it has no wording for, and the page
 then states the signal expression alone. `measure_hint(signal)` says why a signal can
-be unavailable (a full `/assess` run only, a network read, an opt-in pass, a ghreport
+be unavailable (a full `/assess` run only, a network read, an opt-in pass, a repostate
 permission; for the `structure`, `stats_summary` and `promissory_markers` blocks a missing
 grimp, networkx, lizard or `rg`, and for `structure_drift` no ownership map). The hint texts are
 `next_step_guidance_measure`'s.
@@ -67,7 +67,7 @@ Operand = Scalar | list[Scalar]
 Wording = Callable[[str, Operand], Guidance | None]
 PartsWording = Callable[[str, Operand, Sequence[str]], Guidance | None]
 
-# The setting names ghreport reports, as a maintainer reads them.
+# The setting names repostate reports, as a maintainer reads them.
 SETTING_NAMES = {
     "two_factor": "two-factor authentication requirement",
     "push_rules": "push rules",

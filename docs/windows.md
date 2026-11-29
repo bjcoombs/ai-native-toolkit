@@ -1,7 +1,7 @@
 # Windows setup
 
 How to run the toolkit on Windows: the skills (`/assess`, `/fleet`, `/reposync`,
-`/ghreport` and the rest) and the test suites, without `make`.
+`/repostate` and the rest) and the test suites, without `make`.
 
 ## The baseline
 
@@ -37,8 +37,8 @@ What each one is for:
 - **ripgrep** feeds the `/assess` and `/fleet` lint-suppression and
   promissory-marker scans. Without it those blocks read `no_rg`; the rest of
   the run still works.
-- **jq** is needed by `/reposync` and `/ghreport`. Git Bash does not include it.
-- **gh** is needed by `/reposync`, `/ghreport` and the workflow skills (`/issues`,
+- **jq** is needed by `/reposync` and `/repostate`. Git Bash does not include it.
+- **gh** is needed by `/reposync`, `/repostate` and the workflow skills (`/issues`,
   `/fix-pr`, `/fix-develop`); **glab** only for GitLab hosts. Run
   `gh auth login` (or `glab auth login --hostname <host>`) once after install.
 
@@ -99,7 +99,7 @@ scripts by hand:
   has the PowerShell run sequence and the ripgrep lookup.
 - `/fleet`: the [Windows section of the fleet skill](../skills/fleet/SKILL.md#windows)
   has the PowerShell forms for a reposync root and for `--from-list`.
-- `/reposync` and `/ghreport`: run the scripts from Git Bash, with `jq` and `gh`
+- `/reposync` and `/repostate`: run the scripts from Git Bash, with `jq` and `gh`
   (or `glab`) installed as above. `/reposync` clones with
   `-c core.longpaths=true` and sets the same value on every sync, because a
   GitLab layout nests the full project path and can pass Windows' 260-character

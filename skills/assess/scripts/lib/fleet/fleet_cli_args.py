@@ -89,8 +89,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument(
         "--settings", metavar="PATH",
-        help="Group settings from ghreport (#565): a JSON fragment file, a JSON array of "
-             "fragments, or a directory of fragment files (a ghreport --render-dir works: its "
+        help="Group settings from repostate (#565): a JSON fragment file, a JSON array of "
+             "fragments, or a directory of fragment files (a repostate --render-dir works: its "
              "settings/ subdirectory is read). Joined to each group by scope, nearest ancestor first.",
     )
     parser.add_argument(

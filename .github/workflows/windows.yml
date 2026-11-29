@@ -9,7 +9,7 @@ name: Windows
 # Parallel matrix legs (#938), each on its own windows-latest runner with the
 # same setup: assess in five shards (skills/assess pytest; shard 1 also runs
 # the fleet golden run and the CPU-budget tests), scripts-contract (scripts/
-# pytest and plugin contract pytest), reposync in two shards (the reposync/ghreport
+# pytest and plugin contract pytest), reposync in two shards (the reposync/repostate
 # suites behind the #971 path gate) and smoke (the CRLF check, standalone ZIPs,
 # eval scaffolds and the smoke runs). A shard keeps whole test files
 # (tests/pytest_shard.py), and the shards of a suite are disjoint and together
@@ -244,7 +244,7 @@ jobs:
           pytest -ra -p no:cacheprovider -n auto --dist loadfile
         working-directory: scripts
 
-      # Under Git Bash: some contract tests and every reposync/ghreport test run
+      # Under Git Bash: some contract tests and every reposync/repostate test run
       # bash, and tests/gitbash.py resolves it on PATH (from PowerShell, `bash`
       # can be the WSL launcher in System32).
       - name: plugin contract pytest
@@ -253,14 +253,14 @@ jobs:
         run: >-
           uv run --python 3.11 --with pytest --with pyyaml --with jsonschema --with "pytest-xdist>=3.6,<4"
           pytest -ra -p no:cacheprovider -n auto --dist loadfile tests/
-          --ignore-glob='tests/test_reposync*.py' --ignore-glob='tests/test_ghreport*.py'
+          --ignore-glob='tests/test_reposync*.py' --ignore-glob='tests/test_repostate*.py'
 
-      # The reposync/ghreport suites take about 7 minutes and test only these
+      # The reposync/repostate suites take about 7 minutes and test only these
       # paths (#971). A step-level gate, not a workflow `paths:` filter or a
       # job-level `if:`: the required aggregator must always report, and it
       # treats a skipped leg as a failure. A push to main always runs them; so
       # does a PR whose diff cannot be computed.
-      - name: Decide whether the reposync and ghreport suites run
+      - name: Decide whether the reposync and repostate suites run
         id: reposync_gate
         if: ${{ !cancelled() && matrix.suite == 'reposync' }}
         shell: bash
@@ -270,31 +270,31 @@ jobs:
         run: |
           if [ "$EVENT_NAME" != "pull_request" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "reposync/ghreport suites: run ($EVENT_NAME event)"
+            echo "reposync/repostate suites: run ($EVENT_NAME event)"
             exit 0
           fi
           if ! changed=$(git diff --name-only "origin/$BASE_REF...HEAD"); then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "reposync/ghreport suites: run (diff against origin/$BASE_REF failed)"
+            echo "reposync/repostate suites: run (diff against origin/$BASE_REF failed)"
             exit 0
           fi
           hit=""
           while IFS= read -r f; do
             case "$f" in
-              skills/reposync/*|skills/ghreport/*|tests/gitbash.py|tests/conftest.py|tests/pytest_shard.py|tests/reposync_gitlab_env.py|tests/ghreport_gitlab_env.py|tests/test_reposync*.py|tests/test_ghreport*.py|.github/workflows/windows.yml)
+              skills/reposync/*|skills/repostate/*|tests/gitbash.py|tests/conftest.py|tests/pytest_shard.py|tests/reposync_gitlab_env.py|tests/repostate_gitlab_env.py|tests/test_reposync*.py|tests/test_repostate*.py|.github/workflows/windows.yml)
                 hit="$f"; break ;;
             esac
           done <<< "$changed"
           if [ -n "$hit" ]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
-            echo "reposync/ghreport suites: run ($hit changed)"
+            echo "reposync/repostate suites: run ($hit changed)"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
-            echo "reposync/ghreport suites: skipped (no change under skills/reposync, skills/ghreport, tests/gitbash.py, tests/conftest.py, tests/pytest_shard.py, tests/*_gitlab_env.py, tests/test_reposync*.py, tests/test_ghreport*.py or windows.yml)"
+            echo "reposync/repostate suites: skipped (no change under skills/reposync, skills/repostate, tests/gitbash.py, tests/conftest.py, tests/pytest_shard.py, tests/*_gitlab_env.py, tests/test_reposync*.py, tests/test_repostate*.py or windows.yml)"
           fi
 
       # One shard of the files, balanced by file size.
-      - name: reposync and ghreport suites under Git Bash
+      - name: reposync and repostate suites under Git Bash
         if: ${{ !cancelled() && matrix.suite == 'reposync' && steps.reposync_gate.outputs.run != 'false' }}
         shell: bash
         env:
@@ -304,7 +304,7 @@ jobs:
           pytest -ra -p no:cacheprovider -n auto --dist loadfile
           -p pytest_shard --shard ${{ matrix.shard }}/${{ matrix.shards }}
           --shard-record "${{ runner.temp }}/shard-seconds.json"
-          tests/test_reposync*.py tests/test_ghreport*.py
+          tests/test_reposync*.py tests/test_repostate*.py
 
       # The seconds per test file a shard took on Windows: the measurements a
       # --shard-weights file would be built from (tests/pytest_shard.py). Not a

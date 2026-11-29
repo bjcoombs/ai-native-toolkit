@@ -8,7 +8,7 @@ as repository keys, so ``repos.jsonl``, ``groups.jsonl``, ``level.json``,
 the team pages and every diagram join with it and with each other.
 
 The scan itself, the ``--discovered`` coverage, the group roll-up and ``fleet-data.json``
-still read the real ids: the ghreport settings join by group name and ancestor, the unit
+still read the real ids: the repostate settings join by group name and ancestor, the unit
 trees, CODEOWNERS owners and web URLs are keyed by them, and ``fleet_data.Privacy``
 hashes its own keys. A hashed group id is one segment, so it no longer derives from the
 hashed ``repo`` by dropping the last segment.

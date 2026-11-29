@@ -1,4 +1,4 @@
-"""The reposync and ghreport scripts run under bash 3.2, macOS's /bin/bash (#1472).
+"""The reposync and repostate scripts run under bash 3.2, macOS's /bin/bash (#1472).
 
 macOS ships bash 3.2.57 as /bin/bash, and a Mac user without Homebrew bash
 runs the skill scripts with it. Two kinds of failure matter there:
@@ -6,19 +6,19 @@ runs the skill scripts with it. Two kinds of failure matter there:
 - Builtins and syntax added in bash 4 or later (`mapfile`, `readarray`,
   associative arrays, namerefs, case-changing expansions and the rest of
   ``BASH4_FEATURES``) are a syntax or "command not found" error. The lint below
-  reads every script under skills/reposync/scripts and skills/ghreport/scripts
+  reads every script under skills/reposync/scripts and skills/repostate/scripts
   and fails on any of them in code (comments are ignored).
 - Under `set -u`, bash 3.2 to 4.3 treat "${arr[@]}" on an empty array as an
   unbound variable and abort. No lint can tell which arrays can be empty, so
   the behavioural tests here run reposync under /bin/bash itself when it is bash
   3.x, and the macOS workflow (.github/workflows/macos-bash32.yml) runs the
-  whole reposync and ghreport suites with /bin/bash first on PATH. Expand an
+  whole reposync and repostate suites with /bin/bash first on PATH. Expand an
   array that can be empty as ${arr[@]+"${arr[@]}"}, or guard it with its
   length.
 - After such an abort bash 3.2 runs the EXIT trap with $? = 0, and the
   trap's status becomes the script's, so the abort exited 0 (#1673). The
   tests below force an abort after each trap and assert a non-zero exit, and
-  pin that ghreport reads a shell error from reposync as a failed discovery.
+  pin that repostate reads a shell error from reposync as a failed discovery.
 """
 import os
 import re
@@ -32,7 +32,7 @@ from gitbash import BASH, IS_WINDOWS, base_env, write_script
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT_DIRS = (
     REPO / "skills" / "reposync" / "scripts",
-    REPO / "skills" / "ghreport" / "scripts",
+    REPO / "skills" / "repostate" / "scripts",
 )
 REPOSYNC = REPO / "skills" / "reposync" / "scripts" / "reposync.sh"
 
@@ -79,7 +79,7 @@ def bash4_uses(text: str) -> list[tuple[int, str]]:
 
 def test_the_lint_reads_every_script() -> None:
     names = {p.name for p in _scripts()}
-    assert {"reposync.sh", "ghreport.sh", "ghreport_github.sh"} <= names
+    assert {"reposync.sh", "repostate.sh", "repostate_github.sh"} <= names
 
 
 @pytest.mark.parametrize(
@@ -218,7 +218,7 @@ def test_reposync_handles_an_empty_org_under_bash32(tmp_path: Path) -> None:
 # on stdout, so --porcelain read as an empty org. The tests copy each script,
 # put a reference to an unset variable after the line named, and run it.
 
-GHREPORT_DIR = REPO / "skills" / "ghreport" / "scripts"
+REPOSTATE_DIR = REPO / "skills" / "repostate" / "scripts"
 ABORT_LINE = ': "$reposync_test_unset_1673"\n'
 
 
@@ -288,23 +288,23 @@ def test_reposync_abort_exits_nonzero_under_bash32(
 
 
 @needs_bash3
-def test_ghreport_abort_exits_nonzero_under_bash32(tmp_path: Path) -> None:
-    # ghreport finds reposync at ../../reposync/scripts/reposync.sh from its own dir.
-    report_dir = tmp_path / "skills" / "ghreport" / "scripts"
+def test_repostate_abort_exits_nonzero_under_bash32(tmp_path: Path) -> None:
+    # repostate finds reposync at ../../reposync/scripts/reposync.sh from its own dir.
+    report_dir = tmp_path / "skills" / "repostate" / "scripts"
     sync_dir = tmp_path / "skills" / "reposync" / "scripts"
     report_dir.mkdir(parents=True)
     sync_dir.mkdir(parents=True)
-    for part in GHREPORT_DIR.glob("ghreport_*.sh"):
+    for part in REPOSTATE_DIR.glob("repostate_*.sh"):
         _copy_script(part, report_dir / part.name)
     _copy_script(REPOSYNC, sync_dir / "reposync.sh")
     _with_abort_after(
-        GHREPORT_DIR / "ghreport.sh", report_dir / "ghreport.sh",
+        REPOSTATE_DIR / "repostate.sh", report_dir / "repostate.sh",
         'echo "Querying state for ${#repos[@]} repo(s) ..." >&2',
     )
     root = tmp_path / "root"
     root.mkdir()
     res = subprocess.run(
-        ["/bin/bash", str(report_dir / "ghreport.sh"), "--org", "testorg",
+        ["/bin/bash", str(report_dir / "repostate.sh"), "--org", "testorg",
          "--root", str(root), "--quiet", "--no-file"],
         capture_output=True, encoding="utf-8", errors="replace",
         env=_stub_env(tmp_path, ONE_REPO), timeout=90,
@@ -313,9 +313,9 @@ def test_ghreport_abort_exits_nonzero_under_bash32(tmp_path: Path) -> None:
     assert res.returncode != 0
 
 
-# ── ghreport reads a failed discovery as a failure (#1673) ───────────────────
+# ── repostate reads a failed discovery as a failure (#1673) ───────────────────
 # A stand-in reposync.sh lets each test choose what discovery prints and how it
-# exits. These run under any bash: they pin ghreport's reading of reposync.
+# exits. These run under any bash: they pin repostate's reading of reposync.
 
 
 needs_bash_jq = pytest.mark.skipif(
@@ -324,18 +324,18 @@ needs_bash_jq = pytest.mark.skipif(
 )
 
 
-def _ghreport_with_reposync(tmp_path: Path, reposync_body: str) -> subprocess.CompletedProcess[str]:
-    report_dir = tmp_path / "skills" / "ghreport" / "scripts"
+def _repostate_with_reposync(tmp_path: Path, reposync_body: str) -> subprocess.CompletedProcess[str]:
+    report_dir = tmp_path / "skills" / "repostate" / "scripts"
     sync_dir = tmp_path / "skills" / "reposync" / "scripts"
     report_dir.mkdir(parents=True)
     sync_dir.mkdir(parents=True)
-    for part in GHREPORT_DIR.glob("ghreport*.sh"):
+    for part in REPOSTATE_DIR.glob("repostate*.sh"):
         _copy_script(part, report_dir / part.name)
     write_script(sync_dir / "reposync.sh", reposync_body)
     root = tmp_path / "root"
     root.mkdir()
     return subprocess.run(
-        [BASH, str(report_dir / "ghreport.sh"), "--org", "testorg",
+        [BASH, str(report_dir / "repostate.sh"), "--org", "testorg",
          "--root", str(root), "--quiet", "--no-file"],
         capture_output=True, encoding="utf-8", errors="replace",
         env={**base_env(), "HOME": str(tmp_path), "PATH": os.environ["PATH"]},
@@ -344,12 +344,12 @@ def _ghreport_with_reposync(tmp_path: Path, reposync_body: str) -> subprocess.Co
 
 
 @needs_bash_jq
-def test_ghreport_reads_a_shell_error_from_reposync_as_failed_discovery(
+def test_repostate_reads_a_shell_error_from_reposync_as_failed_discovery(
     tmp_path: Path,
 ) -> None:
-    # What a bash 3.2 abort looked like to ghreport: status 0, empty stdout,
+    # What a bash 3.2 abort looked like to repostate: status 0, empty stdout,
     # the shell's own error line on stderr.
-    res = _ghreport_with_reposync(
+    res = _repostate_with_reposync(
         tmp_path,
         "#!/bin/bash\n"
         'echo "Org:  testorg" >&2\n'
@@ -362,18 +362,18 @@ def test_ghreport_reads_a_shell_error_from_reposync_as_failed_discovery(
 
 
 @needs_bash_jq
-def test_ghreport_reads_a_nonzero_reposync_as_failed_discovery(tmp_path: Path) -> None:
-    res = _ghreport_with_reposync(tmp_path, "#!/bin/bash\nexit 3\n")
+def test_repostate_reads_a_nonzero_reposync_as_failed_discovery(tmp_path: Path) -> None:
+    res = _repostate_with_reposync(tmp_path, "#!/bin/bash\nexit 3\n")
     assert res.returncode != 0
     assert "No repositories discovered" not in res.stderr
     assert "repo discovery via reposync failed" in res.stderr
 
 
 @needs_bash_jq
-def test_ghreport_still_reports_an_empty_org(tmp_path: Path) -> None:
+def test_repostate_still_reports_an_empty_org(tmp_path: Path) -> None:
     # reposync's --porcelain sends its progress lines to stderr; they are not
     # errors, and an org with no repositories is still a clean run.
-    res = _ghreport_with_reposync(
+    res = _repostate_with_reposync(
         tmp_path,
         "#!/bin/bash\n"
         'echo "Org:  testorg" >&2\n'

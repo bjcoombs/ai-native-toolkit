@@ -2,7 +2,7 @@
 
 - `gitbash.rmtree` removes a tree holding a read-only file without the
   `onerror=` deprecation warning Python 3.12 raises.
-- reposync.sh and ghreport.sh wrap jq with `--binary` under Git Bash only when the
+- reposync.sh and repostate.sh wrap jq with `--binary` under Git Bash only when the
   jq on PATH accepts the flag, since a POSIX jq 1.6 from MSYS2 or Cygwin rejects it.
 """
 import os
@@ -18,7 +18,7 @@ from gitbash import BASH, base_env, rmtree, write_script
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPTS = (REPO / "skills" / "reposync" / "scripts" / "reposync.sh",
-           REPO / "skills" / "ghreport" / "scripts" / "ghreport.sh")
+           REPO / "skills" / "repostate" / "scripts" / "repostate.sh")
 WRAPPER = re.compile(r'^case "\$\{OSTYPE:-\}" in\n.*?^esac$', re.MULTILINE | re.DOTALL)
 # A jq stub: accepts or rejects --binary as a native jq.exe or a POSIX jq 1.6 would.
 JQ_STUB = """#!/usr/bin/env bash

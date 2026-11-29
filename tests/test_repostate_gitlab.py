@@ -1,6 +1,6 @@
-"""ghreport's GitLab provider: discovery, project rows, flags and empty repositories.
+"""repostate's GitLab provider: discovery, project rows, flags and empty repositories.
 
-The fixture and stubs live in `ghreport_gitlab_env.py`.
+The fixture and stubs live in `repostate_gitlab_env.py`.
 """
 
 import json
@@ -8,11 +8,11 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from ghreport_gitlab_env import (
+from repostate_gitlab_env import (
     ALPHA,
     COLLIDING,
     EMPTY,
-    GHREPORT,
+    REPOSTATE,
     HOST,
     Endpoints,
     Env,
@@ -150,7 +150,7 @@ def test_rejects_github_flags(env: Env, args: list[str], message: str) -> None:
 
 def test_rejects_gitlab_flags_on_github(tmp_path: Path) -> None:
     res = subprocess.run(
-        [BASH, str(GHREPORT), "--host", HOST, "--render-dir", str(tmp_path)],
+        [BASH, str(REPOSTATE), "--host", HOST, "--render-dir", str(tmp_path)],
         capture_output=True, check=False, text=True, timeout=60,
     )
     assert res.returncode == 1
@@ -226,7 +226,7 @@ def test_pipelines_request_asks_for_more_than_one(tmp_path: Path) -> None:
 
 def test_help_prints_only_the_header() -> None:
     res = subprocess.run(
-        [BASH, str(GHREPORT), "--help"], capture_output=True, check=False, text=True, timeout=60,
+        [BASH, str(REPOSTATE), "--help"], capture_output=True, check=False, text=True, timeout=60,
     )
     assert res.returncode == 0
     lines = res.stdout.splitlines()
@@ -239,9 +239,9 @@ def test_help_prints_only_the_header() -> None:
 
 def test_help_ends_at_the_closing_header_line() -> None:
     res = subprocess.run(
-        [BASH, str(GHREPORT), "--help"], capture_output=True, check=False, text=True, timeout=60,
+        [BASH, str(REPOSTATE), "--help"], capture_output=True, check=False, text=True, timeout=60,
     )
-    header = GHREPORT.read_text().splitlines()
+    header = REPOSTATE.read_text().splitlines()
     closing = next(i for i, ln in enumerate(header) if i > 3 and ln.startswith("# ===="))
     assert res.stdout.splitlines() == header[3 : closing + 1]
     assert "(skips discovery + querying; replay / testing)" in res.stdout
@@ -251,13 +251,13 @@ def test_help_ends_at_the_closing_header_line() -> None:
 def test_help_range_follows_header_edits(tmp_path: Path, edit: str) -> None:
     """The help range is not a fixed line count: a header line added or
     removed still leaves --help ending at the closing rule."""
-    lines = GHREPORT.read_text().splitlines()
+    lines = REPOSTATE.read_text().splitlines()
     closing = next(i for i, ln in enumerate(lines) if i > 3 and ln.startswith("# ===="))
     if edit == "add":
         lines[closing:closing] = ["#   --extra X        An added header line"]
     else:
         del lines[closing - 2]
-    copy = tmp_path / "ghreport.sh"
+    copy = tmp_path / "repostate.sh"
     copy.write_text("\n".join(lines) + "\n", newline="\n")
     res = subprocess.run(
         [BASH, str(copy), "--help"], capture_output=True, check=False, text=True, timeout=60,
@@ -314,7 +314,7 @@ def test_empty_repository_with_limit(tmp_path: Path) -> None:
 
 def test_empty_repo_flag_with_a_branch_name_reports_empty(tmp_path: Path) -> None:
     """GitLab can report empty_repo: true while still naming a default
-    branch. reposync discovery treats that as empty, so ghreport does too:
+    branch. reposync discovery treats that as empty, so repostate does too:
     no pipeline or protection call, and no false `unprotected` verdict."""
     project = {**_project("grp/alpha"), "default_branch": "main", "empty_repo": True}
     env = Env(tmp_path, {ALPHA: [project]})
@@ -356,7 +356,7 @@ def test_render_dir_tells_an_empty_repo_from_a_branch_named_empty(tmp_path: Path
         "pipeline": "empty", "protection": "empty",
     }), newline="\n")
     res = subprocess.run(
-        [BASH, str(GHREPORT), "--provider", "gitlab", "--render-dir", str(frags), "--no-file"],
+        [BASH, str(REPOSTATE), "--provider", "gitlab", "--render-dir", str(frags), "--no-file"],
         capture_output=True, check=False, text=True, timeout=60,
     )
     assert res.returncode == 0, res.stderr

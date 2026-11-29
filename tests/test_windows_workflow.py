@@ -4,7 +4,7 @@
 aggregator job carries the required check name `windows suites + smoke runs`.
 Branch protection reads only that name, so the aggregator must report on every
 run and must be green only when every leg is green: a failed, cancelled or
-skipped leg turns it red. The reposync/ghreport path gate (#971) stays a step
+skipped leg turns it red. The reposync/repostate path gate (#971) stays a step
 inside its leg, so no leg is ever skipped at job level on purpose.
 
 The shared `Install ripgrep` step retries choco, then falls back to the pinned
@@ -45,7 +45,7 @@ SETUP_STEPS = {
     "Git Bash tools",
     "Python version",
 }
-REPOSYNC_SUITE ="reposync and ghreport suites under Git Bash"
+REPOSYNC_SUITE ="reposync and repostate suites under Git Bash"
 # Runs in every sharded leg; it only uploads timings.
 SHARD_UPLOAD = "Upload the shard's seconds per test file"
 # Every non-setup step and the one leg it runs in.
@@ -56,7 +56,7 @@ STEP_LEG = {
     "skills/assess CPU-budget tests": "assess",
     "scripts/ pytest": "scripts-contract",
     "plugin contract pytest": "scripts-contract",
-    "Decide whether the reposync and ghreport suites run": "reposync",
+    "Decide whether the reposync and repostate suites run": "reposync",
     REPOSYNC_SUITE: "reposync",
     "Standalone skill ZIPs": "smoke",
     "Eval scaffolds build their fixtures": "smoke",
@@ -134,7 +134,7 @@ def test_reposync_gate_stays_a_step_in_its_leg() -> None:
     by_id = {s["id"]: s for s in job["steps"] if "id" in s}
     gate = by_id["reposync_gate"]
     assert "matrix.suite == 'reposync'" in gate["if"]
-    suite = next(s for s in job["steps"] if s.get("name") == "reposync and ghreport suites under Git Bash")
+    suite = next(s for s in job["steps"] if s.get("name") == "reposync and repostate suites under Git Bash")
     assert "steps.reposync_gate.outputs.run != 'false'" in suite["if"]
     assert "matrix.suite == 'reposync'" in suite["if"]
 

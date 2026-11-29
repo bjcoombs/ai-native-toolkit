@@ -1,17 +1,17 @@
 ---
-name: ghreport
-description: "Read-only org repo state report for GitHub or GitLab. Reuses reposync's repo discovery (on GitHub, teams union org-repo-list; on GitLab, every group you belong to with nested subgroups and shared projects) but, instead of cloning, queries each repo's remote state - on GitHub open PRs, CI on the default branch, open security alerts (Dependabot / code-scanning / secret-scanning) and branch protection; on GitLab open merge requests, the latest default-branch pipeline, open vulnerabilities and default-branch protection - plus org or group settings (two-factor enforcement, push rules, default branch protection for new projects, org rulesets), and rolls it into a terminal summary plus a timestamped markdown file. Endpoints the token or tier cannot read are reported as no-access / unknown, never as a clean zero. TRIGGER when the user types /ghreport, asks 'what state are the org's repos in', wants an org health report or repo state snapshot, asks about open PRs / failing GitHub Actions / security alerts across a whole org or personal account, or asks the same of GitLab: 'what state are our GitLab projects in', open merge requests / failing pipelines / vulnerabilities across a GitLab group or self-hosted GitLab host."
+name: repostate
+description: "Read-only org repo state report for GitHub or GitLab. Reuses reposync's repo discovery (on GitHub, teams union org-repo-list; on GitLab, every group you belong to with nested subgroups and shared projects) but, instead of cloning, queries each repo's remote state - on GitHub open PRs, CI on the default branch, open security alerts (Dependabot / code-scanning / secret-scanning) and branch protection; on GitLab open merge requests, the latest default-branch pipeline, open vulnerabilities and default-branch protection - plus org or group settings (two-factor enforcement, push rules, default branch protection for new projects, org rulesets), and rolls it into a terminal summary plus a timestamped markdown file. Endpoints the token or tier cannot read are reported as no-access / unknown, never as a clean zero. TRIGGER when the user types /repostate, asks 'what state are the org's repos in', wants an org health report or repo state snapshot, asks about open PRs / failing GitHub Actions / security alerts across a whole org or personal account, or asks the same of GitLab: 'what state are our GitLab projects in', open merge requests / failing pipelines / vulnerabilities across a GitLab group or self-hosted GitLab host."
 ---
 
-# ghreport: what state are an org's repos in?
+# repostate: what state are an org's repos in?
 
-`reposync` answers "do I have all the code locally and up to date?" `ghreport`
+`reposync` answers "do I have all the code locally and up to date?" `repostate`
 answers the companion question: "across everything I can see, what needs
 attention right now?" It is **read-only** - it never clones, pulls, or mutates
 anything.
 
 It reuses `reposync`'s discovery so the team-union / org-repo-list logic lives in
-exactly one place: `ghreport` shells out to `reposync --porcelain` to get the
+exactly one place: `repostate` shells out to `reposync --porcelain` to get the
 deduplicated repo list, then queries each repo's remote state over `gh api`
 (GitHub) or `glab api` (GitLab, `--provider gitlab`).
 
@@ -123,7 +123,7 @@ key and no name or owner is written.
 ### The no-access rule
 
 Security-alert and branch-protection endpoints require admin on the repo. When
-the caller is denied (`403`/`404`), `ghreport` reports `n/a` (alerts) or
+the caller is denied (`403`/`404`), `repostate` reports `n/a` (alerts) or
 `unknown` (protection) - **never** a clean `0`. Reporting "no access" as "no
 problems" would be a dangerous lie, so the two are kept distinct. A repo whose
 own metadata can't be read at all is listed as `could not assess`.
@@ -144,20 +144,20 @@ absolute:
 # Org is derived from the directory you run in, exactly like reposync. To report
 # on the "meridianhub" org, run from a directory named meridianhub:
 cd ~/dev/github.com/meridianhub
-bash "${CLAUDE_SKILL_DIR}/scripts/ghreport.sh"
+bash "${CLAUDE_SKILL_DIR}/scripts/repostate.sh"
 ```
 
 Override the org or target directory explicitly when they differ:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/ghreport.sh" --org meridianhub --root ~/dev/github.com/meridianhub
+bash "${CLAUDE_SKILL_DIR}/scripts/repostate.sh" --org meridianhub --root ~/dev/github.com/meridianhub
 ```
 
 On GitLab, name the host; `--group` narrows the run to one group's subtree:
 
 ```bash
-bash "${CLAUDE_SKILL_DIR}/scripts/ghreport.sh" --provider gitlab --host gitlab.example.com
-bash "${CLAUDE_SKILL_DIR}/scripts/ghreport.sh" --provider gitlab --host gitlab.example.com --group platform/backend
+bash "${CLAUDE_SKILL_DIR}/scripts/repostate.sh" --provider gitlab --host gitlab.example.com
+bash "${CLAUDE_SKILL_DIR}/scripts/repostate.sh" --provider gitlab --host gitlab.example.com --group platform/backend
 ```
 
 ## What to do when invoked
@@ -192,8 +192,8 @@ To keep a live run's data and re-render it later without any API call, capture
 it with `--keep-fragments`, then replay it with `--render-dir`:
 
 ```bash
-ghreport.sh --org acme --keep-fragments ./acme-capture     # live run, fragments kept
-ghreport.sh --org acme --render-dir ./acme-capture         # same report, no API calls
+repostate.sh --org acme --keep-fragments ./acme-capture     # live run, fragments kept
+repostate.sh --org acme --render-dir ./acme-capture         # same report, no API calls
 ```
 
 Pass the same `--org` (GitHub) or `--provider gitlab --host HOST [--group PATH]`
