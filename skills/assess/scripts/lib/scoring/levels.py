@@ -97,7 +97,7 @@ Two optional additions feed the verified tally and the Steps (``lib/scoring/leve
 Six condition fields come from ``lib/scoring/levels_fields.py`` (#843), which documents them:
 ``truth`` (required tags, with the legacy layer alias for a model that carries none) and the
 additive ``polarity`` (with a hazard's ``blocks``, #828), ``guarded_by``, ``eq_signal``, ``predicted`` and ``review`` (#1086). Rows and Steps may carry the text lines ``decides`` and
-``blind_to`` (``lib/scoring/decision_lines.py``, #1643): optional here, required in the shipped models.
+``blind_to`` (``lib/scoring/decision_lines.py``, #1643): optional here, required in the shipped models; a root ``lead_decisions`` names those that lead the report (#1645).
 
 Loading raises ``LevelsError`` before any evaluation on a malformed maturity model: a
 missing version, an unset or invalid scope, a gap or duplicate in level
@@ -125,6 +125,7 @@ from lib.scoring.levels_fields import check_guards, check_truth, legacy_truth, p
 from lib.scoring.levels_fields import HazardFields, ModelDemotions, ReviewFields, apply_hazard, apply_review, parse_truth
 from lib.scoring.levels_fields import check_hazard_gates
 from lib.scoring.decision_lines import DecisionLines, apply_lines
+from lib.scoring.lead_decisions import LEAD_KEY, LeadRef, parse_lead
 from lib.scoring.levels_hints import UnknownSignalError as UnknownSignalError
 from lib.signal_aliases import dealias_model
 from lib.scoring.signal_grades import empty_set_code
@@ -145,7 +146,7 @@ _MEMBER_OPS = ("in", "not_in")
 _EQUALITY_OPS = ("eq", "ne")
 OPERATORS = _EQUALITY_OPS + _ORDER_OPS + _MEMBER_OPS
 
-_ROOT_KEYS = frozenset({"version", "rows", "steps"})
+_ROOT_KEYS = frozenset({"version", "rows", "steps", LEAD_KEY})
 _ROW_KEYS = frozenset({"id", "title", "scope", "aggregation", "share", "levels", "decides", "blind_to"})
 _LEVEL_KEYS = frozenset({"level", "criteria", "requires", "truth", "polarity", "blocks", "guarded_by", "predicted", "review"})
 _STEP_KEYS = frozenset({"step", "name", "gates", "decides", "blind_to"})
@@ -223,6 +224,7 @@ class MaturityModel(ModelDemotions):  # demoted: set by fleet.py only (#1086)
     version: str
     rows: list[Row]
     steps: NotRequired[list[StepDef]]  # absent: the model defines no Steps
+    lead_decisions: NotRequired[list[LeadRef]]  # #1645: the rows and Steps whose decides lines lead
 
 
 class Group(TypedDict):
@@ -341,6 +343,8 @@ def parse_levels(data: Mapping[str, Any], validator: PathValidator | None = None
     if "steps" in data:
         model["steps"] = _parse_steps(data["steps"], rows)
     check_hazard_gates(rows, model.get("steps"))
+    if LEAD_KEY in data:
+        model["lead_decisions"] = parse_lead(data[LEAD_KEY], rows, model.get("steps", []))
     return model
 
 
