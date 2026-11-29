@@ -305,7 +305,11 @@ def test_scoped_finalize_refreshes_the_scoped_card_and_leaves_the_whole_repo_fil
     (scoped / ".cache").mkdir(exist_ok=True)
     (scoped / ".cache" / "finalize-input.json").write_text(json.dumps({
         "run_id": ctx["run_id"], "top_action": "Split alpha",
-        "actions": [{"rank": 1, "action": "Split alpha", "first_step": "split alpha into two",
+        # rank 1 holds the scoped run's next-Step blocker (#1646)
+        "actions": [{"rank": 1, "action": ctx["blocker_actions"][0]["action"], "first_step": "hold the gate",
+                     "done_when": ctx["blocker_actions"][0]["done_when"], "scope_fence": "service-a only",
+                     "condition": ctx["blocker_actions"][0]["condition"]},
+                    {"rank": 2, "action": "Split alpha", "first_step": "split alpha into two",
                      "done_when": "alpha has ccn under 10", "scope_fence": "service-a only"}],
     }), encoding="utf-8")
 

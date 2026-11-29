@@ -7096,7 +7096,8 @@
         "blocker_actions"
       ],
       "reads": [
-        "level"
+        "level",
+        "maturity_model"
       ],
       "network": false,
       "private": false,

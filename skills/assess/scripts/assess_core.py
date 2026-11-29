@@ -300,7 +300,7 @@ def run_opt_in_mutation(repo_root: Path, scope: RequestedScope = None,
     # The headline and the badge carry the tally, so they are rewritten with it (#747).
     if "level" in ctx:
         ctx["level"] = run_level(ctx, model)
-        ctx["blocker_actions"] = build_blocker_actions(ctx["level"])  # slot 1 follows the recount (#1646)
+        ctx["blocker_actions"] = build_blocker_actions(ctx["level"], chosen_model(model))  # slot 1 follows the recount (#1646)
         # owner_exclusions carries the decline records: the DECLINED badge keeps its owner and reason (#828)
         ctx["headline"] = run_headline(ctx["level"], ctx.get("since_last_run"), model,
                                        ctx.get("unit_rollup"), ctx.get("measured_commit"), assess_dir,

@@ -8,7 +8,7 @@ the scans a model reads are known up front.
 
 `plan_scans(blocks, table)` is the set of registry keys a run needs: the frame
 (`frame_keys`: every non-degrading setup entry, which is the run's own state and the publish
-step's inputs, plus `FRAME_SCANS`: the headline, the level with its owner exclusions, the
+step's inputs, plus `FRAME_SCANS`: the headline, the level with its owner exclusions and its blocker actions, the
 offers, the decline markers, the anomalies and the practice pack checks, #1273, which
 write nothing without ``--pack``), the collector of every block in `blocks`,
 and every entry those read, transitively. `MODEL_READERS` (`level`) read whatever the model
@@ -56,7 +56,7 @@ NOT_RUN_CODE = "not_run"
 # ``pack`` and ``packs``; so it is always in the frame.
 FRAME_SCANS: tuple[str, ...] = (
     "plugin_version", "decline", "owner_exclusions", "offers_block", "excluded_generated",
-    "uninstall_instructions_path", "anomalies", "level", "since_last_run", "headline",
+    "uninstall_instructions_path", "anomalies", "level", "blocker_actions", "since_last_run", "headline",
     "pack_checks",
 )
 

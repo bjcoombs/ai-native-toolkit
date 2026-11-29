@@ -281,9 +281,13 @@ def _run(repo: Path, day: str) -> dict[str, Any]:
 def _finalize(repo: Path, run_id: str, condition: str) -> subprocess.CompletedProcess[str]:
     cache = repo / ".assess" / ".cache"
     cache.mkdir(exist_ok=True)
+    # rank 1 holds the next-Step blocker (#1646); the action under test is rank 2
+    blocker = json.loads((repo / ".assess" / "run-context.json").read_text(encoding="utf-8"))["blocker_actions"][0]
     (cache / "finalize-input.json").write_text(json.dumps({
-        "run_id": run_id, "top_action": "Enforce a coverage gate",
-        "actions": [{"rank": 1, "action": "Enforce a coverage gate", "done_when": "CI fails below 80%",
+        "run_id": run_id, "top_action": blocker["action"],
+        "actions": [{"rank": 1, "action": blocker["action"], "done_when": blocker["done_when"],
+                     "scope_fence": "CI config only", "condition": blocker["condition"]},
+                    {"rank": 2, "action": "Enforce a coverage gate", "done_when": "CI fails below 80%",
                      "scope_fence": "CI config only", "condition": condition}],
     }), encoding="utf-8")
     return subprocess.run([sys.executable, str(SCRIPTS / "assess_finalize.py"), str(repo)],
@@ -333,7 +337,7 @@ def test_ci2_finalize_checks_the_action_condition(ci2: Path):
     assert ok.returncode == 0, ok.stderr
     actions = ci2 / ".assess" / "actions.json"
     before = actions.read_bytes()
-    assert json.loads(before)["actions"][0]["condition"] == "layer-5-ci.1"
+    assert json.loads(before)["actions"][1]["condition"] == "layer-5-ci.1"
     ctx = _run(ci2, "2026-11-22")
     bad = _finalize(ci2, ctx["run_id"], "layer-99-none.1")
     assert bad.returncode == 1

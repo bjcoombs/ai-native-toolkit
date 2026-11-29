@@ -33,6 +33,14 @@ def _repo(tmp_path: Path, lines: int) -> Path:
     return repo
 
 
+def _blocker(ctx: dict[str, Any]) -> str:
+    """The next-Step blocker the removal moves: the 200-line launch budget fails, so the trim is
+    the blocker action and holds rank 1 (#1646)."""
+    condition: str = ctx["blocker_actions"][0]["condition"]
+    assert condition == "layer-0-instructions.2"
+    return condition
+
+
 def test_an_oversized_always_on_instruction_file_gets_a_remove_action(tmp_path: Path) -> None:
     repo = _repo(tmp_path, ALWAYS_ON_FLAG_LINES + 60)
     ctx = _run(repo, "2026-11-21")
@@ -48,7 +56,7 @@ def test_an_oversized_always_on_instruction_file_gets_a_remove_action(tmp_path: 
         "run_id": ctx["run_id"], "top_action": gap["action"],
         "actions": [{"rank": 1, "action": gap["action"], "done_when": "always_on_lines <= 200",
                      "scope_fence": "CLAUDE.md only", "finding": gap["finding"], "files": gap["paths"],
-                     "cost": gap["cost"]}],
+                     "cost": gap["cost"], "condition": _blocker(ctx)}],
     }), encoding="utf-8")
     done = subprocess.run([sys.executable, str(SCRIPTS / "assess_finalize.py"), str(repo)],
                           capture_output=True, encoding="utf-8", errors="replace")
@@ -75,7 +83,7 @@ def test_a_shrinking_removal_keeps_its_lifecycle_by_finding_and_files(tmp_path: 
             "run_id": run_id, "top_action": action_text,
             "actions": [{"rank": 1, "action": action_text, "done_when": "always_on_lines <= 200",
                          "scope_fence": "CLAUDE.md only", "finding": gap["finding"], "files": gap["paths"],
-                         "cost": gap["cost"]}]}), encoding="utf-8")
+                         "cost": gap["cost"], "condition": _blocker(ctx)}]}), encoding="utf-8")
         done = subprocess.run([sys.executable, str(SCRIPTS / "assess_finalize.py"), str(repo)],
                               capture_output=True, encoding="utf-8", errors="replace")
         assert done.returncode == 0, done.stderr

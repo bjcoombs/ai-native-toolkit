@@ -1,6 +1,7 @@
 """The next Step's unmet gate as a Top 3 action that holds slot 1 (lib/report/blocker_actions.py, #1646)."""
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -10,7 +11,7 @@ import pytest
 from assess_finalize import FinalizeValidationError, finalize_run
 from lib.card_facts import blocking_gates
 from lib.exec_summary import summarised
-from lib.report.blocker_actions import build_blocker_actions, slot_one_errors
+from lib.report.blocker_actions import ACTION_KEYS, build_blocker_actions, slot_one_errors
 from lib.scoring.headline import headline
 from lib.scoring.level_tally import default_model
 from test_assess_finalize import _seed_log_md
@@ -82,6 +83,31 @@ def test_counts_only_keeps_the_ids_and_the_step_and_drops_the_words() -> None:
     assert kept == {"condition": "layer-5-ci.1", "gate": "ci_runs_tests", "step": 3}
 
 
+def test_a_leading_hazard_or_decline_keeps_slot_one_free() -> None:
+    review = {"kind": "gate", "gate": "review", "condition": "layer-7-review.1", "state": "unmet"}
+    conds = [_cond("layer-7-review.1", "unmet")]
+    for lead in (_blocker("met", polarity="hazard"), _blocker("declined")):
+        assert build_blocker_actions(_level(2, {"step": 3, "blockers": [lead, review]}, conds)) == []
+    # a leading gate not measured does not hold the slot: the first measured gate does
+    unread = _blocker("not_measured", reason="needs_full_run")
+    [only] = build_blocker_actions(_level(2, {"step": 3, "blockers": [unread, review]}, conds))
+    assert only["condition"] == "layer-7-review.1"
+
+
+def test_the_fix_follows_the_runs_model_criteria() -> None:
+    # a caller's model that reuses the row id with a criterion the manifest does not list
+    own = copy.deepcopy(MODEL)
+    row = next(r for r in own["rows"] if r["id"] == "layer-5-ci")
+    row["levels"][0]["criteria"] = [{**row["levels"][0]["criteria"][0], "signal": "own_block.value"}]
+    [action] = build_blocker_actions(_no_ci_test_step(), own)
+    assert action["action"] == "Make CI turn red when a check breaks."
+
+
+def test_action_keys_match_finalize() -> None:
+    from assess_finalize import ACTION_REQUIRED_KEYS
+    assert ACTION_KEYS == ACTION_REQUIRED_KEYS
+
+
 def test_the_same_level_gives_the_same_actions_twice() -> None:
     assert build_blocker_actions(_no_ci_test_step()) == build_blocker_actions(_no_ci_test_step())
 
@@ -112,10 +138,14 @@ def test_slot_one_must_hold_the_blocker_unless_a_prescribed_action_moves_it() ->
     assert "layer-5-ci.1" in error and "rank 1" in error
     # a prescribed action that names the condition already moves it: the blocker needs no slot
     other = {"rank": 1, "action": "Tidy the docs.", "files": ["src/m1.py"]}
-    prescribed = {"rank": 2, "action": "Fix or delete the doc.", "files": ["src/m0.py"], "condition": "layer-5-ci.1"}
-    assert slot_one_errors([other, prescribed], ctx) == []
-    # the condition on an action that is not prescribed does not stand in for slot 1
-    assert slot_one_errors([other, {**prescribed, "files": ["src/m2.py"]}], ctx) != []
+    prescribed = {"rank": 1, "action": "Fix or delete the doc.", "files": ["src/m0.py"], "condition": "layer-5-ci.1",
+                  "done_when": "`src/m0.py` matches its doc", "scope_fence": "the doc only"}
+    assert slot_one_errors([prescribed, {**other, "rank": 2}], ctx) == []
+    # the condition anywhere below rank 1 does not hold the slot: the card reads rank 1
+    assert slot_one_errors([other, {**prescribed, "rank": 2}], ctx) != []
+    # a rank 1 that carries the condition but would be dropped for a missing key is refused
+    [lacking] = slot_one_errors([{k: v for k, v in prescribed.items() if k != "scope_fence"}], ctx)
+    assert "scope_fence" in lacking
     # no blocker action (not measured, or the scan degraded) and no actions: nothing to hold
     assert slot_one_errors(moved, _ctx(_no_ci_test_step(_blocker("not_measured")))) == []
     assert slot_one_errors(moved, {**ctx, "blocker_actions": {"available": False, "reason": "x"}}) == []
