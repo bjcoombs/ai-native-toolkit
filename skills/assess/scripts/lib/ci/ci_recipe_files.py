@@ -26,7 +26,8 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   number of parameters a recipe takes (a parameter's ``{{name}}`` is ``UNRESOLVED``, whatever a
   variable of that name holds). A shebang or ``[script]`` recipe, a dependency with
   arguments, an attribute other than ``_SAFE_ATTRIBUTES`` and a ``set shell`` that is not a
-  POSIX shell (or ``windows-shell`` / ``script-interpreter``) are unread.
+  POSIX shell (or ``windows-shell`` / ``script-interpreter``) are unread, and ``set
+  ignore-errors`` (every line's failure ignored) leaves the file unread.
 
 Inward-only imports: ``lib.ci.ci_action_inputs`` (``ReadLocal``) and ``lib.ci.ci_build_follower``
 (the make rule reader). Tests: ``tests/test_ci_make_targets.py``.
@@ -147,7 +148,7 @@ def _make_lines(text: str, directory: str, read: ReadLocal, depth: int = 0) -> l
 # -o / -W / -E and their long forms, which GNU make also takes abbreviated).
 NOT_FOLLOWED_LETTERS = frozenset("nqtiepoWEh")
 NOT_FOLLOWED_LONG = ("--dry", "--just", "--recon", "--quest", "--touch", "--ignore", "--env",
-                     "--old", "--assume", "--what", "--new", "--eval", "--help", "--print-d",
+                     "--old", "--assume", "--what", "--new", "--eval", "--help", "--print-da",
                      "--version")
 
 
@@ -404,7 +405,7 @@ class _JustReader:
         self.attrs: set[str] = set()
 
     def setting(self, name: str, value: str) -> None:
-        if name in ("windows-shell", "windows-powershell", "script-interpreter") or (
+        if name in ("windows-shell", "windows-powershell", "script-interpreter", "ignore-errors") or (
                 name == "shell" and not _just_shell(value)):
             self.file.unread = "set " + name
 

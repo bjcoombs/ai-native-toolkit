@@ -24,7 +24,7 @@ not on the line, so every tracked build file the step may use (the path itself, 
 path under any directory) is read, and the readings must agree; a file read in full with no
 recipe for an asked target is not one the step uses. A run that lists, dry-runs,
 ignores errors, overrides the environment or marks a target done (``make -n``, ``-i``, ``-q``,
-``-e``, ``-o lint``, a long option outside ``_MAKE_LONG_FOLLOWED`` such as ``--dry``, an unknown
+``-e``, ``-o lint``, an environment assignment before the runner (``MAKEFLAGS=-n make``), a long option outside ``_MAKE_LONG_FOLLOWED`` such as ``--dry``, an unknown
 ``just`` option) is not followed. ``next_cwd`` gives the directory after a ``cd`` segment.
 
 Callers (``lib.ci.ci_lines`` through ``lib.ci.ci_scripts.ScriptTree.target``) use a definite
@@ -56,6 +56,8 @@ __all__ = ["UNSETTLED_CD", "next_cwd", "target_tests"]
 
 _MAX_CANDIDATES = 16
 _MAX_DEPTH = 8
+# MAKEFLAGS=-n make test, PYTEST=echo make test: the environment may change what runs.
+_ENV_PREFIX = re.compile(r"^\s*[A-Za-z_]\w*=")
 _MAX_VISITS = 2000   # targets read per command; past it the reading is null
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
 UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
@@ -271,6 +273,9 @@ class _Walk:
             if command not in cache:
                 words = command_words(command)
                 directory = where.get(command, file.cwd)
+                if _runner(words) and _ENV_PREFIX.match(command):
+                    cache[command] = (True, None)
+                    return cache[command]
                 cache[command] = ((True, self.invoke(words, "" if directory == "." else directory, True, stack))
                                   if words and _runner(words) else (False, test_verdict(command)))
             return cache[command]
@@ -306,7 +311,7 @@ def _matches(pattern: str, name: str) -> bool:
 def target_tests(text: str, read_local: ReadLocal, tracked: frozenset[str], cwd: str = "") -> Verdict:
     """The reading of one ``make`` / ``just`` command (module docstring); null when not followed."""
     words = command_words(text)
-    if not _runner(words) or is_info_invocation(text):
+    if not _runner(words) or is_info_invocation(text) or _ENV_PREFIX.match(text):
         return None
     return _Walk(read_local, tracked).invoke(words, cwd, False, frozenset())
 

@@ -379,3 +379,24 @@ def test_options_whose_targets_make_skips_are_not_followed(text: str) -> None:
                                   "make --no-print-directory check", "make -l2.5 check"])
 def test_options_that_keep_the_reading(text: str) -> None:
     assert _target(text, {"Makefile": _LINT_AND_TEST}) is True
+
+
+# Review of #1832, sixth round: just's ignore-errors and an environment set before the runner.
+def test_just_ignore_errors_is_unread() -> None:
+    assert _target("just test", {"justfile": "set ignore-errors\n\ntest:\n  pytest\n"}) is None
+    assert _target("just test", {"justfile": "set ignore-errors := true\n\ntest:\n  pytest\n"}) is None
+
+
+@pytest.mark.parametrize("text", ["MAKEFLAGS=-n make test", "PYTEST=echo make test", "CI=1 just test"])
+def test_an_environment_before_the_runner_is_not_followed(text: str) -> None:
+    files = {"Makefile": "PYTEST ?= pytest\ntest:\n\t$(PYTEST)\n", "justfile": "test:\n  pytest\n"}
+    assert _target(text, files) is None
+
+
+def test_an_environment_before_a_nested_run_is_not_followed() -> None:
+    files = {"Makefile": "check:\n\tMAKEFLAGS=-n $(MAKE) test\ntest:\n\tpytest\n"}
+    assert _target("make check", files) is None
+
+
+def test_makeflags_print_directory_keeps_the_reading() -> None:
+    assert _target("make check", {"Makefile": "MAKEFLAGS += --print-directory\ncheck:\n\tpytest\n"}) is True
