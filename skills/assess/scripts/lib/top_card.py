@@ -67,8 +67,8 @@ precedes every gate line.
    pruning ledger credits, a model or model-version change),
    and what could not be read, with its reason. Nothing moved: no line. A missing or
    degraded block reads ``Since last run: not known.``;
-5. ``Start here: ...`` and 6. ``Done when: ...``, exactly one each. When a hazard or a decline
-   holds the first measured blocking gate, both are that blocker's (item 3), whatever the Top 3
+5. ``Start here: ...`` and 6. ``Done when: ...``, exactly one each. When a hazard or a declined
+   condition blocks the first measured gate, both are that blocker's (item 3), whatever the Top 3
    holds (#1757). Otherwise: the first open entry of
    ``.assess/actions.json`` by rank (``first_action``; its ``first_step``, in backticks unless
    it already holds some, else its ``action``, and its ``done_when``). With no open action:
@@ -427,15 +427,15 @@ def since_line(since: Any) -> str | None:
 
 def start_lines(level: Mapping[str, Any], action: CardAction | None) -> tuple[str, str]:
     """The card's ``Start here:`` and ``Done when:`` lines: the hazard's or decline's when one
-    holds the first blocking gate (#1757), else ``action``'s, else that gate as a task, else the
+    blocks the first measured gate (#1757), else ``action``'s, else that gate as a task, else the
     next run of ``/assess``."""
     # the first measured blocking gate, the one the badge's next: names (#1640)
     first = first_measured(blocking_gates(level))
     special = None if first is None else _special_start(level, first)
-    if special is None and action is not None:  # no Top 3 row words a hazard or a decline
-        return f"Start here: {action['start']}", f"Done when: {_sentence(action['done_when'])}"
-    if special is not None:
+    if special is not None:  # no Top 3 row words a hazard or a decline
         return special
+    if action is not None:
+        return f"Start here: {action['start']}", f"Done when: {_sentence(action['done_when'])}"
     if first is not None:
         gate = str(first.get("gate", ""))
         task = GATE_TASK.get(gate, f"make the {gate} gate hold")

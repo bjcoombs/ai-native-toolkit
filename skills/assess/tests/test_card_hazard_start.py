@@ -1,7 +1,7 @@
 """A hazard or a decline keeps its Start here after finalize (#1757).
 
-When the first measured gate of the next Step is held by a hazard or a repository decline, the
-card words that blocker. The Top 3 holds no blocker action for it, so finalize must not reword
+When a hazard or a repository decline blocks the first measured gate of the next Step, the card
+words that blocker. The Top 3 holds no blocker action for it, so finalize must not reword
 the two lines from an unrelated attention row.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ STALE: CardAction = {"start": "`old step`", "done_when": "the old thing is done"
 
 
 def _hazard() -> tuple[MaturityModel, Any]:
-    """An invented model whose next Step's CI gate is held by a met hazard."""
+    """An invented model whose next Step's CI gate is blocked by a met hazard."""
     model = _hazard_model()
     return model, lt.level_result(model, _signals(10))
 
