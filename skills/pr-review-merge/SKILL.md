@@ -259,7 +259,8 @@ gh pr merge $PR --match-head-commit "$HEAD_SHA"   # no strategy flag: the queue'
 
 **The merge command without a queue: use `--admin` on solo-maintainer repos.** When `$REQUIRED_APPROVALS` is 0 and only the named required checks gate, a plain `gh pr merge --squash` can be **refused** ("base branch policy prohibits the merge") whenever a *non-required* check (CodeRabbit, an advisory AI review, a regression gate that re-runs on base advance) is PENDING or re-running at the exact merge instant, even though `mergeStateStatus` reported CLEAN/UNSTABLE a moment earlier. Once the named required checks are all SUCCESS, merge with admin override so a mid-run non-required check can't bounce you:
 ```bash
-gh pr merge $PR --squash --delete-branch --admin
+HEAD_SHA=$(gh pr view $PR --json headRefOid | jq -r .headRefOid | tr -d '\r')   # the head your criteria checks verified
+gh pr merge $PR --squash --delete-branch --admin --match-head-commit "$HEAD_SHA"
 ```
 Only do this once the *required* checks are green (admin override bypasses branch policy, not your own merge criteria). On multi-PR waves, a gate that re-runs on every base advance (each merge re-triggers it on the pending PRs) makes the plain-merge bounce recurring — `--admin` avoids a wait-and-retry cycle per PR.
 

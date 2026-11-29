@@ -24,8 +24,8 @@ With a merge queue on the base branch, the queue runs the base plus the PR on th
 2. **Clean merge.** Merge the PR head onto the current base in a throwaway worktree, never in the integration checkout. A conflict holds the PR.
 3. **Lint.** Run the project's lint command in that worktree.
 4. **Regeneration diff.** Run the project's regeneration command, if it has one (`make regen` in this toolkit's repository), and hold on any diff it leaves: a generated file the PR left stale.
-5. **Review state.** No review thread is open, every required check is green, and `closingIssuesReferences` matches the PR's intent (`pr-review-merge` Auto-Merge Criterion 6).
-6. **Merge pinned to the gated head**, so a push after the gate cannot merge ungated: `gh pr merge $PR --squash --admin --match-head-commit "$GATED_SHA"`, never the unpinned `--admin` merge in Smart Merge. Delete the head branch only after the merge call confirms the merge: deleting the branch of an unmerged PR closes the PR.
+5. **Review state.** Every `pr-review-merge` Auto-Merge Criterion holds: no review thread is open, no changes-requested review stands, the review gate has finished on the head or its max wait expired with a warning (Ready Criterion 6), every required check is green, and `closingIssuesReferences` matches the PR's intent (`pr-review-merge` Auto-Merge Criterion 6).
+6. **Merge pinned to the gated head**, so a push after the gate cannot merge ungated. Read `GATED_SHA` (the PR's `headRefOid`) before step 1 and merge with `gh pr merge $PR --squash --admin --match-head-commit "$GATED_SHA"`; a head that moved since makes GitHub refuse, and the gate runs again. Delete the head branch only after the merge call confirms the merge: deleting the branch of an unmerged PR closes the PR.
 
 **Gates run one at a time.** Two concurrent gates each test the base without the other's PR, so a conflict between them passes both, and they compete for the CPU the builders use.
 
