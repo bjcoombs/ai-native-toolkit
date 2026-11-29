@@ -9,7 +9,8 @@ reads first:
   measured Step, never counted at Step 1;
 - **Moved**: how many moved up a Step and how many moved down since the compared run
   (``fleet_step_movement.step_moves``, #941), with the moves rule changes alone explain counted
-  apart; None when no earlier run was compared, and a not-comparable pair says why;
+  apart, and those not comparable with an older scan (#1816) counted in none of up, down or same;
+  None when no earlier run was compared, and a not-comparable pair says why;
 - **One change away**: the repositories one change from their next Step (the sum of
   ``opportunities.step_lifts``, ``fleet_step_lifts``; each repository counts toward one lift);
 - **Gates**: those lifts summed by Step gate and ranked by the repositories each would move,
@@ -40,7 +41,7 @@ from lib.fleet.fleet_next_steps import INDEX_FILE, page_path
 from lib.fleet.fleet_page_data import COUNTS_ONLY
 from lib.fleet.fleet_step_funnel import funnel_view
 from lib.fleet.fleet_step_lifts import lifts_of
-from lib.fleet.fleet_step_movement import StepMoves
+from lib.fleet.fleet_step_movement import NOT_COMPARABLE, StepMoves
 from lib.scoring.levels import MaturityModel
 from lib.top_card import GATE_TASK
 from lib.vocabulary import IN_PLACE
@@ -64,6 +65,7 @@ class Movement(TypedDict):
     down: int
     same: int
     rule_only: int  # of ``up`` and ``down``, the moves rule changes alone explain
+    not_comparable: int  # older scans a move cannot be read from, in none of the three (#1816)
 
 
 class GateLift(TypedDict):
@@ -94,9 +96,11 @@ def _plural(n: int, one: str = "repository", many: str = "repositories") -> str:
 
 def movement(moves: StepMoves) -> Movement:
     """Up, down and same over the repositories with a Step in both runs."""
-    up = down = same = rules = 0
+    up = down = same = rules = apart = 0
     for cell in moves["cells"]:
         then, now = cell["then"], cell["now"]
+        if then == NOT_COMPARABLE:
+            apart += cell["count"]
         if not (then.isdigit() and now.isdigit()):  # added, removed and not-measured lanes are no move
             continue
         if int(now) > int(then):
@@ -108,7 +112,7 @@ def movement(moves: StepMoves) -> Movement:
         if then != now:
             rules += cell["rule_only"]
     return {"comparable": moves["comparable"], "reasons": list(moves["reasons"]), "up": up, "down": down,
-            "same": same, "rule_only": rules}
+            "same": same, "rule_only": rules, "not_comparable": apart}
 
 
 def gate_lifts(data: Mapping[str, Any]) -> list[GateLift]:
@@ -185,6 +189,8 @@ def _moved_line(moved: Movement | None) -> str:
             f"{moved['same']} stayed at the same Step.")
     if moved["rule_only"]:
         line += f" {_plural(moved['rule_only'], 'move', 'moves')} came from rule changes alone."
+    if moved["not_comparable"]:
+        line += f" {_plural(moved['not_comparable'])} not comparable: an older scan."
     return line
 
 

@@ -14,6 +14,10 @@ scanned at an earlier version reads each such signal as absent, never as a value
 - ``held(scans, path)``: ``path`` is present in ``scans``.
 - ``reads(path, signals)``: a changed path touches one of the signals a row reads (equal, or
   one a prefix of the other on a ``.`` boundary).
+- ``older_scan(scans, then, now)`` (#1816): a stored scan came from an older scanner, so
+  re-scoring it applies the new rules and not the new reading. True when ``stale_paths`` is not
+  empty, or when its ``instruction_claims`` block lacks ``unchecked``, the shape 4.0.0 wrote
+  (which shared ``signals_schema_version`` 4 with the code that added the count).
 
 A pure rename is aliased instead (``lib/signal_aliases.py``). ``tests/test_signal_meaning.py``
 fails when ``SIGNALS_SCHEMA_VERSION`` moves without an entry here, so a bump cannot ship
@@ -56,6 +60,14 @@ def stale_paths(then: object, now: object) -> frozenset[str] | None:
     low, high = min(a, b), max(a, b)
     return frozenset(path for version in range(low + 1, high + 1)
                      for path in MEANING_CHANGES.get(version, ()))
+
+
+def older_scan(scans: Any, then: object, now: object) -> bool:
+    """``scans``, stored at version ``then``, came from an older scanner than one at ``now``."""
+    claims = scans.get("instruction_claims") if isinstance(scans, Mapping) else None
+    if isinstance(claims, Mapping) and "unchecked" not in claims:
+        return True
+    return stale_paths(then, now) != frozenset()
 
 
 def without(scans: Any, paths: Iterable[str]) -> Any:

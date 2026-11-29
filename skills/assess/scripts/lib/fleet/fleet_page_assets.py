@@ -524,6 +524,7 @@ SCRIPT = r"""
     var line = repos(m.up) + " moved up a Step and " + repos(m.down) + " moved down; " + m.same
       + " stayed at the same Step.";
     if (m.rule_only) { line += " " + plural(m.rule_only, "move", "moves") + " came from rule changes alone."; }
+    if (m.not_comparable) { line += " " + repos(m.not_comparable) + " not comparable: an older scan."; }
     return line;
   }
   function glance(bundle) {

@@ -430,7 +430,7 @@ def _diagrams(out_dir: Path, no_diagrams: bool, maturity_model: MaturityModel | 
         def moves_of() -> StepMoves | None:  # one computation: the grid and the front screen
             if maturity_model is None or not maturity_model.get("steps") or data is None or earlier is None:
                 return None
-            return step_moves_for(maturity_model, data, earlier, comparison)
+            return step_moves_for(maturity_model, data, earlier, comparison, rows)
         # guarded: a raise becomes a skip line, so the report is still written and stale files cleared
         front, moves = guarded_front(maturity_model, data, moves_of, groups,
                                      mode_of(data) if data is not None else None)
