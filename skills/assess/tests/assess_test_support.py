@@ -43,8 +43,10 @@ instead of skipping, as the root probe does.
 
 Fixture repositories (#1731). ``git commit`` starts a detached ``git maintenance
 run --auto`` that can hold ``.git/objects/maintenance.lock`` after the commit
-returns, so a copy or snapshot of ``.git`` taken next races it. A helper that
-builds a repository calls ``quiet_git_maintenance`` right after ``git init``.
+returns, so a copy or snapshot of ``.git`` taken next races it. A helper whose
+repository is copied or snapshotted after a commit calls ``quiet_git_maintenance``
+right after ``git init``; the shared ``ci2``, ``git_repo`` and ``build_dated_repo``
+builders do.
 """
 from __future__ import annotations
 
