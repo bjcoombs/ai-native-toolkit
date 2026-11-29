@@ -16,7 +16,7 @@ scanned at an earlier version reads each such signal as absent, never as a value
   one a prefix of the other on a ``.`` boundary).
 - ``older_scan(scans, then, now)`` (#1816): a stored scan came from an older scanner, so
   re-scoring it applies the new rules and not the new reading. True when ``stale_paths`` is not
-  empty, or when its ``instruction_claims`` block lacks ``unchecked``, the shape 4.0.0 wrote
+  the empty set (None, an unknown version, counts as older), or when its ``instruction_claims`` block lacks ``unchecked``, the shape 4.0.0 wrote
   (which shared ``signals_schema_version`` 4 with the code that added the count).
 
 A pure rename is aliased instead (``lib/signal_aliases.py``). ``tests/test_signal_meaning.py``

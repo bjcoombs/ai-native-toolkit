@@ -21,6 +21,7 @@ import lib.fleet.fleet_rescore as fr
 import lib.fleet.fleet_step_movement as movement
 from lib.fleet.fleet_compare import FleetRun
 from lib.fleet.fleet_data import Privacy, level_results, step_fields
+from lib.fleet.fleet_page_assets import SCRIPT as PAGE_SCRIPT
 from lib.fleet.fleet_stamp import build_stamp
 from lib.fleet.runner import FLEET_ROW_VERSION, FleetRow
 from lib.scoring.level_signals import load_default_levels
@@ -93,6 +94,9 @@ def test_a_move_the_stored_scan_cannot_settle_is_not_comparable(earlier: FleetRu
     moved = front.movement(moves)
     assert (moved["up"], moved["down"], moved["same"], moved["not_comparable"]) == (0, 0, 0, 1)
     assert "1 repository not comparable" in movement.in_place(moves)
+    said = "1 repository not comparable: an older scan."
+    assert said in front.front_section({**front.front_screen(None, None), "skipped": None, "moved": moved}, 1)
+    assert '" not comparable: an older scan."' in PAGE_SCRIPT  # the page's copy of the sentence
     svg = movement.render(moves)
     assert "Not comparable" in svg and "older scanner" in svg
 

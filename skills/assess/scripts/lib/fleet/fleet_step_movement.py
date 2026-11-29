@@ -77,9 +77,8 @@ NOT_MEASURED, ADDED, REMOVED = "not_measured", "added", "removed"
 NOT_COMPARABLE = "not_comparable"  # a row only: an older scan the move cannot be read from (#1816)
 LANE_TEXT = {NOT_MEASURED: "Not measured", NOT_COMPARABLE: "Not comparable", ADDED: "New in this run",
              REMOVED: "Not in this run"}
-OLDER_NOTE = ("Not comparable: the earlier scan came from an older scanner, and the commit changed or was "
-              "not clean, the run read the platform, or it kept no Step. These repositories count as "
-              "neither up nor down.")
+OLDER_NOTE = ("Not comparable: an older scanner wrote the earlier scan. "
+              "Its move cannot be read, so it counts as neither up nor down.")
 
 PAD = 16.0
 HEAD_W = 150.0
