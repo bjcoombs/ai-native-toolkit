@@ -1,16 +1,16 @@
-<!-- assess:run_id=20261124070603-7fa74e4a artifact_schema_version=1.43.0 -->
+<!-- assess:run_id=20261129115739-cca11864 artifact_schema_version=1.44.0 -->
 # Hotspot: `skills/assess/tests/test_assess_core.py`
 
-_First flagged: 2026-05-31. Last seen: 2026-11-24. Status: persistent._
+_First flagged: 2026-05-31. Last seen: 2026-11-29. Status: persistent._
 
 ## Current metrics
 
 | Metric | Value |
 |--------|-------|
-| LOC | 544 |
+| LOC | 546 |
 | Cyclomatic complexity (file aggregate) | 69 |
 | Worst function | `_gap_repo` (6) |
-| Commits in churn window | 91 |
+| Commits in churn window | 94 |
 | Has test file | yes |
 
 ## History across runs
@@ -29,12 +29,13 @@ _First flagged: 2026-05-31. Last seen: 2026-11-24. Status: persistent._
 | 2026-11-20 | 2e2af36e | 518 | 62 | 58 | persistent |
 | 2026-11-20 | d1e8fc2e | 542 | 69 | 63 | regressed |
 | 2026-11-24 | 7fa74e4a | 544 | 69 | 91 | persistent |
+| 2026-11-29 | cca11864 | 546 | 69 | 94 | persistent |
 
 ## Briefing for editing this file
 
 Use this briefing when about to modify `skills/assess/tests/test_assess_core.py`:
 
-Hotspot (persistent). 544 LOC, aggregate cyclomatic complexity 69 (worst function `_gap_repo` 6), 91 commits in churn window. (Briefing refined by LLM via assess_finalize - see Suggested actions below.)
+Hotspot (persistent). 546 LOC, aggregate cyclomatic complexity 69 (worst function `_gap_repo` 6), 94 commits in churn window. (Briefing refined by LLM via assess_finalize - see Suggested actions below.)
 
 ## Suggested actions
 

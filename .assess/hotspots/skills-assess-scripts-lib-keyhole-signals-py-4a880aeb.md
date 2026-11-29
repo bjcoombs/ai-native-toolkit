@@ -1,7 +1,8 @@
 <!-- assess:run_id=20261120202111-d1e8fc2e artifact_schema_version=1.18.0 -->
 # Hotspot: `skills/assess/scripts/lib/keyhole_signals.py`
 
-_First flagged: 2026-06-01. Last seen: 2026-11-20. Status: persistent._
+_First flagged: 2026-06-01. Last seen: 2026-11-20. Status: retired - file deleted._
+> **Retired:** the source file was absent from disk at the latest run (deleted, moved, or renamed). This page is preserved for history and no longer describes a live file.
 
 ## Current metrics
 

@@ -1,6 +1,7 @@
 # Hotspot: `skills/assess/scripts/lib/change_coupling.py`
 
-_First flagged: 2026-06-01. Last seen: 2026-06-19. Status: persistent._
+_First flagged: 2026-06-01. Last seen: 2026-06-19. Status: retired - file deleted._
+> **Retired:** the source file was absent from disk at the latest run (deleted, moved, or renamed). This page is preserved for history and no longer describes a live file.
 
 ## Current metrics
 

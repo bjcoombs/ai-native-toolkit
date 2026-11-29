@@ -1,16 +1,16 @@
-<!-- assess:run_id=20261011125246-0d249381 artifact_schema_version=1.4.0 -->
+<!-- assess:run_id=20261129115739-cca11864 artifact_schema_version=1.44.0 -->
 # Hotspot: `skills/assess/scripts/assess_finalize.py`
 
-_First flagged: 2026-10-08. Last seen: 2026-10-11. Status: persistent._
+_First flagged: 2026-10-08. Last seen: 2026-11-29. Status: new._
 
 ## Current metrics
 
 | Metric | Value |
 |--------|-------|
-| LOC | 424 |
-| Cyclomatic complexity (file aggregate) | 144 |
-| Worst function | `_validate_evidence` (11) |
-| Commits in churn window | 16 |
+| LOC | 414 |
+| Cyclomatic complexity (file aggregate) | 140 |
+| Worst function | `finalize_run` (13) |
+| Commits in churn window | 31 |
 | Has test file | yes |
 
 ## History across runs
@@ -22,12 +22,13 @@ _First flagged: 2026-10-08. Last seen: 2026-10-11. Status: persistent._
 | 2026-10-08 | de900b5c | 424 | 144 | 16 | persistent |
 | 2026-10-08 | 32cb78d4 | 424 | 144 | 16 | persistent |
 | 2026-10-11 | 0d249381 | 424 | 144 | 16 | persistent |
+| 2026-11-29 | cca11864 | 414 | 140 | 31 | new |
 
 ## Briefing for editing this file
 
 Use this briefing when about to modify `skills/assess/scripts/assess_finalize.py`:
 
-Hotspot (persistent). 424 LOC, aggregate cyclomatic complexity 144 (worst function `_validate_evidence` 11), 16 commits in churn window. (Briefing refined by LLM via assess_finalize - see Suggested actions below.)
+Hotspot (new). 414 LOC, aggregate cyclomatic complexity 140 (worst function `finalize_run` 13), 31 commits in churn window. (Briefing refined by LLM via assess_finalize - see Suggested actions below.)
 
 ## Suggested actions
 
