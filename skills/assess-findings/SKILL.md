@@ -24,7 +24,7 @@ The deterministic parts are not yours to invent - you paste them. You write the 
 The layers above each measure one axis. The deterministic core also crosses those axes against each other and emits ten named findings - the "where to look" signals no single layer surfaces. Read them once, after the per-layer scans:
 
 ```bash
-jq '.derived_findings, .attention, .attention_low_signal, .keyhole_summary, .blocker_actions, .prescribed_actions, .gap_actions, .stats_summary.complexity_unreliable' "$REPO_ROOT/.assess/run-context.json"
+jq '.derived_findings, .attention, .attention_low_signal, .keyhole_summary, .blocker_actions, .prescribed_actions, .gap_actions, .stats_summary.complexity_unreliable, .stats_summary.scc_unread' "$REPO_ROOT/.assess/run-context.json"
 ```
 
 `derived_findings` is a fixed-order list of ten `{name, paths, action}` objects - all ten always present, `paths` may be empty. Omit a finding from the report when its `paths` is empty. Each pairs an axis-crossing with the action it implies:
@@ -207,6 +207,8 @@ Keyhole: <paste `keyhole_summary.summary_text` from run-context.json verbatim>
 - **Keyhole budget** (`stats_summary.est_tokens.budget`): state the repo total estimated tokens and how many files / top-level subtrees exceed one context-window keyhole (the documented `budget`, an estimate). This is the literal "does the relevant slice fit one keyhole?" measure. e.g. _"Repo is ~<total> est. tokens; <N> subtree(s) exceed the ~200k keyhole budget: `<name>` (~<tokens>)."_ When `est_tokens` is absent (pre-token snapshot), omit this line.
 
 Size encodes estimated tokens (~chars/4 - the keyhole size unit; the familiar LOC is one hover away in the tooltip), colour encodes cyclomatic complexity (dark red = high), saturation encodes recent git churn (vivid = active). Tokens track what fills an agent's context window better than LOC, which undercounts dense/wide files and overcounts sparse code. Vivid red blocks are the migration risk. When the treemap carries a **hatched** overlay (only when opt-in mutation results exist), those blocks are covered-but-unpinned code - tests run them without constraining them - so they stop reading as safe green; the heatmap's own legend keys the diagonal (>30% survivor density) and cross-hatch (>50%, severe).
+
+When `stats_summary.scc_unread` is present and its `files` is not 0, write one line directly under the heatmap: "Not read by scc: N tracked files (language and count for each), scc VERSION. They are missing from the heatmap." A null `files` reads "Not read by scc: unknown number of tracked files, scc VERSION. Some may be missing from the heatmap.", never 0.
 
 **Always explain the hatching - even when it is absent.** The hatched overlay only appears when an opt-in mutation pass ran, but its *absence* must never pass silently: a green-but-unverified treemap reading as safe is exactly the lie the overlay exists to prevent. Read `test_pressure.mutation_config_present` (and whether `test_pressure.survivor_clusters` carry data) and write one of these two readings right after the treemap, always:
 

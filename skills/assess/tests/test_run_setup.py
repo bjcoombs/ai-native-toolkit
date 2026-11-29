@@ -57,10 +57,10 @@ def test_run_header_emits_its_declared_keys_in_order(tmp_path: Path) -> None:
     assert header["scope_slug"] is None
 
 
-def _header_for(current: dict) -> dict:
+def _header_for(current: dict, prior: dict | None = None) -> dict:
     return run_setup.run_header(
         "id", "2026-11-20", (None, None, ""), {"available": False},
-        current, None,
+        current, prior,
         ({}, None, [], [], {}, {}), StatsDiff(), (set(), []),
     )
 

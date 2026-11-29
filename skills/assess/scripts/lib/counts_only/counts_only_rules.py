@@ -119,6 +119,7 @@ IDENTIFIER_KEYED_MAPS: Final = frozenset({
     "nested_instructions.files.subscores",
     "stats_summary.fn_ccn.backend_by_language",
     "stats_summary.fn_ccn.file_level_by_language",
+    "stats_summary.scc_unread.languages",
 })
 
 # Record field names of blocks with no TypedDict (built as dict literals). The
@@ -154,7 +155,7 @@ EXTRA_FIELD_NAMES: Final = frozenset({
     # diff and hotspot wiki
     "graduated", "new", "persistent", "regressed", "restructured", "retired",
     "not_measured", "moved_to", "ccn_delta",
-    "commits_delta", "loc_delta", "max_fn_ccn_delta", "files_scored", "behind",
+    "commits_delta", "loc_delta", "max_fn_ccn_delta", "files_scored", "prior_files_scored", "behind",
     "dirty", "valid", "broken_at_entry", "priority",
     # stats_summary: the size split by path class (#820; its fields are lib.run_context_types_size)
     "loc_by_class",

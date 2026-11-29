@@ -38,8 +38,10 @@ def _stub_scc(treemap, monkeypatch, blocks: list[tuple[str, list[tuple[Path, int
         for lang, files in blocks
     ])
     monkeypatch.setattr(treemap.shutil, "which", lambda _: "/usr/bin/scc")
-    monkeypatch.setattr(treemap.subprocess, "run",
-                        lambda *a, **k: sp.CompletedProcess(a, 0, stdout=payload))
+    real = sp.run
+    monkeypatch.setattr(treemap.scc_scan.subprocess, "run",
+                        lambda args, *a, **k: sp.CompletedProcess(args, 0, stdout=payload)
+                        if args[0] == "scc" else real(args, *a, **k))
 
 
 # --- #1232: committed SVG images stay out of the treemap ---------------------

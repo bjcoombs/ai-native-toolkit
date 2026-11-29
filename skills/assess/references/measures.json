@@ -6278,6 +6278,7 @@
           "stats_summary.fn_ccn.backend_by_language.*": "token",
           "stats_summary.fn_ccn.basis": "token",
           "stats_summary.fn_ccn.source.name": "token",
+          "stats_summary.scc_unread.scc_version": "token",
           "stats_summary.top_complex.ccn_basis": "token",
           "stats_summary.top_complex.max_fn_name": "drop",
           "stats_summary.top_complex.source": "token",

@@ -13,6 +13,11 @@ grades only, no paths or code) so they are safe to include in self-feedback issu
 (`scc_coverage.py`); its detail counts files and languages and gives the largest NLOC.
 `ZERO_FILES_SCORED` fires on `files_scored` 0 and on a null `files_scored` (no
 `complexity-stats.json`, detail `files_scored=null`, #959).
+`SCC_UNREAD_FILES` fires when `stats_summary.scc_unread` counts tracked files scc did not
+score, or could not count them (`files` null); its detail names the count, languages and scc
+version. `FILES_SCORED_FELL` fires when the fall from `prior_files_scored` to `files_scored`
+is at least `FALL_MIN_FILES` files and at least `FALL_MIN_SHARE` of the prior count; its
+detail names both runs' tool versions (#1772).
 """
 from __future__ import annotations
 
@@ -21,12 +26,52 @@ from dataclasses import dataclass
 from lib.instructions.agent_instructions_grader import F_GRADE_CUTOFF
 from lib.run_context_types import JsonDict
 
+# A fall in files scored is large when it is both this many files and this share
+# of the prior count: one tenth, at least ten files.
+FALL_MIN_FILES = 10
+FALL_MIN_SHARE = 0.1
+
 
 @dataclass(frozen=True)
 class Anomaly:
     code: str
     description: str
     detail: str  # sanitized - no paths, no code
+
+
+def _tools(versions: JsonDict) -> str:
+    return ", ".join(f"{name} {versions.get(name, 'none')}" for name in ("lizard", "scc"))
+
+
+def _missing_files(context: JsonDict) -> list[Anomaly]:
+    """Files gone from the treemap: unread by scc, or a large fall since last run."""
+    found: list[Anomaly] = []
+    stats = context.get("stats_summary", {})
+    unread = stats.get("scc_unread")
+    if unread and unread.get("files") != 0:
+        count = unread.get("files")
+        parts = ["files=unknown" if count is None else f"files={count}"]
+        if count is not None:
+            langs = ", ".join(f"{k} {v}" for k, v in unread.get("languages", {}).items())
+            parts.append(f"languages={langs}")
+        parts.append(f"scc_version={unread.get('scc_version') or 'unknown'}")
+        found.append(Anomaly(
+            code="SCC_UNREAD_FILES",
+            description="Tracked files of a language scc scores are missing from the treemap.",
+            detail=", ".join(parts),
+        ))
+    before, after = stats.get("prior_files_scored"), stats.get("files_scored")
+    if before and after is not None:
+        fall = before - after
+        if fall >= FALL_MIN_FILES and fall >= before * FALL_MIN_SHARE:
+            found.append(Anomaly(
+                code="FILES_SCORED_FELL",
+                description="Far fewer files were scored than in the previous run.",
+                detail=f"files_scored {before} -> {after}; "
+                       f"prior: {_tools(context.get('prior_tool_versions') or {})}; "
+                       f"current: {_tools(context.get('tool_versions') or {})}",
+            ))
+    return found
 
 
 def detect_anomalies(context: JsonDict) -> list[Anomaly]:
@@ -100,6 +145,8 @@ def detect_anomalies(context: JsonDict) -> list[Anomaly]:
             detail=f"files={len(unreliable)}, languages={len(languages)}, "
                    f"max_loc={max(int(row.get('loc', 0)) for row in unreliable)}",
         ))
+
+    found.extend(_missing_files(context))
 
     hotspot_count = len(hotspots)
     new_count = diff.get("new", 0)

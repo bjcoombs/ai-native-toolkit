@@ -383,8 +383,10 @@ def test_report_default_excludes_bypassed_by_include_artifacts(
     payload = json.dumps([{"Name": "JSONL", "Files": [
         {"Location": str(nested), "Code": 1, "Complexity": 0}]}])
     monkeypatch.setattr(treemap.shutil, "which", lambda _: "/usr/bin/scc")
-    monkeypatch.setattr(treemap.subprocess, "run", lambda *a, **k:
-                        sp.CompletedProcess(a, 0, stdout=payload))
+    real = sp.run
+    monkeypatch.setattr(treemap.scc_scan.subprocess, "run", lambda args, *a, **k:
+                        sp.CompletedProcess(args, 0, stdout=payload)
+                        if args[0] == "scc" else real(args, *a, **k))
     assert treemap.scc_scores(tmp_path) == {}
     langs: dict = {}
     assert treemap.scc_scores(tmp_path, include_artifacts=True,
