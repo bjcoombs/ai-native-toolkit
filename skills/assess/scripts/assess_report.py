@@ -500,8 +500,9 @@ def _unread_line(stats: dict[str, Any]) -> str:
     block = stats.get("scc_unread")
     if not block or block.get("files") == 0:
         return ""
-    return (f"\n- **Not read by scc:** {describe(block)}. "
-            "They are missing from the heatmap.")
+    gap = ("Some may be missing from the heatmap." if block.get("files") is None
+           else "They are missing from the heatmap.")
+    return f"\n- **Not read by scc:** {describe(block)}. {gap}"
 
 
 def render_summary_section(ctx: dict[str, Any]) -> str:

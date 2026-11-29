@@ -259,7 +259,8 @@ def test_report_names_unread_files_beside_the_metrics():
             "(Shell 2, TOML 1), scc 3.7.0. They are missing from the heatmap.\n") in out
     unknown = {"files": None, "languages": {}, "scc_version": None}
     out = render_report({"stats_summary": {"files_scored": 9, "scc_unread": unknown}}, "r")
-    assert "**Not read by scc:** unknown number of tracked files, scc version unknown" in out
+    assert ("**Not read by scc:** unknown number of tracked files, scc version unknown. "
+            "Some may be missing from the heatmap.") in out
     none = {"files": 0, "languages": {}, "scc_version": "3.7.0"}
     for summary in ({"files_scored": 9}, {"files_scored": 9, "scc_unread": none}):
         assert "Not read by scc" not in render_report({"stats_summary": summary}, "r")

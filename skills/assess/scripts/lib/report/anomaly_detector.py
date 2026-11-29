@@ -15,8 +15,9 @@ grades only, no paths or code) so they are safe to include in self-feedback issu
 `complexity-stats.json`, detail `files_scored=null`, #959).
 `SCC_UNREAD_FILES` fires when `stats_summary.scc_unread` counts tracked files scc did not
 score, or could not count them (`files` null); its detail names the count, languages and scc
-version. `FILES_SCORED_FELL` fires when `files_scored` is at least `FALL_MIN_FILES` and
-`FALL_MIN_SHARE` below `prior_files_scored`; its detail names both runs' tool versions (#1772).
+version. `FILES_SCORED_FELL` fires when the fall from `prior_files_scored` to `files_scored`
+is at least `FALL_MIN_FILES` files and at least `FALL_MIN_SHARE` of the prior count; its
+detail names both runs' tool versions (#1772).
 """
 from __future__ import annotations
 
