@@ -193,9 +193,10 @@ def test_the_template_surface_pastes_the_card_once_and_no_other_summary() -> Non
 
 
 def test_the_template_sections_follow_the_card_in_order() -> None:
-    """#1252: no section holds the card or the coverage lines; the visible sections follow it."""
+    """#1252: no section holds the card or the coverage lines; the visible sections follow it.
+    A profile's lead decisions, when it names any, are the first of them (#1825)."""
     headings = [line for line in _template_surface().splitlines() if line.startswith("## ")]
-    assert headings == ["## Top 3 Actions", "## Says one thing, does another", "## Snapshots"]
+    assert headings == ["## Decisions that lead", "## Top 3 Actions", "## Says one thing, does another", "## Snapshots"]
 
 
 def _template_report() -> str:

@@ -22,6 +22,9 @@ Each draws them first, under "Decisions that lead", and keeps its own order for 
 (Steps, then practices). A model without the field, the default model among them, has no such
 heading. A ``--pack`` row is never named, so it reads among the rest.
 
+The written report (``.assess/assess-report.md``) opens with the same entries as the deterministic
+one, and finalize refuses one that does not (``lib/report/lead_opening.py``, #1825).
+
 The field selects decisions only. It never changes a level, a condition, the tally or a Step,
 and ``lib.fleet.fleet_method`` leaves it out of the rules hash. Where report sections go is
 the lens's job (``lenses/``), not the model's.
