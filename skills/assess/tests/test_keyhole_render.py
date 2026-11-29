@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 import lib.keyhole.keyhole_signals as ks
 
 
@@ -277,9 +279,10 @@ def test_build_prescribed_actions_picks_worst_finding_per_unit() -> None:
 
 
 def test_build_prescribed_actions_caps_at_three() -> None:
-    findings = ks.assemble_findings({
-        "hidden_coupling": [f"u{i}" for i in range(5)],
-        "lying_map": [f"u{i}" for i in range(5)],
+    findings = ks.assemble_findings({  # two pairs: scores 3, 3, 2, 2
+        "hidden_coupling": [f"u{i}" for i in range(4)],
+        "lying_map": [f"u{i}" for i in range(4)],
+        "accretion_ratchet": ["u0", "u1"],
     })
     attention = ks.build_attention_list(findings)
     prescribed = ks.build_prescribed_actions(attention, findings)
@@ -291,28 +294,35 @@ def test_build_prescribed_actions_empty_attention() -> None:
     assert ks.build_prescribed_actions([], ks.assemble_findings({})) == []
 
 
-def test_attention_low_signal_when_top_score_is_one() -> None:
-    """Every row in one finding only: the ranking is weak, so it is flagged."""
-    findings = ks.assemble_findings({"lying_map": [f"u{i}" for i in range(5)]})
-    attention = ks.build_attention_list(findings)
-    assert ks.is_attention_low_signal(attention) is True
+def _rows(*scores: int) -> list[dict]:
+    """Invented attention rows with these scores, in ranked order."""
+    names = ["hidden_coupling", "lying_map", "unactioned_intent"]
+    return [{"path": f"u{i}.py", "findings": names[:score], "score": score} for i, score in enumerate(scores)]
 
 
-def test_attention_low_signal_false_when_any_row_scores_two() -> None:
-    findings = ks.assemble_findings({
-        "hidden_coupling": ["worst"],
-        "lying_map": ["worst", "u1", "u2", "u3"],
-    })
-    assert ks.is_attention_low_signal(ks.build_attention_list(findings)) is False
+@pytest.mark.parametrize(("scores", "prescribed", "low_signal"), [
+    ((2, 1, 1, 1, 1, 1, 1, 1), [0], True),  # a seven-way tie at 1 below a score-2 row
+    ((1, 1), [0, 1], False),  # a two-way tie keeps both rows
+    ((2, 1, 1), [0, 1, 2], False),
+    ((1, 1, 1), [], True),  # three tie at the top: nothing is prescribed
+    ((3, 2, 2, 2, 1), [0], True),  # the lone row under a held tie is not raised above it
+    ((2, 2, 1, 1), [0, 1, 2], False),  # the three-row cap takes one of the lower pair
+    ((3, 2, 1, 1, 1), [0, 1], True),
+    ((4, 3, 2, 1, 1, 1), [0, 1, 2], False),  # a tie below the three slots holds nothing back
+    ((), [], False),
+])
+def test_a_row_is_prescribed_only_when_tied_with_at_most_one_other(
+    scores: tuple[int, ...], prescribed: list[int], low_signal: bool,
+) -> None:
+    attention = _rows(*scores)
+    actions = ks.build_prescribed_actions(attention, ks.assemble_findings({}))
+    assert [a["path"] for a in actions] == [f"u{i}.py" for i in prescribed]
+    assert [a["rank"] for a in actions] == [i + 1 for i in prescribed]
+    assert ks.is_attention_low_signal(attention) is low_signal
 
 
-def test_attention_low_signal_false_on_empty_attention() -> None:
-    """No rows means nothing to cap: the flag stays false."""
-    assert ks.is_attention_low_signal([]) is False
-
-
-def test_integrate_attention_low_signal_caps_prescribed_at_one(tmp_path: Path) -> None:
-    """Five score-1 rows: flag true, one prescribed action (rank 1), attention intact."""
+def test_integrate_holds_back_a_tie_and_keeps_every_attention_row(tmp_path: Path) -> None:
+    """Five score-1 rows: nothing prescribed, all five still listed in attention."""
     pm = {
         "available": True, "aging_reliable": True,
         "stale_by_file": {f"u{i}.py": {} for i in range(5)},
@@ -325,18 +335,7 @@ def test_integrate_attention_low_signal_caps_prescribed_at_one(tmp_path: Path) -
     )
     assert out["attention_low_signal"] is True
     assert len(out["attention"]) == 5
-    assert [(p["path"], p["rank"]) for p in out["prescribed_actions"]] == [("u3.py", 1)]
-
-
-def test_build_prescribed_actions_attention_low_signal_false_keeps_three() -> None:
-    """One score-2 row: flag false, prescribed_actions built as before (three)."""
-    findings = ks.assemble_findings({
-        "hidden_coupling": ["u0.py"],
-        "unactioned_intent": [f"u{i}.py" for i in range(5)],
-    })
-    attention = ks.build_attention_list(findings)
-    assert ks.is_attention_low_signal(attention) is False
-    assert len(ks.build_prescribed_actions(attention, findings)) == 3
+    assert out["prescribed_actions"] == []
 
 
 def test_render_prescribed_actions_rows_and_empty() -> None:

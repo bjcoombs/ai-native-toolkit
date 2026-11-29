@@ -10,6 +10,7 @@ repo-seeding helpers live in assess_core_helpers.py.
 from __future__ import annotations
 
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,33 @@ from assess_core import build_and_publish_run, build_run_context
 from assess_core_helpers import _minimal_repo, _seed_assess, _write_min_stats
 from lib import artifact_schema
 from lib.run import core_scans
+
+
+def test_two_runs_on_identical_input_give_the_same_top_three(git_repo, monkeypatch) -> None:
+    """#1647: tied attention rows order by data, never by run, so the Top 3 cannot move."""
+    repo, commit = git_repo
+    _seed_assess(repo)
+    src = repo / "src"
+    src.mkdir()
+    for i in range(7):  # seven invented files, each in one finding: a seven-way tie
+        (src / f"mod_{i}.py").write_text(f"# TODO: remove after migration\ndef f{i}():\n    return {i}\n",
+                                         encoding="utf-8")
+    start = int(time.time()) - 30 * 86400
+    for n in range(8):  # later edits, a day apart, leave every file's marker stale
+        for key in ("GIT_AUTHOR_DATE", "GIT_COMMITTER_DATE"):
+            monkeypatch.setenv(key, f"{start + n * 86400} +0000")
+        for i in range(7):
+            path = src / f"mod_{i}.py"
+            path.write_text(path.read_text(encoding="utf-8") + f"V{n} = {n}\n", encoding="utf-8")
+        commit(f"edit {n}")
+
+    top_three = []
+    for _ in range(2):
+        ctx = build_and_publish_run(repo_root=repo, run_date="2026-05-28")
+        top_three.append({k: ctx[k] for k in ("attention", "prescribed_actions", "blocker_actions", "gap_actions")})
+    assert top_three[0] == top_three[1]
+    assert [a["score"] for a in top_three[0]["attention"]] == [1] * 7  # the input does hold a tie
+    assert top_three[0]["prescribed_actions"] == []
 
 
 def test_archetype_block_emitted_for_software_repo(git_repo) -> None:
