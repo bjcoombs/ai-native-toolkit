@@ -422,7 +422,9 @@ If green with 0 unresolved threads, run smart-merge regardless of teammate messa
 ## Smart Merge
 
 The lead runs smart-merge via the pr-review-merge skill (Smart Merge section): dismiss stale
-bot CRs, verify the five auto-merge criteria, handle UNSTABLE/UNKNOWN, merge in hot-file order.
+bot CRs, verify the six auto-merge criteria, handle UNSTABLE/UNKNOWN, merge in hot-file order.
+
+**Ways of working:** builder test scope, team size by merge throughput, and the lead's merge gate, which runs before every merge when there is no queue (including the `--admin` merge below): [Ways of working](references/ways-of-working.md).
 
 **When the base branch has a merge queue, the lead enqueues and the queue merges.** Enqueue with
 `gh pr merge $PR --match-head-commit <head sha>` (no strategy flag, never `--admin`, which either merges
@@ -441,7 +443,7 @@ bounded by CI capacity, not by the lead. What stays with the lead:
   queue reports the merge, not after the enqueue call.
 
 **Without a merge queue**, on a solo-maintainer repo (0 required approvals) merge with
-`gh pr merge $PR --squash --delete-branch --admin` once the *required* checks are green: a plain merge
+`gh pr merge $PR --squash --delete-branch --admin --match-head-commit "$VERIFIED_SHA"` (the head read before the checks) once the *required* checks are green: a plain merge
 gets bounced when a non-required check (CodeRabbit, an advisory AI review, a regression gate that re-runs
 on base advance) is mid-run at the merge instant.
 After a merge, close the unit via the adapter's **close on merge** operation, then proceed to
