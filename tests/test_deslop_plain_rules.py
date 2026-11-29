@@ -72,8 +72,12 @@ def _too_long(rule: dict, sentence: str, words: list, rules: dict) -> bool:
 
 def _stacked(rule: dict, sentence: str, words: list, rules: dict) -> bool:
     verbs = "|".join(map(re.escape, rules["sentences"]["instruction"]["verbs"]))
-    joiners = "|".join(map(re.escape, rule["detect"]["joiners"]))
-    return bool(re.search(rf"(?<!\w)(?:{joiners})\s+(?:{verbs})\b", sentence.lower()))
+    # A word joiner must start a word; a punctuation joiner follows a word directly.
+    joiners = rule["detect"]["joiners"]
+    words_j = "|".join(re.escape(j) for j in joiners if j[0].isalpha())
+    marks_j = "|".join(re.escape(j).replace(r"\ ", r"\s*") for j in joiners if not j[0].isalpha())
+    pattern = rf"(?:(?<!\w)(?:{words_j})|{marks_j})\s+(?:{verbs})\b"
+    return bool(re.search(pattern, sentence.lower()))
 
 
 def _passive(rule: dict, sentence: str, words: list, rules: dict) -> bool:
@@ -216,8 +220,12 @@ def test_passive_in_a_description_is_advice_not_a_breach(sentence):
     assert _check(sentence, _rules()) == [("active-voice", "advice", sentence)]
 
 
-def test_click_opens_an_instruction():
-    sentence = "Click the button and then open the report."
+@pytest.mark.parametrize("sentence", [
+    "Click the button and then open the report.",
+    "Open the file; run the suite.",
+    "Open the file, then run the suite.",
+])
+def test_each_joiner_flags_a_second_instruction(sentence):
     assert ("one-instruction", "breach", sentence) in _check(sentence, _rules())
 
 
