@@ -1,6 +1,6 @@
 """lib/scoring/lead_decisions.py: a model's ``lead_decisions`` field and the lead order (#1645).
 
-A profile names the rows and Steps whose ``decides`` lines lead the report, in order; the
+A profile names the rows and Steps whose ``decides`` lines lead, in order; the
 rest follow in model order. A model without the field, the default among them, leads in
 model order. The field never moves a level, a condition, the tally, a Step or the rules hash.
 """

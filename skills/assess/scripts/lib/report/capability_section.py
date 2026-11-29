@@ -15,7 +15,13 @@ from level 1 up; a practice whose level 1 is not measured or set aside says so, 
 A line the model does not carry is left out, so a model written before #1643 still renders its
 evidence. Steps come in Step order; practices fully in place (the level result's ``in_place``
 entries at their top level, ``card_facts.fully_in_place``) come first, then the rest, each in
-model order, so strengths stay before gaps. A row whose conditions the level result does not list
+model order, so strengths stay before gaps under Practices.
+
+**Lead decisions** (#1815). When the model names ``lead_decisions`` (a shipped profile;
+``lib/scoring/lead_decisions.py``), those rows and Steps open the section under
+``LEAD_HEADING``, in the model's order, and are not repeated under Steps or Practices; a named
+row the level lists no condition for is left out, as any such row is. A model without the field
+has no such heading. A row whose conditions the level result does not list
 (an org row on a single-repository run) is left out; a row the level lists that the model does
 not define (a ``--pack`` row, whose pack the run context names but does not hold) follows the
 model's rows under its id, with its evidence and no lines, as "In place" names it. A practice
@@ -41,12 +47,19 @@ from lib.card_facts import fully_in_place, holds
 from lib.model_change import custom_run
 from lib.profiles import model_for_level
 from lib.scoring.evidence_classes import EVIDENCE_CLASSES
+from lib.scoring.lead_decisions import lead_decisions
 from lib.scoring.level_tally import default_model
 from lib.scoring.levels import MaturityModel, Row, StepDef
 
 HEADING = "## Capability by Step and practice"
-INTRO = ("Each Step and practice opens with the decision it supports, then the evidence class and what this run "
-         "read, then what that evidence cannot show. Practices in place come first.")
+_SHAPE = ("Each Step and practice opens with the decision it supports, then the evidence class and what this run "
+          "read, then what that evidence cannot show.")
+INTRO = f"{_SHAPE} Practices in place come first."
+# with lead decisions a named gap can read before a practice in place, so the order claim is scoped
+LED_INTRO = f"{_SHAPE} Under Practices, those in place come first."
+LEAD_HEADING = "### Decisions that lead"
+LEAD_INTRO = ("The maturity model names these decisions for its reader. They read first, in its order, "
+              "and are not repeated below.")
 CUSTOM_LINE = ("Not shown: the run used a custom maturity model (--levels), whose decision lines the report "
                "cannot read.")
 
@@ -189,20 +202,32 @@ def capability_section(level: Any, model: MaturityModel | None) -> str:
     by_row: dict[str, list[Mapping[str, Any]]] = {}
     for cond in conditions:
         by_row.setdefault(str(cond.get("row")), []).append(cond)
-    lines = [HEADING, "", INTRO, ""]
-    steps = sorted(model.get("steps", []), key=lambda s: s["step"])
-    if steps:
-        lines += ["### Steps", ""]
-        for step in steps:
-            lines += _step_entry(step, level, by_id)
+    named = [(d["kind"], d["id"]) for d in lead_decisions(model)
+             if d["named"] and (d["kind"] == "step" or d["id"] in by_row)]
+    lines = [HEADING, "", LED_INTRO if named else INTRO, ""]
+    steps = {str(s["step"]): s for s in sorted(model.get("steps", []), key=lambda s: s["step"])}
     top = {e["row"] for e in fully_in_place(level)}
     known: dict[str, Row] = {r["id"]: r for r in model["rows"]}
+
+    def practice(rid: str) -> list[str]:
+        row = known.get(rid)
+        return _practice_entry(row["title"] if row else rid, row or {}, by_row[rid])
+
+    if named:
+        lines += [LEAD_HEADING, "", LEAD_INTRO, ""]
+        for kind, key in named:
+            lines += _step_entry(steps[key], level, by_id) if kind == "step" else practice(key)
+    rest = [step for key, step in steps.items() if ("step", key) not in named]
+    if rest:
+        lines += ["### Steps", ""]
+        for step in rest:
+            lines += _step_entry(step, level, by_id)
     # the model's rows in its order, then rows only the level lists (a --pack row), by id
     ids = [r["id"] for r in model["rows"] if r["id"] in by_row] + [i for i in by_row if i not in known]
+    ids = [i for i in ids if ("row", i) not in named]
     ordered = [i for i in ids if i in top] + [i for i in ids if i not in top]
     if ordered:
         lines += ["### Practices", ""]
         for rid in ordered:
-            row = known.get(rid)
-            lines += _practice_entry(row["title"] if row else rid, row or {}, by_row[rid])
+            lines += practice(rid)
     return "\n".join(lines).rstrip() + "\n\n"
