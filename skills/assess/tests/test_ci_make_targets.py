@@ -400,3 +400,17 @@ def test_an_environment_before_a_nested_run_is_not_followed() -> None:
 
 def test_makeflags_print_directory_keeps_the_reading() -> None:
     assert _target("make check", {"Makefile": "MAKEFLAGS += --print-directory\ncheck:\n\tpytest\n"}) is True
+
+
+# Review of #1832, seventh round: just's working directory and a recipe's missing script.
+@pytest.mark.parametrize("justfile", [
+    "set working-directory := 'sub'\n\ncheck:\n  make test\n", "[no-cd]\ncheck:\n  make test\n"])
+def test_a_just_working_directory_is_unread(justfile: str) -> None:
+    files = {"justfile": justfile, "Makefile": "test:\n\tpytest\n", "sub/Makefile": "test:\n\techo no\n"}
+    assert _target("just check", files) is None
+
+
+def test_a_recipe_script_the_tree_does_not_hold_is_unread() -> None:
+    assert _target("make check", {"Makefile": "check:\n\t./scripts/run_tests.sh\n"}) is None
+    files = {"Makefile": "check:\n\t./scripts/run_tests.sh\n", "scripts/run_tests.sh": "pytest\n"}
+    assert _target("make check", files) is True

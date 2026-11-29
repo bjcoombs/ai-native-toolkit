@@ -27,7 +27,8 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   variable of that name holds). A shebang or ``[script]`` recipe, a dependency with
   arguments, an attribute other than ``_SAFE_ATTRIBUTES`` and a ``set shell`` that is not a
   POSIX shell (or ``windows-shell`` / ``script-interpreter``) are unread, and ``set
-  ignore-errors`` (every line's failure ignored) leaves the file unread.
+  ignore-errors`` (every line's failure ignored) and ``set working-directory`` leave the file
+  unread; ``[no-cd]`` leaves its recipe unread.
 
 Inward-only imports: ``lib.ci.ci_action_inputs`` (``ReadLocal``) and ``lib.ci.ci_build_follower``
 (the make rule reader). Tests: ``tests/test_ci_make_targets.py``.
@@ -321,7 +322,7 @@ _JUST_IMPORT = re.compile(r"""^import(\?)?\s+(['"])([^'"]+)\2\s*$""")
 _INTERPOLATION = re.compile(r"\{\{(.*?)\}\}")
 _LITERAL = re.compile(r"""^(?:"([^"\\]*)"|'([^']*)')$""")
 _SAFE_ATTRIBUTES = frozenset({
-    "private", "no-cd", "no-exit-message", "exit-message", "doc", "group", "no-quiet",
+    "private", "no-exit-message", "exit-message", "doc", "group", "no-quiet",
     "positional-arguments", "default", "metadata", "parallel"})
 
 
@@ -405,7 +406,8 @@ class _JustReader:
         self.attrs: set[str] = set()
 
     def setting(self, name: str, value: str) -> None:
-        if name in ("windows-shell", "windows-powershell", "script-interpreter", "ignore-errors") or (
+        if name in ("windows-shell", "windows-powershell", "script-interpreter", "ignore-errors",
+                    "working-directory") or (
                 name == "shell" and not _just_shell(value)):
             self.file.unread = "set " + name
 

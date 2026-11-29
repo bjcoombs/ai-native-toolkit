@@ -11,7 +11,7 @@ read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest
 line (its failure ignored) never does. A line is classified with
 ``lib.ci.ci_test_command.test_verdict``; a compound line (``for``, ``if``), a program the
 reader cannot expand (``$(PYTEST)`` unset, a shell ``$$PYTEST``), a target that is not
-``.PHONY`` and names a tracked file or directory, a walk past ``_MAX_VISITS`` targets (each
+``.PHONY`` and names a tracked file or directory, a script the tree does not hold, a walk past ``_MAX_VISITS`` targets (each
 target is read once per walk, so shared prerequisites cost no more) (make may find it up to date and run
 nothing), a prerequisite with no rule in a file with rules the reader cannot name
 (``$(TESTS):``, ``$(eval ...)``) and anything ``ci_recipe_files`` leaves unread make
@@ -32,7 +32,7 @@ reading in place of the name reading, so ``make check`` that runs pytest holds t
 ``make test`` that only lints does not; a null reading keeps the name's.
 
 Inward-only imports: ``lib.ci.ci_action_inputs``, ``lib.ci.check_command``, ``lib.ci.ci_build_follower``,
-``lib.ci.ci_lint_gates``, ``lib.ci.ci_recipe_files``, ``lib.ci.ci_test_command``,
+``lib.ci.ci_lint_gates``, ``lib.ci.ci_step_paths``, ``lib.ci.ci_recipe_files``, ``lib.ci.ci_test_command``,
 ``lib.command_flags``, ``lib.instructions.command_resolver`` and ``lib.script_body``.
 Tests: ``tests/test_ci_make_targets.py``.
 """
@@ -47,7 +47,8 @@ from lib.ci.ci_build_follower import _MAKEFILES, _make_options
 from lib.ci.check_command import is_info_invocation
 from lib.ci.ci_lint_gates import line_commands
 from lib.ci.ci_recipe_files import NOT_FOLLOWED_LETTERS, UNRESOLVED, Recipe, RecipeFile, parse_justfile, parse_makefile
-from lib.ci.ci_test_command import is_test_command, test_verdict
+from lib.ci.ci_step_paths import script_path
+from lib.ci.ci_test_command import test_verdict
 from lib.command_flags import make_args
 from lib.instructions.command_resolver import command_words
 from lib.script_body import body_runs
@@ -241,6 +242,14 @@ class _Walk:
         out += [self._line(file, text, ignored, stack) for text, ignored in recipe.lines]
         return out + [self._prereq(file, p, stack) for p in recipe.after]
 
+    def _plain(self, command: str, directory: str) -> Verdict:
+        """``test_verdict`` of a recipe command; a script the tree does not hold reads null,
+        as a CI line's missing script does (``./scripts/run_tests.sh`` with no such file)."""
+        path = script_path(command)
+        if path is not None and posixpath.normpath(posixpath.join(directory, path)) not in self.tracked:
+            return None
+        return test_verdict(command)
+
     def _up_to_date(self, file: RecipeFile, name: str) -> bool:
         """A make target, not ``.PHONY``, that names a tracked file or directory: make may
         report it up to date and run nothing (``test:`` beside a ``test/`` directory)."""
@@ -277,12 +286,11 @@ class _Walk:
                     cache[command] = (True, None)
                     return cache[command]
                 cache[command] = ((True, self.invoke(words, "" if directory == "." else directory, True, stack))
-                                  if words and _runner(words) else (False, test_verdict(command)))
+                                  if words and _runner(words) else (False, self._plain(command, directory)))
             return cache[command]
 
         def runs(command: str) -> bool:
-            runner, found = inner(command)
-            return found is True if runner else is_test_command(command)
+            return inner(command)[1] is True
 
         compound = _COMPOUND.search(text) is not None
         if not ignored and not compound and body_runs(text, errexit=False, pipefail=False, test=runs):
