@@ -49,6 +49,8 @@ def _tag(sentence: str) -> tuple[str, str] | None:
     ("You may run `make check`.", ("MAY", "run `make check`")),
     ("You are allowed to edit `b.toml` and `a.toml`.", ("MAY", "edit `a.toml` `b.toml`")),
     ("- **Always** Run `make lint`.", ("MUST", "run `make lint`")),
+    ("Never directly push to `main`.", ("MUST NOT", "push `main`")),
+    ("Always apply `ruff` fixes.", ("MUST", "apply `ruff`")),
 ])
 def test_a_rule_is_tagged_with_its_modality_and_subject(sentence: str, expected: tuple[str, str]) -> None:
     assert _tag(sentence) == expected
@@ -59,6 +61,7 @@ def test_a_rule_is_tagged_with_its_modality_and_subject(sentence: str, expected:
     "Run `make check` first.",  # no modal word
     "Always `make check`.",  # no verb after the modal word
     "Field `x` is optional, a number.",  # an article is no verb
+    "The `name` field must be short.",  # be carries no subject: its predicate does
     "If CI is red, never run `make deploy`.",  # a conditional rule is not paired
     "Always run `make check` and never run `make deploy`.",  # two modalities in one unit
     "It is not always safe to run `make check`.",  # a negated modal word
@@ -109,6 +112,13 @@ def test_must_with_may_on_one_subject_does_not_pair(tmp_path: Path) -> None:
     _write(tmp_path, "CLAUDE.md", "- Always run `make check`.\n- You may run `make check`.\n")
     block = _scan(tmp_path)
     assert block["rules_tagged"] == 2 and block["pairs"] == []
+
+
+def test_be_rules_with_different_predicates_do_not_pair(tmp_path: Path) -> None:
+    _write(tmp_path, "CLAUDE.md", "- The `name` field must be kebab-case.\n"
+           "- The `name` field must not be empty.\n")
+    block = _scan(tmp_path)
+    assert block["rules_tagged"] == 0 and block["pairs"] == []
 
 
 def test_rules_with_no_code_span_never_pair(tmp_path: Path) -> None:

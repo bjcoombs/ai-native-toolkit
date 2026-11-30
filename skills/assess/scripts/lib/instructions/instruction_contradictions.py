@@ -17,10 +17,12 @@ Tagging (``tag_rule``), per ``instruction_complexity.split_units`` unit, on its 
   are read first and blanked, so "must not" is not also a ``MUST``. A unit with words from two
   classes, a modal word after "not" ("not always"), a condition (if, when, unless), or a
   closing ``?`` is not tagged.
-- subject: the first word after the first modal phrase, lowercased, skipping ``to`` and words
-  ending in ``-ly``, then the sorted distinct backticked spans of the unit's ``text``, as
-  "run `make check`". No backticked span, or no word after the modal phrase (or a code span
-  there, or an article: "is optional, a ..."), gives no subject and no tag.
+- subject: the first word after the first modal phrase, lowercased, skipping ``to`` and the
+  adverbs in ``_SKIPPED`` ("never directly run"), then the sorted distinct backticked spans
+  of the unit's ``text``, as "run `make check`". No backticked span, or no word after the
+  modal phrase, gives no subject and no tag; so does a code span, an article ("is optional,
+  a ...") or a form of be or have there, since "`name` must be short" and "`name` must not be
+  empty" share that word but not their predicate.
 
 Pairing (``scan_instruction_contradictions``): two tagged rules with one subject and opposite
 modality (``MUST`` with ``MUST NOT``, ``MAY`` with ``MUST NOT``; never ``MUST`` with ``MAY``)
@@ -68,8 +70,13 @@ _MAY = re.compile(r"\b(?:may|optional|(?:is|are)\s+allowed\s+to)\b", re.IGNORECA
 _NEGATED = re.compile(r"\b(?:not|n['’]t)\s*$", re.IGNORECASE)
 _WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 _SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
-# plain_language.mask_prose's stand-in for a code span, and the articles: no verb follows.
-_NOT_VERBS: Final = frozenset({"codespan", "a", "an", "the"})
+# plain_language.mask_prose's stand-in for a code span, the articles, and be and have, whose
+# predicate (not the word) carries the rule: no subject verb follows.
+_NOT_VERBS: Final = frozenset({"codespan", "a", "an", "the", "be", "been", "being", "is", "are",
+                               "have", "has", "had"})
+# Adverbs between the modal word and the verb ("never directly run").
+_SKIPPED: Final = frozenset({"to", "only", "just", "also", "directly", "explicitly", "manually",
+                             "automatically", "simply", "silently", "ever", "even", "still"})
 _OPPOSITE: Final = frozenset({frozenset({"MUST", "MUST NOT"}), frozenset({"MAY", "MUST NOT"})})
 
 
@@ -130,7 +137,7 @@ def _modality(prose: str) -> tuple[str, int] | None:
 def _verb(rest: str) -> str | None:
     for word in _WORD.findall(rest):
         lower = word.lower()
-        if lower == "to" or lower.endswith("ly"):
+        if lower in _SKIPPED:
             continue
         return None if lower in _NOT_VERBS else lower
     return None
