@@ -13,8 +13,8 @@ offers, the decline markers, the anomalies and the practice pack checks, #1273, 
 write nothing without ``--pack``), the collector of every block in `blocks`,
 and every entry those read, transitively. `MODEL_READERS` (`level`) read whatever the model
 names, so their declared reads (the default model's blocks) are not followed: the blocks
-passed in stand for them; `OPTIONAL_READS` (the top card's unit roll-up) are not followed
-either. `model_plan(model, label)` is that set for a model's blocks, as a
+passed in stand for them; `OPTIONAL_READS` (the top card's unit roll-up, the since block's findings) are not
+followed either. `model_plan(model, label)` is that set for a model's blocks, as a
 `ScanPlan`; `extra_signals` and `extra_scans` let a collector add the blocks or scans it
 needs (a practice pack, #1273) without editing this module. `run_plan(choice, all_scans)` is
 the plan a single-repository run uses: None (every scan) for the default model or
@@ -66,8 +66,11 @@ MODEL_READERS: frozenset[str] = frozenset({"level"})
 # Reads a plan does not follow: the top card (``headline``, #1252) reads the monorepo unit
 # roll-up only for its "copy it from <unit>" hint, and the unit pass costs one scoped run per
 # unit. Under a plan the roll-up is a not-run marker and the card leaves the hint out; no card
-# fact reads it as zero or unmet.
-OPTIONAL_READS: dict[str, frozenset[str]] = {"headline": frozenset({"unit_rollup"})}
+# fact reads it as zero or unmet. ``since_last_run`` reads this run's findings only to name the
+# earlier actions whose finding no longer names their files (#1793): under a plan the findings are
+# a not-run marker, and every such action stays flagged, as it does on an empty finding row.
+OPTIONAL_READS: dict[str, frozenset[str]] = {"headline": frozenset({"unit_rollup"}),
+                                             "since_last_run": frozenset({"derived_findings"})}
 
 
 class ScanPlanError(ValueError):

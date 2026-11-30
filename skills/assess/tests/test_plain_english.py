@@ -105,6 +105,8 @@ def test_the_engine_text_holds_no_critical_word() -> None:
                   {"available": True, "closed_count": 2, "gates_gained": ["coverage_gate"],
                    "gates_lost": ["ci_runs_tests"]},
                   {"available": True, "closed_count": 0, "gates_gained": [], "gates_lost": []},
+                  {"available": True, "closed_count": 0, "gates_gained": [], "gates_lost": [], "still_open": 3,
+                   "unflagged": [{"condition": "layer-5-ci.1", "finding": None, "reason": "condition_met"}]},
                   {"available": True, "closed_count": None, "gates_gained": None, "gates_lost": None}, None):
         texts.append(since_line(since) or "")
     assert len(texts) > 50

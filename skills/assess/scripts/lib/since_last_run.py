@@ -37,6 +37,17 @@ this run's publish step overwrites any of them:
   Reading HEAD, not the working tree, keeps the block a function of the commit. With no
   previous commit, or one this clone does not hold (a rewritten history, a shallow clone),
   the list is ``None`` (unknown, ``closed_reason`` says why), never empty;
+- **still open** (#1793): how many entries of that committed ``actions.json`` are not marked
+  done (``still_open``), and in ``unflagged`` those this run no longer flags: the condition an
+  entry names now holds (``card_facts.holds``: met, or unmet for a hazard, ``hazard_clear``), or the finding it names (this run's
+  ``derived_findings``) names paths and none of its ``files`` (the same path, or either under the other).
+  An empty row is not read: a finding whose input was not measured has one. A scoped run (or a
+  lens, whose directory is not ``.assess/``) clears nothing and gives the count only, since its
+  conditions and findings cover its scope and ``actions.json`` the whole repo; an entry
+  with nothing read this run to show it stays flagged. Credit stays with ``status: "done"``:
+  nothing is marked done or credited, and the line ("Still marked open: N earlier actions, M no
+  longer flagged; ...") says so in place of a bare zero. ``None`` on a first run or when the
+  file is not committed or not readable;
 - **gates**: every gate of the default model's Steps, held when
   ``level_tally.gate_blockers`` names no blocker for it, in this run's ``level`` block and
   in the previous run's. ``gates_gained`` and ``gates_lost`` list the ids in Step order;
@@ -72,7 +83,7 @@ A shallow clone, or a git that cannot answer an ancestry check, reads
 the closed actions as unknown (``shallow_clone``, ``ancestry_unknown``), never as zero.
 ``lines`` and ``markdown`` word the block (``GATE_NOUN`` names each gate, as the badge
 does); counts-only output keeps the counts, ids and shas and drops the action text and the
-lines. ``since_last_run(level, assess_dir, repo_root, superseded, instruction_placement)`` is the
+lines. ``since_last_run(level, assess_dir, repo_root, superseded, instruction_placement, derived_findings)`` is the
 ``since_last_run`` scan
 (``core_scans.since_last_run``). Shape: ``SinceLastRun`` in
 ``run_context_types_since.py``. Tests: ``tests/test_since_last_run.py``.
@@ -86,6 +97,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from lib.card_facts import holds
 from lib.scoring.headline import GATE_NOUN
 from lib.scoring.level_tally import default_model, gate_blockers
 from lib.scoring.levels import StepDef
@@ -95,10 +107,10 @@ from lib.model_change import previous_levels_version
 from lib.profiles import model_for_level
 from lib.pruning_ledger import ledger_lines, removal, update_ledger
 from lib.report.reviewed_findings import action_entries
-from lib.run_context_types_since import ClosedAction, SinceLastRun
+from lib.run_context_types_since import ClosedAction, SinceLastRun, UnflaggedAction
 
-__all__ = ["ClosedAction", "SinceLastRun", "baseline_step", "closed_actions", "gate_changes", "held_gate_ids",
-           "since_last_run", "step_words"]
+__all__ = ["ClosedAction", "SinceLastRun", "UnflaggedAction", "baseline_step", "closed_actions", "gate_changes",
+           "held_gate_ids", "open_actions", "since_last_run", "step_words"]
 
 _SHA = re.compile(r"[0-9a-f]{7,40}")
 # The gate each Step from 2 added, in every released model that wrote a baseline with no Step
@@ -312,6 +324,70 @@ def closed_actions(repo_root: Path, previous: str) -> tuple[list[ClosedAction], 
     return out, unresolved
 
 
+def _names(path: str, files: Sequence[str]) -> bool:
+    """Whether a finding's ``path`` and one of an action's ``files`` are the same path or either
+    lies under the other (a finding can name a directory, an action a file in it)."""
+    p = path.rstrip("/")
+    return any(p == (f := g.rstrip("/")) or p.startswith(f + "/") or f.startswith(p + "/") for g in files)
+
+
+def _cleared(entry: Mapping[str, Any], states: Mapping[str, Any], findings: Any) -> str | None:
+    """Why this run no longer flags an open action, or None: the condition it names reads met
+    (unmet, for a hazard), or the finding it names, read this run, names none of its files."""
+    condition, finding, files = entry.get("condition"), entry.get("finding"), entry.get("files")
+    state = states.get(condition) if isinstance(condition, str) else None
+    if isinstance(state, Mapping):
+        if not holds(state):
+            return None
+        return "hazard_clear" if state.get("polarity") == "hazard" else "condition_met"
+    if (not isinstance(finding, str) or not isinstance(findings, list) or not isinstance(files, list)
+            or not (named := [f for f in files if isinstance(f, str) and f])):
+        return None  # nothing read this run to show it: it stays flagged
+    paths = [p for row in findings if isinstance(row, Mapping) and row.get("name") == finding
+             for p in row.get("paths") or [] if isinstance(p, str)]
+    # every finding has a row, and an input not measured (unreliable markers, a shallow clone,
+    # degenerate churn) leaves it empty: only a row that names paths shows the finding was read
+    if not paths:
+        return None
+    return None if any(_names(p, named) for p in paths) else "finding_clear"
+
+
+def open_actions(repo_root: Path, level: Any, findings: Any) -> tuple[int, list[UnflaggedAction]] | None:
+    """How many earlier actions the committed ``actions.json`` still marks open, and those this
+    run no longer flags (#1793); None when the file is not committed or not readable. Nothing is
+    marked done or credited: credit stays with ``status: "done"`` and its commit."""
+    entries, _ = _committed_actions(repo_root)
+    if entries is None:
+        return None
+    conditions = level.get("conditions") if isinstance(level, Mapping) else None
+    states = {c["id"]: c for c in conditions or [] if isinstance(c, Mapping) and isinstance(c.get("id"), str)}
+    still = [e for e in entries if e.get("status") != "done"]
+    out: list[UnflaggedAction] = []
+    for entry in still:
+        why = _cleared(entry, states, findings)
+        if why is None:
+            continue
+        action, condition, finding = entry.get("action"), entry.get("condition"), entry.get("finding")
+        out.append({"action": _one_line(action) if isinstance(action, str) else "",
+                    "condition": condition if why != "finding_clear" else None,
+                    "finding": finding if why == "finding_clear" else None, "reason": why})
+    return len(still), out
+
+
+def _open_lines(block: SinceLastRun) -> list[str]:
+    """The still-open line and an indented line per action no longer flagged (#1793)."""
+    count, unflagged = block["still_open"], block["unflagged"] or []
+    if not count:
+        return []
+    line = f"Still marked open: {count} earlier action{'' if count == 1 else 's'}"
+    if unflagged:
+        line += (f", {len(unflagged)} no longer flagged; mark an action done in actions.json "
+                 "when its work is finished")
+    words = {"condition_met": "now reads met", "hazard_clear": "now reads unmet"}  # a hazard holds when unmet
+    return [line, *(f"  `{u['condition']}` {words[u['reason']]}: {u['action']}".rstrip() if u["reason"] in words
+                    else f"  `{u['finding']}` no longer names its files: {u['action']}".rstrip() for u in unflagged)]
+
+
 def _noun(gate: str) -> str:
     return GATE_NOUN.get(gate, gate)
 
@@ -345,6 +421,7 @@ def _words(block: SinceLastRun, kept_run_id: str | None = None, model_changed: b
             if block["unresolved"]:
                 lines.append(f"  {block['unresolved']} more done action(s) name a commit not in this clone, "
                              "so they were not checked")
+        lines += _open_lines(block)
         steps = step_words(block, model_changed)
         if steps is not None:
             lines.append(steps[0].upper() + steps[1:])
@@ -448,7 +525,7 @@ def pruning_record(ctx: Mapping[str, Any]) -> list[PruningEntry] | None:
 
 
 def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: Any = None,
-                   instruction_placement: Any = None) -> SinceLastRun:
+                   instruction_placement: Any = None, derived_findings: Any = None) -> SinceLastRun:
     """The ``since_last_run`` block for this run's ``level`` block (see the module docstring)."""
     steps = _steps(level)
     first, unknown, prev, inherited = _baseline(assess_dir, superseded, level)
@@ -500,6 +577,11 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
         reason = found
     else:
         closed, unresolved = found
+    # a scoped run's conditions and findings cover its scope only, while actions.json is the whole
+    # repo's: there nothing clears an action, and only the count is said (#1793)
+    whole_repo = assess_dir.resolve() == (repo_root / ".assess").resolve()
+    opened = None if first else open_actions(repo_root, level if whole_repo else None,
+                                             derived_findings if whole_repo else None)
     current = level if isinstance(level, Mapping) else {}
     # a hold counts once per measured commit: compare with the commit that wrote the stored
     # ledger (the committed baseline), not the "since" baseline a superseding run inherits
@@ -518,6 +600,7 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
         "previous_run_id": run_id if isinstance(run_id, str) else None,
         "previous_commit": previous_commit, "closed": closed, "closed_reason": reason,
         "closed_count": None if closed is None else len(closed), "unresolved": unresolved,
+        "still_open": None if opened is None else opened[0], "unflagged": None if opened is None else opened[1],
         "gates_gained": gained if isinstance(gained, list) else None,
         "gates_lost": lost if isinstance(lost, list) else None,
         "next_blocker": _next_blocker(current), "pruned": pruned, "pruning": pruning,

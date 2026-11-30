@@ -19,6 +19,15 @@ class ClosedAction(TypedDict):
     completed_sha: str  # the commit that closed it
 
 
+class UnflaggedAction(TypedDict):
+    """An earlier action still marked open that this run no longer flags (#1793): never credited."""
+
+    action: str  # the directive, folded onto one line: dropped from counts-only output
+    condition: str | None  # the condition it names, when that condition now reads met
+    finding: str | None  # the finding it names, when that finding no longer names any of its files
+    reason: str  # "condition_met", "hazard_clear" (a hazard condition now reads unmet) or "finding_clear"
+
+
 class SinceLastRun(TypedDict):
     """What changed between the previous run and this one: credit, gates and the next blocker."""
 
@@ -30,6 +39,8 @@ class SinceLastRun(TypedDict):
     closed_reason: str | None  # why ``closed`` is unknown (``since_last_run.UNKNOWN_CLOSED``)
     closed_count: int | None
     unresolved: int | None  # done entries naming a commit not in this clone; None when not read
+    still_open: int | None  # earlier actions at HEAD not marked done (#1793); None when not read
+    unflagged: list[UnflaggedAction] | None  # those of them this run no longer flags, in file order
     gates_gained: list[str] | None  # gate ids, in Step order; None: the previous run has no level
     gates_lost: list[str] | None
     next_blocker: str | None  # the first gate blocking the next Step; None at the top Step

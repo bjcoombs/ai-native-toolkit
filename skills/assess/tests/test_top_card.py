@@ -151,6 +151,18 @@ def test_the_since_line_follows_the_dark_cockpit_rule() -> None:
     assert _one(card_lines(_below(), MODEL, None), "Since last run") == ["Since last run: not known."]  # type: ignore[arg-type]
 
 
+def test_the_since_line_says_which_earlier_actions_are_still_open() -> None:
+    """#1793: finished work left marked open is stated, never credited and never a silent zero."""
+    def since(**over: Any) -> list[str]:
+        return _one(card_lines(_below(), MODEL, {**KNOWN, **over}), "Since last run")  # type: ignore[arg-type]
+
+    assert since(still_open=0, unflagged=[]) == []
+    assert since(still_open=1, unflagged=[]) == ["Since last run: 1 earlier action still marked open."]
+    cleared = [{"condition": "layer-5-ci.1", "finding": None, "reason": "condition_met"}]
+    assert since(closed_count=1, still_open=3, unflagged=cleared) == [
+        "Since last run: 1 action closed; 3 earlier actions still marked open, 1 no longer flagged."]
+
+
 @pytest.mark.parametrize("level", [_top(), _below(), _level(None, {"step": 1, "blockers": []})])
 @pytest.mark.parametrize("action", [ACTION, None])
 @pytest.mark.parametrize("since", [FIRST, KNOWN, None])

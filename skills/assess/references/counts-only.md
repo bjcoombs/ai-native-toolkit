@@ -1065,6 +1065,10 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `since_last_run.closed.condition` | token |
 | `since_last_run.closed.finding` | token |
 | `since_last_run.closed.completed_sha` | token |
+| `since_last_run.unflagged.action` | dropped |
+| `since_last_run.unflagged.condition` | token |
+| `since_last_run.unflagged.finding` | token |
+| `since_last_run.unflagged.reason` | token |
 | `since_last_run.gates_gained` | token |
 | `since_last_run.gates_lost` | token |
 | `since_last_run.next_blocker` | token |
