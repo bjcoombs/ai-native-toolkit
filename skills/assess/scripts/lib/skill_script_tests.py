@@ -32,9 +32,9 @@ only): a test file outside the skill folder with a line that names the skill fol
 path segment and, after it on the same line, one of the skill's script file names
 (``"fleet" / "scripts" / "fleet.py"``, ``skills/reposync/scripts/reposync.sh``) is listed under
 ``tested_elsewhere``, up to ``ELSEWHERE_MAX``: files whose name, without its test affix, names a
-script or the skill (``test_reposync_clone.py``) first, then in path order, with the number left
-out in ``tested_elsewhere_cut`` (#1781). It changes nothing: those tests do not ship with the skill, so the skill still
-reads untested, and the report says where its tests are and to move or copy them into the folder.
+script or the skill (``test_reposync_clone.py``) first, test-named files before helpers, then in
+path order, with the number left out in ``tested_elsewhere_cut`` (#1781). It changes nothing: those
+tests do not ship with the skill, so the skill still reads untested, and the report says where its tests are and to move or copy them into the folder.
 ``script_tested_elsewhere(repo_root, rel_path)`` asks the same question of one script, with the same
 matcher, for the "does this file have a test file?" probe in ``lib.testing.sibling_tests`` (#1233):
 a script tested only from the top-level ``tests/`` then reads as having a test file in
@@ -110,7 +110,7 @@ _DEFINES_TEST = {
 }
 _JS_DEFINES_TEST = re.compile(r"(?<![.\w$])(?:test|it|describe)(?:\.\w+)?[ \t]*\(")
 # The affixes stripped from a test file's name before ranking it against the script and skill names.
-_TEST_AFFIX = re.compile(r"^test_|(?:_test|\.test|\.spec)$")
+_TEST_AFFIX = re.compile(r"^test_|_test$")  # applied to the name before its first dot
 
 
 class SkillTests(TypedDict):
@@ -239,7 +239,8 @@ def _elsewhere(repo: Path, folder: Path, scripts: list[str],
                outside: tuple[tuple[Path, tuple[str, ...]], ...], limit: int = ELSEWHERE_MAX) -> tuple[list[str], int]:
     """Outside test files with a line that names one of ``scripts`` after the skill folder's name
     as a path segment (``"fleet" / "scripts" / "fleet.py"``, ``skills/reposync/scripts/reposync.sh``),
-    those named for a script or the skill first, then in path order, cut at ``limit``; and how many
+    those named for a script or the skill first, test-named files before helpers, then in path
+    order, cut at ``limit``; and how many
     were cut (#1781)."""
     name = re.escape(folder.name)
     alternatives = "|".join(re.escape(s) for s in sorted(set(scripts)))
@@ -248,7 +249,8 @@ def _elsewhere(repo: Path, folder: Path, scripts: list[str],
                          [folder.name, *(PurePosixPath(script).stem for script in scripts)] if s)
     found = [path for path, lines in outside
              if not path.is_relative_to(folder) and any(path_like.search(line) for line in lines)]
-    ranked = sorted(found, key=lambda p: (not _names_subject(p, subjects), p.relative_to(repo).as_posix()))
+    ranked = sorted(found, key=lambda p: (not _names_subject(p, subjects), _TEST_NAME.match(p.name) is None,
+                                          p.relative_to(repo).as_posix()))
     return [p.relative_to(repo).as_posix() for p in ranked[:limit]], max(0, len(ranked) - limit)
 
 

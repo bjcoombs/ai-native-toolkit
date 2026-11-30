@@ -270,11 +270,12 @@ def test_tests_named_for_the_script_come_first_and_a_library_module_never_lists(
 def test_the_list_says_how_many_matches_it_cut(tmp_path: Path) -> None:
     line = 'X = "skills/reposync/scripts/reposync.sh"\n'
     repo = _plugin(tmp_path, {**REPOSYNC, **{f"tests/test_{n}.py": line for n in ("a", "b", "c", "d")},
-                              "tests/test_reposync_clone.py": line, "tests/test_reposync_porcelain.py": line})
+                              "tests/reposync_env.py": line, "tests/test_reposync_clone.py": line,
+                              "tests/test_reposync_porcelain.py": line})
     (skill,) = scan_skill_script_tests(repo)["skills"]
     assert skill["tested_elsewhere"] == ["tests/test_reposync_clone.py", "tests/test_reposync_porcelain.py",
-                                         "tests/test_a.py"]
-    assert skill["tested_elsewhere_cut"] == 3
+                                         "tests/reposync_env.py"]  # named tests before a named helper
+    assert skill["tested_elsewhere_cut"] == 4
 
 
 def test_a_name_ranks_first_only_on_whole_tokens(tmp_path: Path) -> None:
