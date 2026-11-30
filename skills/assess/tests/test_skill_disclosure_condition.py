@@ -73,12 +73,15 @@ def test_the_why_is_the_approved_text_with_its_source() -> None:
 # linked straight from SKILL.md, a before-and-after check run several times, and the target.
 # The manifest fix (at most 300 characters) carries the short form; the next-step guidance
 # carries every term.
-FIX_TERMS = ("router", "steps", "decisions", "the reference each step reads", "data, tables and examples",
-             "references/", "one level deep", "several times", "500 lines", "5,000 tokens")
+# Both also keep the fixes for the other breaks the scan flags: a name, the description limit
+# and a reference link to a file that exists.
+FIX_TERMS = ("fix the rule", "a name", "1024 characters", "files that exist", "router",
+             "the reference each step reads", "one level deep", "several times", "500 lines", "5,000 tokens")
 ADVICE_TERMS = (
     "router", "steps", "decisions", "triggers", "refusals", "at each step the reference to read",
     "data, tables, examples and long detail", "references/", "one level deep", "contents list",
-    "several times", "not once", "500 lines", "5,000 tokens",
+    "several times", "not once", "500 lines", "5,000 tokens", "fix the rule", "a name",
+    "1024 characters", "a file that exists",
 )
 
 
@@ -93,8 +96,9 @@ def test_the_advice_for_a_skill_over_the_limit_states_progressive_disclosure(tmp
     words = guidance("skill_disclosure.files_breaking", "eq", 0)
     assert words is not None
     for advice, terms in ((fix, FIX_TERMS), (words["change"] + " " + words["done_when"], ADVICE_TERMS)):
-        plain = advice.replace("`", "")
-        assert [t for t in terms if t not in plain] == [], advice
+        plain = advice.replace("`", "").lower()
+        assert [t for t in terms if t.lower() not in plain] == [], advice
+
 
 # --- per skill unit --------------------------------------------------------------------
 

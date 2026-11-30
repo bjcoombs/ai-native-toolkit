@@ -2175,7 +2175,7 @@
               "eq_signal": null,
               "text": "Skill and agent files that break a disclosure rule: is 0",
               "title": "Skills load only what the task needs",
-              "fix": "Make each named file a router: the steps, decisions and the reference each step reads. Move data, tables and examples to linked references/ files, one level deep. Keep the body within 500 lines and about 5,000 tokens. Give it a name and description. Run the same tasks several times on both versions.",
+              "fix": "Fix the rule each named file breaks: a name, a description within 1024 characters, links to files that exist. Keep the body within 500 lines and about 5,000 tokens. Make SKILL.md a router that names the reference each step reads, one level deep. Run the same tasks several times on both versions.",
               "why": "A skill loads its whole SKILL.md each time it triggers, so detail only one branch needs spends context before work starts. Moving detail out keeps behaviour only when SKILL.md becomes a short router that names the reference each step needs; agents still drop instructions from a long file.",
               "why_source": "https://docs.claude.com/en/docs/agents-and-tools/agent-skills/best-practices",
               "input_class": "head_structure",
