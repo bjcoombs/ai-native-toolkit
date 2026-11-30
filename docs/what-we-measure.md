@@ -1203,7 +1203,7 @@ Run plumbing: no row or finding reads this scan.
 
 A skill loads its whole SKILL.md each time it triggers, so detail only one branch needs spends context before work starts. A split works best when SKILL.md becomes a short router that names the reference each step needs; agents can still drop instructions from a long file.
 
-Each SKILL.md and agent definition against Anthropic's skill authoring guidance: body lines, size in tokens, name and description, and references that resolve one level deep.
+Each SKILL.md and agent definition against Anthropic's skill authoring rules: size, name, description, paths, dates and references one level deep.
 
 - Collector: `core.skill_disclosure`, reading `repo_root`, `scope`, `excludes`.
 - Network: no.

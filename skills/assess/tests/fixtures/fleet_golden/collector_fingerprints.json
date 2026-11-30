@@ -398,7 +398,7 @@
         "grpa/svc1": "0ad7a906e88bbb2ee7a21cc409903f95eb3d5b0b6526c46d37873fd3f8ca2dc0",
         "grpb/lib1": "0ad7a906e88bbb2ee7a21cc409903f95eb3d5b0b6526c46d37873fd3f8ca2dc0"
       },
-      "revision": 1
+      "revision": 2
     },
     "core.skill_library": {
       "repos": {
