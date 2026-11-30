@@ -15,7 +15,8 @@ report, the hollow-test heuristics, and an optional ``repo_root``, plus an
 optional prebuilt repository ``index``) and returns a plain dict. It imports no
 orchestrator and never raises. It has two file-system probes, both only when
 ``repo_root`` is passed. The test-file check (``_is_test_file``) reads the body of
-each test-named top-ten hot file through ``counts_as_test``, whatever the
+each test-named top-ten hot file through ``counts_as_test`` or
+``body_defines_test``, whatever the
 coverage report holds. The sibling-test check in `lib/testing/sibling_tests.py`
 runs when a hot file lacks a coverage record: one repository index
 (``build_test_index``, built on first use when not passed) plus existence checks
@@ -59,8 +60,10 @@ list: nothing tests a test file, so "measure coverage" or "add tests" for it
 cannot be acted on. ``_is_test_file`` decides with
 `lib.skill_script_tests.counts_as_test` (#1781), so a library module named like a
 test that defines none (``lib/testing/test_focus.py``) is source and keeps its
-row; a name only that check does not know (``FooTest.java``, ``__tests__/``)
-falls back to `sibling_tests.is_test_path`. Without ``repo_root`` the name alone
+row; a name only that check does not know is decided by the same body patterns
+(``body_defines_test``) when its suffix has one (``test_utils.ts``,
+``ABTest.py``), else by `sibling_tests.is_test_path` (``FooTest.java``,
+``baz_spec.rb``, anything under ``__tests__/``). Without ``repo_root`` the name alone
 decides, as ``counts_as_test`` does for an unreadable file. The other rows keep
 the risk band their hotspot position gives. A source file is never credited as
 its own test (``self_credit=False``): a test-named helper that defines no test
