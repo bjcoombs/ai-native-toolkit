@@ -858,6 +858,28 @@
                       "bypass_actor_count_reason": {
                         "type": "string",
                         "description": "Why bypass_actor_count is null (a reason code)."
+                      },
+                      "code_owner_review": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ],
+                        "description": "A change needs a code owner's approval (the rules' require_code_owner_review or classic protection's require_code_owner_reviews; GitHub only, null with not_supported on GitLab)."
+                      },
+                      "code_owner_review_reason": {
+                        "type": "string",
+                        "description": "Why code_owner_review is null (a reason code)."
+                      },
+                      "code_owners_present": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ],
+                        "description": "A CODEOWNERS file on the branch (root, .github/ or docs/) names an owner: the checkout's for the default branch, a contents read for a configured one; false when none does, so a required code owner review has no one to ask (GitHub only, null with not_supported on GitLab)."
+                      },
+                      "code_owners_present_reason": {
+                        "type": "string",
+                        "description": "Why code_owners_present is null (a reason code)."
                       }
                     }
                   },

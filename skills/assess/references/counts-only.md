@@ -337,6 +337,8 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `change_controls.branches.enforce_admins_reason` | token |
 | `change_controls.branches.bypass_defined_reason` | token |
 | `change_controls.branches.bypass_actor_count_reason` | token |
+| `change_controls.branches.code_owner_review_reason` | token |
+| `change_controls.branches.code_owners_present_reason` | token |
 
 ## ci_checks
 
