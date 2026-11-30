@@ -237,6 +237,7 @@ from lib.scoring.condition_evidence import EVIDENCE_BLOCKS, attach_evidence
 from lib.scoring.evidence_classes import criteria_classes, evidence_coverage
 from lib.scoring.instruction_gaps import instruction_gaps
 from lib.scoring.level_tags import tag_rows
+from lib.scoring.hazard_sources import hazard_where
 from lib.scoring.level_result_types import Blocker, ConditionResult, DeclinedCondition, ExcludedCondition, HazardEntry
 from lib.scoring.level_result_types import InPlace, LevelResult, NextStep
 from lib.scoring.levels import Criterion, CriterionOutcome, Evaluation, LevelOutcome, MaturityModel, Row, StepDef
@@ -628,10 +629,12 @@ def run_declines(ctx: Mapping[str, Any] | None) -> list[Mapping[str, Any]]:
     return [e for e in entries if isinstance(e, Mapping)] if isinstance(entries, list) else []
 
 
-def _hazards(model: MaturityModel, conditions: Sequence[ConditionResult]) -> list[HazardEntry]:
+def _hazards(model: MaturityModel, conditions: Sequence[ConditionResult],
+             data: Mapping[str, Any] | None) -> list[HazardEntry]:
     """The hazards present (#828): each met hazard condition with its gate and its fix path, the
     check manifest's ``fix`` of its criteria in criterion order, each once, joined by one space
-    (``""`` for a caller's own row the manifest does not list)."""
+    (``""`` for a caller's own row the manifest does not list), and ``where`` it was found when
+    its block locates it (``lib.scoring.hazard_sources``, #1790)."""
     from lib.manifest.check_manifest import condition_key, core_manifest
     from lib.manifest.manifest_whys import condition_fixes
     if not any(c.get("polarity") == "hazard" and c["state"] == "met" for c in conditions):
@@ -646,6 +649,8 @@ def _hazards(model: MaturityModel, conditions: Sequence[ConditionResult]) -> lis
             entry: HazardEntry = {"id": c["id"], "fix": fixes.get(c["id"], "")}
             if "blocks" in c:
                 entry["gate"] = c["blocks"]
+            if where := hazard_where(c["id"], data):
+                entry["where"] = where
             out.append(entry)
     return out
 
@@ -699,7 +704,7 @@ def level_result(model: MaturityModel, data: Mapping[str, Any] | None,
         result["excluded"] = [excluded[c["id"]] for c in conditions if c["id"] in excluded]
     if declined:
         result["declined"] = [DeclinedCondition(id=cid, source=src) for cid, src in declined.items()]
-    if hazards := _hazards(model, conditions):
+    if hazards := _hazards(model, conditions, data):
         result["hazards"] = hazards
     if gaps := instruction_gaps(model, data or {}, result):  # #1746: the card names each one
         result["instruction_gaps"] = gaps

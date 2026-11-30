@@ -608,7 +608,7 @@ Pull request labels that skip every check job of every GitHub Actions workflow t
 - Collector: `core.ci_hazards`, reading `repo_root`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
-- Counts-only: numbers, booleans and nulls kept; strings by field: `ci_hazards.ci_hazard_files` path, `ci_hazards.instructions_unchecked_reason` token, `ci_hazards.skip_labels_reason` token, `ci_hazards.test_failures_ignored_reason` token, `ci_hazards.unchecked_instruction_files` path.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `ci_hazards.ci_hazard_files` path, `ci_hazards.instructions_unchecked_reason` token, `ci_hazards.skip_label_files` path, `ci_hazards.skip_labels_reason` token, `ci_hazards.test_failure_files` path, `ci_hazards.test_failures_ignored_reason` token, `ci_hazards.unchecked_instruction_files` path.
 - Used by: row `ci-instructions-unchecked`, row `ci-skip-label`, row `ci-test-failures-ignored`.
 - Evidence: `ci_hazards.instructions_unchecked` head_structure (measured), `ci_hazards.skip_labels` head_structure (measured), `ci_hazards.test_failures_ignored` head_structure (measured).
 - Not measured when:

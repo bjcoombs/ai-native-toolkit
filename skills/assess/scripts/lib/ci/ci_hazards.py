@@ -52,7 +52,9 @@ is followed into the repository only through the shared CI-step follower
   ``instructions`` gate. Read by ``lib.ci.ci_path_filters`` (the filter rules are in its
   docstring). Null with ``instructions_unchecked_reason`` ``no_pr_checks``, as for ``skip_labels``.
 
-``ci_hazard_files`` lists the files behind the counts, sorted, for evidence. Every value is a
+``ci_hazard_files`` lists the files behind the counts, sorted, for evidence; ``skip_label_files``
+and ``test_failure_files`` keep the skip-label and the ignored-failure files apart, which each
+hazard's HAZARD line names (``lib/scoring/hazard_sources.py``, #1790). Every value is a
 count, a reason code or a repo-relative path, so the block survives counts-only output with its
 paths. ``scan_ci_hazards(repo_root)`` builds the block (``CiHazardsBlock``). Tests:
 ``tests/test_ci_hazards.py``.
@@ -112,6 +114,8 @@ class CiHazardsBlock(TypedDict):
     instructions_unchecked_reason: str | None  # NO_PR_CHECKS when null
     unchecked_instruction_files: list[str]  # those instruction files, sorted
     ci_hazard_files: list[str]  # the files behind the counts, sorted
+    skip_label_files: list[str]  # the workflows behind skip_labels, sorted (#1790)
+    test_failure_files: list[str]  # the files behind test_failures_ignored, sorted (#1790)
 
 
 def jenkinsfiles(tracked: frozenset[str]) -> list[str]:
@@ -290,4 +294,6 @@ def scan_ci_hazards(repo_root: Path) -> CiHazardsBlock:
         "instructions_unchecked_reason": None if unchecked is not None else NO_PR_CHECKS,
         "unchecked_instruction_files": unchecked_files,
         "ci_hazard_files": sorted({*skip_files, *ignoring, *filter_files}),
+        "skip_label_files": sorted(skip_files),
+        "test_failure_files": ignoring,
     }

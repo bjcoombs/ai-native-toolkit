@@ -364,6 +364,8 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `ci_hazards.instructions_unchecked_reason` | token |
 | `ci_hazards.unchecked_instruction_files` | path (hashed when hashing is on) |
 | `ci_hazards.ci_hazard_files` | path (hashed when hashing is on) |
+| `ci_hazards.skip_label_files` | path (hashed when hashing is on) |
+| `ci_hazards.test_failure_files` | path (hashed when hashing is on) |
 
 ## ci_model_jobs
 
@@ -766,6 +768,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `level.hazards.id` | token |
 | `level.hazards.gate` | token |
 | `level.hazards.fix` | dropped |
+| `level.hazards.where` | dropped |
 
 ## liveness_blocks
 

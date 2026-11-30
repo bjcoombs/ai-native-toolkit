@@ -35,7 +35,8 @@ Two badge lines lead the block when they apply (#828), so neither is ever netted
 - ``DECLINED: <words> · no condition set aside`` for the decline records that set no condition
   aside, such as a Copilot review opt-out (#851), so their words never read as part of the count.
 - ``HAZARD: <id> undermines the <gate> gate. Fix: <fix>`` for each hazard the level result lists, or
-  ``HAZARD: <id>. Fix: <fix>`` for one that blocks no gate.
+  ``HAZARD: <id>. Fix: <fix>`` for one that blocks no gate. A hazard whose entry carries ``where``
+  names it after the id: ``HAZARD: <id> (found in <where>)...`` (``lib/scoring/hazard_sources.py``, #1790).
 
 ``summary`` is the one-line form the badge and the ``log.md`` entry carry. It leads with what
 holds (#1334): the Step, then the practices fully in place (``practices_held``, the level
@@ -309,7 +310,8 @@ def badge_lines(level: LevelResult, declines: Sequence[DeclineRecord] = ()) -> l
     for hazard in level.get("hazards", []):
         gate = hazard.get("gate")
         held = f" undermines the {GATE_NOUN.get(gate, gate)} gate" if gate else ""
-        lines.append(f"HAZARD: {hazard['id']}{held}. Fix: {hazard['fix'] or 'no fix recorded in the check manifest'}")
+        found = f" (found in {hazard['where']})" if hazard.get("where") else ""
+        lines.append(f"HAZARD: {hazard['id']}{found}{held}. Fix: {hazard['fix'] or 'no fix recorded in the check manifest'}")
     return lines
 
 
