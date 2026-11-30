@@ -36,12 +36,13 @@ This module scans the repo-observable subset of those guardrails:
   still counts.
 
 - ``agent_jobs`` (#849): every committed workflow job that runs an agent, whatever its trigger,
-  with its effective token scope, whether its writes go through a separate job and whether it
-  sets a spend cap (``scan_agent_jobs``; the reading rules are in
-  ``lib.agents.agent_job_scope``). The summary gains ``agent_job_count``,
-  ``agent_jobs_read_only``, ``agent_jobs_least_privilege`` (the maturity model's
-  least-privilege condition) and ``agent_job_write_access`` (its hazard), the last two null
-  with a sibling ``_reason`` when there is no agent job or a scope cannot be read.
+  with its effective token scope, whether its writes go through a separate job, whether it
+  sets a spend cap and whether a trusted-author guard limits who starts it (#1753;
+  ``scan_agent_jobs``; the reading rules are in ``lib.agents.agent_job_scope``). The summary
+  gains ``agent_job_count``, ``agent_jobs_read_only``, ``agent_jobs_least_privilege`` (the
+  maturity model's least-privilege condition), ``agent_job_write_access`` (its hazard) and
+  ``agent_job_write_access_guarded`` (the guarded share of the hazard, wording only), the last
+  three null with a sibling ``_reason`` when there is no agent job or a scope cannot be read.
 - ``agent_instruction_rewrite`` (#858): agent jobs that can write files (a ``contents`` write,
   or gh-aw ``safe-outputs`` that land file changes) while the root ``AGENTS.md`` or
   ``CLAUDE.md``, a committed instruction file, the job's own workflow and its gh-aw

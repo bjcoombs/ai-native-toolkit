@@ -34,11 +34,17 @@ read-only and moves writes into a separate job that acts on the agent's output.
   beside an ``unread`` reading reads ``unread``, since the split settles nothing about it.
 - **Spend cap.** ``max-turns`` / ``max_turns`` or a budget limit in the job: recorded as
   supporting evidence only, never counted.
+- **Trusted-author guard.** A job-level ``if:`` that admits only an OWNER, MEMBER or COLLABORATOR
+  as the starter of the workflow's events (``lib.agents.agent_job_guard``, #1753); an ``if:``
+  that runs onto a second line reads unguarded; a called job inherits its caller's guard, and a job
+  read more than once is guarded only when every reading is. It changes the hazard's wording,
+  never its count (maintainer decision on #1753).
 
 ``summarize`` turns the jobs into the ``agent_ops.summary`` fields: ``agent_job_count``,
 ``agent_jobs_read_only``, ``agent_jobs_least_privilege`` (every agent job ``read_only``) and
-``agent_job_write_access`` (agent jobs with a write scope and no split, the hazard). Both
-signals are null with a sibling ``_reason``: ``no_agent_jobs`` with no agent job (or
+``agent_job_write_access`` (agent jobs with a write scope and no split, the hazard) and
+``agent_job_write_access_guarded`` (of those, the jobs with a trusted-author guard; null with
+the hazard's reason whenever the hazard is null). Both signals are null with a sibling ``_reason``: ``no_agent_jobs`` with no agent job (or
 ``agent_workflows_unread`` when only another repository's workflow may run one, or when no
 local job settles the reading and such a workflow may hold the write), and
 ``agent_job_scope_unread`` when no job settles the reading but one scope could not be read.
@@ -50,8 +56,10 @@ import re
 from collections.abc import Callable
 from typing import Any
 
+from lib.agents.agent_job_guard import trusted_author_guard
 from lib.ci.ci_masking import IndentTree, parse_lines, strip_comment
 from lib.ci.ci_step_paths import local_workflow
+from lib.ci.ci_triggers import workflow_events
 from lib.counts_only.block_shapes import AgentJob
 
 READ_ONLY, WRITE, UNDECLARED, UNREAD = "read_only", "write", "undeclared", "unread"
@@ -125,6 +133,13 @@ def _needs(tree: IndentTree, job: int) -> set[str]:
     return {_unquote(tree.lines[k].value) for k in tree.children(key) if tree.lines[k].dash}
 
 
+def _guard(tree: IndentTree, job: int, events: list[str] | None) -> bool:
+    key = _child(tree, job, "if")
+    # a continuation line folds into the value: a value read in part is unread, so unguarded
+    return (key is not None and not tree.children(key)
+            and trusted_author_guard(tree.lines[key].value, events))
+
+
 def _spend_cap(lines: list[str]) -> bool:
     return any(_SPEND_CAP.search(strip_comment(line)) for line in lines)
 
@@ -156,7 +171,8 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
                   inherited: Scope | None = None, seen: frozenset[str] = frozenset(),
                   remote_of: SignsOf | None = None, unsettled: list[str] | None = None,
                   alone: frozenset[str] = frozenset(),
-                  readings: list[AgentJob] | None = None) -> list[AgentJob]:
+                  readings: list[AgentJob] | None = None, guarded: bool = False,
+                  caller_events: list[str] | None = None) -> list[AgentJob]:
     """The agent jobs of one GitHub Actions workflow; ``signs_of`` says whether a job's text
     runs an agent (``lib.agents.agent_ops`` follows local actions and reusable workflows).
 
@@ -169,7 +185,9 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
 
     A called workflow in ``alone`` is also read on its own trigger: its capped jobs go to
     ``readings`` in place of the caller's entry, for ``merge_readings`` to count once. A sign
-    outside every job of a called workflow reads the worst of its jobs' capped scopes."""
+    outside every job of a called workflow reads the worst of its jobs' capped scopes.
+    ``guarded`` is the caller job's trusted-author guard while reading a called workflow, and
+    ``caller_events`` the caller's events: ``github.event`` there is the caller's payload."""
     lines = text.splitlines()
     tree = _tree(text)
     top = _top(tree)
@@ -179,6 +197,7 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
     jobs_key = top.get("jobs")
     jobs = [k for k in tree.children(jobs_key) if tree.lines[k].key] if jobs_key is not None else []
     needs = {job: _needs(tree, job) for job in jobs}
+    events = workflow_events(text) if inherited is None else caller_events
     scopes: dict[int, Scope] = {}
     for job in jobs:
         key = _child(tree, job, "permissions")
@@ -191,11 +210,13 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
         body = lines[span.start:span.stop]
         name = tree.lines[job].key
         scope, writes = scopes[job]
+        guard = guarded or _guard(tree, job, events)
         if not signs_of("\n".join(body)):
             if remote_of is not None and remote_of("\n".join(body)):
                 if scope == READ_ONLY:
                     found.append(AgentJob(path=rel, job=name, scope=READ_ONLY, write_scopes=[],
-                                          split=False, spend_cap=_spend_cap(body)))
+                                          split=False, spend_cap=_spend_cap(body),
+                                          trusted_author_guard=guard))
                 elif unsettled is not None:
                     unsettled.append(name)
             continue
@@ -209,7 +230,8 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
         if called is not None and local is not None:
             before = len(readings) if readings is not None else 0
             inner = workflow_jobs(local, called, signs_of, read_local, (scope, writes),
-                                  seen | {rel}, alone=alone, readings=readings)
+                                  seen | {rel}, alone=alone, readings=readings, guarded=guard,
+                                  caller_events=events)
             if inner and local in alone and readings is not None:
                 # read on its own too: count the called jobs, not this one
                 readings += [j.copy() for j in inner]
@@ -228,12 +250,12 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
                 inner_split = scope == WRITE and all(j["split"] for j in inner if j["scope"] == WRITE)
         split = inner_split or follower
         found.append(AgentJob(path=rel, job=name, scope=scope, write_scopes=writes, split=split,
-                              spend_cap=_spend_cap(body)))
+                              spend_cap=_spend_cap(body), trusted_author_guard=guard))
     if not found and not unsettled and not redirected and signs_of(text):
         # inside a called workflow the sign reaches every job, each capped by the caller
         scope, writes = _worst(list(scopes.values())) if inherited and jobs else (UNREAD, [])
         found.append(AgentJob(path=rel, job="", scope=scope, write_scopes=writes, split=False,
-                              spend_cap=_spend_cap(lines)))
+                              spend_cap=_spend_cap(lines), trusted_author_guard=guarded))
     return found
 
 
@@ -256,7 +278,8 @@ def merge_readings(jobs: list[AgentJob], readings: list[AgentJob]) -> list[Agent
             scope, writes = UNREAD, []  # a split write settles nothing about an unread reading
         merged.append(AgentJob(path=group[0]["path"], job=group[0]["job"], scope=scope,
                                write_scopes=writes, split=split,
-                               spend_cap=any(j["spend_cap"] for j in group)))
+                               spend_cap=any(j["spend_cap"] for j in group),
+                               trusted_author_guard=all(j["trusted_author_guard"] for j in group)))
     return merged
 
 
@@ -266,19 +289,22 @@ def gh_aw_job(rel: str, front: str) -> AgentJob:
     top = _top(tree)
     scope, writes = scope_of(tree, top["permissions"]) if "permissions" in top else (UNDECLARED, [])
     return AgentJob(path=rel, job="agent", scope=scope, write_scopes=writes,
-                    split="safe-outputs" in top, spend_cap=_spend_cap(front.splitlines()))
+                    split="safe-outputs" in top, spend_cap=_spend_cap(front.splitlines()),
+                    trusted_author_guard=False)
 
 
 def summarize(jobs: list[AgentJob], unread_workflows: int) -> dict[str, Any]:
     """The ``agent_ops.summary`` fields for the agent jobs (see the module doc)."""
     read_only = sum(j["scope"] == READ_ONLY for j in jobs)
     exposed = sum(j["scope"] == WRITE and not j["split"] for j in jobs)
+    guarded = sum(j["scope"] == WRITE and not j["split"] and j["trusted_author_guard"] for j in jobs)
     unread = any(j["scope"] == UNREAD for j in jobs)
     summary: dict[str, Any] = {
         "agent_job_count": len(jobs),
         "agent_jobs_read_only": read_only,
         "agent_jobs_least_privilege": bool(jobs) and read_only == len(jobs),
         "agent_job_write_access": exposed,
+        "agent_job_write_access_guarded": guarded,
     }
     if not jobs:
         reason = "agent_workflows_unread" if unread_workflows else NO_AGENT_JOBS
@@ -294,6 +320,8 @@ def summarize(jobs: list[AgentJob], unread_workflows: int) -> dict[str, Any]:
             nulls["agent_job_write_access"] = SCOPE_UNREAD
         elif unread_workflows and not exposed:
             nulls["agent_job_write_access"] = "agent_workflows_unread"
+    if "agent_job_write_access" in nulls:
+        nulls["agent_job_write_access_guarded"] = nulls["agent_job_write_access"]
     for key, reason in nulls.items():
         summary[key] = None
         summary[f"{key}_reason"] = reason

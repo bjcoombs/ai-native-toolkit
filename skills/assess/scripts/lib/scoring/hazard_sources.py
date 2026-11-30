@@ -7,7 +7,8 @@ row this module does not know, a block that is absent or a counts-only one whose
 
 - ``agent-job-write-access``: each ``agent_ops.agent_jobs`` entry with a write scope and no
   split, as ``<path> job <job> (write scopes: <scopes>)``; a job id that is empty (the agent
-  sign sits outside every job) names the file only;
+  sign sits outside every job) names the file only. A job with a trusted-author guard (#1753)
+  adds ``trusted-author guard`` inside the brackets and is named after every unguarded job;
 - ``agent-rewrites-instructions``: ``agent_ops.agent_instruction_rewrite_files``;
 - ``ci-skip-label``: ``ci_hazards.skip_label_files``;
 - ``ci-test-failures-ignored``: ``ci_hazards.test_failure_files``;
@@ -41,7 +42,7 @@ def _paths(block: Any, key: str) -> list[str]:
 
 def _write_jobs(block: Any) -> list[str]:
     jobs = block.get("agent_jobs") if isinstance(block, Mapping) else None
-    out: list[str] = []
+    out: list[tuple[bool, str]] = []
     for job in jobs if isinstance(jobs, list) else []:
         if not isinstance(job, Mapping) or job.get("scope") != "write" or job.get("split"):
             continue
@@ -49,9 +50,12 @@ def _write_jobs(block: Any) -> list[str]:
         if not isinstance(path, str) or not path:
             continue
         scopes = [s for s in job.get("write_scopes") or [] if isinstance(s, str)]
+        guarded = job.get("trusted_author_guard") is True
+        notes = ([f"write scopes: {', '.join(scopes)}"] if scopes else []) + (
+            ["trusted-author guard"] if guarded else [])
         named = f"{path} job {name}" if isinstance(name, str) and name else path
-        out.append(named + (f" (write scopes: {', '.join(scopes)})" if scopes else ""))
-    return out
+        out.append((guarded, named + (f" ({'; '.join(notes)})" if notes else "")))
+    return [text for _, text in sorted(out, key=lambda pair: pair[0])]
 
 
 def _sources(row: str, data: Mapping[str, Any]) -> list[str]:
