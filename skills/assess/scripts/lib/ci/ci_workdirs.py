@@ -5,7 +5,8 @@ to the directory the step's ``working-directory:`` key names, or the nearest
 ``defaults.run.working-directory`` of its job or of the workflow, as a repository-relative path
 (``""`` for the root). A line with no such key, or with one the reader cannot settle (an
 expression, an absolute path, ``~``, a ``$`` variable, a path above the checkout), maps to
-None. ``settled_workdirs(occurrences)`` (``workflow_workdirs`` over a scan's CI texts, continuations
+None, and so does a ``run: |`` block line after an earlier block line that runs ``cd``,
+``pushd`` or ``popd`` (the step's directory no longer holds there). ``settled_workdirs(occurrences)`` (``workflow_workdirs`` over a scan's CI texts, continuations
 joined) keeps only the lines whose every occurrence across
 the CI files maps to the same settled directory: one text read under two directories, or once
 with none (a GitLab job, a step with no key), is not settled, so the reader falls back to every
@@ -22,6 +23,7 @@ Inward-only imports: ``lib.ci.ci_continuations``, ``lib.ci.ci_masking`` (the YAM
 from __future__ import annotations
 
 import posixpath
+import re
 from collections.abc import Iterable
 
 from lib.ci.ci_continuations import join_continued
@@ -31,6 +33,8 @@ from lib.instructions.command_index import ci_line_text
 __all__ = ["settled_workdirs", "step_workdirs", "workflow_workdirs"]
 
 _BLOCK = ("|", ">")
+# A block line that may change the directory later lines run in (cd, pushd, popd).
+_CHANGES_DIR = re.compile(r"(?:^|[;&|(\s])(?:cd|pushd|popd)(?:\s|$|;)")
 
 
 def _directory(value: str) -> str | None:
@@ -79,7 +83,11 @@ def step_workdirs(text: str) -> list[tuple[str, str | None]]:
         _, directory = _workdir(tree, i)
         body = [i] if line.value and not line.value.startswith(_BLOCK) else [
             j for j in tree.subtree(i) if j != i]
-        out += [(t, directory) for t in (ci_line_text(lines[j]) for j in body) if t]
+        moved = False   # an earlier block line changed directory: later lines are not settled
+        for text in (ci_line_text(lines[j]) for j in body):
+            if text:
+                out.append((text, None if moved else directory))
+                moved = moved or _CHANGES_DIR.search(text) is not None
     return out
 
 

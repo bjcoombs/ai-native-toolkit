@@ -600,14 +600,21 @@ def test_dune_runtest_in_a_recipe_holds() -> None:
     assert _target("make check", {"Makefile": "check:\n\tdune runtest\n"}) is True
 
 
-@pytest.mark.parametrize(("makefile", "expected"), [
-    (".SECONDEXPANSION:\nT = test\ncheck: $$(T)\ntest:\n\tpytest\n", (True, None)),
-    (".DEFAULT:\n\tpytest\ncheck: unit\n", (None,)),
-    ("check: $$(T)\n\truff check .\n", (None,)),
+@pytest.mark.parametrize("makefile", [
+    ".SECONDEXPANSION:\nT = test\ncheck: $$(T)\ntest:\n\tpytest\n",
+    ".DEFAULT:\n\tpytest\ncheck: unit\n",
+    "check: $$(T)\n\truff check .\n",
 ])
-def test_second_expansion_and_default_rules_are_not_read_as_files(
-        makefile: str, expected: tuple[bool | None, ...]) -> None:
-    assert _target("make check", {"Makefile": makefile}) in expected
+def test_second_expansion_and_default_rules_are_not_read_as_files(makefile: str) -> None:
+    assert _target("make check", {"Makefile": makefile}) is None
+
+
+@pytest.mark.parametrize("block", ["cd examples", "pushd examples", "cd examples && ls"])
+def test_a_block_line_after_a_cd_is_not_settled(tmp_path: Path, block: str) -> None:
+    """``run: |`` with ``cd examples`` then ``make check``: the step's directory no longer holds."""
+    files = {"Makefile": _LINT_AND_TEST, "examples/Makefile": _LINT_ONLY}
+    step = f"working-directory: .\n        run: |\n          {block}\n          make check"
+    assert _scan(tmp_path, files, step)["enforced_test_runs"] is None
 
 
 def test_commands_before_an_unsettled_cd_are_followed(tmp_path: Path) -> None:
