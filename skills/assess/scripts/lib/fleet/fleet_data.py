@@ -155,7 +155,7 @@ from lib.scoring.levels import Evaluation, MaturityModel, Row, StepDef, evaluate
 
 # Bump on any change to the shapes below; #704 and #705 read it.
 # History: skills/assess/changes/history/fleet_data.md, newest entry first.
-FLEET_DATA_VERSION = 5
+FLEET_DATA_VERSION = 6
 FLEET_DATA_FILE = "fleet-data.json"
 NOT_SCANNED = "not_scanned"
 SET = "set"

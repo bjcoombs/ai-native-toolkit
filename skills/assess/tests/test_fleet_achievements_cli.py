@@ -60,7 +60,7 @@ def test_a_run_credits_what_moved_since_the_history_and_reruns_byte_identical(tm
         < report.index("## Opportunities") < report.index("## Shared tooling")  # #1255 front screen; #746 order
     assert "This run is the starting line, so there is no earlier run" in report  # kept: a real first run
     data = json.loads((tmp_path / "o1" / "fleet-data.json").read_text(encoding="utf-8"))
-    assert data["fleet_data_version"] == 5 and data["opportunities"]["measured"] == 2
+    assert data["fleet_data_version"] == 6 and data["opportunities"]["measured"] == 2
     (today,) = (tmp_path / "hist" / "grpa+grpb").iterdir()
     _seed_lower(today, "2000-01-01", "grpa/svc1")
     capsys.readouterr()

@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "fleet_data_version": {
-      "const": 5
+      "const": 6
     },
     "run": {
       "type": "object",

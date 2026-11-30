@@ -6,6 +6,289 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+1.45.0 (5.0.0 release): 63 changes since 1.44.0.
+- `agent_ops` gains `agent_workflows` (one entry per agent workflow: `path`, `triggers`,
+  `signs`, `via`, `scheduled`, `event`) and `agent_workflows_unread`, and its `summary` gains
+  `scheduled_agent_workflows`, `event_agent_workflows`, `agent_work_present` and, when that
+  is null, `agent_work_present_reason` (issues #815 and #847).
+- `doc_staleness` gains `normalisation` (issue #822: `base_doc_subject` and `rename_scope`
+  `direct_children`, `min_measured_docs` 20), rows gain `measured_code_count` and
+  `renamed_children_named`, and `summary` gains `stale_pct_reason` (`too_few_measured_docs`
+  when `stale_pct` is null below 20 measured docs).
+- the `owner_exclusions` block gains `declines` (issue #828), present only when
+  `.assess/agents-declined.json` exists; counts-only keeps the source, condition ids, date and
+  version and drops the owner and the reason. The `level` block gains `declined`, `hazards`,
+  a hazard condition's `blocks` and a hazard blocker's `polarity`; `level.hazards.fix` is dropped
+  from counts-only output. The `headline` scan also reads `owner_exclusions`.
+- the run context gains the `ci_hazards` block (issue #828); counts-only keeps its counts,
+  reason codes and paths.
+- issue #840, run-context.json `doc_graph` gains `unparsed_doc_formats`: the format tokens
+  (`asciidoc`) of doc files present but not parsed for links. With no parsed doc, `reason`
+  names them instead of `no markdown docs found`. `broken_links[].kind` gains `rst`.
+- issue #841, run-context.json `doc_graph.broken_links[].kind` gains `asciidoc`, and
+  `unparsed_doc_formats` no longer lists `asciidoc`, which is now read.
+- the run context's `agent_ops.settings` entries carry `tool` and the summary `hooks_disabled`
+  (issue #846); counts-only keeps both. `owner_exclusions.declines` may hold a `hooks_disabled`
+  record, and `agent_harness.findings` a `broad_auto_approve` finding.
+- run-context.json gains `skill_library` (issue #848): `present`, `skills_counted`, the counted
+  `skills` (`path`, `location`), `invalid_frontmatter` and `invalid_files`, the set-aside
+  counts (`set_aside_vendored`, `set_aside_fixture`, `set_aside_location`), `symlinks_outside`,
+  `shared_by_symlink` (`path`, `target`), `lock_files` and `hashed_manifests`; or
+  `available: false` with `not_a_git_repository`.
+- run-context.json `agent_ops` gains `agent_jobs` (issue #849), one entry per workflow job
+  that runs an agent: `path`, `job`, `scope`, `write_scopes`, `split` and `spend_cap`; and
+  `agent_ops.summary` gains `agent_job_count`, `agent_jobs_read_only`,
+  `agent_jobs_least_privilege` and `agent_job_write_access`, each nullable signal with its
+  sibling `_reason`. Additive.
+- run-context.json `ci_model_jobs` gains `agent_evals` (issue #850): `suites`, `set_aside`,
+  `ci_run`, `baselined`, the nullable `present` with its sibling `present_reason`, and
+  `dirs`, one entry per suite with `path`, `ci` and `baseline`. Additive.
+- the run context gains the `ai_governance` block (issue #851); counts-only keeps its booleans,
+  counts, reason code and paths. `owner_exclusions.declines` may now hold a `copilot_opt_out`
+  record as well as the agent-level marker's.
+- run-context.json `doc_staleness` gains `kept_true` (issue #852): `files_read`,
+  `regen_diff`, `verify_pair`, `doc_tests`, the nullable `present` with its sibling
+  `present_reason`, and `checks`, one entry per CI file and kind with `path`, `kind` and
+  `covers`. Each `docs` row may carry `kept_true_by` (`kind`, `path`). Additive.
+- the run context gains the `api_compat` block (issue #853); counts-only keeps its counts,
+  booleans, tool tokens, reason code and paths.
+- run-context.json gains a `repo_guards` block (issue #854): `files_read`, `lint_baseline`,
+  `boundary_checker`, `size_cap`, `baselines_without_update`, `guard_scripts`,
+  `guard_scripts_tested`, the nullable `present` and `guard_tested` with their sibling
+  `present_reason` and `guard_tested_reason`, and `guards`, one entry per CI file, kind and
+  guard with `path`, `kind`, `via`, `target`, `script`, `trigger` and `tested_by`. Additive.
+- run-context.json gains a `behaviour_pins` block (issue #855): `available`, `files_read`,
+  `practices` (each practice found once, strongest first) and `pins`, one entry per practice
+  and arm with `practice`, `arm` and `path`, plus `reason` (`scan_failed`) when the reader
+  raised. Additive.
+- run-context.json gains a `review_rules` block (issue #856): `available`, `present`, `arms`
+  (each credited arm once: `merge_queue`, `policy_bot`, `prow_owners`, `ruleset_json`,
+  `review_guide`), `rules` (one `{arm, path}` per credited file), `catch_all_owners` and
+  `unsettled` (files the reader could not settle), plus `reason` when unavailable. The
+  `review_reality` block gains `merge_queue` and `merge_queue_source` on GitHub. Additive.
+- the run context's `ci_hazards` block gains `instructions_unchecked`,
+  `instructions_unchecked_reason` and `unchecked_instruction_files` (issue #857); counts-only
+  keeps the count, the reason code and the paths.
+- run-context.json `agent_ops` gains `agent_instruction_rewrite_files` (issue #858), the
+  sorted workflow files behind the hazard, and `agent_ops.summary` gains
+  `agent_instruction_rewrite`, a nullable count with its sibling `_reason`. Additive.
+- run-context.json `instruction_files` entries gain `heading_only` (issue #922): true when
+  the file holds nothing beyond headings and blank lines, null when it could not be read
+  as UTF-8; an alias inherits its target's
+  value. `layer_grades.instruction_presence` gains `stub`, and
+  `observability.instrumented.kinds` gains `launcher`.
+- run-context.json gains concurrency (issue #985): over the newest 100 first-parent commits
+  of the run window, the files at or above a 0.25 touch share, the highest touch share, the
+  median files per merge, the generated files touched (linguist-generated, a generated name
+  or a generator header) with their share of file changes and of merges, the generated files
+  above the threshold, and the registry fan-in of the files above it. Full output lists those
+  files in hot_files; counts-only output drops the list. Informational: no Step, count or
+  headline reads it. Fewer than 10 merges reads short_history; a shallow clone or a git
+  failure is available: false with a code counts-only output keeps.
+- `scope` may name several folders or a glob (issue #1110): the run context's `scope` is then
+  the sorted patterns joined by `,`, and `scope_slug` is `scope-` and a 12-character hash of
+  them. A one-folder scope keeps its folder and hyphenated slug.
+- `skill_personal_data.kinds_detected` gains `credential` (issue #1196), and a file holding a
+  credential is listed in `files` with that kind. `credential_candidates` now counts the files
+  with a concrete credential assignment (not a reference or placeholder) that the skill-text
+  rule sets aside as an example value, information only.
+- complexity-stats.json gains `code_band` (issue #1234): `population`, the files a
+  per-function backend scored, and `paths`, the union of the three top lists ranked over them.
+  `fn_ccn.file_level_by_language` (issue #1235) counts, per language, the files with decision
+  points scc alone scored; `fn_ccn.backend_by_language` now names the backend for a language
+  it covered in part, and reads null only when no backend scored a file of the language.
+  `schema_version` (the stats layout) moves to 9, which disarms the cross-run diff once.
+- `since_last_run` reads the committed baseline only, for the default model and the shipped
+  profiles (issue #1256): with no baseline in `prior-level.json`, `first_run` is true and the
+  block reads "This run is your baseline." once, whatever `log.md` or a local
+  `run-context.json` holds. Two new `closed_reason` codes: `baseline_unreadable` (the
+  committed file cannot be read) and `baseline_not_recorded` (no baseline yet, and this run
+  cannot write one, so it never claims to be one). A custom `--levels` run keeps the older
+  read order. The report's truncated finding lists point at the committed `findings.json` of
+  the run's artifact directory (`.assess/` or `.assess/<scope-slug>/`), and the attention
+  list's row says `run-context.json` is local and how to regenerate it. No key changes.
+- `actions.json` entries take an optional `sub_items` list (issue #1263): the report's
+  lettered sub-actions, each `{label, action, done_when}` with an optional `first_step` and
+  `scope_fence`. `assess_actions_render.py items` files each as its own tracker item after
+  its parent, titled with the parent's rank and the label (`2a. <action>`). An entry without
+  `sub_items` reads as before; the `actions.json` `schema` stays 2.
+- #1268: a `--profile` or `--levels` run executes only the scans its model reads (`lib/run/scan_plan.py`).
+  Every skipped block reads `{"available": false, "reason": "not_run: not run under profile <name>"}`
+  in its usual place, and the new `scan_plan` key (`model`, `ran`, `not_run`) records the plan.
+  A default-model or `--all-scans` run is unchanged and carries no `scan_plan` key.
+- run-context.json gains `pack` and `packs` with `--pack FILE` (issue #1273): `pack.<pack>.<check>`
+  holds each practice-pack check's boolean or file count, or `{available: false, reason}` with
+  `unreadable_file`, `unparsable_file` or `unsupported_yaml`; `packs` lists each pack's `name`,
+  `version` and `sha256` in pass order. Without `--pack` neither key is written, so the file is
+  unchanged. The fleet run stamp gains `packs` (written only with a pack; absent reads as no pack),
+  and a packs difference refuses a comparison.
+- a practice pack may carry `[[rows]]` (#1274): they are layered onto the run's model after the
+  base model, in `--pack` order, and each `level.conditions[]` entry then carries `source`, the
+  base model or pack it came from. The executive summary gains a `Practice packs ...` line
+  naming each pack practice with its state. Without a pack row the run context is unchanged.
+- prior-level.json keeps a run whose model holds practice-pack rows under its own `models` record,
+  keyed by the base model and each pack (`default--company--team`, issue #1276), so a run with
+  packs and a run without them never share a record and "since last run" never reads a pack
+  coming or going as gates gained or lost.
+- prior-level.json: a record under `models` whose model holds practice-pack rows also stores
+  `packs`, each pack's `{name, version, sha256}` as counted (issue #1316). A pack edited in
+  place keeps its name and its record, so the next run reads the sha256: when it differs,
+  `since_last_run` sets `gates_gained` and `gates_lost` to null and reads "Pack changed since
+  last run (<pack>); gates not compared", the tag profile strip draws no earlier dots, and the
+  CI gate reports the gates as not compared. A record written before this change holds no
+  `packs`, so its packs read "Pack contents not recorded by last run (<pack>)" once, never as
+  unchanged. The `since_last_run` collector reads the run context's `packs` block.
+- run-context.json gains `backlog_ready` (issue #1322): level 1 of the "backlog kept agent-ready"
+  practice from committed files, four booleans (`required_form_field`, `untriaged_on_open`,
+  `ready_label_documented`, `stale_job_safe`), each null with a `<signal>_reason` code
+  (`form_unreadable`, `gitlab_templates`, `workflow_unreadable`, `gitlab_ci_not_read`,
+  `stale_input_unresolved`) when it cannot be read, plus file counts and `labels_from_config`.  <!-- trufflehog:ignore -->
+  No shipped model reads it yet.
+- `backlog_ready` gains level 2 of the backlog-ready practice (#1323), read from the issue tracker
+  through `gh api graphql` or `glab api`: `first_response_median_days`, `untriaged_after_7d_share`
+  and `close_open_ratio` (each null with a `<metric>_reason` code), the `first_response_met`,
+  `untriaged_met` and `close_open_met` bools against the `[backlog_ready]` thresholds, and an
+  `outcomes` object of counts (`opened`, `closed`, `responded`, `no_response_count`,
+  `response_unread`, `open_after_7d`, `untriaged_after_7d`, `truncated`). Numbers and reason codes only.
+- `backlog_ready` gains a `<x>_met_reason` code beside each null `first_response_met`,
+  `untriaged_met` and `close_open_met` (issue #1324); `response_pending` is a new code for a
+  median whose unanswered young issues could still tip it.
+- run-context.json `ci_checks.includes` record `status` gains `input_ref` (issue #1339): a
+  `project` or `component` include whose ref holds `$[[ inputs.<name> ]]` with no value known
+  from the include's `inputs:` or the file's spec default. Such an include read `ref_missing`
+  before. `ci_checks` revision 10.
+- the run context's `secrets_guard` block gains `configured_reason` (issue #1350), the code
+  `ci_includes_unresolved` beside a null `configured`, else null, kept as a token under
+  counts-only; `configured` may be null. `coverage_gate.enforced_basis` gains the token
+  `ci_includes_unresolved`. Counts-only output keeps the secrets guard's level 2 codes
+  (`secret_scanning_not_read`, `ci_includes_unresolved`, `gitlab_rules_unevaluated`) in
+  `enforcement.reason`, where it wrote `unavailable`.
+- The fleet run stamp `run.json` gains `not_cloned_includes` (issue #1355): one entry per CI
+  include project not cloned under the reposync root, with `project`, `kind` (`project` or
+  `component`) and `repositories`, the number of repositories that include it. `project` is the
+  clear path under `--full`, the hashed include id under `--hash-paths` and null in plain
+  counts-only output. The key is written only when a run finds such an include, and `report.md`
+  gains a "CI include projects not cloned" section then.
+- run-context.json `ci_checks.includes` records gain `rename` (issue #1357): `followed`,
+  `checked` or `not_checked` for a `project` or `component` include with no clone at its
+  written path, null otherwise. `ci_checks` revision 9.
+- #1380: `run-context.json` gains a last key, `timings`, a diagnostic: `total_seconds`, and
+  `stages` and `scans`, each stage's and each called scan's wall time in seconds, in run order.
+  It differs on every run, so `run-context.counts-only.json` leaves it out, and the cross-run
+  diff, which reads the complexity sidecars, never sees it. `assess_core.py` prints a one-line
+  summary of the total and the three slowest scans to stderr.
+- `backlog_ready` reads GitLab configuration (issue #1406): `required_form_field` is also met by
+  a `.gitlab/issue_templates/*.md` template holding the six definition-of-ready sections, and
+  `untriaged_on_open` by the toolkit's refinement template include or a scheduled
+  `.gitlab-ci.yml` job that adds an untriaged label. A new count, `issue_templates`. The reason
+  codes `gitlab_templates` and `gitlab_ci_not_read` are retired; `gitlab_ci_unreadable` and
+  `gitlab_ci_unsettled` replace them. A GitLab label reference (`~agent-ready`) now names a
+  ready label in documentation.
+- the run context's `agent_consistency` block gains `conflicts_reason` and `unlinked_reason`,
+  and its `guardrails` block `stated_pct_reason`, present only beside a null signal that does
+  not apply to the repository (issue #1407); the `level` block reads those conditions
+  `not_applicable`.
+- issue #1507, run-context.json nested_instructions gains the informational finding kind
+  claude_prose_pointer: a CLAUDE.md that is a bare one-line prose pointer to the AGENTS.md
+  beside it (`See AGENTS.md.`). It reads linked, but Claude Code loads only an `@AGENTS.md`
+  import, so the finding's detail recommends one. It is not raised when that AGENTS.md is
+  itself a bare pointer onward, since the import would load only another pointer. It moves
+  no gate and no agent_consistency value. Additive: no existing key moves, and complexity-stats.json is unchanged.
+- `backlog_ready.required_form_field_reason` gains `gitlab_template_unreadable` (issue #1587):
+  no form or template read meets the bar and a GitLab issue template could not be read (over the
+  size limit). `form_unreadable` now means a GitHub issue form could not be read.
+- `backlog_ready.close_open_ratio` and `close_open_ratio_reason` were added by #1323 as
+  `close_open_ratio_90d` and `close_open_ratio_90d_reason` and renamed before release (#1591): the
+  window is `window_days`, not always 90.
+  `outcomes.truncated` is true on a GitHub issue timeline past its item cap or a full GitLab notes
+  page, and `first_response_median_days_reason` can read `window_truncated`.
+- run-context.json `agent_ops` gains `agent_instruction_rewrite_unread_files` (issue #1608),
+  the sorted gh-aw files on an exposed agent job's reach whose frontmatter the reader could
+  not follow, so a repository that owns every path learns why the hazard is still raised.
+  Additive.
+- issue #1646, the run context gains `blocker_actions`: each unmet gate of the next Step as a
+  ready Top 3 action, `{condition, gate, step, action, done_when, why}`, in Step order
+  (`lib/report/blocker_actions.py`). Under counts-only it keeps `condition` and `gate` as tokens
+  and `step`, and drops the words. A block written before it is absent and nothing reads it.
+- issue #1647, `attention_low_signal` changes meaning: it is true when a tie of three or more
+  attention rows at one score held back a row that would have filled one of the three prescribed
+  slots. Before, it was true when the top score was 1. `prescribed_actions` can now be empty while
+  `attention` is not.
+- issue #1648, each `actions.json` entry carries `scope`, `root` or `unit`, set by
+  `assess_finalize.py` (`lib/report/action_scope.py`); the actions schema stays 2, and a contract
+  without the field reads as before. Tracker items rendered by `assess_actions_render.py` gain
+  `owners` and an `Owner (CODEOWNERS)` Context line when the repository's CODEOWNERS file names
+  an owner of the shared CI files (`root`) or of the action's files (`unit`).
+- the `review_reality` block gains seven approval-integrity counts (issue #1664,
+  `lib/hosting/approval_integrity.py`): changes approved by a person other than the author,
+  changes without one, bot-only approvals, approvals all on an older commit than the head
+  (GitHub only; null on GitLab), a first approval after the merge, self-merges without a
+  person's approval, and bot-authored changes. Bot status comes from `[identities]` first, then
+  the sample's bot classifier; an unknown account makes the count it decides null. The
+  collector now reads `fleet_config`. Additive: `approved_share` still counts a bot's approval.
+- run-context.json gains the change_census block (issue #1668, lib/hosting/merged_census.py):
+  with `/assess --period YYYY-MM-DD..YYYY-MM-DD`, every change merged in that absolute period,
+  `population_complete`, `unlinked_change_count` and the approval-integrity counts over the
+  census; without `--period` it reads `available: false` with reason `not_requested` and no
+  census call is made.
+- run-context.json `change_census` gains the commit reconciliation (issue #1670,
+  lib/hosting/commit_reconcile.py): with `/assess --period`, how many first-parent
+  default-branch commits in the period came through a merged change, how many no change
+  carried (`unlinked_commit_count`) and how many of those carry an `[identities] bots`
+  author (`bot_identity_unlinked_count`, still unlinked), with `reconciliation_complete` and a reason when it is not. The
+  lookup ceiling, an incomplete census or a refused read leaves the linked and unlinked counts
+  null. Additive.
+- `review_reality.self_merged_share` and `review_reality.self_merged_unapproved_count` read
+  null when a sampled change has no author or no merger login, where they counted it as not
+  self-merged (issue #1684); `delivery.self_merged_share` copies the share. A change a person
+  approved still counts as not unapproved, whoever merged it.
+- the `instruction_claims` run-context block gains `unchecked` (issue #1695): claims found
+  that the repository could not settle, plus instruction files that could not be read. The
+  field is additive; `doc_claims` is unchanged. The reason code that a
+  `layer-0-instructions.2` criterion and condition record for an empty claim set is renamed
+  `no_instruction_claims` -> `unchecked_instruction_claims`, so a reader of a stored `level`
+  block sees the new code, and an instruction file that makes no checkable claim now records
+  no reason (met).
+- issue #1697, the run context's `headline` block gains `kind`, the top card's headline kind
+  (`step`, `readiness`, `rollup` or `level`, `lib/headline_kinds.py`), kept as a token under
+  counts-only. A block written before it has no `kind` and needs no disclosure.
+- issue #1698, a lens (`skills/assess/lenses/<name>.toml`, `lib/lenses.py`) scored over a full
+  run by `assess_lens.py` writes its own directory, `.assess/lenses/<name>/`: `run-context.json`
+  with a `lens` key (`{"lens", "lens_version"}`), `deterministic-report.md`, `badge.json`,
+  `prior-level.json`, the diagrams and `lens.json` (the stamp, the `levels_version` scored and
+  the files in the directory). `lens_version` never enters the `level` block, `prior-level.json` or the
+  fleet history keys. The run's own `.assess/` outputs are unchanged.
+- run-context.json gains tracker_evidence (issue #1710): the outside issue trackers the
+  repository shows evidence of with their evidence kinds, and per source (git_history offline,
+  platform from the merged sample) the changes read, the changes carrying a project key and
+  each key family seen on at least two changes with its change count. No subject, title,
+  branch name or author is kept; counts-only output also drops the key families. Unread
+  counts are null with a reason code. No condition reads it yet.
+- issue #1744, run-context.json `doc_graph.broken_links[].kind` gains `mintlify`: a page a
+  Mintlify navigation file lists that does not exist.
+- issue #1746, the run context's `level` block gains `instruction_gaps` while the next Step's
+  instructions gate is unmet: one entry per criterion that does not hold or was not measured (no
+  `actual`), for claims that do not hold one per
+  printable location, at most five, `{criterion, actual?, limit, file?, line?}`
+  (`lib/scoring/instruction_gaps.py`). Under counts-only `criterion` is a token, the numbers are
+  kept and `file` follows the path rule. A block written before it is absent, and the card then
+  words the whole gate.
+- issue #1746, a blocker action in `actions.json` gains `blocker_gate`, the Step gate it holds;
+  with `condition` it is the identity its status and claimant carry forward by. An entry written
+  before it matches on its text, as before.
+- `guardrails.masked_hooks` (#1751): the ids of the pre-commit hooks that cannot fail.
+  Counts-only keeps its length.
+- `stats_summary` gains `scc_unread` (tracked files of a language scc scores
+  that were not scored: `files`, `languages`, `scc_version`) and
+  `prior_files_scored`; `complexity-stats.json` gains `scc_unread` (#1772).
+- Add `since_last_run.previous_levels_version`, `previous_step` and `step`, and
+  `prior-level.json`'s `baseline.step`; `gates_gained` and `gates_lost` are null when the
+  baseline was counted under another version of the maturity model (#1773).
+- `diff` and `diff_detail` gain `retired` (hotspots whose path is no longer tracked,
+  each with `moved_to`) and `not_measured` (hotspots still there but not scored).
+  `graduated` now holds only files the run scored (#1774).
+- `ci_checks` gains `enforced_test_runs` and `test_basis` (issue #1775).
+
 1.44.0 (4.0.0 release): one change, without a bump.
 - run-context.json gains `github_secret_scanning` (platform pass): `secret_scanning`,
   `push_protection` and `delegated_bypass`, or `available: false` (`settings_not_readable` without admin rights).

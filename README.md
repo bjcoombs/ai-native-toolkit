@@ -295,7 +295,7 @@ The same gate runs on GitLab merge request pipelines. Add these three lines to y
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/bjcoombs/ai-native-toolkit/v4.1.0/templates/assess-gate.yml
+  - remote: https://raw.githubusercontent.com/bjcoombs/ai-native-toolkit/v5.0.0/templates/assess-gate.yml
     inputs: { config: .assess/config.toml }
 ```
 
@@ -332,7 +332,7 @@ The refiner does backlog refinement as three GitHub workflows, and any repositor
 jobs:
   sweep:
     if: vars.REFINE_ENABLED == 'true'
-    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-sweep.yml@v4.1.0
+    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-sweep.yml@v5.0.0
     with:
       enabled: ${{ vars.REFINE_ENABLED == 'true' }}
       mode: ${{ vars.REFINE_MODE || 'dry-run' }}
@@ -342,7 +342,7 @@ jobs:
 - **Kill switch.** Nothing runs until the variable `REFINE_ENABLED` is `true`.
 - **Dry-run first.** Until `REFINE_MODE` is `live`, the workflows log writes and do not send them. Stay in dry-run until [#1341](https://github.com/bjcoombs/ai-native-toolkit/issues/1341) is closed.
 
-The workflows first ship in the release after 4.0.0. [Backlog refinement](docs/refine.md) covers all three callers, the settings and the project fields. On GitLab, one `include:` of `templates/refine.yml` runs the same refiner from a pipeline schedule: [GitLab](docs/refine.md#gitlab). For a one-off pass from the terminal, use `/refine`.
+The workflows first ship in 5.0.0. [Backlog refinement](docs/refine.md) covers all three callers, the settings and the project fields. On GitLab, one `include:` of `templates/refine.yml` runs the same refiner from a pipeline schedule: [GitLab](docs/refine.md#gitlab). For a one-off pass from the terminal, use `/refine`.
 
 > **Portability split.** The framework pieces are portable and work in any Claude Code session. They are `/assess`, `/huddle`, `/deslop`, `/skill-forge`, `/semantic-compress`, `/reposync`, `/repostate`, `/fleet`, `/doc-contradictions`, `/6hats`, `/understand` and their agents. The `ROOT` mode of `/fleet` reads the `<repo>-main` + `worktree/` layout that `/reposync` creates. The workflow commands (`/issues`, `/fix-pr`, `/fix-develop`) bake in one author's daily setup:
 >

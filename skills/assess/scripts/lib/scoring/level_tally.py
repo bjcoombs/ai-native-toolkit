@@ -246,7 +246,7 @@ from lib.scoring.signal_grades import DEFAULT_LEVELS, EMPTY_DENOMINATORS, INPUT_
 
 # Bumped when the result's shape or a state rule changes.
 # History: skills/assess/changes/history/level_result.md, newest entry first.
-LEVEL_RESULT_VERSION = 4
+LEVEL_RESULT_VERSION = 5
 
 STATES = ("met", "unmet", "not_applicable", "not_measured", "declined")
 COUNTED_GRADES = frozenset({"measured", "verified"})

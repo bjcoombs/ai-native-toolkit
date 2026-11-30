@@ -8,6 +8,18 @@ One section per [GitHub release](https://github.com/bjcoombs/ai-native-toolkit/r
 
 The release pull request adds the new sections at the top ([Releasing](docs/contributing/release.md#changelog)).
 
+## v5.0.0 - 2026-11-30
+
+Release notes: [v5.0.0](https://github.com/bjcoombs/ai-native-toolkit/releases/tag/v5.0.0). What to change when upgrading: [5.0.0](docs/release-notes/5.0.0.md).
+
+## standalone-skills-v5.0.0 - 2026-11-30
+
+Standalone skill ZIPs: [standalone-skills-v5.0.0](https://github.com/bjcoombs/ai-native-toolkit/releases/tag/standalone-skills-v5.0.0).
+
+## standalone-skills-v4.1.0 - 2026-11-26
+
+Standalone skill ZIPs: [standalone-skills-v4.1.0](https://github.com/bjcoombs/ai-native-toolkit/releases/tag/standalone-skills-v4.1.0).
+
 ## v4.0.0 - 2026-11-24
 
 Release notes: [v4.0.0](https://github.com/bjcoombs/ai-native-toolkit/releases/tag/v4.0.0).

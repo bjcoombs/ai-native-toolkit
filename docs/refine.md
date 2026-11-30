@@ -4,7 +4,7 @@ How another repository adopts the refiner: three GitHub workflows that check iss
 
 **Dry-run, then live.** Every workflow writes nothing until the variable `REFINE_MODE` is `live`; unset, or any other value, is a dry-run. Nothing runs at all until `REFINE_ENABLED` is `true`. Steps 4 to 6 of [Set it up](#set-it-up) turn each on and off.
 
-**Version.** The workflows first ship in the toolkit release after 4.0.0. The examples pin `v4.1.0`, the newest release at the time of writing; each release moves the pin to itself, so copy the examples from the release you adopt. On 4.0.0 or earlier the `uses:` lines have no workflow to call.
+**Version.** The workflows first ship in 5.0.0. The examples pin `v5.0.0`; each release moves the pin to itself, so copy the examples from the release you adopt. On 4.0.0 or earlier the `uses:` lines have no workflow to call.
 
 ## What runs
 
@@ -55,7 +55,7 @@ jobs:
       vars.REFINE_ENABLED == 'true' &&
       (github.event_name == 'issues' ||
        (!github.event.issue.pull_request && github.event.comment.user.type != 'Bot'))
-    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-triage.yml@v4.1.0
+    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-triage.yml@v5.0.0
     with:
       enabled: ${{ vars.REFINE_ENABLED == 'true' }}
       mode: ${{ vars.REFINE_MODE || 'dry-run' }}
@@ -81,7 +81,7 @@ permissions:
 jobs:
   dedupe:
     if: vars.REFINE_ENABLED == 'true'
-    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-dedupe.yml@v4.1.0
+    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-dedupe.yml@v5.0.0
     with:
       enabled: ${{ vars.REFINE_ENABLED == 'true' }}
       mode: ${{ vars.REFINE_MODE || 'dry-run' }}
@@ -106,7 +106,7 @@ permissions:
 jobs:
   sweep:
     if: vars.REFINE_ENABLED == 'true'
-    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-sweep.yml@v4.1.0
+    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-sweep.yml@v5.0.0
     with:
       enabled: ${{ vars.REFINE_ENABLED == 'true' }}
       mode: ${{ vars.REFINE_MODE || 'dry-run' }}
@@ -173,7 +173,7 @@ permissions:
 jobs:
   contract:
     if: vars.REFINE_ENABLED == 'true' && vars.REFINE_CONTRACT_RUN_ID != ''
-    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-contract.yml@v4.1.0
+    uses: bjcoombs/ai-native-toolkit/.github/workflows/reusable-refine-contract.yml@v5.0.0
     with:
       enabled: ${{ vars.REFINE_ENABLED == 'true' }}
       mode: ${{ vars.REFINE_MODE || 'dry-run' }}
@@ -188,7 +188,7 @@ GitLab has no CI trigger for a new issue, so one template, `templates/refine.yml
 
 ```yaml
 include:
-  - remote: https://raw.githubusercontent.com/bjcoombs/ai-native-toolkit/v4.1.0/templates/refine.yml
+  - remote: https://raw.githubusercontent.com/bjcoombs/ai-native-toolkit/v5.0.0/templates/refine.yml
 ```
 
 | Job | Model | Token | What it does |
