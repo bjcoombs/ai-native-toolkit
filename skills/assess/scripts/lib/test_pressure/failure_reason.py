@@ -38,8 +38,9 @@ _PYTEST_FAILURE_RE = re.compile(r"^((?:FAILED|ERROR) \S.*)$")
 # A summary line pytest cut short: status, test id, and non-empty cut text.
 _CUT_SUMMARY_RE = re.compile(r"^(FAILED|ERROR) (.+?) - (\S.*)\.\.\.$")
 _EXCEPTION_LINE_RE = re.compile(r"^E\s+([A-Za-z_][\w.]*: .*)$")
-# A section header: ``____ test_x ____``, ``____ ERROR at setup of test_x ____``.
-_SECTION_RE = re.compile(r"^_+ (.+?) _+$")
+# A section header: ``____ test_x ____``, ``____ ERROR at setup of test_x ____``;
+# not the ``_ _ _ _`` separator pytest prints between frames of one traceback.
+_SECTION_RE = re.compile(r"^_+ (?![_ ]+$)(.+?) _+$")
 
 
 def _tool_error_line(proc: subprocess.CompletedProcess[str]) -> str:
