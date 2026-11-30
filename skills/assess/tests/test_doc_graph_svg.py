@@ -36,6 +36,7 @@ class _FakeResult:
     doc_count = 1
     graph = object()
     doc_to_code_edges: list = []
+    excluded_working_notes_trees: list = [{"path": "journal", "file_count": 2}]
     entry_points: list = []
     unreachable: list = []
     orphans: list = []
@@ -65,8 +66,10 @@ def test_svg_threads_config_and_cli_excludes(svg, tmp_path, monkeypatch, capsys)
         return _FakeResult()
 
     def fake_staleness(root, *, doc_to_code_edges=None,
-                       extra_exclude_dirs=None, extra_exclude_patterns=None):
+                       extra_exclude_dirs=None, extra_exclude_patterns=None,
+                       working_notes_trees=None):
         captured["stale_dirs"] = extra_exclude_dirs
+        captured["stale_notes"] = working_notes_trees
         captured["stale_patterns"] = extra_exclude_patterns
         return {"docs": []}
 
@@ -90,6 +93,8 @@ def test_svg_threads_config_and_cli_excludes(svg, tmp_path, monkeypatch, capsys)
     # so colour and structure speak about the same doc set.
     assert captured["stale_dirs"] == captured["graph_dirs"]
     assert captured["stale_patterns"] == captured["graph_patterns"]
+    # ...and the working-notes trees the graph set apart (#1780).
+    assert captured["stale_notes"] == ["journal"]
 
 
 def _render_two_kinds(svg, tmp_path, monkeypatch, colour: str) -> list:

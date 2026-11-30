@@ -101,6 +101,7 @@ def test_association_precedence_and_summary_counts(tmp_path: Path) -> None:
             "explicit-links": 1,
             "repo-baseline": 1,
         },
+        "working_notes_set_apart": 0,
     }
 
 
