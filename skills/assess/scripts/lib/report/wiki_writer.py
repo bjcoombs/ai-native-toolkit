@@ -48,16 +48,15 @@ def _growth_profile_line(accretion: JsonDict | None) -> str:
 
     ``accretion`` is the per-file accretion-ratchet entry for *this* hotspot
     (the serialized AccretionFile dict: ``net_additions`` / ``commit_count`` /
-    ``time_span_months``), plus a ``reliable`` flag threaded down from the scan.
+    ``time_span_months``), plus the scan's ``reliable`` flag and ``unreliable_reason``.
     ``net_additions`` is net physical lines (git numstat additions minus
     deletions) summed over the non-merge commits that touched the file, and the
     months span its first to last such commit - so the line says "lines net",
     not "LOC": the page's table shows scored LOC, a different count.
     A file absent from the accretion data (no entry, or None) earns no line -
     growth that wasn't flagged as pure accretion is normal development, not a
-    ratchet. When the underlying git history is degenerate (shallow/squashed
-    clone) the count is still reported but disclaimed, since the scan can't see
-    the full sequence.
+    ratchet. An unreliable scan's count is still reported, disclaimed with its
+    ``unreliable_reason`` (a rename fallback, #1871), or as shallow/squashed when it has none.
     """
     if not accretion:
         return ""
@@ -70,7 +69,8 @@ def _growth_profile_line(accretion: JsonDict | None) -> str:
         f"months, none a net reduction)."
     )
     if accretion.get("reliable") is False:
-        line += " (history may be incomplete - shallow/squashed repo)"
+        cause = accretion.get("unreliable_reason") or "shallow/squashed repo"
+        line += f" (history may be incomplete - {cause})"
     return line
 
 

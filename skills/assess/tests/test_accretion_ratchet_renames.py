@@ -283,3 +283,16 @@ def test_reused_old_name_does_not_keep_the_moved_file_lines(tmp_path: Path) -> N
     assert hist["a.py"].net_sequence == [300, 310, 0, 11, 21, 31]
     assert (hist["b.py"].additions, hist["b.py"].deletions, hist["b.py"].commit_count) == (310, 0, 1)
     assert scan_accretion_ratchet(repo.root).files == []
+
+
+def test_hotspot_lookup_carries_the_unreliable_reason() -> None:
+    """``accretion_lookup`` hands each hotspot page the scan's reason (#1871)."""
+    from lib.keyhole.accretion_ratchet import AccretionFile, AccretionScan
+    from lib.run.context_blocks import accretion_lookup
+
+    f = AccretionFile(path="grow.py", net_additions=90, commit_count=3,
+                      deletion_fraction=0.0, time_span_months=1.0)
+    for reliable, reason in ((False, "rename history unreadable"), (False, ""), (True, "")):
+        scan = AccretionScan(available=True, reason=reason, reliable=reliable, files=[f])
+        entry = accretion_lookup(scan)["grow.py"]
+        assert (entry["reliable"], entry["unreliable_reason"]) == (reliable, reason)

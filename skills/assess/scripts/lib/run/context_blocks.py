@@ -131,8 +131,9 @@ def accretion_lookup(scan: Any) -> dict[str, dict[str, Any]]:
     """O(1) ``{path: accretion_info}`` for the hotspot pages, from one scan.
 
     Each entry is the serialized AccretionFile plus the scan-wide ``reliable``
-    flag, so a hotspot page can name a file's growth profile and disclaim it on
-    degenerate history without re-deriving anything. Returns ``{}`` when the
+    flag and ``unreliable_reason`` (the scan's reason, empty on degenerate
+    history), so a hotspot page can name a file's growth profile and disclaim it
+    with the scan's own cause without re-deriving anything (#1871). Returns ``{}`` when the
     scan was unavailable - the hotspot loop then writes pages with no growth
     line (graceful degradation; the scan never gates page generation).
     """
@@ -142,6 +143,7 @@ def accretion_lookup(scan: Any) -> dict[str, dict[str, Any]]:
     for af in scan.files:
         entry = af.to_dict()
         entry["reliable"] = scan.reliable
+        entry["unreliable_reason"] = scan.reason
         lookup[af.path] = entry
     return lookup
 
