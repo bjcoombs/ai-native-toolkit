@@ -108,9 +108,16 @@ jobs:
 
           # Opus for review quality. Read-only gh surface on a read-only token;
           # the review comes back as structured output, never as a post.
+          # `gh api` reaches this repository's REST paths and GraphQL only
+          # (issue #1849). The deny rules win over the allow rules and shut
+          # the ways a command could send data to another host or read a
+          # local file into a request: --hostname, a URL, -R/--repo (which
+          # takes HOST/OWNER/REPO), a GH_* variable such as GH_HOST, an
+          # @file field and --input. No file edits, no web access.
           claude_args: |
             --model opus
-            --allowed-tools "Bash(gh api:*),Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --allowed-tools "Bash(gh api repos/${{ github.repository }}/*),Bash(gh api graphql *),Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --disallowed-tools "Bash(*--hostname*),Bash(*://*),Bash(*--repo*),Bash(* -R*),Bash(*GH_*),Bash(*=@*),Bash(*--input*),Edit,Write,NotebookEdit,WebFetch,WebSearch"
             --json-schema '${{ steps.schema.outputs.schema }}'
 
       - name: Save the review (no model)
