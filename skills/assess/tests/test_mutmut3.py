@@ -187,7 +187,7 @@ def test_run_bounded_mutation_mutmut3_timeout_degrades(
     monkeypatch.setattr(tp.subprocess, "run", fake_run)
     r = run_bounded_mutation(tmp_path, hot_files=["pkg/calc.py"], opt_in=True)
     assert r["mutation_run"] is False
-    assert "timeout" in r["reason"]
+    assert f"{tp.MUTATION_TIMEOUT}s mutation budget" in r["reason"]
 
 
 def test_run_bounded_mutation_mutmut3_timeout_keeps_saved_verdicts(
@@ -213,7 +213,8 @@ def test_run_bounded_mutation_mutmut3_timeout_keeps_saved_verdicts(
         {"file": "pkg/calc.py", "killed": 2, "survived": 1, "total": 3}]
     group = r["groups"][0]
     assert group["mutation_run"] is True and group["partial"] is True
-    assert group["reason"].startswith(f"stopped at the {tp.MUTATION_TIMEOUT}s budget")
+    assert group["reason"].startswith(
+        f"stopped at the {tp.MUTATION_TIMEOUT}s mutation budget during the mutmut start-up")
 
 
 def test_run_bounded_mutation_mutmut3_timeout_without_focus_verdicts(
@@ -234,7 +235,8 @@ def test_run_bounded_mutation_mutmut3_timeout_without_focus_verdicts(
     r = run_bounded_mutation(tmp_path, hot_files=["pkg/calc.py"], opt_in=True)
     assert r["mutation_run"] is False
     assert r["per_file"] == []
-    assert r["groups"][0]["reason"] == f"exceeded {tp.MUTATION_TIMEOUT}s timeout"
+    assert r["groups"][0]["reason"].startswith(
+        f"ran out of the {tp.MUTATION_TIMEOUT}s mutation budget during the")
     assert "partial" not in r["groups"][0]
 
 
@@ -441,7 +443,9 @@ def test_run_mutmut3_copy_time_spends_the_timeout_budget(
 
     monkeypatch.setattr(mutmut3, "_copy_repo", slow_copy(tp.MUTATION_TIMEOUT + 1))
     r = mutmut3._run_mutmut3(tmp_path, ["pkg/calc.py"])
-    assert r["mutation_run"] is False and "timeout" in r["reason"]
+    assert r["mutation_run"] is False
+    assert r["reason"].endswith("during the repository copy; set [mutation] "
+                                "budget_seconds in .assess/config.toml to give it longer")
     assert len(timeouts) == 1
 
 

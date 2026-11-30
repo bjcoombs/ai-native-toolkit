@@ -18,6 +18,7 @@ from lib.run_context_types import (
     TestPressureBlock,
 )
 
+from .common import MUTATION_TIMEOUT
 from .heuristics import CoverageData, compute_cheap_heuristics
 from .mutation import (
     compute_gap_signal,
@@ -73,7 +74,8 @@ def _overall_coverage(coverage_data: CoverageData | None) -> float | None:
 
 def scan_test_pressure(repo_root: Path, hot_files: Sequence[str | Path] | None = None,
                        opt_in: bool = False,
-                       coverage_data: CoverageData | None = None) -> TestPressureBlock:
+                       coverage_data: CoverageData | None = None,
+                       budget_seconds: float = MUTATION_TIMEOUT) -> TestPressureBlock:
     """Top-level Layer-1 write-side scan. Merges the mutation tier and the cheap
     always-on heuristics into one ``test_pressure`` block ready to drop into
     run-context.json. Never raises.
@@ -81,12 +83,14 @@ def scan_test_pressure(repo_root: Path, hot_files: Sequence[str | Path] | None =
     ``opt_in`` gates the (mutating, code-running) bounded mutation pass; the
     cheap heuristics and config detection always run. ``coverage_data``
     (optional) feeds both the boundary heuristic and the mutation gap signal -
-    absent, both report "not assessed" rather than guessing.
+    absent, both report "not assessed" rather than guessing. ``budget_seconds``
+    is the mutation pass's time budget (``budget.load_mutation_budget``).
     """
     repo_root = Path(repo_root)
 
     config = detect_mutation_config(repo_root)
-    mutation = run_bounded_mutation(repo_root, hot_files, opt_in=opt_in)
+    mutation = run_bounded_mutation(repo_root, hot_files, opt_in=opt_in,
+                                    budget_seconds=budget_seconds)
     per_file = mutation.get("per_file", [])
     density = compute_survivor_density(per_file)
     clusters = identify_survivor_clusters(per_file)

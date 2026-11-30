@@ -9,7 +9,7 @@ inside ``requires-python`` (any installed one when the package sets none),
 with downloads off (``UV_PYTHON_DOWNLOADS=never``) and from the scratch
 directory so no ``.python-version`` there steers it. Found, the run is
 repeated once with ``--python <path>`` inside what remains of the
-``MUTATION_TIMEOUT`` budget, and the group records the version it ran under
+mutation budget (``[mutation] budget_seconds``, ``budget``), and the group records the version it ran under
 as ``interpreter``, since results may differ from the pinned version. Not
 found, a note for the stored reason names the pin (the nearest
 ``.python-version`` from the package up to the repository root) and the fix:
