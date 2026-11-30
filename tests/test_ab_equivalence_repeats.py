@@ -438,3 +438,29 @@ def test_cli_creates_the_report_directory(tmp_path: Path) -> None:
     out = tmp_path / "missing" / "report.json"
     assert ab.main(["aggregate", "--key", str(key_path), "--judgements", str(judge_dir), "--out", str(out)]) == 0
     assert out.is_file()
+
+
+def test_a_behaviour_the_candidate_always_drops_is_a_suspect_even_when_noisy() -> None:
+    key = _key(3)
+    marks = {
+        "asks before installing": ALL3,
+        "states the failure rule": {"original": [1, 2, 3], "candidate": [], "control": [1]},
+    }
+    result = ab.aggregate_case("C1", key, _judgement("C1", key, marks))
+    assert result["verdict"] == "equivalent"
+    assert result["suspects"] == ["states the failure rule"]
+
+
+def test_summary_counts_suspects(tmp_path: Path) -> None:
+    key = _key(3)
+    judge_dir = tmp_path / "judge"
+    judge_dir.mkdir()
+    marks = {"x": ALL3, "y": {"original": [1, 2], "candidate": [], "control": [3]}}
+    (judge_dir / "C1.json").write_text(json.dumps(_judgement("C1", key, marks)), encoding="utf-8")
+    assert ab.aggregate(key, judge_dir)["summary"]["suspects"] == 1
+
+
+def test_skill_states_the_missed_loss_rate() -> None:
+    text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert "| 3 | 0.055 | 0.197 | 0.385 |" in text
+    assert "suspects" in text

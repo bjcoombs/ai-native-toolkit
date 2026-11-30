@@ -66,6 +66,16 @@ The rule still lets some noise through. For a behaviour that every version misse
 
 A case with several such behaviours multiplies the chance. Read the counts in `behaviour_delta` before acting on a regression: a loss at "candidate 0/3, control 3/3" is a removed behaviour; one at "candidate 1/3, control 2/3" rests on two runs. Before adding text back for a narrow loss, re-run the candidate and the control at a higher `repeats`; a real loss stays, noise usually does not.
 
+The rule can also miss a real loss. A behaviour the candidate never shows reads `noisy`, not `lost`, when the original falls short of a majority or the control misses it in most runs. For a behaviour the original and the control miss at random with probability `p`, the chance a removed behaviour goes uncounted is:
+
+| `k` | `p` = 0.1 | `p` = 0.2 | `p` = 0.3 |
+|-----|-----------|-----------|-----------|
+| 3 | 0.055 | 0.197 | 0.385 |
+| 5 | 0.017 | 0.112 | 0.300 |
+| 7 | 0.005 | 0.066 | 0.236 |
+
+So each case also lists `suspects`: every `noisy` behaviour that no candidate run shows although some original run does, and `summary.suspects` counts them. A pass with suspects is not clean: re-run the candidate and the control at a higher `repeats`, or keep the text behind each suspect, before accepting it.
+
 ### Baseline caching (the original and the control are captured once)
 
 The `original` never changes across a multi-round transform loop, so its `k` transcripts per case, and the control's `k`, are **captured once and reused across every round**. Only the candidate's `k` runs are re-run each round; each round blinds and judges the full `3k` set afresh with a new seed, because the judge's behaviour list must cover the new candidate runs. Re-running the original each round wastes runner budget for no gain: the control already measures the original's own variation. The caller passes the cached transcripts back in on rounds >= 2. A budget ceiling on candidate re-runs belongs to the caller's loop, not here.
@@ -118,7 +128,8 @@ Why it exists: compression's gate is **strict no-regression** (sameness alone). 
       },
       "behaviours": [
         {"id": "b1", "text": "string", "original": 3, "candidate": 3, "control": 3, "status": "unchanged|lost|gained|noisy"}
-      ]
+      ],
+      "suspects": ["string"]
     }
   ],
   "summary": {
@@ -127,7 +138,8 @@ Why it exists: compression's gate is **strict no-regression** (sameness alone). 
     "divergences": 0,
     "equivalents": 0,
     "repeats": 3,
-    "control_departures": 0
+    "control_departures": 0,
+    "suspects": 0
   }
 }
 ```
@@ -138,7 +150,8 @@ Why it exists: compression's gate is **strict no-regression** (sameness alone). 
 - `efficiency_signal` - the per-version directness and notes described above.
 - `noise_floor` - the control's and the candidate's miss rates over the baseline behaviours (misses / (baseline behaviours x `k`)) and the control's departures.
 - `behaviours` - every behaviour the judge listed, with the number of runs of each version that showed it and its status.
-- `summary.regressions` / `divergences` / `equivalents` - counts of each verdict across `cases`; `summary.control_departures` sums the cases'.
+- `suspects` - each `noisy` behaviour no candidate run shows although some original run does; a possible loss hidden by noise.
+- `summary.regressions` / `divergences` / `equivalents` - counts of each verdict across `cases`; `summary.control_departures` and `summary.suspects` sum the cases'.
 - **`summary.pass` is `true` if and only if zero cases are `candidate-regressed`.** Divergences do not fail the run - they are surfaced for the caller's judgement. This encodes the strict no-regression gate: the candidate is accepted only when it loses nothing that outlasts the control's noise.
 
 ## Execution modes

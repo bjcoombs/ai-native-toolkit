@@ -42,7 +42,10 @@ The case verdict is `candidate-regressed` on any `lost`, else
 its noise floor: the control's and the candidate's miss rates over the
 baseline behaviours and the number of behaviours where the control itself
 departed from the original. Directness per version is the low median of its
-runs' scores. `summary.pass` is true iff no case regressed.
+runs' scores. `suspects` names each `noisy` behaviour that no candidate run
+shows although some original run does: a real loss the control's noise hid
+reads this way, so the caller re-runs at a higher k before trusting a pass.
+`summary.pass` is true iff no case regressed.
 
 Exit 0 on a result, 2 on a usage error or a malformed input.
 
@@ -93,6 +96,7 @@ class CaseResult(TypedDict):
     repeats: int
     noise_floor: NoiseFloor
     behaviours: List[BehaviourCount]
+    suspects: List[str]
 
 
 class Key(TypedDict):
@@ -288,6 +292,7 @@ def aggregate_case(case_id: str, key: Key, judgement: Mapping[str, object]) -> C
         "repeats": k,
         "noise_floor": noise,
         "behaviours": behaviours,
+        "suspects": [b["text"] for b in behaviours if b["status"] == "noisy" and b["candidate"] == 0 and b["original"] > 0],
     }
 
 
@@ -329,6 +334,7 @@ def aggregate(key: Key, judgements: Path) -> Dict[str, object]:
         "equivalents": verdicts.count("equivalent"),
         "repeats": key["repeats"],
         "control_departures": sum(c["noise_floor"]["control_departures"] for c in cases),
+        "suspects": sum(len(c["suspects"]) for c in cases),
     }
     return {"cases": cases, "summary": summary}
 
