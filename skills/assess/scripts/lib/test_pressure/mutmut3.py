@@ -52,7 +52,11 @@ from lib.run_context_types import (
 )
 
 from .common import MUTATION_TIMEOUT, _read
-from .reason_paths import cut_prefix as _cut_prefix
+# Re-exported: the tests reach the stored-reason helpers through this module.
+from .failure_reason import _MAX_REASON_DETAIL as _MAX_REASON_DETAIL
+from .failure_reason import _no_records_reason as _no_records_reason
+from .failure_reason import _tool_error_line as _tool_error_line
+from .reason_paths import cut_prefix as _cut_prefix  # noqa: F401
 
 # mutmut 3 exit codes per mutant, read from ``status_by_exit_code`` in
 # ``mutmut/__main__.py`` of mutmut 3.6.0: 1 and 3 killed; 24, -24, 36, 152 and
@@ -81,19 +85,6 @@ _PACKAGE_MARKERS = ("pyproject.toml", "setup.cfg", "setup.py")
 _TOML_MUTMUT_SECTION_RE = re.compile(r"^[ \t]*\[tool\.mutmut\][ \t]*(#.*)?$", re.M)
 _INI_MUTMUT_SECTION_RE = re.compile(r"^\[mutmut\][ \t]*$", re.M)
 
-# Python's warnings module prints "<file>:<line>: UserWarning: <text>" and then
-# the source line that raised it; neither is the reason a run failed. Anchored
-# to that format, so a traceback ending in a raised Warning (a suite run with
-# filterwarnings = error) still yields its last line.
-_WARNING_LINE_RE = re.compile(r"^\S+:\d+: \w*Warning: |^warnings\.warn\(")
-
-_MAX_REASON_DETAIL = 300        # chars of tool error kept in a stored reason
-
-# The first line naming why a suite failed: an import that did not resolve (a
-# test dependency missing from the environment mutmut ran in), else pytest's
-# short-summary line for the first failing or erroring test.
-_IMPORT_ERROR_RE = re.compile(r"^(?:E\s+)?((?:ModuleNotFoundError|ImportError): .+)$")
-_PYTEST_FAILURE_RE = re.compile(r"^((?:FAILED|ERROR) \S.*)$")
 
 # The mutmut a uv-built scratch environment gets: the version the weekly
 # mutation workflow pins, whose exit codes match the table above.
@@ -123,60 +114,6 @@ def _parse_mutmut3_meta(mutants_dir: Path) -> list[MutationFileResult]:
             out.append({"file": rel, "killed": killed, "survived": survived,
                         "total": killed + survived})
     return out
-
-
-def _tool_error_line(proc: subprocess.CompletedProcess[str]) -> str:
-    """The most telling line of a failed tool run: the last non-blank stderr
-    line that is not a Python warning (a traceback ends with the exception),
-    else the last of stdout. mutmut 3 prints its own stop messages ("failed to
-    collect stats", a test/mutant key mismatch) on stdout, behind any
-    deprecation warning on stderr."""
-    for stream in (proc.stderr, proc.stdout):
-        lines = [ln.strip() for ln in (stream or "").splitlines()
-                 if ln.strip() and not _WARNING_LINE_RE.search(ln.strip())]
-        if lines:
-            return lines[-1]
-    return ""
-
-
-def _likely_cause(proc: subprocess.CompletedProcess[str]) -> str:
-    """The first unresolved import in the tool's output, else the first
-    failing test pytest summarised. mutmut's own stop message ("failed to
-    collect stats") says the baseline run failed, not why."""
-    lines = [ln.strip() for stream in (proc.stdout, proc.stderr)
-             for ln in (stream or "").splitlines()]
-    for pattern in (_IMPORT_ERROR_RE, _PYTEST_FAILURE_RE):
-        for ln in lines:
-            m = pattern.match(ln)
-            if m:
-                return m.group(1)
-    return ""
-
-
-def _no_records_reason(tool: str, proc: subprocess.CompletedProcess[str],
-                       scratch: Path | None = None,
-                       labels: dict[Path, str] | None = None) -> str:
-    """``scratch`` is the directory the tool ran in when that was a temporary
-    copy: its prefix is cut from the detail, leaving repo-relative paths, since
-    the reason is stored in run-context.json and the directory is gone.
-    ``labels`` names other directories the output may cite (the scratch
-    environment, the assessed package and its venv, the home directory that
-    holds uv's cache and tool environments) by a stable label, so no
-    home-directory path reaches the report; cut after ``scratch``, longest
-    first."""
-    reason = (f"no mutant records recovered from {tool} "
-              f"output (exit code {proc.returncode})")
-    detail = _tool_error_line(proc) if proc.returncode != 0 else ""
-    cause = _likely_cause(proc) if proc.returncode != 0 else ""
-    if cause and cause not in detail:
-        detail = f"{detail}; first failure: {cause}" if detail else cause
-    if scratch is not None:
-        detail = _cut_prefix(detail, scratch, None)
-    for path, label in sorted((labels or {}).items(),
-                              key=lambda kv: len(str(kv[0])), reverse=True):
-        detail = _cut_prefix(detail, path, label)
-    detail = detail[:_MAX_REASON_DETAIL]
-    return f"{reason}: {detail}" if detail else reason
 
 
 # ── configuration ────────────────────────────────────────────────────────────

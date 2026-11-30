@@ -82,7 +82,12 @@ Layer 1 write-side truth pressure. Two tiers:
   puts the last line of its error output (skipping Python warning lines, such as
   mutmut's `paths_to_mutate` deprecation) in the result's `reason` (surfaced as
   `mutation_note`), and the mutmut 3 path appends `; first failure:` with the first
-  import error, else pytest's first failing test, scratch and home paths labelled
+  import error, else pytest's first failing test (`test_pressure/failure_reason.py`; when pytest cut that summary line to
+  the terminal width, ending it `...`, the traceback's full `E   <Type>: <message>`
+  line in that test's own traceback section that starts with the non-empty cut text,
+  then the test id in brackets, shortened with
+  `...` to the 300-character budget the exception leaves, issue #1763), scratch and
+  home paths labelled
   (`test_pressure/reason_paths.py`, `cut_prefix`: each spelling of a directory, as given
   and resolved, is cut under `/`, `\\` and a repr's doubled `\\\\` (an `OSError` quotes its
   filename that way), longest first and only where the directory's last segment ends

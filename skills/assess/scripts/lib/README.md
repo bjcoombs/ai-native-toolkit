@@ -277,7 +277,7 @@ lib path that is not a module, comes back.
   conditions and the next-step guidance. `signal_grades` locates `levels/default.toml` from
   its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `decision_lines.py`, `evidence_classes.py`, `gate_words.py`, `headline.py`, `instruction_gaps.py`, `layer_grades.py`, `lead_decisions.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_measure.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
 - **`test_pressure/`** (predates #917): write-side truth pressure, with a facade
-  `__init__.py` that re-exports the package's names. Files: `__init__.py`, `aggregate.py`, `common.py`, `heuristics.py`, `mutation.py`, `mutmut3.py`, `reason_paths.py`.
+  `__init__.py` that re-exports the package's names. Files: `__init__.py`, `aggregate.py`, `common.py`, `failure_reason.py`, `heuristics.py`, `mutation.py`, `mutmut3.py`, `reason_paths.py`.
 - **`testing/`** ([README](testing/README.md)): the Layer 6 test signals outside `test_pressure/`: the coverage gate and
   the readings it combines (coverage activation, CI coverage runs, the root coverage.py
   config), the coverage report, test focus, sibling tests, import credit, the mutation cap

@@ -226,6 +226,126 @@ def test_reason_falls_back_to_the_first_failing_test(tmp_path: Path) -> None:
         "FAILED tests/test_doc_graph.py::test_empty_repo - Asser...")
 
 
+_LONG_ID = "tests/test_parser_suite.py::test_" + "very_long_case_name_" * 12
+
+
+def _cut_summary_output(scratch: Path, message: str) -> str:
+    """pytest output whose short summary was cut to the terminal width, with
+    the full exception on the traceback's ``E`` line (issue #1763)."""
+    return (
+        f"____ {_LONG_ID.rsplit('::', 1)[1]} ____\n"
+        "\n"
+        "    def test_x():\n"
+        ">       parse(None)\n"
+        "\n"
+        f"{scratch}/repo/mutants/tests/test_parser_suite.py:12: \n"
+        "_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _\n"
+        "\n"
+        "    def parse(src):\n"
+        ">       return src.tokens\n"
+        f"E       AttributeError: {message}\n"
+        "\n"
+        f"{scratch}/repo/mutants/src/parser.py:4: AttributeError\n"
+        "=========================== short test summary info ============================\n"
+        f"FAILED {_LONG_ID} - Attribute...\n"
+        "FAILED tests/test_other.py::test_b - Asser...\n"
+        "failed to collect stats. runner returned 1\n")
+
+
+def test_reason_recovers_the_exception_a_cut_summary_hides(tmp_path: Path) -> None:
+    """The summary line ends ``- Attribute...``; the stored reason carries the
+    full ``AttributeError`` from the traceback, ahead of the test id, and no
+    scratch or home path."""
+    home = tmp_path / "home" / "bob"
+    message = (f"'NoneType' object has no attribute 'tokens' "
+               f"(loaded from {home}/.cache/parser.cfg)")
+    proc = subprocess.CompletedProcess(
+        ["mutmut", "run"], 1, stdout=_cut_summary_output(tmp_path, message), stderr="")
+
+    got = mutmut3._no_records_reason("mutmut", proc, scratch=tmp_path / "repo",
+                                     labels={tmp_path: "<scratch>", home: "~"})
+
+    detail = got.split(": ", 1)[1]
+    assert detail.startswith(
+        "failed to collect stats. runner returned 1; first failure: "
+        "AttributeError: 'NoneType' object has no attribute 'tokens' "
+        "(loaded from ~/.cache/parser.cfg) (FAILED tests/test_parser_suite.py::test_")
+    assert detail.endswith("...)")
+    assert len(detail) == mutmut3._MAX_REASON_DETAIL
+    assert str(tmp_path) not in got and "Attribute..." not in got
+
+
+def test_a_long_exception_message_takes_the_budget_before_the_test_id(
+        tmp_path: Path) -> None:
+    proc = subprocess.CompletedProcess(
+        ["mutmut", "run"], 1, stdout=_cut_summary_output(tmp_path, "x" * 400), stderr="")
+    detail = mutmut3._no_records_reason("mutmut", proc).split(": ", 1)[1]
+    assert detail.startswith(
+        "failed to collect stats. runner returned 1; first failure: AttributeError: xxx")
+    assert len(detail) == mutmut3._MAX_REASON_DETAIL
+    assert "FAILED" not in detail
+
+
+def test_a_cut_summary_with_no_matching_exception_line_stays_as_printed() -> None:
+    """An ``E`` line for another exception type is not taken for the cut one."""
+    out = ("E   ValueError: bad value\n"
+           "FAILED tests/test_a.py::test_x - Attribute...\n"
+           "failed to collect stats. runner returned 1\n")
+    proc = subprocess.CompletedProcess(["mutmut", "run"], 1, stdout=out, stderr="")
+    assert mutmut3._no_records_reason("mutmut", proc).endswith(
+        "first failure: FAILED tests/test_a.py::test_x - Attribute...")
+
+
+def test_an_empty_cut_text_matches_no_exception_line() -> None:
+    """pytest prints ``- ...`` when only the ellipsis fits; that empty prefix
+    must not pick up an unrelated exception."""
+    out = ("____ test_x ____\n"
+           "E   ValueError: unrelated\n"
+           "FAILED tests/test_a.py::test_x - ...\n"
+           "failed to collect stats. runner returned 1\n")
+    proc = subprocess.CompletedProcess(["mutmut", "run"], 1, stdout=out, stderr="")
+    assert mutmut3._no_records_reason("mutmut", proc).endswith(
+        "first failure: FAILED tests/test_a.py::test_x - ...")
+
+
+def test_the_exception_comes_from_the_cited_tests_own_section() -> None:
+    """pytest prints ERRORS before FAILURES but lists FAILED first in the
+    short summary: a setup error with the same cut prefix is not reported
+    against the failed test."""
+    out = ("=================================== ERRORS ===================================\n"
+           "____ ERROR at setup of test_y ____\n"
+           "E   AttributeError: fixture db has no attribute conn\n"
+           "================================== FAILURES ==================================\n"
+           "____ TestParse.test_x ____\n"
+           "E   AttributeError: 'NoneType' object has no attribute 'tokens'\n"
+           "=========================== short test summary info ============================\n"
+           "FAILED tests/test_a.py::TestParse::test_x - Attribute...\n"
+           "ERROR tests/test_a.py::test_y - Attribute...\n"
+           "failed to collect stats. runner returned 1\n")
+    proc = subprocess.CompletedProcess(["mutmut", "run"], 1, stdout=out, stderr="")
+    assert mutmut3._no_records_reason("mutmut", proc).endswith(
+        "first failure: AttributeError: 'NoneType' object has no attribute 'tokens' "
+        "(FAILED tests/test_a.py::TestParse::test_x)")
+    no_own_section = out.replace("____ TestParse.test_x ____\n", "")
+    proc = subprocess.CompletedProcess(["mutmut", "run"], 1, stdout=no_own_section,
+                                       stderr="")
+    assert mutmut3._no_records_reason("mutmut", proc).endswith(
+        "first failure: FAILED tests/test_a.py::TestParse::test_x - Attribute...")
+
+
+def test_a_chained_exception_reports_the_outermost_one() -> None:
+    """pytest prints a chain innermost first; the summary cites the last."""
+    out = ("____ test_x ____\n"
+           "E   ValueError: inner\n"
+           "The above exception was the direct cause of the following exception:\n"
+           "E   ValueError: outer problem here\n"
+           "FAILED tests/test_a.py::test_x - ValueErr...\n"
+           "failed to collect stats. runner returned 1\n")
+    proc = subprocess.CompletedProcess(["mutmut", "run"], 1, stdout=out, stderr="")
+    assert mutmut3._no_records_reason("mutmut", proc).endswith(
+        "first failure: ValueError: outer problem here (FAILED tests/test_a.py::test_x)")
+
+
 def test_reason_does_not_repeat_the_detail() -> None:
     proc = subprocess.CompletedProcess(
         ["mutmut", "run"], 1, stdout="",
