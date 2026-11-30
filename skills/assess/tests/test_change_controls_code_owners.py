@@ -9,7 +9,6 @@ report line. Every read is stubbed; fixtures are invented.
 from __future__ import annotations
 
 import base64
-import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -76,24 +75,11 @@ def _github(monkeypatch: pytest.MonkeyPatch, pages: dict[str, Any]) -> list[str]
     return calls
 
 
-def _main(monkeypatch: pytest.MonkeyPatch, rules: Any, protection: Any = NOT_PROTECTED) -> list[str]:
+def _main(monkeypatch: pytest.MonkeyPatch, rules: Any, protection: Any = NOT_PROTECTED,
+          files: dict[str, Any] | None = None) -> list[str]:
     return _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: rules,
-                                 PROTECTION: protection, f"{REPO}/rulesets/42": {"bypass_actors": []}})
-
-
-def _on(root: Path, branch: str = "main") -> Path:
-    """Make ``root`` a repository checked out on ``branch``."""
-    subprocess.run(["git", "init", "-q", "-b", branch, str(root)], check=True,
-                   capture_output=True, encoding="utf-8", errors="replace")
-    return root
-
-
-def _codeowners(root: Path, text: str, rel: str = "CODEOWNERS") -> Path:
-    if not (root / ".git").exists():
-        _on(root)
-    (root / rel).parent.mkdir(parents=True, exist_ok=True)
-    (root / rel).write_text(text, encoding="utf-8")
-    return root
+                                 PROTECTION: protection, f"{REPO}/rulesets/42": {"bypass_actors": []},
+                                 **(files or {})})
 
 
 # --- the setting ---------------------------------------------------------------------------
@@ -139,39 +125,36 @@ def test_a_codeowners_file_names_an_owner(text: str, named: bool) -> None:
 
 
 @pytest.mark.parametrize("rel", ["CODEOWNERS", ".github/CODEOWNERS", "docs/CODEOWNERS"])
-def test_the_default_branch_reads_the_local_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
-                                                 rel: str) -> None:
-    calls = _main(monkeypatch, _pull_rule())
-    [entry] = cc.scan_change_controls(_codeowners(tmp_path, OWNERS, rel))["branches"]
+def test_the_default_branch_reads_its_file_through_the_contents_api(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rel: str) -> None:
+    _main(monkeypatch, _pull_rule(), files={_contents(rel, "main"): _file(OWNERS)})
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
     assert entry["code_owners_present"] is True
-    assert not any("/contents/" in c for c in calls)
 
 
-def test_a_checkout_on_another_branch_reads_the_default_through_the_api(
-        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    root = _codeowners(_on(tmp_path, "feature"), "*\n")  # this branch's file says nothing of main
-    calls = _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: _pull_rule(),
-                                  PROTECTION: NOT_PROTECTED, f"{REPO}/rulesets/42": {"bypass_actors": []},
-                                  _contents(".github/CODEOWNERS", "main"): _file(OWNERS)})
-    [entry] = cc.scan_change_controls(root)["branches"]
-    assert entry["code_owners_present"] is True
-    assert _contents("CODEOWNERS", "main") in calls
+def test_the_checkout_is_never_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The checkout may be another branch, behind the remote or a subdirectory: a local file
+    with an owner, or a missing one, says nothing about the default branch."""
+    (tmp_path / "CODEOWNERS").write_text(OWNERS, encoding="utf-8")
+    _main(monkeypatch, _pull_rule())
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
+    assert entry["code_owners_present"] is False
 
 
 def test_a_file_naming_no_owner_is_not_present(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    _main(monkeypatch, _pull_rule())
-    [entry] = cc.scan_change_controls(_codeowners(tmp_path, "# owners to come\n*\n"))["branches"]
+    _main(monkeypatch, _pull_rule(), files={_contents("CODEOWNERS", "main"): _file("# owners to come\n*\n")})
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
     assert entry["code_owners_present"] is False
 
 
 def _release(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, files: dict[str, Any]) -> dict[str, Any]:
     _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: [], PROTECTION: NOT_PROTECTED,
                           RELEASE_RULES: _pull_rule(), RELEASE_PROTECTION: NOT_PROTECTED,
-                          f"{REPO}/rulesets/42": {"bypass_actors": []}, **files})
+                          f"{REPO}/rulesets/42": {"bypass_actors": []},
+                          _contents(".github/CODEOWNERS", "main"): _file(OWNERS), **files})
     (tmp_path / ".assess").mkdir()
     (tmp_path / ".assess" / "config.toml").write_text('[change_controls]\nbranches = ["release/1.x"]\n',
                                                       encoding="utf-8")
-    _codeowners(tmp_path, OWNERS)  # the checkout's file says nothing about another branch
     block = cc.scan_change_controls(tmp_path)
     main, release = block["branches"]
     assert main["code_owners_present"] is True
@@ -230,7 +213,7 @@ def test_gitlab_reads_both_fields_not_supported(tmp_path: Path, monkeypatch: pyt
         return pages[path]
     for module in (cc, gitlab_cli, review_reality):
         monkeypatch.setattr(module, "glab_api", api)
-    [entry] = cc.scan_change_controls(_codeowners(tmp_path, OWNERS))["branches"]
+    [entry] = cc.scan_change_controls(tmp_path)["branches"]
     for field in ("code_owner_review", "code_owners_present"):
         assert entry[field] is None and entry[f"{field}_reason"] == "not_supported"  # type: ignore[literal-required]
 
@@ -245,10 +228,9 @@ def test_counts_only_keeps_both_fields(tmp_path: Path, monkeypatch: pytest.Monke
 # --- the finding -----------------------------------------------------------------------------
 
 
-def _finding(monkeypatch: pytest.MonkeyPatch, root: Path, rules: Any) -> str:
-    _main(monkeypatch, rules)
-    if not (root / ".git").exists():
-        _on(root)
+def _finding(monkeypatch: pytest.MonkeyPatch, root: Path, rules: Any,
+             files: dict[str, Any] | None = None) -> str:
+    _main(monkeypatch, rules, files=files)
     return code_owner_finding(cc.scan_change_controls(root))
 
 
@@ -260,8 +242,8 @@ def test_required_review_with_no_codeowners_is_a_finding(tmp_path: Path,
 
 def test_a_codeowners_file_naming_an_owner_is_no_finding(tmp_path: Path,
                                                          monkeypatch: pytest.MonkeyPatch) -> None:
-    root = _codeowners(tmp_path, "* @owner-team\n")
-    assert _finding(monkeypatch, root, _pull_rule()) == ""
+    files = {_contents("CODEOWNERS", "main"): _file("* @owner-team\n")}
+    assert _finding(monkeypatch, tmp_path, _pull_rule(), files) == ""
 
 
 def test_an_unreadable_setting_is_no_finding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

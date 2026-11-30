@@ -49,8 +49,8 @@ _SETTINGS: tuple[tuple[str, JsonDict, str], ...] = (
      "A change needs a code owner's approval (the rules' require_code_owner_review or classic "
      "protection's require_code_owner_reviews; GitHub only, null with not_supported on GitLab)."),
     ("code_owners_present", _BOOL_OR_NULL,
-     "A CODEOWNERS file on the branch (root, .github/ or docs/) names an owner: the checkout's when "
-     "it is on the default branch, else a contents read; false when none does, so a "
+     "A CODEOWNERS file on the branch (root, .github/ or docs/) names an owner, read "
+     "through the contents API for every branch, never from the checkout; false when none does, so a "
      "required code owner review has no one to ask (GitHub only, null with not_supported on "
      "GitLab)."),
 )
