@@ -156,9 +156,14 @@ enable_error_code = ["ignore-without-code"]
 # (pythonpath = scripts) and no mutant would match. Committing the link keeps
 # this config self-contained: CI and the /assess opt-in mutation pass run it as
 # checked out. /assess's walks do not descend the link (treemap entries are
-# keyed by resolved path), so nothing is counted twice. Run locally from
+# keyed by resolved path), so nothing is counted twice. A copy tool that
+# flattens symlinks writes src as a text file holding "scripts"; that breaks
+# only a mutmut run, so the first command below stops on it, as
+# .github/workflows/mutation.yml does in CI (vendoring routes that keep the
+# link: docs/contributing/standalone-skills.md). Run locally from
 # skills/assess, then remove mutants/ (gitignored, and skipped by /assess):
-#   uv run --locked --with mutmut==3.8.0 mutmut run
+#   test "$(readlink src)" = scripts || { echo "src must be a symlink to scripts" >&2; false; } &&
+#     uv run --locked --with mutmut==3.8.0 mutmut run
 #   uv run --locked --with mutmut==3.8.0 mutmut results   # survivors
 #   rm -rf mutants
 source_paths = ["src"]

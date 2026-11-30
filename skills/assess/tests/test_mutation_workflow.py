@@ -7,6 +7,10 @@ scope resolve data files from the skill folder (``checks/core.toml``,
 ``levels/default.toml``), so those trees must be copied or the stats pass
 fails before a single mutant is tested. And a run that tests no mutant has no
 score, so the report step must fail rather than print an empty table.
+
+The run mutates through the committed ``src -> scripts`` link (#1489): git
+must record it as a link, the documented local command checks it before
+running, and the contributing docs name the vendoring routes that keep it.
 """
 from __future__ import annotations
 
@@ -87,3 +91,54 @@ def test_report_passes_and_totals_when_mutants_were_tested(tmp_path: Path) -> No
 def test_report_step_does_not_lose_the_exit_code_to_tee() -> None:
     """GitHub's default ``bash -e`` has no pipefail, so ``python3 | tee`` exits with tee's 0."""
     assert re.search(r"(?m)^\s+set -o pipefail\s*$", _report_step())
+
+
+# The committed src link and the vendoring route (#1489). mutmut is the only
+# reader of skills/assess/src; a copy tool that flattens symlinks writes it as
+# a text file and breaks only a mutmut run, so the link is pinned in git, the
+# documented local command checks it, and the docs say how to copy it intact.
+
+_DOCS = TOOLKIT_ROOT / "docs" / "contributing"
+_LINK_CHECK = 'test "$(readlink src)" = scripts'
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", *args], cwd=SKILL, capture_output=True, encoding="utf-8",
+                          errors="replace", check=True).stdout
+
+
+@pytest.mark.toolkit_repo
+def test_git_records_src_as_a_link_to_scripts() -> None:
+    """Read from the index, so it holds on a checkout that cannot create symlinks."""
+    entry = _git("ls-files", "-s", "--", "src").split()
+    assert entry and entry[0] == "120000", f"skills/assess/src is not committed as a symlink: {entry}"
+    assert _git("cat-file", "blob", entry[1]) == "scripts"
+
+
+def test_documented_local_mutmut_run_checks_the_link_first() -> None:
+    text = (SKILL / "pyproject.toml").read_text(encoding="utf-8")
+    block = text.split("[tool.mutmut]", 1)[1]
+    check = block.find(_LINK_CHECK)
+    run = block.find("mutmut==3.8.0 mutmut run")
+    assert check != -1, "the [tool.mutmut] local command does not check the src link"
+    assert check < run, "the src link check must come before the local mutmut run"
+
+
+@pytest.mark.toolkit_repo
+def test_standalone_doc_names_both_vendoring_routes() -> None:
+    text = (_DOCS / "standalone-skills.md").read_text(encoding="utf-8")
+    section = text.split("## Vendoring the skills", 1)
+    assert len(section) == 2, "docs/contributing/standalone-skills.md has no vendoring section"
+    body = section[1].split("\n## ", 1)[0]
+    for needle in ("standalone-skills-v<version>", "v<version>", "git archive",
+                   "skills/assess/src", "mutmut"):
+        assert needle in body, needle
+
+
+@pytest.mark.toolkit_repo
+def test_release_doc_says_what_each_tag_holds() -> None:
+    text = (_DOCS / "release.md").read_text(encoding="utf-8")
+    section = text.split("## What each tag holds", 1)
+    assert len(section) == 2, "docs/contributing/release.md does not say what each tag holds"
+    body = section[1].split("\n## ", 1)[0]
+    assert "standalone-skills-v<version>" in body and "`v<version>`" in body
