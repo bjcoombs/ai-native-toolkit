@@ -171,7 +171,7 @@ class _Splitter:
 
     def uncomment(self, line: str) -> str:
         """``line`` without HTML comments, carrying an open comment to the next line."""
-        out = []
+        out: list[str] = []
         while line:
             if self.in_comment:
                 end = line.find(_COMMENT_CLOSE)
