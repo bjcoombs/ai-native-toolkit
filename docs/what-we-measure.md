@@ -956,7 +956,7 @@ Why the signals named here matter:
 
 When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means.
 
-Rules in instruction files that load together and state opposite things about one subject: always or must against never, or may against never, on the same backticked code and verb. Informational: no condition reads it.
+Rules that load together and say opposite things about one subject. A subject is a verb and the code in backticks. Always or may against never pairs. No condition reads it.
 
 - Collector: `core.instruction_contradictions`, reading `repo_root`, `instruction_files`, `nested_instructions`, `skill_disclosure`.
 - Network: no.
