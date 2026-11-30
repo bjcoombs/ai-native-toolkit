@@ -67,7 +67,8 @@ def score_lens(ctx: dict[str, Any], lens: Lens, choice: ModelChoice, out: Path, 
     run_packs = {p.get("name"): p for p in ctx.get("packs") or [] if isinstance(p, dict)}
     packs = [run_packs[n] for n in lens.packs if n in run_packs]
     superseded = superseded_run(out, str(ctx.get("run_date", "")), ctx.get("measured_commit") or {})
-    since = core_scans.since_last_run(level, out, repo_root, superseded, ctx.get("instruction_placement"), packs)
+    since = core_scans.since_last_run(level, out, repo_root, superseded, ctx.get("instruction_placement"),
+                                      ctx.get("derived_findings"), packs)
     rollup = core_scans.unit_rollup(ctx.get("unit_levels"), ctx.get("units"), choice)
     headline = run_headline(level, since, choice, rollup, ctx.get("measured_commit"), out,
                             ctx.get("owner_exclusions"), lens.headline_kind, lens.disclosures)

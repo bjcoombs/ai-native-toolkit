@@ -8289,6 +8289,7 @@
         "repo_root",
         "superseded",
         "instruction_placement",
+        "derived_findings",
         "packs"
       ],
       "network": false,

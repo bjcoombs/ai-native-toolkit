@@ -64,7 +64,8 @@ precedes every gate line.
    baseline reads ``since_last_run.FIRST_RUN`` ("This run is your baseline; ...") once;
    otherwise one ``Since last run: ...`` line naming only what is non-zero or changed (both
    Steps when they differ, ``since_last_run.step_words``, #1773; actions
-   closed with their commits, gates now in place or no longer in place, each removal the
+   closed with their commits, earlier actions still marked open and how many of them this run no
+   longer flags (#1793), gates now in place or no longer in place, each removal the
    pruning ledger credits, a model or model-version change),
    and what could not be read, with its reason. Nothing moved: no line. A missing or
    degraded block reads ``Since last run: not known.``;
@@ -416,6 +417,11 @@ def since_line(since: Any) -> str | None:
         named = ", ".join(f"`{sha[:7]}`" for sha in shas[:3] if isinstance(sha, str))
         parts.append(("1 action closed" if closed == 1 else f"{closed} actions closed")
                      + (f" ({named}{', ...' if len(shas) > 3 else ''})" if named else ""))
+    still, unflagged = since.get("still_open"), since.get("unflagged")
+    if isinstance(still, int) and still:  # #1793: finished work left marked open is said, never credited
+        cleared = len(unflagged) if isinstance(unflagged, list) else 0
+        parts.append(f"{still} earlier action{' still' if still == 1 else 's still'} marked open"
+                     + (f", {cleared} no longer flagged" if cleared else ""))
     if isinstance(gained, list) and gained:
         parts.append(f"now in place: {_gate_words(gained)}")
     if isinstance(lost, list) and lost:

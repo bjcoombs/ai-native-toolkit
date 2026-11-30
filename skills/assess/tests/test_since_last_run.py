@@ -472,3 +472,68 @@ def test_a_profile_run_keeps_the_pruning_ledger_as_stored(repo: Path, monkeypatc
     assert (block["pruned"], block["pruning"], called) == ([], [entry], [])
     since_last_run(_level("met", "met"), repo / ".assess", repo)
     assert called == [True]
+
+
+def _finished_but_open(repo: Path) -> None:
+    """#1793: the previous run's Top 3 committed at HEAD, every entry still marked open."""
+    _previous(repo, _level("met", "unmet"), _git(repo, "rev-parse", "HEAD"))
+    _actions(repo,
+             {"action": "Run the tests in CI", "status": "pending", "condition": "layer-5-ci.1",
+              "files": [".github/workflows/ci.yml"]},
+             {"action": "Record why the tests change together", "status": "in_progress",
+              "finding": "hidden_coupling", "files": ["pkg/tests"]},
+             {"action": "Split the big module", "status": "pending", "finding": "hotspot", "files": ["pkg/big.py"]},
+             {"action": "Enforce a coverage gate", "status": "pending", "condition": "layer-6-coverage.1"},
+             {"action": "Done before", "status": "done", "completed_sha": _git(repo, "rev-parse", "HEAD")})
+    _commit(repo, "2026-11-02T10:00:00Z", "the previous run's actions")
+
+
+FINDINGS = [{"name": "hidden_coupling", "paths": ["other/a.py", "other/b.py"], "action": "x"},
+            {"name": "hotspot", "paths": ["pkg/big.py"], "action": "y"}]
+
+
+def test_earlier_actions_still_marked_open_are_counted_and_the_unflagged_named(repo: Path) -> None:
+    """#1793: credit stays tied to status done; the block says how many earlier actions are still
+    marked open and names those this run no longer flags, without marking any of them done."""
+    _finished_but_open(repo)
+    block = since_last_run(_level("met", "met"), repo / ".assess", repo, derived_findings=FINDINGS)
+    assert block["closed"] == [] and block["still_open"] == 4
+    assert block["unflagged"] == [
+        {"action": "Run the tests in CI", "condition": "layer-5-ci.1", "finding": None, "reason": "condition_met"},
+        {"action": "Record why the tests change together", "condition": None, "finding": "hidden_coupling",
+         "reason": "finding_clear"}]
+    lines = block["lines"]
+    assert lines[:4] == [
+        "Closed since last run: 0",
+        "Still marked open: 4 earlier actions, 2 no longer flagged; mark an action done in actions.json "
+        "when its work is finished",
+        "  `layer-5-ci.1` now reads met: Run the tests in CI",
+        "  `hidden_coupling` no longer names its files: Record why the tests change together"]
+
+
+def test_unknown_findings_never_clear_an_action(repo: Path) -> None:
+    """No derived findings to read: a finding-named action stays flagged, never cleared on a guess."""
+    _finished_but_open(repo)
+    block = since_last_run(_level("met", "unmet"), repo / ".assess", repo)
+    assert block["still_open"] == 4 and block["unflagged"] == []
+    assert block["lines"][1] == "Still marked open: 4 earlier actions"
+
+
+def test_no_open_count_on_a_first_run_or_without_a_committed_actions_file(repo: Path) -> None:
+    first = since_last_run(_level("met", "unmet"), repo / ".assess", repo)
+    assert (first["still_open"], first["unflagged"]) == (None, None)
+    _previous(repo, _level("met", "unmet"), _git(repo, "rev-parse", "HEAD"))
+    block = since_last_run(_level("met", "unmet"), repo / ".assess", repo)
+    assert block["closed_reason"] == "actions_not_committed"
+    assert (block["still_open"], block["unflagged"]) == (None, None)
+    assert not any(line.startswith("Still marked open") for line in block["lines"])
+
+
+def test_counts_only_keeps_the_open_count_and_drops_the_action_text(repo: Path) -> None:
+    _finished_but_open(repo)
+    block = since_last_run(_level("met", "met"), repo / ".assess", repo, derived_findings=FINDINGS)
+    kept = counts_only({"since_last_run": block})["since_last_run"]
+    assert kept["still_open"] == 4
+    assert [{k: v for k, v in e.items()} for e in kept["unflagged"]] == [
+        {"condition": "layer-5-ci.1", "finding": None, "reason": "condition_met"},
+        {"condition": None, "finding": "hidden_coupling", "reason": "finding_clear"}]
