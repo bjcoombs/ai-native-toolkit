@@ -103,6 +103,9 @@ def test_run_outlasting_a_short_budget_during_stats_names_the_stage(
     outlasts a short budget while it collects stats."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
     _as_mutmut3(monkeypatch)
+    # A clock reading at which (now + 30) - now rounds to 30.000000000000057,
+    # the value a Windows shard once handed the subprocess timeout (#1890).
+    _clocked(monkeypatch)["now"] = 497.2
     timeouts: list[float] = []
 
     def fake_run(cmd, **kwargs):
@@ -117,7 +120,7 @@ def test_run_outlasting_a_short_budget_during_stats_names_the_stage(
     r = run_bounded_mutation(tmp_path, hot_files=["pkg/calc.py"], opt_in=True,
                              budget_seconds=30)
     assert r["mutation_run"] is False
-    assert len(timeouts) == 1 and 0 < timeouts[0] <= 30
+    assert timeouts == [pytest.approx(30)]
     assert r["groups"][0]["reason"] == budget.budget_reason(30, "baseline stats")
     assert r["reason"] == r["groups"][0]["reason"]
 
