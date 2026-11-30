@@ -10,11 +10,12 @@ key). The line tests are ``_line_runs_check`` (``check_command.is_check_command`
 lint action, ``lint_action`` over ``LINT_ACTIONS``), ``_line_may_lint`` (``may_lint`` or a
 ``MAY_LINT_ACTIONS`` step; ``lint_step_action`` names either action kind for
 ``lib.ci.ci_composite``, #1194), ``_line_runs_test`` and ``_line_may_test``
-(``ci_test_command.test_verdict``, #1775) and ``_line_may_check`` (``may_check``: a target whose recipe is
+(``ci_test_command.test_verdict``, #1775; a ``make`` / ``just`` command read through its recipe
+with a tree, ``lib.ci.ci_target_tests``, #1819) and ``_line_may_check`` (``may_check``: a target whose recipe is
 not read); ``_skipped_check`` flags a Maven or Gradle run with its tests skipped (#799, #1046).
 
 Inward-only imports: ``lib.ci.check_command``, ``lib.ci.ci_lint_gates``, ``lib.ci.ci_scripts``,
-``lib.ci.ci_test_command``, ``lib.command_flags``, ``lib.instructions.command_index``, ``lib.instructions.command_resolver``,
+``lib.ci.ci_target_tests``, ``lib.ci.ci_test_command``, ``lib.command_flags``, ``lib.instructions.command_index``, ``lib.instructions.command_resolver``,
 ``lib.ci.lint_vocabulary``, ``lib.named_check`` and ``lib.runner_args``; never ``lib.ci.ci_checks`` or an orchestrator.
 Tests: ``tests/test_ci_checks.py``, ``tests/test_ci_false_credit.py``.
 """
@@ -28,7 +29,8 @@ from lib.ci.check_command import (
     is_lint_command, is_lint_run, may_check, may_lint)
 from lib.ci.ci_compound import compound_core
 from lib.ci.ci_lint_gates import line_commands
-from lib.ci.ci_scripts import Present, committed, script_runs
+from lib.ci.ci_scripts import Present, ScriptTree, committed, runs_missing, script_runs
+from lib.ci.ci_target_tests import UNSETTLED_CD
 from lib.ci.ci_test_command import is_test_command, may_test_action, test_verdict
 from lib.command_flags import maven_skips_tests
 from lib.instructions.command_index import ci_line_text
@@ -136,30 +138,53 @@ def _line_may_check(line: str, *, script_item: bool = True) -> bool:
                for c in line_commands(line))
 
 
+def _test_readings(line: str, present: Present | None) -> list[tuple[str, bool | None, bool]]:
+    """``(command, reading, followed)`` per command of one CI line: ``test_verdict``, or the
+    recipe a ``make`` / ``just`` command runs where ``present`` can read it (#1819,
+    ``ScriptTree.target``), from the directory an earlier ``cd`` on the line sets (``Command.cwd``);
+after a ``cd`` the reader cannot settle no recipe is followed."""
+    out: list[tuple[str, bool | None, bool]] = []
+    unsettled = UNSETTLED_CD.search(ci_line_text(line)) is not None   # cd "$DIR", cd /x
+    for c in line_commands(line):
+        cwd = None if unsettled else c.cwd
+        reading = test_verdict(c.text)
+        followed, replaces = (present.target(c.text, cwd) if isinstance(present, ScriptTree)
+                              and cwd is not None else (None, False))
+        out.append((c.text, followed if replaces else reading, replaces))
+    return out
+
+
 def _line_runs_test(line: str, *, script_item: bool = True, present: Present | None = None) -> bool:
-    """One CI line that runs tests (#1775, ``ci_test_command.test_verdict``), read as
-    ``_line_runs_check`` reads a check."""
+    """One CI line that runs tests (#1775, ``ci_test_command.test_verdict``; a followed
+    ``make`` / ``just`` recipe, #1819), read as ``_line_runs_check`` reads a check."""
     bare_item = _BARE_ITEM.match(line) is not None
-    return any(not is_info_invocation(c.text) and committed(c.text, present)
-               and (test_verdict(c.text) is True and not setup_ci_target(c.text)
-                    or script_runs(c.text, present, is_test_command))
-               and not sourced_env(c.text)
-               and not (bare_item and not script_item and _lone_check(c.text))
-               for c in line_commands(line))
+    return any(not is_info_invocation(text) and committed(text, present)
+               and (reading is True and (followed or not setup_ci_target(text))
+                    or script_runs(text, present, is_test_command))
+               and not sourced_env(text)
+               and not (bare_item and not script_item and _lone_check(text))
+               for text, reading, followed in _test_readings(line, present))
 
 
-def _line_may_test(line: str, *, script_item: bool = True) -> bool:
-    """One CI line that may run tests this scan does not read (#1775): a command
-    ``test_verdict`` reads null, or a ``uses:`` step ``may_test_action`` names. A one-word
-    bare list item outside a script key is a value."""
+def _line_missing_test(line: str, *, script_item: bool = True, present: Present | None = None) -> bool:
+    """A line that runs tests only through a script the tree does not hold (#937,
+    ``ci_scripts.runs_missing``); a followed recipe that runs none is not a missing script (#1819)."""
+    return (runs_missing(_line_runs_test)(line, script_item=script_item, present=present)
+            and any(not committed(c.text, present) for c in line_commands(line)))
+
+
+def _line_may_test(line: str, *, script_item: bool = True, present: Present | None = None) -> bool:
+    """One CI line that may run tests this scan does not read (#1775): a command whose
+    reading (``_test_readings``) is null, or a ``uses:`` step ``may_test_action`` names. A
+    one-word bare list item outside a script key is a value."""
     if may_test_action(_action(line)):
         return True
     bare_item = _BARE_ITEM.match(line) is not None
-    return any(test_verdict(c.text) is None
-               and not (setup_ci_target(c.text) or sourced_env(c.text))
+    return any(reading is None
+               and not (setup_ci_target(text) or sourced_env(text))
                and not (bare_item and not script_item
-                        and (_lone_check(c.text) or len(command_words(c.text)) == 1))
-               for c in line_commands(line))
+                        and (_lone_check(text) or len(command_words(text)) == 1))
+               for text, reading, _ in _test_readings(line, present))
 
 
 def _skips_tests(text: str) -> bool:

@@ -123,10 +123,10 @@
     "core.ci_checks": {
       "repos": {
         "grpa/sub/deep/svc2": "25594b92d3180a58947c40e889e4fa50fecbe00018c13638d1793c991ed47eca",
-        "grpa/svc1": "92c4c0a0b6ada5474d361f7f1471e4cca0633905ff06159dafee26dc6153006a",
+        "grpa/svc1": "970395d0b336a43c4852776c0ba0f0e8641ec5f38bf48fcf25121db7f9d5fa99",
         "grpb/lib1": "25594b92d3180a58947c40e889e4fa50fecbe00018c13638d1793c991ed47eca"
       },
-      "revision": 11
+      "revision": 12
     },
     "core.ci_hazards": {
       "repos": {

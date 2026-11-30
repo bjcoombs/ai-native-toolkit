@@ -248,8 +248,10 @@ unmasked line of its job runs ``git diff --exit-code`` (``lib.ci.ci_lint_gates``
 linter or type checker alone no longer holds the gate. ``test_basis`` takes the
 ``enforced_basis`` tokens, with ``enforced_test`` and ``no_test_command`` for
 ``enforced_check`` and ``no_check_command``. A line that may run tests this scan does not
-read (``make check``, ``npm run foo``, ``sbt test``, ``pre-commit run``) is
-``check_target`` (null), never false.
+read (``npm run foo``, ``sbt test``, ``pre-commit run``, a ``make check`` whose recipe is not
+read) is ``check_target`` (null), never false. A ``make`` or ``just`` line is judged on the
+recipe it runs (``lib.ci.ci_target_tests``, #1819): ``make check`` that runs pytest is a test
+line, and one whose recipes run none reads as no test.
 
 ``test_or_lint_configured`` and ``enforced_check_runs`` keep their meaning, apart
 from #919: a version-only command and a subfolder workflow count in no signal.
@@ -401,7 +403,7 @@ from lib.ci.ci_lint_inputs import NO_INPUTS, LintInputs, read_lint_inputs
 from lib.ci.ci_lines import (
     LINT_ACTIONS as LINT_ACTIONS, MAY_LINT_ACTIONS as MAY_LINT_ACTIONS, LineTest,
     _line_may_check, _line_may_lint, _line_may_test, _line_runs_check, _line_runs_lint,
-    _line_runs_test, _skipped_check,
+    _line_missing_test, _line_runs_test, _skipped_check,
     count_check_lines as count_check_lines, lint_action as lint_action)
 from lib.ci.ci_check_state import (
     EnforcedBasis as EnforcedBasis, External as External, LintBasis as LintBasis, Tally,
@@ -557,8 +559,9 @@ def _trigger_tally(text: str, workflow: Trigger | None,
     for test in tests:
         skip = steps if _is_lint_test(test) else frozenset()
         passing = lint_inputs.may_pass if _is_lint_test(test) else frozenset()
-        may_reader = _declared_check if test is _line_may_check else _declared_test
-        reads_unknown = test in (_line_may_check, _line_may_test)
+        bare = getattr(test, "func", test)   # a line test bound to a tree (#1819)
+        may_reader = _declared_check if bare is _line_may_check else _declared_test
+        reads_unknown = bare in (_line_may_check, _line_may_test)
         extra = (gated if _is_lint_test(test) else unknown if reads_unknown
                  else lint_inputs.unsure if test is _line_may_lint else frozenset())
         counts = [count_check_lines(_drop(k, skip | (passing if n < 2 else frozenset())), context=lines,
@@ -661,7 +664,7 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
                                               runs_missing(_line_runs_lint))
     ) + (_line_may_lint, _line_may_check, line_compiler_gate, line_dotnet_build,
          partial(_line_runs_test, present=present),
-         partial(runs_missing(_line_runs_test), present=present), _line_may_test)
+         partial(_line_missing_test, present=present), partial(_line_may_test, present=present))
     # GitLab's merge (#1180): jobs whose keys come from several places read as merged.
     config = merged_config(root, reposync_root, renames) if resolution is not None else None
     view = merged_view(config) if config is not None and config.sources[0] == texts.get(".gitlab-ci.yml") else None

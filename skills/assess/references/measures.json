@@ -4007,7 +4007,7 @@
         },
         {
           "code": "check_target",
-          "means": "No CI line runs the linter (lint_basis), check (enforced_basis) or tests (test_basis), but one runs a command not read here that may. Examples: make check or npm test for a linter; make foo or npm run foo for a check; make check, sbt test or pre-commit run for tests.",
+          "means": "No CI line runs the linter (lint_basis), check (enforced_basis) or tests (test_basis), but one runs a command not read here that may. Examples: make check or npm test for a linter; make foo or npm run foo for a check; make check whose recipe is not read, sbt test or pre-commit run for tests.",
           "next_step": "Nothing to change if the target runs the check; calling the test or lint command in its own CI step (make test, pytest, ruff check .) lets the scan read it.",
           "carried_in": "enforced_basis"
         },
