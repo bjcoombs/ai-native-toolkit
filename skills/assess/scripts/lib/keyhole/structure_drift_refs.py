@@ -20,8 +20,9 @@ resolution:
 - a git ref (``refs/notes/x``) and a slug placeholder (``owner/repo``,
   ``org/repo``, ``user/repo``).
 
-A relative link (``../GONE.md``) and a slash-free wikilink (``[[note]]``) stay
-candidates. Known limit: a file the tool creates in its *user's* repository,
+A relative link (``../GONE.md``) and a wikilink (``[[note]]``, ``[[Old Module]]``)
+stay candidates: a wikilink is a deliberate link, so only a URL or an excluded tree
+drops it. Known limit: a file the tool creates in its *user's* repository,
 named in its own README, cannot be told apart from a deleted file and is still
 listed.
 
@@ -40,9 +41,11 @@ from lib.docs.doc_graph import is_excluded_path
 from lib.docs.ownership_parser import (
     _FENCE_RE,
     _HEADER_RE,
+    _WIKILINK_RE,
     _discover_arch_docs,
     _extract_path_refs,
     _resolve_doc_ref,
+    _strip_anchor,
     _tracked_rel_paths,
 )
 from lib.history.git_churn import tracked_files
@@ -78,9 +81,17 @@ def is_drift_candidate(ref: str, top_level: set[str]) -> bool:
         return False
     if _path_candidate(path) is not None:
         return True
-    # A slash-free wikilink target has no extension for _path_candidate to read.
+    # ``_extract_path_refs`` trims a trailing ``/``, so `` `removed/` `` arrives as a
+    # bare word with no extension for ``_path_candidate`` to read; keep it.
     return ("/" not in path and "." not in path and not _NOT_A_PATH.search(path)
             and not is_excluded_path(Path(path)))
+
+
+def _wikilink_targets(segment: str) -> set[str]:
+    """Wikilink targets in ``segment``, normalised as ``_extract_path_refs`` does,
+    less any URL or excluded tree."""
+    targets = {_strip_anchor(m.group(1)).rstrip("/.,;:)") for m in _WIKILINK_RE.finditer(segment)}
+    return {t for t in targets if "://" not in t and not is_excluded_path(Path(t))}
 
 
 def _empty_architecture_refs(repo_root: Path) -> list[EmptyOwnershipPattern]:
@@ -129,8 +140,10 @@ def _empty_refs_in_doc(
     def flush(header: str, lines: list[str]) -> None:
         if not lines:
             return
-        for ref in sorted(_extract_path_refs("\n".join(lines))):
-            if not is_drift_candidate(ref, top_level):
+        segment = "\n".join(lines)
+        wikilinks = _wikilink_targets(segment)
+        for ref in sorted(_extract_path_refs(segment)):
+            if ref not in wikilinks and not is_drift_candidate(ref, top_level):
                 continue
             if _resolve_doc_ref(ref, doc_rel, repo_root, rel_paths):
                 continue

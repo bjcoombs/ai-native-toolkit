@@ -335,7 +335,15 @@ def test_one_row_per_doc_and_pattern_lists_every_header(tmp_path: Path) -> None:
     ]
 
 
+def test_deleted_top_level_directory_is_still_drift(tmp_path: Path) -> None:
+    """``removed/`` reaches the filter as ``removed``; a deleted directory stays listed."""
+    rows = _readme_drift(tmp_path, "The core module owns `removed/` and `src/`.\n")
+    assert [r["pattern"] for r in rows] == ["removed"]
+
+
 def test_relative_links_and_wikilinks_are_still_checked(tmp_path: Path) -> None:
-    """A dangling ``../`` link and a slash-free wikilink stay drift candidates."""
-    rows = _readme_drift(tmp_path, "The core module owns [a](../GONE.md) and [[gone-note]].\n")
-    assert sorted(r["pattern"] for r in rows) == ["../GONE.md", "gone-note"]
+    """A dangling ``../`` link and a wikilink, spaced or not, stay drift candidates."""
+    body = "The core module owns [a](../GONE.md), ../gone-dir, [[gone-note]] and [[Gone Note]].\n"
+    rows = _readme_drift(tmp_path, body)
+    assert sorted(r["pattern"] for r in rows) == [
+        "../GONE.md", "../gone-dir", "Gone Note", "gone-note"]
