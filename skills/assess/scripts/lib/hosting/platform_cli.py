@@ -44,6 +44,9 @@
   every ``gh_cli`` and ``gitlab_cli`` caller, ``fleet --platform`` included: each read is then
   unavailable with reason ``offline``.
 
+- **Per-call cap.** Each call is capped at the caller's ``timeout``, lifted while
+  ``ASSESS_NO_CALL_TIMEOUT=1`` is set (``lib.call_timeout``, #1729).
+
 Callers keep their own ``FileNotFoundError`` and ``subprocess.TimeoutExpired``
 mapping; this module raises both unchanged. Pure subprocess + stdlib.
 
@@ -83,6 +86,8 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import NamedTuple
+
+from lib.call_timeout import call_timeout
 
 CACHE_ENV = "ASSESS_PLATFORM_CACHE"
 NO_PROMPT_ENV: Mapping[str, str] = {
@@ -184,7 +189,7 @@ def _store(path: Path | None, stdout: str) -> None:
 def _once(cmd: list[str], timeout: int) -> CliResult:
     proc = subprocess.run(
         cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, env=cli_env(),
-        encoding="utf-8", errors="replace", timeout=timeout,
+        encoding="utf-8", errors="replace", timeout=call_timeout(timeout),
     )
     return CliResult(proc.returncode, proc.stdout or "", proc.stderr or "")
 
