@@ -111,6 +111,9 @@ def test_a_literal_trusted_allow_list_reads_guarded(expr: str, events: list[str]
     ("contains(fromJSON('[\"OWNER\"]'), github.event.issue.author_association)", ["issues", "issue_comment"]),
     ("github.event.pull_request.author_association == 'OWNER'", ["pull_request_review"]),
     ("github.event.issue.author_association == 'OWNER'", ["discussion"]),
+    # under workflow_call github.event is the caller's payload, whatever its trigger
+    ("github.event.issue.author_association == 'OWNER'", ["issues", "workflow_call"]),
+    (GUARD, ["issue_comment", "workflow_call"]),
 ])
 def test_anything_else_or_unparsed_reads_unguarded(expr: str, events: list[str] | None) -> None:
     assert trusted_author_guard(expr, events) is False

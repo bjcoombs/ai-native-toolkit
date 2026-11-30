@@ -13,7 +13,9 @@ when the ``author_association`` of the person who started the event is ``OWNER``
   events, ``discussion`` on ``discussion``. ``github.event.issue.author_association`` on an
   ``issue_comment`` job names the issue's author, not the commenter, so it reads unguarded. An
   event that carries none of these objects leaves the expression null and the job skipped.
-  ``events`` None (an ``on:`` that could not be read) reads unguarded;
+  ``events`` None (an ``on:`` that could not be read) or naming ``workflow_call`` (where
+  ``github.event`` is whatever a caller's payload is) reads unguarded; a job read through a
+  local caller is read against the caller's events instead (``lib.agents.agent_job_scope``);
 - ``a || b`` is guarded when every disjunct is; ``a && b`` when any conjunct is; parentheses,
   a ``${{ }}`` wrapper and YAML quotes around the whole value are read through.
 
@@ -89,6 +91,8 @@ def actor_objects(events: Iterable[str]) -> frozenset[str]:
     """The payload objects whose ``author_association`` is the starter's on every event of
     ``events`` that carries them (module doc)."""
     names = list(events)
+    if "workflow_call" in names:  # github.event is then any caller's payload
+        return frozenset()
     carried = {o for e in names for o in _PAYLOAD.get(e, ())}
     return frozenset(o for o in carried
                      if all(_PAYLOAD[e][0] == o for e in names if o in _PAYLOAD.get(e, ())))
