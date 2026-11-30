@@ -1,8 +1,8 @@
 # scripts
 
 Repository tooling, plus the acceptance-contract gates the plugin runs. The folder holds
-three things: the floor checks, the acceptance-contract gates, and the build for the
-standalone skill ZIPs. It is its own Python package, with its own `pyproject.toml`, lock
+four things: the floor checks, the acceptance-contract gates, the build for the
+standalone skill ZIPs, and the script that posts the AI pull request review. It is its own Python package, with its own `pyproject.toml`, lock
 file and test suite.
 
 The plugin installs from the repository root, so this folder ships with it. `/issues` and
@@ -54,6 +54,12 @@ check, not a sign-off.
 
 [The standalone skill pipeline](../docs/contributing/standalone-skills.md) explains the
 markers and the vendoring.
+
+## CI posting
+
+| File | What it does |
+|---|---|
+| `claude_review_post.py` | The `claude-review` job of `.github/workflows/claude-review.yml` (relative to the repository root): posts the review the read-only `review-model` job returned, with the only write token in that workflow and no model; the job then reports the `claude-review` check verdict |
 
 ## Tests
 
