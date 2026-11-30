@@ -94,7 +94,7 @@ select = ["E4", "E7", "E9", "F", "C901"]
 # named because a ruff glob's `*` also matches `/`: `scripts/*.py` would switch
 # E402 off for all of lib/. A new script joins the list by decision, not by
 # default.
-"scripts/{assess_evidence,assess_fix,assess_signals,identity_candidates,complexity-treemap,doc-graph-svg}.py" = ["E402"]
+"scripts/{assess_evidence,assess_fix,assess_signals,identity_candidates,complexity-treemap,doc-graph-svg,instruction-map-svg}.py" = ["E402"]
 
 [tool.ruff.lint.mccabe]
 # Per-function cyclomatic complexity. 15 fences current reality: every function

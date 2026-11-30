@@ -34,6 +34,7 @@ import re
 SCOPES: dict[str, str] = {
     "complexity-heatmap": "assess-complexity-heatmap",
     "doc-graph": "assess-doc-graph",
+    "instruction-map": "assess-instruction-map",
     "evidence-waffle": "assess-evidence-waffle",
     "step-ladder": "assess-step-ladder",
     "package-map": "assess-package-map",
