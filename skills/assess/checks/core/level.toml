@@ -64,3 +64,4 @@ revision = 2
   "level.hazards.id" = "token"
   "level.hazards.gate" = "token"
   "level.hazards.fix" = "drop"
+  "level.hazards.where" = "drop"

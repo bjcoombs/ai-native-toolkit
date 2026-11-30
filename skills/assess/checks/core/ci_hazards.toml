@@ -16,7 +16,7 @@ whys.ci_hazards = "A green CI run only means something when the run could have g
 shapes = [
   { path = "ci_hazards", type = "lib.ci.ci_hazards:CiHazardsBlock" },
 ]
-revision = 2
+revision = 3
 unknown_reasons = [
   { code = "no_pr_checks", block = "ci_hazards", means = "No GitHub Actions workflow runs a test or lint command on pull requests. So this reader sees no check a label could skip.", next_step = "Nothing to change: this reads as not measured until a workflow runs a check on pull requests." },
   { code = "no_ci_files", block = "ci_hazards", means = "The tree tracks no GitHub Actions workflow, .gitlab-ci.yml, Jenkinsfile or root pom.xml, so there is no build setting to read.", next_step = "Nothing to change: this reads as not measured until a CI file or a root pom is committed." },
@@ -27,6 +27,8 @@ unknown_reasons = [
   "ci_hazards.instructions_unchecked_reason" = "token"
   "ci_hazards.unchecked_instruction_files" = "path"
   "ci_hazards.ci_hazard_files" = "path"
+  "ci_hazards.skip_label_files" = "path"
+  "ci_hazards.test_failure_files" = "path"
 
 [[entries]]
 id = "core:ci_hazards.skip_labels"

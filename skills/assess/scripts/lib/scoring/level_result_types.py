@@ -75,6 +75,9 @@ class HazardEntry(TypedDict):
     id: str  # the hazard condition's id
     fix: str  # the check manifest's fix for it: the change that clears it ("" when none; dropped from counts-only)
     gate: NotRequired[str]  # the Step gate it holds; absent when it blocks none
+    # where it was found, capped with a count of the rest (lib/scoring/hazard_sources.py, #1790);
+    # absent when its block locates none; dropped from counts-only
+    where: NotRequired[str]
 
 
 class DeclinedCondition(TypedDict):

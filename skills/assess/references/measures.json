@@ -4077,7 +4077,9 @@
         "strings_kept": {
           "ci_hazards.ci_hazard_files": "path",
           "ci_hazards.instructions_unchecked_reason": "token",
+          "ci_hazards.skip_label_files": "path",
           "ci_hazards.skip_labels_reason": "token",
+          "ci_hazards.test_failure_files": "path",
           "ci_hazards.test_failures_ignored_reason": "token",
           "ci_hazards.unchecked_instruction_files": "path"
         }

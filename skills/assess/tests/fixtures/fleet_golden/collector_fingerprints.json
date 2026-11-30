@@ -130,11 +130,11 @@
     },
     "core.ci_hazards": {
       "repos": {
-        "grpa/sub/deep/svc2": "8919708c6a12d0300b78bf23a4a88117c8af64e59331428001350e45bcb4ccd3",
-        "grpa/svc1": "00d3a87ed6dc834efcf3bdebcc9333bb52a939948977105de17e0003334fb239",
-        "grpb/lib1": "8919708c6a12d0300b78bf23a4a88117c8af64e59331428001350e45bcb4ccd3"
+        "grpa/sub/deep/svc2": "e27f0709f84021bf5df47c6ad29e7b3c6c35412421863a0af5619f2bb09d1908",
+        "grpa/svc1": "67119181b7cb78f9ecfa48e96f4f84dbbc9a9c0447cb95f724e393e0916a383a",
+        "grpb/lib1": "e27f0709f84021bf5df47c6ad29e7b3c6c35412421863a0af5619f2bb09d1908"
       },
-      "revision": 2
+      "revision": 3
     },
     "core.ci_model_jobs": {
       "repos": {
