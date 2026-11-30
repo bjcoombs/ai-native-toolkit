@@ -49,6 +49,8 @@ Each row carries a ``note``:
   ``locked`` and ``lockfile`` reading and stays in ``manifests``, but
   ``manifests_total`` and ``unlocked_total`` leave it out, locked or not. A path
   under a test or fixture folder classes as that first and counts as before.
+  This note takes precedence over the others: a library or a direct-pins
+  project under an example folder reads ``skipped_example`` alone.
 - ``direct_pins_only``: an unlocked Gradle project beside a version catalog
   (``gradle/libs.versions.toml`` in its directory or a parent) or an unlocked .NET project under central
   package management (``Directory.Packages.props`` in its directory or a
