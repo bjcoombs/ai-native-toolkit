@@ -1,7 +1,8 @@
 """Write this run's wiki: the hotspot pages, index.md and the log.md entry.
 
 The deterministic half of the compounding ``.assess/`` wiki. Pages carry
-placeholders the LLM fills later through ``assess_finalize``.
+placeholders the LLM fills later through ``assess_finalize``. The core briefing
+claims no model refinement: finalize rewrites only the actions it is handed (#1777).
 
 Writes this run's wiki through `wiki_writer`: `write_run_wiki` writes a page per current
 top hotspot (status from the stats diff, first-flagged date, the `Has test file` row
@@ -159,8 +160,7 @@ def _write_current_hotspot_page(
             f"aggregate cyclomatic complexity {format_ccn(ccn)}{worst_fn}, "
             f"{commits} commits in churn window. "
             + _marker_debt_sentence(marker_debt_by_file.get(path))
-            + "(Briefing refined by LLM via assess_finalize - see Suggested actions below.)"
-        ),
+        ).rstrip(),
         actions=UNFINALIZED_ACTIONS_POINTER,
         accretion_data=accretion_by_file.get(path),
         run_id=run_id,

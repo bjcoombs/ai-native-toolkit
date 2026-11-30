@@ -207,7 +207,7 @@ def test_run_bounded_mutation_timeout_degrades(tmp_path: Path, monkeypatch) -> N
     monkeypatch.setattr(tp.subprocess, "run", fake_run)
     r = run_bounded_mutation(tmp_path, hot_files=["app.py"], opt_in=True)
     assert r["mutation_run"] is False
-    assert "timeout" in r["reason"].lower()
+    assert "mutation budget during the mutation run" in r["reason"]
     assert r["per_file"] == []
 
 

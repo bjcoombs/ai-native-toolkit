@@ -113,11 +113,11 @@ A change to the gate code (`scripts/contract/`) or the canaries (`scripts/canari
 
 `.github/workflows/mutation.yml` runs `mutmut` 3.8.0 over a bounded set of `/assess` core modules (`stats_diff.py`, `promissory_markers.py` with its `python_regions.py` helper, `doc_staleness.py`, and the two largest hotspots `doc_graph.py` and `keyhole_signals.py`, about 4.5k mutants as of 2026-10; scope in `[tool.mutmut]` in `skills/assess/pyproject.toml`) weekly and on `workflow_dispatch`, never on PRs. This is Layer 6 truth-pressure: evidence that the tests would fail if the code were wrong, which line coverage cannot show.
 
-It is time-boxed (45m inner timeout, 60m job), prints killed/survived/score per module to the job summary, and uploads `mutmut-results` (the survivor listing plus `mutants/**/*.meta`). Surviving mutants are findings to read, not a red build, so the job is never required. To widen the scope, add a module to `only_mutate` and its test file to `pytest_add_cli_args_test_selection`.
+It is time-boxed (45m inner timeout, 60m job), prints killed/survived/score per module to the job summary, and uploads `mutmut-results` (the survivor listing plus `mutants/**/*.meta`). Surviving mutants are findings to read, not a red build, so the job is never required. A run with no mutant records fails, because it has no score to report. To widen the scope, add a module to `only_mutate` and its test file to `pytest_add_cli_args_test_selection`; mutmut runs those tests inside `mutants/`, so any data folder they read from the skill folder belongs in `also_copy` (now `checks` and `levels`).
 
 mutmut 3 keys mutants by file path with only a leading `src.` stripped, so the run mutates through `skills/assess/src`, a committed relative symlink to `scripts`. Without it every mutant key misses and mutmut stops before testing any, so the workflow fails loudly when the link is missing or retargeted. `/assess`'s walks (treemap, doc graph, structure graph, test pressure), the file-size ratchet, ruff and mypy do not descend the link, so nothing is counted twice (`skills/assess/tests/test_symlink_walks.py`). After a local run, `rm -rf mutants`; `/assess` skips it anyway.
 
-The `/assess` opt-in mutation pass runs this config as checked out, narrowed to the focus files' mutants, inside its own 300s budget; a group stopped at that budget keeps the verdicts mutmut already saved and is marked `partial`.
+The `/assess` opt-in mutation pass runs this config as checked out, narrowed to the focus files' mutants, inside its own budget (300s, or `[mutation] budget_seconds` in `.assess/config.toml`); a group stopped at that budget keeps the verdicts mutmut already saved and is marked `partial`.
 
 ## Security scanning
 

@@ -74,7 +74,7 @@ from lib.hosting.platform_cli import offline as platform_offline
 from lib.run.scan_registry import safe as _safe
 from lib.run.scan_timings import TIMINGS_KEY, summary_line
 from lib.testing.test_focus import mutation_scope
-from lib.test_pressure import scan_test_pressure
+from lib.test_pressure import load_mutation_budget, scan_test_pressure
 
 
 def build_run_context(
@@ -220,7 +220,8 @@ def run_opt_in_mutation(repo_root: Path, scope: RequestedScope = None,
     is never part of the default pass. It does not recompute the whole context:
     it reads the existing ``run-context.json``, takes the focus targets that carry
     test evidence from the ``test_focus`` block (``lib.testing.test_focus.mutation_scope``),
-    runs ``scan_test_pressure(..., opt_in=True)`` scoped to them, and rewrites the
+    runs ``scan_test_pressure(..., opt_in=True)`` scoped to them within the
+    ``[mutation] budget_seconds`` budget from ``.assess/config.toml`` (300 by default), and rewrites the
     ``test_pressure`` block in place along with every block derived from it: the
     Layer 6 ``mutation_not_run_cap``, the ``level`` tally with the ``blocker_actions``, ``headline`` and
     ``badge.json`` worded from it, the E1 ``untrusted_hotspot`` finding in
@@ -290,7 +291,8 @@ def run_opt_in_mutation(repo_root: Path, scope: RequestedScope = None,
     test_pressure = _safe(
         "test_pressure",
         lambda: scan_test_pressure(repo_root, hot_files=focus_files, opt_in=True,
-                                   coverage_data=coverage_data),
+                                   coverage_data=coverage_data,
+                                   budget_seconds=load_mutation_budget(repo_root)),
     )
     ctx["test_pressure"] = normalize_test_pressure(test_pressure)
     # Refresh the Layer 6 cap: the mutation tier may have run this pass, lifting

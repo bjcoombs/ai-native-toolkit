@@ -515,9 +515,11 @@ def test_run_opt_in_mutation_rewrites_test_pressure(tmp_path: Path, monkeypatch)
 
     captured: dict = {}
 
-    def fake_scan(repo_root, hot_files=None, opt_in=False, coverage_data=None):
+    def fake_scan(repo_root, hot_files=None, opt_in=False, coverage_data=None,
+                  budget_seconds=None):
         captured["hot_files"] = hot_files
         captured["opt_in"] = opt_in
+        captured["budget_seconds"] = budget_seconds
         return {
             "available": True,
             "mutation_run": True,
@@ -532,10 +534,14 @@ def test_run_opt_in_mutation_rewrites_test_pressure(tmp_path: Path, monkeypatch)
         }
 
     monkeypatch.setattr(assess_core, "scan_test_pressure", fake_scan)
+    (repo / ".assess" / "config.toml").write_text(
+        "[mutation]\nbudget_seconds = 1200\n", encoding="utf-8")
     rc = assess_core.run_opt_in_mutation(repo)
     assert rc == 0
-    # Scoped to the focus targets, with the bounded pass enabled.
+    # Scoped to the focus targets, with the bounded pass enabled, within the
+    # repository's configured budget (#1762).
     assert captured["opt_in"] is True
+    assert captured["budget_seconds"] == 1200
     assert captured["hot_files"] == ["src/b.py", "src/c.py"]
     # test_pressure block rewritten in place with the mutation results.
     ctx = json.loads(ctx_path.read_text(encoding="utf-8"))

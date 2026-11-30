@@ -1,0 +1,41 @@
+{
+  "title": "claude-review structured output",
+  "description": "The review the read-only model job returns. The post-review job applies it with scripts/claude_review_post.py, which trusts nothing here beyond its shape.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "event", "comments", "resolve_threads"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60000,
+      "description": "The summary comment body in markdown, opening with the heading ## Claude Code Review."
+    },
+    "event": {
+      "enum": ["APPROVE", "COMMENT", "REQUEST_CHANGES"],
+      "description": "The review outcome. APPROVE is posted as COMMENT and stated in the summary."
+    },
+    "comments": {
+      "type": "array",
+      "maxItems": 50,
+      "description": "Inline comments. Every line must appear in the diff; one that does not moves into the summary.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "line", "body"],
+        "properties": {
+          "path": {"type": "string", "minLength": 1, "maxLength": 500},
+          "line": {"type": "integer", "minimum": 1},
+          "start_line": {"type": "integer", "minimum": 1},
+          "body": {"type": "string", "minLength": 1, "maxLength": 8000}
+        }
+      }
+    },
+    "resolve_threads": {
+      "type": "array",
+      "maxItems": 100,
+      "description": "Node ids of your own open review threads whose concern the current code or an author reply has addressed.",
+      "items": {"type": "string", "minLength": 1, "maxLength": 100}
+    }
+  }
+}

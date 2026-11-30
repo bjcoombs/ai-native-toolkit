@@ -393,7 +393,8 @@ def test_groups_share_one_timeout_budget(tmp_path: Path, monkeypatch) -> None:
                              opt_in=True)
     assert len(runs) == 1
     assert len(copies) == 1  # a spent budget skips the second copy too
-    assert r["groups"][1]["reason"] == f"exceeded {tp.MUTATION_TIMEOUT}s timeout"
+    assert r["groups"][1]["reason"].startswith(
+        f"ran out of the {tp.MUTATION_TIMEOUT}s mutation budget before this package started")
 
 
 # ── units ────────────────────────────────────────────────────────────────────

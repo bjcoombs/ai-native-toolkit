@@ -16,6 +16,7 @@ repository's [tests/contract/](../../tests/README.md), and run in the plugin con
 | `test_floor_anchor.py` | `floor_anchor.py` helpers: messages, summaries and required checks |
 | `test_floor_anchor_protection.py` | How `floor_anchor.py` reads branch protection |
 | `test_fold_changes.py` | `fold_changes.py`: the version notes and the release fold |
+| `test_claude_review_post.py` | `claude_review_post.py`: the no-model job that posts the AI review, and what it refuses (an approval, a comment off the diff, a thread not the reviewer's own) |
 | `test_transform.py` | `transform_skill.py` building blocks |
 | `test_integration.py` | A full standalone build, then the contents of each ZIP |
 | `test_cli_source.py` | The plugin `SKILL.md` sources before the build transforms them |

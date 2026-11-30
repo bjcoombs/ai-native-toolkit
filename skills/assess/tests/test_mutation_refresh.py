@@ -84,7 +84,7 @@ def _patch_scan(monkeypatch: pytest.MonkeyPatch, block: dict) -> None:
     """Return ``block`` for the opt-in pass; the default pass runs for real."""
     real = assess_core.scan_test_pressure
 
-    def scan(repo_root, hot_files=None, opt_in=False, coverage_data=None):
+    def scan(repo_root, hot_files=None, opt_in=False, coverage_data=None, budget_seconds=300):
         if opt_in:
             return block
         return real(repo_root, hot_files=hot_files, opt_in=False, coverage_data=coverage_data)

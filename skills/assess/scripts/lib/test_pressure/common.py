@@ -15,6 +15,7 @@ from lib.docs.doc_graph import EXCLUDE_DIRS
 MAX_FINDINGS = 50
 
 # Seconds; a mutation pass (every copy and run in it) is bounded or it degrades.
+# The default for ``[mutation] budget_seconds`` (``budget.load_mutation_budget``).
 MUTATION_TIMEOUT = 300
 
 _PY_TEST_RE = re.compile(r"(^test_.*\.py$|.*_test\.py$)")

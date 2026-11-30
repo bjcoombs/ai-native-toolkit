@@ -1,7 +1,8 @@
 # Review commands
 
-The `gh` calls the automated reviewer runs, read on demand from
-`.github/claude-review-instructions.md`. Placeholders (`{REPO}`, `{PR_NUMBER}`,
+The read-only `gh` calls the automated reviewer runs, read on demand from
+`.github/claude-review-instructions.md`. The reviewer's token cannot write;
+the review goes out as structured output. Placeholders (`{REPO}`, `{PR_NUMBER}`,
 `{HEAD_SHA}`, `{REPO_OWNER}`, `{REPO_NAME}`) carry the values the workflow
 prompt supplies.
 
@@ -28,50 +29,35 @@ query { repository(owner: "{REPO_OWNER}", name: "{REPO_NAME}") {
   | {id, path, line, author: .comments.nodes[0].author.login, body: .comments.nodes[0].body[0:300]}'
 ```
 
-## Summary comment: find, create or update
+## Confirm a line is in the diff
 
 ```bash
-EXISTING_ID=$(gh api "repos/{REPO}/issues/{PR_NUMBER}/comments" \
-  --jq '[.[] | select(.user.login=="claude[bot]") | select(.body | contains("## Claude Code Review"))] | last | .id // empty')
-
-# create (no EXISTING_ID)
-gh pr comment {PR_NUMBER} --body "$BODY"
-# update in place
-gh api "repos/{REPO}/issues/comments/$EXISTING_ID" --method PATCH -f body="$BODY"
+gh pr diff {PR_NUMBER}
 ```
 
-## Review with inline comments
+An inline comment's `line` (and `start_line`) must be a line of the new side
+of a hunk.
 
-```bash
-gh pr diff {PR_NUMBER}   # confirm the exact lines that appear in the diff
+## Your own open threads
 
-gh api "repos/{REPO}/pulls/{PR_NUMBER}/reviews" --method POST \
-  -f event="COMMENT" \
-  -f body="See summary comment." \
-  --raw-field comments='[
-    {"path": "skills/assess/scripts/lib/foo.py", "line": 42, "body": "**MUST FIX**: ..."},
-    {"path": "skills/assess/SKILL.md", "start_line": 55, "line": 60, "body": "**Suggestion**: ..."}
-  ]'
-```
-
-`event` is `APPROVE`, `COMMENT` or `REQUEST_CHANGES`.
-
-## Your own unresolved threads, and resolving one
+Your threads were opened by `claude[bot]` (before the review was split into a
+read-only job and a posting job) or by `github-actions[bot]` with the
+`claude-review:finding` marker in the first comment. Put the ids of those you
+want resolved in `resolve_threads`.
 
 ```bash
 gh api graphql -f query='
 query { repository(owner: "{REPO_OWNER}", name: "{REPO_NAME}") {
   pullRequest(number: {PR_NUMBER}) {
-    reviewThreads(first: 50) { nodes {
-      id isResolved
+    reviewThreads(first: 100) { nodes {
+      id isResolved path line
       comments(first: 5) { nodes { author { login } body } }
     } }
   } } }' --jq '
   .data.repository.pullRequest.reviewThreads.nodes[]
   | select(.isResolved == false)
-  | select(.comments.nodes[0].author.login == "claude[bot]") | .id'
-
-# for each addressed thread id:
-gh api graphql -f query='
-mutation { resolveReviewThread(input: {threadId: "THREAD_ID"}) { thread { isResolved } } }'
+  | select(.comments.nodes[0].author.login == "claude[bot]"
+      or (.comments.nodes[0].author.login == "github-actions[bot]"
+          and (.comments.nodes[0].body | contains("claude-review:finding"))))
+  | {id, path, line, body: .comments.nodes[0].body[0:300]}'
 ```
