@@ -41,9 +41,10 @@ the directory make runs in for includes, nested runs and the up-to-date check. W
 directory is read. Otherwise the working directory an earlier line sets is not on the line, so
 every tracked build file the step may use (the path itself, or the same path under any
 directory) is read, and the readings must agree; a file read in full with no recipe for an
-asked target is not one the step uses, and when the file in the named directory has an
-explicit recipe for every asked target, a file that supplies one only through a pattern rule
-is not either (a Sphinx ``docs/Makefile``'s ``%:``).
+asked target is not one the step uses. When the readings disagree and the file in the named
+directory has an explicit recipe for every asked target and reads true, a file that supplies
+one only through a pattern rule is left out (a Sphinx ``docs/Makefile``'s ``%:``); a false or
+null home reading keeps it, so the reading stays null.
 
 A run is not followed when it lists, dry-runs, ignores errors, overrides the environment or
 marks a target done: ``make -n``, ``-i``, ``-q``, ``-e``, ``-o lint``, a long option outside
@@ -212,8 +213,8 @@ class _Walk:
             return None
         home = posixpath.dirname(rel) if named else base
         files = _plausible([parse_makefile(p, self.read, overrides, "" if d == "." else d)
-                            for p, d in zip(paths, dirs, strict=True)], targets, exact, home)
-        return _agree([self._file(f, targets, stack) for f in files])
+                            for p, d in zip(paths, dirs, strict=True)], targets, exact)
+        return _settle(files, [self._file(f, targets, stack) for f in files], targets, home)
 
     def _just(self, args: list[str], cwd: str, exact: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
         options: dict[str, str] = {}
@@ -250,8 +251,8 @@ class _Walk:
         if not paths:
             return None
         home = posixpath.dirname(rel) if named else base
-        files = _plausible([parse_justfile(p, self.read, overrides) for p in paths], positional[:1], exact, home)
-        return _agree([self._just_file(f, positional, stack) for f in files])
+        files = _plausible([parse_justfile(p, self.read, overrides) for p in paths], positional[:1], exact)
+        return _settle(files, [self._just_file(f, positional, stack) for f in files], positional[:1], home)
 
     def _just_file(self, file: RecipeFile | None, words: list[str], stack: frozenset[tuple[str, str]]) -> Verdict:
         if file is None:
@@ -391,23 +392,37 @@ def _and_chain(text: str, runs: Callable[[str], bool]) -> bool:
         runs(seg.strip()) and not seg.strip().startswith("!") for _, seg in last)
 
 
-def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool,
-               home: str = "") -> list[RecipeFile | None]:
+def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool) -> list[RecipeFile | None]:
     """The candidate files the step may use: with the directory not settled, a file read in
     full that has no recipe for an asked target, and no pattern rule or rule the reader cannot
-    name that may supply it, is left out (the step would fail there). When the file in
-    ``home`` (the directory the line names) is read in full and has an explicit recipe for
-    every asked target, a candidate that supplies one only through a pattern rule is left out
-    too (a Sphinx ``docs/Makefile`` with its ``%:`` catch-all, #1834)."""
+    name that may supply it, is left out (the step would fail there)."""
     if exact:
         return files
-    kept = [f for f in files if f is None or f.unread or f.dynamic
+    return [f for f in files if f is None or f.unread or f.dynamic
             or all(t in f.recipes or any(_matches(p, t) for p in f.patterns) for t in targets)]
-    own = [f for f in kept if f is not None and posixpath.dirname(f.path) == home]
-    if targets and own and not (own[0].unread or own[0].dynamic) and all(t in own[0].recipes for t in targets):
-        # a file the reader could not read (None) stays: its reading is unknown, never dropped
-        kept = [f for f in kept if f is None or f.unread or f.dynamic or all(t in f.recipes for t in targets)]
-    return kept
+
+
+def _explicit(file: RecipeFile | None, targets: list[str]) -> bool:
+    """A file read in full with an explicit recipe for every asked target."""
+    return file is not None and not (file.unread or file.dynamic) and all(t in file.recipes for t in targets)
+
+
+def _settle(files: list[RecipeFile | None], verdicts: list[Verdict], targets: list[str], home: str) -> Verdict:
+    """``_agree`` over the candidates; when they disagree and the file in ``home`` (the
+    directory the line names) has an explicit recipe for every asked target and reads true,
+    a candidate that supplies a target only through a pattern rule is left out (a Sphinx
+    ``docs/Makefile`` with its ``%:`` catch-all, #1834). A false or null home reading keeps
+    them, so a catch-all that may run a test never turns not measured into unmet."""
+    agreed = _agree(verdicts)
+    if agreed is not None or not targets:
+        return agreed
+    own = [v for f, v in zip(files, verdicts, strict=True)
+           if f is not None and posixpath.dirname(f.path) == home and _explicit(f, targets)]
+    if own[:1] != [True]:
+        return None
+    # a file the reader could not read (None) stays: its reading is unknown, never dropped
+    return _agree([v for f, v in zip(files, verdicts, strict=True)
+                   if f is None or f.unread or f.dynamic or all(t in f.recipes for t in targets)])
 
 
 def _interpreter_script(command: str) -> bool:

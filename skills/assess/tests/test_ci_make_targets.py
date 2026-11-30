@@ -579,6 +579,15 @@ def test_an_explicit_recipe_beats_a_sphinx_catch_all() -> None:
     assert _target("make html", {"Makefile": "check:\n\tpytest\n", "docs/Makefile": _SPHINX}) is None
 
 
+@pytest.mark.parametrize(("command", "root", "pkg"), [
+    ("make check", "check:\n\truff check .\n", "%:\n\ttox -e $@\n"),
+    ("make test", "test:\n\truff check .\n", "%:\n\tpytest\n"),
+])
+def test_a_catch_all_beside_a_root_that_runs_no_test_stays_null(command: str, root: str, pkg: str) -> None:
+    """Only a root that reads true drops a pattern-only candidate: unknown never becomes unmet."""
+    assert _target(command, {"Makefile": root, "pkg/Makefile": pkg}) is None
+
+
 def test_an_unreadable_candidate_stays_beside_an_explicit_recipe() -> None:
     """A tracked ``svc/Makefile`` the reader cannot read (a symlink out of the checkout)."""
     files: dict[str, str] = {"Makefile": "test:\n\truff check .\n"}
