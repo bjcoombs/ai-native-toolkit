@@ -379,7 +379,8 @@ def test_no_blocking_mark_when_no_gate_square_blocks() -> None:
     level["next_step"] = None
     assert blocking_gate_conditions(level, []) == {}
     waffle = _by_file(ad.build_diagrams({"level": level}, MODEL_ROWS))[ad.WAFFLE_FILE]["svg"] or ""
-    assert "data-blocking" not in waffle and "Warn border" not in waffle and "Still blocking" not in waffle
+    assert "data-blocking" not in waffle and "Dashed warn border" not in waffle and "stroke-dasharray" not in waffle \
+        and "Still blocking" not in waffle
 
 
 def test_the_shipped_model_gates_are_outlined_in_the_report_waffle() -> None:
