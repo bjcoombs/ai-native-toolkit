@@ -625,6 +625,19 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `instruction_claims.failures.version` | dropped |
 | `instruction_claims.failures.reason` | dropped |
 
+## instruction_map
+
+| Field | Kept as |
+|---|---|
+| `instruction_map.token_family` | token |
+| `instruction_map.churn_window` | token |
+| `instruction_map.files.path` | path (hashed when hashing is on) |
+| `instruction_map.files.kind` | token |
+| `instruction_map.files.load` | token |
+| `instruction_map.files.token_family` | token |
+| `instruction_map.files.sections.heading` | dropped |
+| `instruction_map.files.disclosure_breaks` | token |
+
 ## instruction_placement
 
 | Field | Kept as |

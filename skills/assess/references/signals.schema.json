@@ -128,6 +128,7 @@
           "github_secret_scanning",
           "guardrails",
           "instruction_claims",
+          "instruction_map",
           "instruction_placement",
           "layer_grades",
           "nested_instructions",

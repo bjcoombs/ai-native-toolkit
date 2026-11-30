@@ -71,7 +71,9 @@ Zed, #768) are discovered and graded the same way, `tool` naming the system;
 `INSTRUCTION_FILE_PATHS` entries. `collect_instruction_files(repo_root, tracked, dirs,
 patterns)` returns every discovered file (`InstructionCandidate`: path, kind, tool,
 directory, globs, always_loaded, body) and the paths `.aider.conf.yml` reads, for
-`agent_consistency.py`. Tests: `tests/test_instruction_discovery.py`.
+`agent_consistency.py`. `budget_inputs(candidates)` names what the always-loaded budget
+reads from them (the Claude Code roots, the root rules with no `paths`, Codex's file per
+directory), shared with `instruction_map.py` (#1896). Tests: `tests/test_instruction_discovery.py`.
 """
 
 from __future__ import annotations
@@ -669,14 +671,19 @@ def _grade(
     }
 
 
-def _budget_inputs(
-    surface: _Surface, by_dir: dict[str, list[_Candidate]],
+def budget_inputs(
+    candidates: list[_Candidate], by_dir: dict[str, list[_Candidate]] | None = None,
 ) -> tuple[list[str], list[str], dict[str, str]]:
+    """What ``claude_code_budget`` and ``codex_budget`` read from discovered ``candidates``:
+    the Claude Code root files, the root rules with no ``paths`` and Codex's file per directory.
+    Shared with ``lib.instructions.instruction_map`` (#1896)."""
+    if by_dir is None:
+        by_dir = _directory_files(_Surface(candidates, [], []))
     root_names = {c.rel for c in by_dir.get(".", [])}
     claude_roots: list[str] = [p for p in ("CLAUDE.md", ".claude/CLAUDE.md") if p in root_names]
     if not claude_roots and "AGENTS.md" in root_names:
         claude_roots = ["AGENTS.md"]
-    unscoped = [c.rel for c in surface.candidates
+    unscoped = [c.rel for c in candidates
                 if c.kind == "claude_rule" and c.always_loaded]
     agents_by_dir: dict[str, str] = {}
     for directory, cands in by_dir.items():
@@ -727,7 +734,7 @@ def discover_nested_instructions(
     # Informational mirrors go last so the cap never drops a defect for one.
     findings = (_dead_globs(repo_root, surface) + _stray_md(surface)
                 + shadows + _repeats(by_dir) + mirrors)
-    claude_roots, unscoped, agents_by_dir = _budget_inputs(surface, by_dir)
+    claude_roots, unscoped, agents_by_dir = budget_inputs(surface.candidates, by_dir)
     return {
         "available": True,
         "files": graded[:MAX_FILES],
