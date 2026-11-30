@@ -6,6 +6,54 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+6 (5.0.0 release): 11 changes since 5.
+- a repository's `next_step.blockers` may carry `polarity: "hazard"` (issue #828): the gate is
+  held by a met hazard condition that names it in `blocks`, not by one of its own conditions.
+- fleet-data.json gains `packs` with `fleet.py --pack FILE` (issue #1276): for each practice pack,
+  in pass order, its `name`, `version` and `sha256`, `repos` (the scanned repositories) and each
+  practice it adds with `met`, `measured` and `not_measured`. Absent without `--pack`, so such a
+  run writes the document it wrote before. level.json gains the same `packs` roll-up.
+- Each `opportunities.step_lifts` entry counts toward the Step the change reaches (issue
+  #1333): the level result's `ceiling_step` when the Steps above the next one already hold
+  their other gates, so a repository at Step 1 one instruction file from Step 3 counts "to
+  Step 3", no longer "to Step 2". Entries gain `multi_step`, true when that Step is past the
+  repositories' next Step; `one-change-away.svg` marks those bars "a multi-Step jump" and
+  gives them `data-multi-step`. The same condition can now hold two entries, one per Step
+  reached.
+- Each repository gains `in_place` (#1334), copied from its level result: the practices in
+  place with their level, `top`, gate ids and the check manifest's why, which counts-only keeps
+  as the toolkit's own text. Empty for a repository not measured.
+- each `opportunities.in_place` entry gains `not_measured` and `not_measured_reasons` (issue
+  #1350): the scanned repositories whose level on the row is unknown, and those as `{reason,
+  count}` by the reason code of the row's lowest not-measured condition. `report.md`'s "What's
+  working across the fleet" lists each practice no measured repository holds at its top level as
+  "not found at its top level in N measured repositories; M not measured" with the codes while any
+  repository reads it unknown, and "not in place at its top level in any of the N measured
+  repositories" only when none does.
+- Each unit's `levels` entry gains `met` (issue #1366, part 1 of #1314): the measured
+  repositories below the unit at the row's top level. With `measured` and `repos` a unit reads
+  `row -> {met, measured, repos}` per maturity-model row, counts only, never a mean.
+- `opportunities.in_place.at_top` (#1470) counts a repository only when its own level result
+  lists the row in `in_place` with `top` (every condition counted and met), the rule its badge
+  uses; a declared or config-only condition no longer puts a row at the top level fleet-wide.
+- Each unit's per-row `met` (`views[].units[].levels[]`, the radar's counts) now counts a
+  measured repository only when its level result lists the row in `in_place` with `top`, the
+  rule `opportunities.in_place` reads (#1474), so a declared-only condition no longer reads
+  as met on the radar while "What's working" leaves it out.
+- `report.md`'s "What's working across the fleet" line for a practice no repository is measured
+  on reads "not measured in any of the M repositories" ("in the 1 repository" for one) with the
+  reason codes, where it read "not found at its top level in 0 measured repositories; M not
+  measured" (issue #1683). The data is unchanged.
+- `run.json` `collectors` names `core.reposync_root` where it named `core.ghsync_root`
+  (issue #1717, the `/ghsync` skill renamed to `/reposync`); the revision is unchanged. A
+  `--compare` against a run from before reads the pair as one collector gone and one added in
+  its method note; no counted value moves.
+- Step movement no longer reads an older scanner's stored scan as a repository's fall
+  (issue #1816): a move on the same clean commit, without `--platform` on either run,
+  counts as a rules move, and any other move sits in the grid's not-comparable row. The
+  history replay leaves the Step of a repository in such an entry unmeasured, so it neither
+  reaches nor loses a Step target. `fleet-data.json` keeps its shape.
+
 5 (4.0.0 release): 14 changes since 4.
 - repositories gain ``unit_rows`` (#866): under ``fleet --monorepo-units``, one row per
   monorepo unit with its ``step``, ``next_step``, ``next_blocker`` (the first gate of that Step

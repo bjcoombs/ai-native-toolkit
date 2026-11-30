@@ -6,6 +6,230 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+5 (5.0.0 release): 46 changes since 4.
+- the `agent_ops` block gains `agent_workflows` and `agent_workflows_unread`, and its summary
+  `scheduled_agent_workflows`, `event_agent_workflows`, `agent_work_present` and
+  `agent_work_present_reason` (issues #815 and #847). In counts-only output the workflow
+  paths are kept (hashed under `--hash-paths`) and triggers, signs and the reason are kept as
+  tokens.
+- `doc_staleness` gains `normalisation`, rows gain `measured_code_count` and
+  `renamed_children_named`, and `summary` gains `stale_pct_reason` (issue #822). The tokens
+  and counts are kept in counts-only output.
+- `structure.reason` gains the code `no_builder:<language>` (issue #825): no import-graph builder
+  covers the dominant source language. It replaces `no_import_graph_<language>` for languages
+  with no builder (Rust, Java, Kotlin, shell and others), which now names only a covered language
+  whose builder found nothing to graph. Counts-only output keeps `no_builder:<language>` for a
+  language the assess skill recognises, else `unavailable`.
+- a new headless block, `ci_hazards` (issue #828): `skip_labels` and `test_failures_ignored`
+  (counts, null with a `<leaf>_reason` code) and `ci_hazard_files` (repo-relative paths),
+  described in signals.schema.json and repos.schema.json. No existing signal changes meaning.
+- `agent_ops.settings` entries gain `tool` (`claude_code`, `gemini`, `cursor`, `copilot`,
+  `vscode`) and may now name a non-Claude settings or hook file; `agent_ops.summary` gains
+  `hooks_disabled` (issue #846). `agent_ops.summary.hooks_present` and
+  `agent_ops.summary.permissions_encoded` change meaning: they also read the other harnesses'
+  files. `agent_harness.findings.kind` may be `broad_auto_approve`.
+- a new headless block, `skill_library` (issue #848), described in signals.schema.json and
+  repos.schema.json. In counts-only output the paths are kept (hashed under `--hash-paths`),
+  the counts and `present` are kept and the reason is kept as its code. Adds a block; no
+  existing signal changes meaning.
+- the headless `agent_ops` block gains `agent_jobs` and four summary fields (issue #849),
+  described in signals.schema.json and repos.schema.json. In counts-only output the job id is
+  dropped, the path is kept (hashed under `--hash-paths`), the scope, write scopes and reasons
+  are kept as tokens and the counts and booleans are kept. Adds fields; no existing signal
+  changes meaning.
+- the headless `ci_model_jobs` block gains `agent_evals` (issue #850), described in
+  signals.schema.json and repos.schema.json. In counts-only output the suite path is kept
+  (hashed under `--hash-paths`), the baseline kinds and the reason are kept as tokens and the
+  counts and booleans are kept. Adds fields; no existing signal changes meaning.
+- a new headless block, `ai_governance` (issue #851): `enforced` (null with `enforced_reason`
+  `no_pr_workflows`), `policy_declared`, `disclosure_checkboxes`, and the repo-relative paths
+  `enforcing_workflows`, `policy_files`, `template_files` and `opt_out_files`, described in
+  signals.schema.json and repos.schema.json. No existing signal changes meaning.
+- the headless `doc_staleness` block gains `kept_true` and the row field `kept_true_by`
+  (issue #852), described in signals.schema.json and repos.schema.json. In counts-only
+  output the CI file and covered paths are kept as paths (hashed under `--hash-paths`), the
+  kinds and the reason as tokens, and the counts and booleans as they are.
+  `doc_staleness.summary.stale_docs` and `doc_staleness.summary.stale_pct` change meaning: a
+  doc in a subtree a CI check keeps true no longer counts as stale (list both in
+  `MEANING_CHANGES` at the bump).
+- a new headless block, `api_compat` (issue #853): `files_read`, `tools_run`,
+  `pinning_tests`, `declared_only`, `present` (null with `present_reason` `tests_not_read` or
+  `ci_not_read`), and the `runs`, `pins` and `declared` lists, described in
+  signals.schema.json and repos.schema.json. No existing signal changes meaning.
+- the headless signals gain the `repo_guards` block (issue #854), described in
+  signals.schema.json and repos.schema.json. In counts-only output the CI file, target,
+  script and test paths are kept as paths (hashed under `--hash-paths`), the kind, tool,
+  trigger and reasons as tokens, and the counts and booleans as they are. No existing signal
+  changes meaning (an empty `MEANING_CHANGES` entry at the bump).
+- the headless signals gain the `behaviour_pins` block (issue #855), described in
+  signals.schema.json. In counts-only output the declaring paths are kept as paths (hashed
+  under `--hash-paths`), the practices, arms and reason as tokens. No existing signal changes
+  meaning (an empty `MEANING_CHANGES` entry at the bump).
+- the headless signals gain the `review_rules` block (issue #856), described in
+  signals.schema.json; `review_reality` gains `merge_queue` and `merge_queue_source` under
+  `--platform`. In counts-only output the rule and unsettled paths are kept as paths (hashed
+  under `--hash-paths`), the arms and the merge queue source as tokens. No existing signal
+  changes meaning (an empty `MEANING_CHANGES` entry at the bump).
+- the `ci_hazards` block gains `instructions_unchecked` (a count, null with
+  `instructions_unchecked_reason` `no_pr_checks`) and `unchecked_instruction_files`
+  (repo-relative paths) (issue #857). `ci_hazard_files` also lists the workflows behind the new
+  count. No existing signal changes meaning.
+- the headless `agent_ops` block gains `agent_instruction_rewrite_files` and
+  `summary.agent_instruction_rewrite` with its `_reason` (issue #858). In counts-only output
+  the files are kept as paths (hashed under `--hash-paths`), the reason as a token and the
+  count as a number. Adds fields; no existing signal changes meaning.
+- meaning changes (issue #922): `layer_grades.instruction_presence` gains the token `stub`
+  and `layer_grades.instruction_file_present` reads false for it;
+  `observability.instrumented.present` and `observability.rung` no longer count a
+  dependency alone, and `observability.instrumented.kinds` gains `launcher`;
+  `review_evidence.present` reads null (unavailable) for a review app's config file
+  alone while `review_reality` is unread.
+- The headless signals document gains the concurrency block (issue #985), described in
+  signals.schema.json and repos.schema.json: touch share, median files per merge, generated
+  churn and registry fan-in over the newest 100 first-parent commits of --window. Adds a
+  block; no existing signal changes meaning.
+- `stamp.scope` may name several folders or a glob (issue #1110): `assess_signals.py` takes
+  `--scope` more than once, or a glob, and the stamp then holds the sorted patterns joined by
+  `,`. Counts-only output still writes `set`, or the salted hash under `--hash-paths`.
+- `assess_signals.py --pack FILE` (issue #1276) adds a `pack` block to `scans`,
+  `{<pack>: {<check>: value}}`: a boolean, a file count or `{available: false}` per check. Absent
+  without `--pack`, so such a document is unchanged.
+- a new headless block, `backlog_ready` (issue #1322): four booleans, their reason codes kept as
+  tokens, and file counts; no path, label or file text leaves the run.
+- `backlog_ready` gains the level 2 outcome signals (#1323): `first_response_median_days`,
+  `untriaged_after_7d_share`, `close_open_ratio`, `first_response_met`, `untriaged_met`,
+  `close_open_met` and the `outcomes` counts. Without `--platform` they read null with
+  `no_network`; `backlog_ready` joins `PLATFORM_SCANS`.
+- `backlog_ready` gains `first_response_met_reason`, `untriaged_met_reason` and
+  `close_open_met_reason` (issue #1324), each beside a null `<x>_met` bool and kept as a token
+  under counts-only: the metric's reason, or for `first_response_met` over a measured median
+  `window_truncated`, `response_unread` or the new code `response_pending` (issues still
+  unanswered could tip the median). The backlog-ready
+  condition reports that code where it read `no_value` before.
+- `backlog_ready.first_response_met` reads an overdue unanswered issue's wait as at least its age
+  so far, where it read it as unbounded on both sides (issue #1324): a fast answer beside one issue
+  three days unanswered, with a two-day threshold, is null (`response_pending`), not false.
+- `ci_checks.includes[].status` gains `input_ref` (issue #1339): a `$[[ inputs.<name> ]]` ref
+  with no value known from the include's `inputs:` or the spec default, read `ref_missing`
+  before. A token, kept in counts-only output.
+- meaning changes (issue #1350): `secrets_guard.configured` reads null, with the new
+  `secrets_guard.configured_reason` `ci_includes_unresolved`, where it read false: no source
+  configures a guard and a GitLab include that could hold a scan was not read. This reverses
+  #1173's level 1 reading. `coverage_gate.enforced_meets_minimum` reads null, with
+  `enforced_basis` `ci_includes_unresolved`, where it read false with `no_gate`: no gate in the
+  checkout (or a go.mod or Cargo.toml with no gate, which read `threshold_not_read`) and a GitLab
+  local, project, remote or component include, resolved or not, since the coverage scan reads no
+  included file. `MEANING_CHANGES` paths: `secrets_guard.configured`,
+  `coverage_gate.enforced_meets_minimum`.
+- `ci_checks.includes` records gain `rename` (issue #1357): for a `project` or `component`
+  include with no clone at its written path, `followed` (read from the clone at the path
+  GitLab's API answered under, `--platform` only), `checked` (looked up, no clone at a new path)
+  or `not_checked` (offline, or not answered); null for every other include. A token, kept in
+  counts-only output.
+- `backlog_ready` (issue #1406): a new count, `issue_templates`; the reason codes
+  `gitlab_templates` and `gitlab_ci_not_read` give way to `gitlab_ci_unreadable` and
+  `gitlab_ci_unsettled`. No path, label or file text leaves the run.
+- `agent_consistency.conflicts_reason` and `agent_consistency.unlinked_reason`
+  (`fewer_than_two_systems`), and `guardrails.stated_pct_reason` (`no_configured_gates`), beside
+  the null signal they explain (issue #1407); kept as tokens in counts-only output.
+- `backlog_ready.required_form_field_reason` gains the code `gitlab_template_unreadable`
+  (issue #1587), split from `form_unreadable` for a GitLab issue template that could not be read.
+- `backlog_ready.close_open_ratio` and `close_open_ratio_reason` were added by #1323 (PR #1588) as
+  `close_open_ratio_90d` and `close_open_ratio_90d_reason` and renamed before release (#1591): the
+  window is `window_days`, which a team can set, so the name no longer says 90. A run at the
+  version before reads `backlog_ready.close_open_ratio` as absent.
+- `backlog_ready.first_response_met` reads an unanswered issue younger than
+  `first_response_max_days` as waiting at least its age, not 0, so it reads false where it read null
+  before; `first_response_median_days` reads `window_truncated`, not `empty_window`, when the capped
+  window list dropped issues and none read was answered; `outcomes.truncated` is true on a GitHub
+  timeline past its item cap or a full GitLab notes page; a GitHub event with no actor counts as a
+  person's response, unless the issue's author is gone too, when the response reads unread (#1591).
+- the headless `agent_ops` block gains `agent_instruction_rewrite_unread_files` (issue
+  #1608). In counts-only output the files are kept as paths (hashed under `--hash-paths`).
+  Adds a field; no existing signal changes meaning.
+- `ai_governance.enforced_reason` gains the code `ruby_unread` (issue #1609): no step enforces
+  AI disclosure, but a step on a pull request workflow runs Ruby that names an AI marker, and no
+  reader reads Ruby, so `enforced` is null. Counts-only output keeps it as a token.
+- meaning changes (issue #1618): `agent_ops.settings.allow_count` no longer counts a broad
+  entry, the ones `agent_harness` reports as `broad_allow` (a Claude Code `Bash`, `Bash(*)`,
+  `Bash(:*)`, `Bash(**)` or `Bash(*:*)` allow) or `broad_auto_approve` (a VS Code auto-approve
+  key of `*` or a match-all regex, or `chat.tools.terminal.autoApprove: true`), so
+  `agent_ops.summary.permissions_encoded` reads false for a file whose only entry allows
+  everything. `MEANING_CHANGES` paths: `agent_ops.settings.allow_count`,
+  `agent_ops.summary.permissions_encoded`.
+- meaning changes (issue #1621): `agent_ops.managed.sources[].allow_count` no longer counts a
+  broad allow (a Claude Code `Bash`, `Bash(*)`, `Bash(:*)`, `Bash(**)` or `Bash(*:*)` rule,
+  matched by `harness_settings.is_broad_allow`), as `agent_ops.settings.allow_count` already
+  does after issue #1618, so `agent_ops.summary.permissions_encoded` reads false when a managed
+  source's only entry allows every shell command. `MEANING_CHANGES` paths: `agent_ops.managed`
+  (the sources are a list, which a meaning path cannot step into),
+  `agent_ops.summary.permissions_encoded`.
+- `review_reality` gains seven approval-integrity counts under `--platform` (issue #1664):
+  `independent_approval_count`, `no_independent_approval_count`, `bot_only_approval_count`,
+  `stale_approval_count` (null on GitLab), `approved_after_merge_count`,
+  `self_merged_unapproved_count` and `bot_authored_count`, each a number of sampled changes or
+  null when an account of unknown bot status decides it. Described in signals.schema.json and
+  kept as counts in counts-only output. `approved_share` and every other field keep their
+  meaning (an empty `MEANING_CHANGES` entry at the bump). Additive.
+- The headless signals document gains the change_controls block (issue #1665), described in
+  signals.schema.json and repos.schema.json: per branch (the default branch and those named in
+  [change_controls] branches), whether a change needs a reviewed pull or merge request, the
+  approvals required, last-push approval, stale-approval dismissal, the required status
+  checks, force-push and deletion blocks, admin enforcement and bypass actors, read through gh
+  or glab on the platform pass. A refused read is null with a reason; GitLab Free approval
+  fields read tier_not_enforceable. Adds a block; no existing signal changes meaning.
+- The headless signals document gains the deploy_controls block (issue #1666), described in
+  signals.schema.json and repos.schema.json: production deployment environments, how many
+  need no reviewer and how many let the person who started a deployment approve it, read
+  through gh or glab on the platform pass. Adds a block; no existing signal changes meaning.
+- The headless signals document gains the change_census block (issue #1668) under
+  `--platform --period YYYY-MM-DD..YYYY-MM-DD`, described in signals.schema.json and
+  repos.schema.json: every change merged in the absolute period, whether the read was
+  complete, how many changes closed no issue, and the approval-integrity counts over that
+  population. Without `--period` the block is absent. Adds a block; no existing signal
+  changes meaning.
+- The headless `change_census` block (issue #1670, under `--platform --period`) gains the
+  commit reconciliation, described in signals.schema.json and repos.schema.json:
+  `reconciliation_complete`, `reconciliation_incomplete_reason`, `commit_count`,
+  `linked_commit_count`, `unlinked_commit_count`, `bot_identity_unlinked_count`,
+  `commit_lookups` and `commit_lookup_ceiling`. Each first-parent default-branch commit in the
+  period is matched to a merged change into the default branch by its merge commit, else by
+  one REST lookup. A commit by an `[identities] bots` account is looked up too, and one no
+  change carried stays unlinked, counted again in `bot_identity_unlinked_count`, since anyone
+  can set an author address. Past the lookup ceiling, or on an incomplete census or a refused
+  read, the linked and unlinked counts read null with a reason.
+  Counts-only output keeps the counts and the reason as a token; no SHA is published. Adds
+  fields; no existing signal changes meaning.
+- meaning changes (issue #1684): a sampled change with no author or no merger login (a
+  deleted account, a merge the platform does not attribute) reads unknown for self-merge,
+  never "not self-merged". `review_reality.self_merged_share` (and its copy
+  `delivery.self_merged_share`) reads null when any sampled change is unknown, and
+  `review_reality.self_merged_unapproved_count` reads null when an unknown change has no
+  approval by a person. `MEANING_CHANGES` paths: `review_reality.self_merged_share`,
+  `review_reality.self_merged_unapproved_count`, `delivery.self_merged_share`.
+- `instruction_claims` gains `unchecked` (issue #1695): the claims found that the repository
+  could not settle (an enforcement claim with no CI configuration, a count whose directory
+  does not exist) plus each instruction file that exists but could not be read. Kept as a
+  count in counts-only output. `instruction_claims.failed` changes meaning as the maturity
+  model reads it: with `total` 0 and `unchecked` 0 it is a measured 0, where a run at the
+  earlier version read it not measured. `MEANING_CHANGES` paths: `instruction_claims.failed`.
+- The headless signals document gains the tracker_evidence block (issue #1710), described in
+  signals.schema.json and repos.schema.json: the outside issue trackers (jira, linear) the
+  repository shows evidence of, each with its evidence kinds (sdk, config, ci, mcp), and how
+  many merged changes carry a project key such as ABC-123, from first-parent commit subjects
+  and merge branches offline and from the merged sample's titles and head branches on the
+  platform pass. Unread counts are null with a reason code; counts-only output drops the key
+  families. Adds a block; no existing signal changes meaning.
+- meaning changes (issue #1751): `guardrails` no longer counts a `pre_commit` gate whose every
+  hook discards its own failure, and `secrets_guard` no longer counts a masked secrets hook.
+  New field `guardrails.masked_hooks`. `MEANING_CHANGES` paths: `guardrails.enforced`,
+  `guardrails.stated_pct`, `secrets_guard.pre_commit.present`, `secrets_guard.configured`.
+- `ci_checks` gains `enforced_test_runs` and `test_basis` (issue #1775). The
+  `layer-5-ci.1` condition moves to the new path. `api_compat.present` changes meaning: a
+  pinning test counts only when CI runs tests.
+  `MEANING_CHANGES` paths: `api_compat.present`. No `ci_checks` path is listed: the two
+  new ones are absent from an earlier scan, and the existing ones read as before.
+
 4 (4.0.0 release): one change, without a bump.
 - a new network block, `github_secret_scanning` (platform pass only), three booleans.
 

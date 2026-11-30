@@ -36,7 +36,7 @@
 #
 # Changing a criterion changes results: bump "version" with every edit.
 # History: skills/assess/changes/history/profile_citizen.md, newest entry first.
-version = "profile-citizen-2026.11.24"
+version = "profile-citizen-2026.11.30"
 
 # The decisions that open the report's and the fleet page's capability section,
 # for the citizen developer (#1645, lib/scoring/lead_decisions.py), in order.

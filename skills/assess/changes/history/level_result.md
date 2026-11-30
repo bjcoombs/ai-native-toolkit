@@ -6,6 +6,71 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+5 (5.0.0 release): 14 changes since 4.
+- declines and Step-blocking hazards (issue #828): a condition a decline record covers reads
+  `declined` (never met, never counted, never holding a gate), and `declined[]` (`{id, source}`)
+  lists them when any applies. A hazard condition carries `blocks` (its Step gate) when the model
+  names one; while it is met the gate does not hold, with a blocker `{kind: "gate", gate,
+  condition, state: "met", polarity: "hazard"}`. `hazards[]` (`{id, fix, gate?}`) lists each met
+  hazard apart from the tally, with the check manifest's fix. The tally is unchanged.
+- a row made only of hazards is never listed as fully in place, which changes `in_place` for
+  every repository.
+- `level_tally.SOURCE_TAGS` (issue #846) gives the `hooks_disabled` decline source the agent
+  tags: a record of disabled hook files covers only the conditions it lists that carry
+  `agent_context` or `agent_runtime`, which in the default model is `layer-8-agent-ops.2`.
+- `level_tally.SOURCE_TAGS` (issue #851): a decline record from a scoped source covers only
+  conditions carrying one of its tags. A `copilot_opt_out` record has none, so it never sets a
+  condition `declined`; the headline shows it as a DECLINED badge with no condition set aside.
+- a met condition may carry `evidence` (#855): the evidence-only practices an evidence block
+  adds to it, strongest first. Today only the tests-run-in-CI condition (a criterion on
+  `ci_checks.enforced_check_runs`, `layer-5-ci.1` in the default model) takes the
+  `behaviour_pins` practices. Present only on a met condition with a non-empty list; the
+  tally, counted and listed ids, states, grades and Steps are unchanged. Additive.
+- the review condition (a criterion on `review_evidence.present`, `layer-7-review.1` in the
+  default model) takes the `review_rules` arms as `evidence` while it is met (#856). The
+  tally, counted and listed ids, states, grades and Steps are unchanged. Additive.
+- a condition may carry `source` (#1274): the base model (`default`, the profile name or the
+  `--levels` file name) or the practice pack its row came from. It is present only when a
+  `--pack` adds `[[rows]]` to the model, and then on every condition. Additive: a result
+  without a pack row is unchanged.
+- the result gains `in_place` (#1334): the practices already in place, in model order, each
+  `{row, level, top, gates, why?}`. A row is listed when every condition of it holds (`top`, at
+  its top level; a hazard condition holds when it reads unmet) or when a gate of a Step already
+  held reads it (`gates`, the gate ids once each). `why` is the condition at `level`'s why,
+  dropped from counts-only output like the conditions' own. Only counted, met conditions make a
+  row `top`: one not measured, excluded, unmet or only listed (config-only, declared, demoted)
+  keeps it out. `step`, `next_step` and the tally are unchanged.
+- a not-measured CI gate (`ci_checks.enforced_check_runs`) or coverage gate
+  (`coverage_gate.enforced_meets_minimum`) condition reports its block's `enforced_basis` token
+  as its `reason` (`included_jobs`, `ci_includes_unresolved`, `unknown_trigger`, ...), where it
+  read `no_value` (issue #1350), so fleet views split the not-measured count by cause. The
+  secrets guard's level 1 condition reads not measured `ci_includes_unresolved` on an unread
+  GitLab include, and a counts-only row keeps its level 2 reason code.
+- the result gains `ceiling_step` and `held_above` (#1374). `ceiling_step` is the highest Step
+  whose gates all hold once `next_step`'s blocking gates are met, every Step between held too;
+  null when `next_step` is null. `held_above` lists the ids of the gates above the current Step
+  that already hold, once each, in Step order; empty when none do. Both read gates only, so
+  `step`, `next_step` and the tally are unchanged.
+- a condition reads `not_applicable` with a `reason` and no `disposition` when a criterion
+  signal's sibling `<leaf>_reason` is in `level_tally.NOT_APPLICABLE_REASONS` (issue #1407):
+  `fewer_than_two_systems` and `no_configured_gates`. It is never counted, is not in
+  `not_measured[]`, and never holds a gate. Any other reason code keeps `not_measured`.
+- the result gains `evidence_coverage` (#1642): `covered`, the evidence classes (`static`,
+  `runtime`, `practice`) a condition read a value of, and `not_covered`, every other class as
+  `{evidence_class, reason}`, with the first not-measured reason among its conditions,
+  `no_condition` or `not_read`. Each condition gains `evidence_classes`, derived from its
+  criteria's input classes through one table (`lib/scoring/evidence_classes.py`): source control
+  is `static` (`ci_executed` included, since the scan reads the CI file, not a run), the
+  execution artifact `runtime`, and platform reads `practice`. Both are tokens, kept in
+  counts-only output. States, grades, the tally and the Step are unchanged.
+- issue #1643: a condition's `evidence_classes` also reads each criterion's `eq_signal`
+  operand, so a condition comparing two signals of different classes names both. No condition
+  of a shipped model uses `eq_signal`, so no shipped result moves.
+- issue #1746, a level result gains `instruction_gaps` while the next Step's instructions gate is
+  unmet: one entry per criterion that does not hold or was not measured, and for claims that do
+  not hold one per printable location, at most five, `{criterion, actual?, limit, file?, line?}`
+  (`lib/scoring/instruction_gaps.py`). No condition, tally or Step changes.
+
 4 (4.0.0 release): three changes since 3.
 - each result gains `tags` (#940): one row per truth tag, every tag of `TRUTH_TAGS` in that
   order, with `conditions`, `countable` (by grade, not a hazard), `set_aside` (countable and

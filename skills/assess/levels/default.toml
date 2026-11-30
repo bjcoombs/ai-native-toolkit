@@ -511,7 +511,7 @@
 #
 # Changing a criterion changes results: bump "version" with every edit.
 # History: skills/assess/changes/history/levels_default.md, newest entry first.
-version = "default-2026.11.24"
+version = "default-2026.11.30"
 
 [[rows]]
 id = "layer-0-instructions"
