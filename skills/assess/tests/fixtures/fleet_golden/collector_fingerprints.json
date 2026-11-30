@@ -42,11 +42,11 @@
     },
     "core.agent_ops": {
       "repos": {
-        "grpa/sub/deep/svc2": "2deb9aab28213bccb9752a7f3b1d0cb848fba126de806e104de9cec6d1b6bfbf",
-        "grpa/svc1": "2deb9aab28213bccb9752a7f3b1d0cb848fba126de806e104de9cec6d1b6bfbf",
-        "grpb/lib1": "794bbb74ee0ba632ac6435050a27514b0db99ed6059962f014e0c679998663c6"
+        "grpa/sub/deep/svc2": "6fcafeaf4050404a83108c63a21c90226f18e54c18c4f1dc76161997e445e708",
+        "grpa/svc1": "6fcafeaf4050404a83108c63a21c90226f18e54c18c4f1dc76161997e445e708",
+        "grpb/lib1": "59ad9c954ff1c3c59ce09c23bb1e2d7d9864d5748d6232e16bcb237b09959c5d"
       },
-      "revision": 7
+      "revision": 8
     },
     "core.agent_outcome": {
       "repos": {

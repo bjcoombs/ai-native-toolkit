@@ -106,6 +106,9 @@ class AgentOpsSummary(TypedDict):
     agent_job_write_access: int | None  # agent jobs with a write scope and no writer split (hazard)
     agent_jobs_least_privilege_reason: NotRequired[str]  # the not-measured code, when null
     agent_job_write_access_reason: NotRequired[str]  # the not-measured code, when null
+    # of those, the jobs only an OWNER, MEMBER or COLLABORATOR can start (#1753); null with the hazard
+    agent_job_write_access_guarded: int | None
+    agent_job_write_access_guarded_reason: NotRequired[str]  # the hazard's code, when null
     # agent jobs that can write files while an instruction or workflow file has no owner (#858)
     agent_instruction_rewrite: int | None
     agent_instruction_rewrite_reason: NotRequired[str]  # the not-measured code, when null
@@ -133,6 +136,8 @@ class AgentJob(TypedDict):
     write_scopes: list[str]  # permission names granted write (``write-all``; ``other`` if unknown)
     split: bool  # writes go through another job: gh-aw safe-outputs, or a job that needs this one
     spend_cap: bool  # max-turns or a budget limit: supporting evidence, never counted
+    # a job-level ``if:`` admits only OWNER, MEMBER or COLLABORATOR (#1753): wording, never counted
+    trusted_author_guard: bool
 
 
 class AgentOpsBlock(TypedDict):

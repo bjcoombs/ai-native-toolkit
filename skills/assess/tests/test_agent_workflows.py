@@ -433,7 +433,7 @@ def test_a_read_only_gh_aw_agent_with_safe_outputs_meets_the_condition(git_repo)
     repo = _repo(git_repo, {".github/workflows/triage.md": GH_AW_SAFE_OUTPUTS})
     assert _jobs(repo) == [{"path": ".github/workflows/triage.md", "job": "agent",
                             "scope": "read_only", "write_scopes": [], "split": True,
-                            "spend_cap": False}]
+                            "spend_cap": False, "trusted_author_guard": False}]
     summary = _summary(repo)
     assert summary["agent_jobs_least_privilege"] is True
     assert summary["agent_job_write_access"] == 0

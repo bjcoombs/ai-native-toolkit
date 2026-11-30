@@ -16,7 +16,7 @@ whys.agent_ops = "Committed allowlists, hooks, sandbox rules and routines make a
 shapes = [
   { path = "agent_ops", type = "lib.counts_only.block_shapes:AgentOpsBlock" },
 ]
-revision = 7
+revision = 8
 unknown_reasons = [
   { code = "agent_workflows_unread", block = "agent_ops", means = "A workflow calls an unread reusable workflow in another repository whose path names an agent. Agent work: a scheduled or event-triggered caller, and no local agent workflow. Job scope: a caller on any trigger without a read-only scope, and no local agent job that settles it.", next_step = "Nothing to change: this reads as not measured until that workflow can be read." },
   { code = "no_agent_jobs", block = "agent_ops", means = "With agent_job_count at 0, no committed workflow job runs an agent, so there is no agent job scope to read.", next_step = "Nothing to change." },
@@ -41,6 +41,7 @@ unknown_reasons = [
   "agent_ops.agent_jobs.write_scopes" = "token"
   "agent_ops.summary.agent_jobs_least_privilege_reason" = "token"
   "agent_ops.summary.agent_job_write_access_reason" = "token"
+  "agent_ops.summary.agent_job_write_access_guarded_reason" = "token"
   "agent_ops.summary.agent_instruction_rewrite_reason" = "token"
   "agent_ops.agent_instruction_rewrite_files" = "path"
   "agent_ops.agent_instruction_rewrite_unread_files" = "path"
@@ -132,7 +133,7 @@ id = "core.cond.agent-job-write-access.1.agent_job_write_access"
 kind = "condition"
 title = "An agent job holds write access"
 key = "agent-job-write-access.1:agent_ops.summary.agent_job_write_access"
-why = "An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of text an outsider wrote, with nothing between the prompt and the write."
+why = "An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of any text in its prompt. A trusted-author guard (an `if:` admitting only OWNER, MEMBER or COLLABORATOR) keeps outsiders from starting it, but a member can still run it on an outsider's issue."
 why_source = "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions"
 fix = "Drop the write scopes from the agent job's `permissions:` and do the writes in a job that `needs:` it, or in gh-aw `safe-outputs:`. A turn or budget cap limits cost, not what the token can do."
 
