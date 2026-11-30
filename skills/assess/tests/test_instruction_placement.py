@@ -17,6 +17,7 @@ from lib.instructions.instruction_placement import (
     analyse_file,
     fence_mask,
     fetch_signals,
+    frontmatter_end,
     scan_instruction_placement,
     split_sections,
 )
@@ -469,3 +470,10 @@ def test_nested_file_about_its_own_subtree_is_not_scoped_elsewhere() -> None:
     [move] = root["relocatable"]
     assert set(move["signals"]) == {"scoped_paths", "long_section"}
     assert move["home"] == {"kind": "nested_instruction_file", "target": "src/CLAUDE.md"}
+
+
+def test_frontmatter_end() -> None:
+    assert frontmatter_end(["---", "name: x", "---", "# A"]) == 3
+    assert frontmatter_end(["---", "name: x"]) == 0
+    assert frontmatter_end(["# A"]) == 0
+    assert frontmatter_end([]) == 0

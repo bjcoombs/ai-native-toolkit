@@ -12,7 +12,7 @@ import pytest
 import yaml
 
 from lib.plain_english import rendered_lines
-from lib.plain_language import RULES_FILE, breaches, check, rules_path
+from lib.plain_language import RULES_FILE, breaches, check, mask_prose, plain, rules_path, split_sentences
 from lib.plain_language_pages import page_lines, pieces
 
 
@@ -129,3 +129,9 @@ def test_the_bundled_rules_file_wins_over_the_deslop_original(tmp_path: Path) ->
     bundled.parent.mkdir(parents=True)
     bundled.write_text("version: 1\n", encoding="utf-8")
     assert rules_path(skill) == bundled
+
+
+def test_public_prose_helpers() -> None:
+    assert plain("**Run** [the guide](x.md).") == "Run the guide."
+    assert mask_prose("Run `a.b; if` [now](x).") == "Run codespan now."
+    assert split_sentences("Run `a. b`. Then stop!", (".", "!")) == ["Run `a. b`.", "Then stop!"]
