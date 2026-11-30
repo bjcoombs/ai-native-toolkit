@@ -323,7 +323,7 @@ Why the signals named here matter:
 
 It reads what an agent needs to work like CI does: the check command its instructions name, the committed setup and a lockfile for each dependency manifest.
 
-Committed agent setup, the check command an instruction file names, lockfiles per manifest, and the CI cap. The CI-duration probe is off in headless runs. A manifest row's note is skipped_library or direct_pins_only. skipped_library is a library whose ecosystem commits no lock: it is listed, and not counted in manifests_total or unlocked_total. direct_pins_only is a Gradle version catalog or NuGet central package management with no lock: it counts as unlocked.
+Committed agent setup, the check command an instruction file names, lockfiles per manifest, and the CI cap. The CI-duration probe is off in headless runs. A manifest row's note is skipped_library, skipped_example or direct_pins_only. skipped_library is a library whose ecosystem commits no lock: it is listed, and not counted in manifests_total or unlocked_total. skipped_example is a manifest under an example, sample or demo folder: it is listed, and not counted either. direct_pins_only is a Gradle version catalog or NuGet central package management with no lock: it counts as unlocked.
 
 - Collector: `core.agent_environment`, reading `repo_root`, `instruction_files`, `agent_harness`, `excludes`.
 - Network: yes, GitHub or GitLab.

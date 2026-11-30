@@ -1,4 +1,4 @@
-"""Does every dependency manifest have its lockfile committed? (issues #514, #786, #927)
+"""Does every dependency manifest have its lockfile committed? (issues #514, #786, #927, #1755)
 
 One row per dependency manifest outside the built-in and ``.assess/config.toml``
 excludes, with the lockfile found for it. Read from the files at HEAD
@@ -20,6 +20,7 @@ excludes, with the lockfile found for it. Read from the files at HEAD
 | ``build.gradle``, ``build.gradle.kts`` (with a ``dependencies`` block, or a Kotlin Multiplatform ``<sourceSet>.dependencies`` block such as ``commonMain.dependencies``, outside ``buildscript``) | ``gradle.lockfile`` beside it, or ``gradle/verification-metadata.xml`` in its directory or a parent (the build root) | ``jvm`` |
 | ``vcpkg.json`` (with dependencies) | a baseline: ``builtin-baseline``, or ``default-registry.baseline`` in an embedded ``vcpkg-configuration`` or a ``vcpkg-configuration.json`` beside it | ``cpp`` |
 | ``conanfile.py``, ``conanfile.txt`` (not a recipe's ``test_package/``) | ``conan.lock`` | ``cpp`` |
+| any manifest above inside an ``example``, ``examples``, ``sample``, ``samples``, ``demo`` or ``demos`` directory (``lib.path_classes.path_class`` reads ``example``) | read as above; listed as ``skipped_example`` and not counted | as above |
 
 A lock is looked for in the manifest's directory and then each parent (a
 workspace root), except the per-project .NET and Gradle locks, which sit beside
@@ -41,6 +42,13 @@ Each row carries a ``note``:
   such libraries alone reads Layer 5 level 2 not measured (``no_manifests``)
   until a not-applicable state exists (#827). A library that commits its lock
   counts as locked as normal.
+- ``skipped_example``: a manifest under an example folder (issue #1755): its
+  path class is ``example`` (``lib.path_classes.EXAMPLE_DIRS``). An example shows
+  how to use the repository, not what it ships, so an unpinned example
+  ``requirements.txt`` does not make the lockfile check unmet. The row keeps its
+  ``locked`` and ``lockfile`` reading and stays in ``manifests``, but
+  ``manifests_total`` and ``unlocked_total`` leave it out, locked or not. A path
+  under a test or fixture folder classes as that first and counts as before.
 - ``direct_pins_only``: an unlocked Gradle project beside a version catalog
   (``gradle/libs.versions.toml`` in its directory or a parent) or an unlocked .NET project under central
   package management (``Directory.Packages.props`` in its directory or a
@@ -71,8 +79,10 @@ from typing import Literal, TypedDict
 from lib.assess_config import is_user_excluded
 from lib.instructions.command_index import RepoIndex
 from lib.docs.doc_graph import is_excluded_path
+from lib.path_classes import path_class
 
-PinNote = Literal["skipped_library", "direct_pins_only"]
+PinNote = Literal["skipped_library", "skipped_example", "direct_pins_only"]
+_SKIPPED: frozenset[PinNote | None] = frozenset({"skipped_library", "skipped_example"})
 
 _NODE_LOCKS = ("package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml",
                "bun.lock", "bun.lockb")
@@ -331,7 +341,7 @@ def _row(index: RepoIndex, rel: str) -> PinRow | None:
 
 
 def pin_rows(index: RepoIndex, excludes: tuple[set[str], list[str]] | None) -> list[PinRow]:
-    """One row per dependency manifest, in path order."""
+    """One row per dependency manifest, in path order; an example folder's reads ``skipped_example``."""
     dirs, pats = excludes if excludes else (set(), [])
     rows: list[PinRow] = []
     for rel in sorted(index.files):
@@ -339,13 +349,15 @@ def pin_rows(index: RepoIndex, excludes: tuple[set[str], list[str]] | None) -> l
             continue
         row = _row(index, rel)
         if row is not None:
+            if path_class(rel) == "example":
+                row["note"] = "skipped_example"
             rows.append(row)
     return rows
 
 
 def counted(pins: list[PinRow]) -> list[PinRow]:
-    """The rows the lockfile check counts: every row but a ``skipped_library``."""
-    return [p for p in pins if p["note"] != "skipped_library"]
+    """The rows the lockfile check counts: every row but a ``skipped_library`` or ``skipped_example``."""
+    return [p for p in pins if p["note"] not in _SKIPPED]
 
 
 def pinning_block(pins: list[PinRow]) -> PinningBlock:

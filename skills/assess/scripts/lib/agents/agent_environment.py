@@ -35,9 +35,10 @@ at HEAD (``lib.instructions.command_index.repo_files``):
   ``exit 0`` or echo lines) is neither an entry point nor a resolved named
   check: the resolver reads it ``unknown`` (#922).
 - ``pinning``: one row per dependency manifest and the lockfile found for it,
-  built by ``lib.pinning`` (the manifest table, the ``skipped_library`` and
-  ``direct_pins_only`` notes). ``manifests_total`` counts the manifests the lock
-  check reads (every row but a ``skipped_library``); ``unlocked_total`` counts
+  built by ``lib.pinning`` (the manifest table, the ``skipped_library``,
+  ``skipped_example`` and ``direct_pins_only`` notes). ``manifests_total`` counts
+  the manifests the lock check reads (every row but a ``skipped_library`` or a
+  ``skipped_example``); ``unlocked_total`` counts
   those with no lock. Layer 5 level 2 reads ``unlocked_total`` (#786), and reads
   not measured (``no_manifests``, ``signal_grades.EMPTY_DENOMINATORS``) when
   ``manifests_total`` is 0, since there is nothing to lock (#927).
@@ -86,7 +87,7 @@ and committed setup or a lockfile per manifest exists. `setup_ready` is the
 setup half of that cap on its own (committed setup, or every counted manifest
 locked, or no manifest). The pinning rows and totals come from `lib.pinning`.
 `pinning.manifests_total` counts the manifests the lock check reads (every row but
-a `skipped_library`) and `pinning.unlocked_total` those with no lock; Layer 5 level 2 of the maturity
+a `skipped_library` or `skipped_example`) and `pinning.unlocked_total` those with no lock; Layer 5 level 2 of the maturity
 model reads `unlocked_total` `eq 0`, and reads not measured (`no_manifests`,
 `signal_grades.EMPTY_DENOMINATORS`, #927) when `manifests_total` is 0, so committed
 setup does not stand in for a lockfile and the named check is read once, by
