@@ -146,3 +146,11 @@ def test_wide_screens_open_details_over_the_gate_cards_not_over_the_line() -> No
     assert "#stage>#sheet{grid-area:1/1/2/8;" in page
     stage = page.split('<div id="stage">', 1)[1].split('<div class="in" id="gates">', 1)[0]
     assert '<div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>' in stage
+
+
+def test_wide_screens_scale_to_fit_the_window_and_redraw_sharp() -> None:
+    page = _page()
+    assert "Math.min(2.5, Math.max(1, Math.min(innerWidth / 1280, innerHeight / 700)))" in page
+    assert "transform:scale(var(--k,1));transform-origin:0 0" in page
+    # the drawing is redrawn at the pixel density times the scale, so it never stretches a smaller bitmap
+    assert "ctx.setTransform(dpr*zoom,0,0,dpr*zoom,0,0);" in page
