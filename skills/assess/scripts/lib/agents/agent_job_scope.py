@@ -35,7 +35,7 @@ read-only and moves writes into a separate job that acts on the agent's output.
 - **Spend cap.** ``max-turns`` / ``max_turns`` or a budget limit in the job: recorded as
   supporting evidence only, never counted.
 - **Trusted-author guard.** A job-level ``if:`` that admits only an OWNER, MEMBER or COLLABORATOR
-  (``lib.agents.agent_job_guard``, #1753); a called job inherits its caller's guard, and a job
+  as the starter of the workflow's events (``lib.agents.agent_job_guard``, #1753); a called job inherits its caller's guard, and a job
   read more than once is guarded only when every reading is. It changes the hazard's wording,
   never its count (maintainer decision on #1753).
 
@@ -58,6 +58,7 @@ from typing import Any
 from lib.agents.agent_job_guard import trusted_author_guard
 from lib.ci.ci_masking import IndentTree, parse_lines, strip_comment
 from lib.ci.ci_step_paths import local_workflow
+from lib.ci.ci_triggers import workflow_events
 from lib.counts_only.block_shapes import AgentJob
 
 READ_ONLY, WRITE, UNDECLARED, UNREAD = "read_only", "write", "undeclared", "unread"
@@ -131,9 +132,9 @@ def _needs(tree: IndentTree, job: int) -> set[str]:
     return {_unquote(tree.lines[k].value) for k in tree.children(key) if tree.lines[k].dash}
 
 
-def _guard(tree: IndentTree, job: int) -> bool:
+def _guard(tree: IndentTree, job: int, events: list[str] | None) -> bool:
     key = _child(tree, job, "if")
-    return key is not None and trusted_author_guard(tree.lines[key].value)
+    return key is not None and trusted_author_guard(tree.lines[key].value, events)
 
 
 def _spend_cap(lines: list[str]) -> bool:
@@ -191,6 +192,7 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
     jobs_key = top.get("jobs")
     jobs = [k for k in tree.children(jobs_key) if tree.lines[k].key] if jobs_key is not None else []
     needs = {job: _needs(tree, job) for job in jobs}
+    events = workflow_events(text)
     scopes: dict[int, Scope] = {}
     for job in jobs:
         key = _child(tree, job, "permissions")
@@ -203,7 +205,7 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
         body = lines[span.start:span.stop]
         name = tree.lines[job].key
         scope, writes = scopes[job]
-        guard = guarded or _guard(tree, job)
+        guard = guarded or _guard(tree, job, events)
         if not signs_of("\n".join(body)):
             if remote_of is not None and remote_of("\n".join(body)):
                 if scope == READ_ONLY:

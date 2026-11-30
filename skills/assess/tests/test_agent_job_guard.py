@@ -69,35 +69,55 @@ def _three(git_repo) -> Path:
                             UNGUARDED: COMMENT_JOB.format(if_line=""), OPENED: OPENED_JOB})
 
 
-@pytest.mark.parametrize("expr", [
-    GUARD,
-    "${{ " + GUARD + " }}",
-    "contains(fromJson('[\"OWNER\", \"MEMBER\"]'), github.event.issue.author_association)",
-    "github.event.comment.author_association == 'OWNER' || github.event.comment.author_association == 'MEMBER'",
-    "'COLLABORATOR' == github.event.review.author_association",
-    "github.event.issue.pull_request && " + GUARD,
-    "(" + GUARD + ") && contains(github.event.comment.body, '@agent')",
-    "'" + GUARD.replace("'", "''") + "'",
-])
-def test_a_literal_trusted_allow_list_reads_guarded(expr: str) -> None:
-    assert trusted_author_guard(expr) is True
+COMMENT = ["issue_comment"]
 
 
-@pytest.mark.parametrize("expr", [
-    "",
-    ">-",
-    "contains(fromJSON('[\"OWNER\",\"CONTRIBUTOR\"]'), github.event.comment.author_association)",
-    "contains(fromJSON('[]'), github.event.comment.author_association)",
-    "!" + GUARD,
-    GUARD + " || github.event_name == 'workflow_dispatch'",
-    "github.event.comment.author_association != 'NONE'",
-    "github.event.comment.author_association == 'OWNER' || github.actor == 'release-bot'",
-    "contains(fromJSON(vars.TRUSTED), github.event.comment.author_association)",
-    "contains(github.event.comment.body, '@agent')",
-    "contains(fromJSON('[\"OWNER\"]'), github.event.comment.user.login)",
+@pytest.mark.parametrize(("expr", "events"), [
+    (GUARD, COMMENT),
+    ("${{ " + GUARD + " }}", COMMENT),
+    (GUARD, ["issue_comment", "workflow_dispatch"]),
+    ("contains(fromJson('[\"OWNER\", \"MEMBER\"]'), github.event.issue.author_association)", ["issues"]),
+    ("github.event.comment.author_association == 'OWNER' || github.event.comment.author_association == 'MEMBER'",
+     COMMENT),
+    ("'COLLABORATOR' == github.event.review.author_association", ["pull_request_review"]),
+    ("github.event.pull_request.author_association == 'MEMBER'", ["pull_request_target"]),
+    ("github.event.issue.pull_request && " + GUARD, COMMENT),
+    ("(" + GUARD + ") && contains(github.event.comment.body, '@agent')", COMMENT),
+    ("'" + GUARD.replace("'", "''") + "'", COMMENT),
 ])
-def test_anything_else_or_unparsed_reads_unguarded(expr: str) -> None:
-    assert trusted_author_guard(expr) is False
+def test_a_literal_trusted_allow_list_reads_guarded(expr: str, events: list[str]) -> None:
+    assert trusted_author_guard(expr, events) is True
+
+
+@pytest.mark.parametrize(("expr", "events"), [
+    ("", COMMENT),
+    (">-", COMMENT),
+    (GUARD, None),
+    (GUARD, ["workflow_dispatch"]),
+    ("contains(fromJSON('[\"OWNER\",\"CONTRIBUTOR\"]'), github.event.comment.author_association)", COMMENT),
+    ("contains(fromJSON('[]'), github.event.comment.author_association)", COMMENT),
+    ("!" + GUARD, COMMENT),
+    (GUARD + " || github.event_name == 'workflow_dispatch'", COMMENT),
+    ("github.event.comment.author_association != 'NONE'", COMMENT),
+    ("github.event.comment.author_association == 'OWNER' || github.actor == 'release-bot'", COMMENT),
+    ("contains(fromJSON(vars.TRUSTED), github.event.comment.author_association)", COMMENT),
+    ("contains(github.event.comment.body, '@agent')", COMMENT),
+    ("contains(fromJSON('[\"OWNER\"]'), github.event.comment.user.login)", COMMENT),
+    # the issue's or pull request's author, not the person who commented or reviewed
+    ("contains(fromJSON('[\"OWNER\"]'), github.event.issue.author_association)", COMMENT),
+    ("contains(fromJSON('[\"OWNER\"]'), github.event.issue.author_association)", ["issues", "issue_comment"]),
+    ("github.event.pull_request.author_association == 'OWNER'", ["pull_request_review"]),
+    ("github.event.issue.author_association == 'OWNER'", ["discussion"]),
+])
+def test_anything_else_or_unparsed_reads_unguarded(expr: str, events: list[str] | None) -> None:
+    assert trusted_author_guard(expr, events) is False
+
+
+def test_a_guard_on_the_issue_author_of_a_comment_job_reads_unguarded(git_repo) -> None:
+    issue_guard = GUARD.replace("comment.author_association", "issue.author_association")
+    repo = _repo(git_repo, {GUARDED: COMMENT_JOB.format(if_line=f"    if: {issue_guard}\n")})
+    (job,) = scan_agent_ops(repo)["agent_jobs"]
+    assert job["trusted_author_guard"] is False
 
 
 def test_a_guarded_job_still_counts_and_is_counted_apart(git_repo) -> None:
