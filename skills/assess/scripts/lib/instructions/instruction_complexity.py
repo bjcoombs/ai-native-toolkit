@@ -15,7 +15,8 @@ fences (``instruction_placement.fence_mask``), skipping headings and blank lines
   its ``parent`` is the nearest enclosing item, by indent;
 - a prose paragraph splits into sentences at ``.``, ``!`` and ``?``
   (``plain_language.split_sentences``: an end mark inside a code span ends none);
-- a table row is one unit; a separator row is none;
+- a table row is one unit, its prose read without the outer pipes so a first cell opening
+  with a directive counts; a separator row and the header row above it are none;
 - a leading blockquote ``>`` is dropped, and a unit with no word character is no unit.
 
 Each unit keeps its source ``text`` (code spans intact, for a caller that keys on
@@ -172,8 +173,11 @@ class _Splitter:
         if _HEADING.match(stripped) or stripped.startswith("|"):
             self.flush()
             self.stack = []
-            if stripped.startswith("|"):
+            if stripped.startswith("|") and _WORD.search(stripped):
                 self.raw.append(_Raw(number, number, stripped, False, None))
+            elif stripped.startswith("|") and self.raw and self.raw[-1].line == number - 1 \
+                    and self.raw[-1].text.startswith("|"):
+                self.raw.pop()  # the header row above a separator labels columns, it is no rule
             return
         match = _ITEM.match(line)
         if match:
@@ -204,7 +208,7 @@ def split_units(text: str) -> list[InstructionUnit]:
     index = {id(r): n for n, r in enumerate(kept)}
     units: list[InstructionUnit] = []
     for raw in kept:
-        prose = mask_prose(raw.text)
+        prose = mask_prose(raw.text.strip("| ") if raw.text.startswith("|") else raw.text)
         conditions = len(_CONDITION.findall(prose))
         parent_raw = splitter.raw[raw.parent] if raw.parent is not None else None
         parent = index.get(id(parent_raw)) if parent_raw is not None else None

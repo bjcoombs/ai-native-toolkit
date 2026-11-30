@@ -175,10 +175,14 @@ def test_ratios_of_no_units_are_null() -> None:
     }
 
 
-def test_table_rows_are_units_and_separators_are_not() -> None:
-    text = "| When | Do |\n|------|----|\n| red | stop |\n"
+def test_table_rows_are_units_and_header_and_separator_rows_are_not() -> None:
+    text = "| When | Do |\n|------|----|\n| red | stop |\n| green | ship |\n"
     units = split_units(text)
-    assert len(units) == 2
+    assert [u.text for u in units] == ["| red | stop |", "| green | ship |"]
+    assert [u.conditions for u in units] == [0, 0]
+    assert file_complexity(text)["ratios"]["conditional_share"] == 0
+    (row,) = split_units("| If red | stop |\n")
+    assert row.conditions == 1
 
 
 @pytest.mark.parametrize("body", [FLAT, THREE_OF_FOUR, (
@@ -219,3 +223,9 @@ def test_item_with_no_words_is_no_unit_and_no_parent() -> None:
 def test_conditional_grandparent_still_nests() -> None:
     text = "- When releasing:\n  - Steps:\n    - if red, stop.\n"
     assert split_units(text)[-1].nested == 1
+
+
+def test_table_row_opening_with_a_directive_is_a_directive() -> None:
+    (row,) = split_units("| Never push to main | always |\n")
+    assert row.directive
+    assert row.text == "| Never push to main | always |"
