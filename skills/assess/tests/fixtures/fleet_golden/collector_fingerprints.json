@@ -422,7 +422,7 @@
         "grpa/svc1": "751f5dcf235403ad9582ae81b0c8a254c24a73e9d8f7285fe8fc69c45a9ccec4",
         "grpb/lib1": "751f5dcf235403ad9582ae81b0c8a254c24a73e9d8f7285fe8fc69c45a9ccec4"
       },
-      "revision": 1
+      "revision": 2
     },
     "core.structure_drift_block": {
       "repos": {

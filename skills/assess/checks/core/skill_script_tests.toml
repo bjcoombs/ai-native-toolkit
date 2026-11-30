@@ -18,7 +18,7 @@ whys.skill_script_tests = "A skill's scripts run with an agent's permissions eve
 shapes = [
   { path = "skill_script_tests", type = "lib.skill_script_tests:SkillScriptTestsBlock" },
 ]
-revision = 1
+revision = 2
   [entries.privacy]
   "skill_script_tests.skills.path" = "path"
   "skill_script_tests.skills.tested_elsewhere" = "path"
