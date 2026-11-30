@@ -907,14 +907,13 @@ def _pick_entry_points(
     docs: list[Path], repo_root: Path, pagerank: dict[str, float], rel: RelFn,
     base_hubs: list[str] | None = None,
 ) -> list[str]:
-    """Entry roots for reachability: root-level README/AGENTS/CLAUDE/index, every
-    convention-loaded doc (`lib.docs.doc_conventions`), the single highest-PageRank
-    declared MOC, plus any `.base` view hub. Falls back to the top doc overall."""
+    """Entry roots: root README/AGENTS/CLAUDE/index, the top-PageRank MOC and `.base` hubs, else
+    the top doc; then every convention-loaded doc, which never stands in for that fallback."""
     entries: list[str] = []
     for d in docs:
         r = d.relative_to(repo_root)
         if ((len(r.parts) == 1 and r.name.lower() in ENTRY_BASENAMES) or is_sphinx_index(d)
-                or is_antora_nav(d, repo_root) or is_convention_loaded(d, repo_root)):
+                or is_antora_nav(d, repo_root)):
             entries.append(rel(d))
     mocs = [(rel(d), pagerank.get(rel(d), 0.0)) for d in docs if _is_declared_moc(d)]
     if mocs:
@@ -928,7 +927,8 @@ def _pick_entry_points(
             entries.append(hub)
     if not entries and pagerank:
         entries.append(max(pagerank, key=lambda k: pagerank[k]))
-    return entries
+    tool_loaded = [rel(d) for d in docs if is_convention_loaded(d, repo_root)]
+    return entries + [e for e in tool_loaded if e not in entries]
 
 
 def _derive_signals(

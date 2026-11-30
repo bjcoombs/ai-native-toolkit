@@ -49,6 +49,17 @@ def test_reachability_action_names_no_convention_loaded_doc(tmp_path: Path) -> N
         f"notes/draft-{x}.md" for x in "abcd"]
 
 
+def test_convention_doc_does_not_displace_the_fallback_entry(tmp_path: Path) -> None:
+    # No root README: the top-PageRank doc stays an entry beside the template.
+    _write(tmp_path, "docs/hub.md", "[a](a.md) [b](b.md) [c](c.md)")
+    for name in "abc":
+        _write(tmp_path, f"docs/{name}.md", "[hub](hub.md)")
+    _write(tmp_path, ".github/pull_request_template.md", "## Summary\n")
+    r = build_doc_graph(tmp_path)
+    assert set(r.entry_points) == {"docs/hub.md", ".github/pull_request_template.md"}
+    assert r.unreachable == []
+
+
 @pytest.mark.parametrize("rel", [
     ".agents/skills/deploy/SKILL.md",
     ".github/skills/review/SKILL.md",

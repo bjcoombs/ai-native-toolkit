@@ -138,5 +138,6 @@ them: `.agents/skills/*/SKILL.md` and `.github/skills/*/SKILL.md`, a
 `PULL_REQUEST_TEMPLATE/*.md` folder in the same three places, `.github/ISSUE_TEMPLATE/*.md`
 and `.github/copilot-instructions.md`. Each is an entry point, so it is never an orphan or
 unreachable, the docs it links count as reachable, and the link-or-delete action never
-names it. A `*` matches one path segment; the match ignores case. Other files under
-`.agents/` and `.github/` are ordinary docs.
+names it. They join after the other entries, so they never displace the top-PageRank doc that
+stands in when a repo has no root entry. A `*` matches one path segment; the match ignores
+case. Other files under `.agents/` and `.github/` are ordinary docs.
