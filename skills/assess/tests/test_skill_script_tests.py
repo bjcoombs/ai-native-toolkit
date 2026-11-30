@@ -233,6 +233,7 @@ def test_same_named_scripts_in_one_skill_get_no_credit(tmp_path: Path) -> None:
     ("tests/test_data.py", "ROWS = [1, 2]\n", True),  # under a tests folder the path decides
     ("web/app.test.ts", "it('renders', () => {});\n", True),
     ("web/app.test.ts", "export const fixture = 1;\n", False),
+    ("web/app.test.ts", "export const isId = (s) => /^\\d+$/.test(s);\n", False),  # RegExp .test(
     ("pkg/x_test.go", "package pkg\n\nfunc TestX(t *testing.T) {}\n", True),
     ("pkg/x_test.go", "package pkg\n\nconst x = 1\n", False),
     ("t/x.bats", "@test \"runs\" {\n  run x\n}\n", True),
@@ -274,6 +275,14 @@ def test_the_list_says_how_many_matches_it_cut(tmp_path: Path) -> None:
     assert skill["tested_elsewhere"] == ["tests/test_reposync_clone.py", "tests/test_reposync_porcelain.py",
                                          "tests/test_a.py"]
     assert skill["tested_elsewhere_cut"] == 3
+
+
+def test_a_name_ranks_first_only_on_whole_tokens(tmp_path: Path) -> None:
+    line = 'X = "skills/a/scripts/run.sh"\n'
+    repo = _plugin(tmp_path, {"skills/a/SKILL.md": SKILL.format("a"), "skills/a/scripts/run.sh": "echo\n",
+                              "tests/test_parser.py": line, "tests/test_runner.py": line, "tests/test_run_x.py": line})
+    (skill,) = scan_skill_script_tests(repo)["skills"]
+    assert skill["tested_elsewhere"] == ["tests/test_run_x.py", "tests/test_parser.py", "tests/test_runner.py"]
 
 
 def test_a_test_named_module_with_no_test_is_a_script_of_its_skill(tmp_path: Path) -> None:

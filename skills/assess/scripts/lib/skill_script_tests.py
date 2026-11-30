@@ -108,7 +108,7 @@ _DEFINES_TEST = {
     ".go": re.compile(r"^func[ \t]+(?:Test|Benchmark|Fuzz|Example)", re.MULTILINE),
     ".bats": re.compile(r"^[ \t]*@test\b", re.MULTILINE),
 }
-_JS_DEFINES_TEST = re.compile(r"\b(?:test|it|describe)(?:\.\w+)?[ \t]*\(")
+_JS_DEFINES_TEST = re.compile(r"(?<![.\w$])(?:test|it|describe)(?:\.\w+)?[ \t]*\(")
 # The affixes stripped from a test file's name before ranking it against the script and skill names.
 _TEST_AFFIX = re.compile(r"^test_|(?:_test|\.test|\.spec)$")
 
@@ -228,10 +228,11 @@ def _test_index(repo: Path, head: str | None, dirs: frozenset[str],
 
 
 def _names_subject(path: Path, subjects: frozenset[str]) -> bool:
-    """Whether a test file's name, without its test affix, names a script or the skill
-    (``test_reposync_clone.py`` for ``reposync.sh``)."""
+    """Whether a test file's name, without its test affix, names a script or the skill as whole
+    ``_``-separated tokens (``test_reposync_clone.py`` for ``reposync.sh``; ``test_runner.py`` does
+    not name ``run.sh``)."""
     stem = _TEST_AFFIX.sub("", path.name.split(".", 1)[0]).lower().replace("-", "_")
-    return any(subject in stem for subject in subjects)
+    return any(re.search(rf"(?:^|_){re.escape(subject)}(?:_|$)", stem) for subject in subjects)
 
 
 def _elsewhere(repo: Path, folder: Path, scripts: list[str],
