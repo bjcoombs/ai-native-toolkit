@@ -129,3 +129,14 @@ node and takes the listed pages in scope as entry points. A listed page that doe
 link of kind `mintlify`. In a doc under the site folder a `/route` link resolves against
 that folder (exact file, `route.mdx`, `route.md`, `route/index.mdx`), and one that matches
 nothing is broken. The full rules and what is not read are in the module docstring.
+
+## Convention-loaded docs (#1745)
+
+`doc_conventions.py` holds one list of paths a tool loads by convention, with no link to
+them: `.agents/skills/*/SKILL.md` and `.github/skills/*/SKILL.md`, a
+`pull_request_template.md` at the root, in `.github/` or in `docs/`, the
+`PULL_REQUEST_TEMPLATE/*.md` folder in the same three places, `.github/ISSUE_TEMPLATE/*.md`
+and `.github/copilot-instructions.md`. Each is an entry point, so it is never an orphan or
+unreachable, the docs it links count as reachable, and the link-or-delete action never
+names it. A `*` matches one path segment; the match ignores case. Other files under
+`.agents/` and `.github/` are ordinary docs.
