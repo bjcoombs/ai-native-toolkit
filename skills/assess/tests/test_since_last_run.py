@@ -537,3 +537,15 @@ def test_counts_only_keeps_the_open_count_and_drops_the_action_text(repo: Path) 
     assert [{k: v for k, v in e.items()} for e in kept["unflagged"]] == [
         {"condition": "layer-5-ci.1", "finding": None, "reason": "condition_met"},
         {"condition": None, "finding": "hidden_coupling", "reason": "finding_clear"}]
+
+
+def test_a_finding_this_run_has_no_row_for_stays_flagged(repo: Path) -> None:
+    """A finding with no derived_findings row was not measured this run (every keyhole finding
+    has a row, empty or not), so the action naming it is never read as cleared."""
+    _finished_but_open(repo)
+    rows = [{"name": "hotspot", "paths": ["pkg/big.py"], "action": "y"}]  # no hidden_coupling row
+    block = since_last_run(_level("met", "unmet"), repo / ".assess", repo, derived_findings=rows)
+    assert block["unflagged"] == []
+    cleared = [{"name": "hidden_coupling", "paths": [], "action": "x"}, *rows]  # a row with no paths: clear
+    block = since_last_run(_level("met", "unmet"), repo / ".assess", repo, derived_findings=cleared)
+    assert [u["finding"] for u in block["unflagged"] or []] == ["hidden_coupling"]

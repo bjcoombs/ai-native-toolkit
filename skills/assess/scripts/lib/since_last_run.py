@@ -40,7 +40,8 @@ this run's publish step overwrites any of them:
 - **still open** (#1793): how many entries of that committed ``actions.json`` are not marked
   done (``still_open``), and in ``unflagged`` those this run no longer flags: the condition an
   entry names now reads met (unmet, for a hazard), or the finding it names (this run's
-  ``derived_findings``) names none of its ``files`` (a path equal to one or under it). An entry
+  ``derived_findings``, a row for it present) names none of its ``files`` (a path equal to one or
+  under it). A finding with no row was not measured this run; an entry
   with nothing read this run to show it stays flagged. Credit stays with ``status: "done"``:
   nothing is marked done or credited, and the line ("Still marked open: N earlier actions, M no
   longer flagged; ...") says so in place of a bare zero. ``None`` on a first run or when the
@@ -337,8 +338,10 @@ def _cleared(entry: Mapping[str, Any], states: Mapping[str, Any], findings: Any)
     if (not isinstance(finding, str) or not isinstance(findings, list) or not isinstance(files, list)
             or not (named := [f for f in files if isinstance(f, str) and f])):
         return None  # nothing read this run to show it: it stays flagged
-    paths = [p for row in findings if isinstance(row, Mapping) and row.get("name") == finding
-             for p in row.get("paths") or [] if isinstance(p, str)]
+    rows = [row for row in findings if isinstance(row, Mapping) and row.get("name") == finding]
+    if not rows:  # every measured finding has a row, empty or not: no row is not measured
+        return None
+    paths = [p for row in rows for p in row.get("paths") or [] if isinstance(p, str)]
     return None if any(_names(p, named) for p in paths) else "finding_clear"
 
 
