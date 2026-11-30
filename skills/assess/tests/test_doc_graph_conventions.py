@@ -81,5 +81,7 @@ def test_other_paths_do_not_match(tmp_path: Path, rel: str) -> None:
     assert not is_convention_loaded(tmp_path / rel, tmp_path)
 
 
-def test_one_list_holds_every_convention() -> None:
-    assert len(CONVENTION_LOADED_GLOBS) == len(set(CONVENTION_LOADED_GLOBS)) == 10
+def test_patterns_are_unique_and_lowercase() -> None:
+    # is_convention_loaded lowercases only the path, so a pattern with a capital never matches.
+    assert len(CONVENTION_LOADED_GLOBS) == len(set(CONVENTION_LOADED_GLOBS))
+    assert all(g == g.lower() for g in CONVENTION_LOADED_GLOBS)
