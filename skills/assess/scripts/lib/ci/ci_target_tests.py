@@ -20,35 +20,48 @@ false, and that null stands in place of the name reading (``target_reading``), s
 - a target that is not ``.PHONY`` and names a tracked file or directory (make may find it up
   to date and run nothing);
 - a script the tree does not hold, or one command run from two directories on a line;
+- an interpreter given a script file (``python tools/run_suite.py``, ``node scripts/run.js``)
+  that its name does not settle: its body is not read (#1834);
 - a prerequisite with no rule in a file with rules the reader cannot name (``$(TESTS):``,
-  ``$(eval ...)``);
+  ``$(eval ...)``, ``.SECONDEXPANSION``, ``.DEFAULT:``), or one that still holds a ``$``;
 - several ``-f`` files, a prerequisite chain deeper than ``_MAX_CHAIN``, or a walk past
   ``_MAX_VISITS`` targets (each target is read once per walk, so shared prerequisites cost no
   more);
 - a just recipe called without an argument it needs;
 - anything ``ci_recipe_files`` leaves unread.
 
+A recipe's committed shell script (``bash tools/run_suite.sh``) is followed through ``runs``
+(``ScriptTree.runs``, resolved from the recipe's directory): a body that fails on a failing
+test reads true (#1834).
+
 Which file is read: the step's ``cd <dir>`` (``cwd``), ``make -C`` / ``-f`` and ``just -d`` /
 ``-f`` pick it. A recipe's ``cd sub && $(MAKE) test`` reads ``sub/``, and ``make -f`` keeps
-the directory make runs in for includes, nested runs and the up-to-date check. The working
-directory a ``working-directory:`` key or an earlier line sets is not on the line, so every
-tracked build file the step may use (the path itself, or the same path under any directory)
-is read, and the readings must agree; a file read in full with no recipe for an asked target
-is not one the step uses.
+the directory make runs in for includes, nested runs and the up-to-date check. With ``exact``
+(a step's settled ``working-directory:``, ``lib.ci.ci_workdirs``, #1834) only the file in that
+directory is read. Otherwise the working directory an earlier line sets is not on the line, so
+every tracked build file the step may use (the path itself, or the same path under any
+directory) is read, and the readings must agree; a file read in full with no recipe for an
+asked target is not one the step uses. When the line is known to start at the step start
+(``prefer_home``: no key, no earlier ``cd``), the readings disagree, and the file in the named
+directory has an explicit recipe for every asked target and reads true, a file that supplies
+one only through a pattern rule is left out (a Sphinx ``docs/Makefile``'s ``%:``); a false or
+null home reading keeps it, so the reading stays null.
 
 A run is not followed when it lists, dry-runs, ignores errors, overrides the environment or
 marks a target done: ``make -n``, ``-i``, ``-q``, ``-e``, ``-o lint``, a long option outside
 ``_MAKE_LONG_FOLLOWED`` (``--dry``), an environment assignment before the runner
 (``MAKEFLAGS=-n make``), or an unknown ``just`` option. ``next_cwd`` gives the directory after
-a ``cd`` segment.
+a ``cd`` segment, and ``settled_commands`` how many of a CI line's commands run before a ``cd``
+the reader cannot settle (``make check && cd "$WORKDIR"`` keeps ``make check``, #1834).
 
 Callers (``lib.ci.ci_lines`` through ``lib.ci.ci_scripts.ScriptTree.target``) use a definite
 reading in place of the name reading, so ``make check`` that runs pytest holds the gate and
 ``make test`` that only lints does not; a null reading keeps the name's.
 
 Inward-only imports: ``lib.ci.ci_action_inputs``, ``lib.ci.check_command``,
-``lib.ci.ci_build_follower``, ``lib.ci.ci_lint_gates``, ``lib.ci.ci_step_paths``,
-``lib.ci.ci_recipe_files``, ``lib.ci.ci_test_command``, ``lib.command_flags``, ``lib.instructions.command_resolver`` and ``lib.script_body``.
+``lib.ci.ci_build_follower``, ``lib.ci.ci_lint_gates``, ``lib.ci.ci_masking``,
+``lib.ci.ci_step_paths``, ``lib.ci.ci_recipe_files``, ``lib.ci.ci_test_command``,
+``lib.command_flags``, ``lib.instructions.command_resolver`` and ``lib.script_body``.
 Tests: ``tests/test_ci_make_targets.py``.
 """
 from __future__ import annotations
@@ -70,7 +83,7 @@ from lib.instructions.command_resolver import command_words
 from lib.ci.ci_masking import split_statements
 from lib.script_body import body_runs
 
-__all__ = ["UNSETTLED_CD", "next_cwd", "target_reading", "target_tests"]
+__all__ = ["UNSETTLED_CD", "next_cwd", "settled_commands", "target_reading", "target_tests"]
 
 _MAX_CANDIDATES = 16
 _MAX_DEPTH = 8
@@ -79,7 +92,9 @@ _ENV_PREFIX = re.compile(r"^\s*[A-Za-z_]\w*=")
 _MAX_VISITS = 2000   # targets read per command; past it the reading is null
 _MAX_CHAIN = 150   # prerequisite depth, well inside Python's recursion limit
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
-UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
+# A path that climbs (cd sub/../.., cd ./../x) is not settled either (#1834).
+UNSETTLED_CD = re.compile(r"(?:^|[;&|({)]\s*|\b(?:then|do|else)\s+)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.|\S*/\.\.(?:[/\"'\s;&|)]|$))"
+                          r"|\s*(?:$|[;&|)]))")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
 # Long make options that leave what runs as the files say; any other one is not followed.
 _MAKE_LONG_FOLLOWED = frozenset({
@@ -92,6 +107,12 @@ _JUST_VALUED = frozenset({"--color", "--set", "-f", "--justfile", "-d", "--worki
 _JUST_FILES = ("justfile", ".justfile")
 
 Verdict = bool | None
+# ``ScriptTree.runs``: does the committed script a command runs, resolved from a directory,
+# fail on a failing test command (#1834)
+ScriptRuns = Callable[[str, Callable[[str], bool], str], bool]
+# An interpreter running a script file: ``python tools/run_suite.py``, ``node scripts/run.js``.
+_INTERPRETERS = frozenset({"python", "python3", "python2", "node", "ruby", "perl", "php", "bun"})
+_SCRIPT_SUFFIX = re.compile(r"\.(?:py|js|mjs|cjs|ts|rb|pl|php)$")
 
 
 def next_cwd(cwd: str | None, words: list[str]) -> str | None:
@@ -100,6 +121,22 @@ def next_cwd(cwd: str | None, words: list[str]) -> str | None:
         return None
     joined = posixpath.normpath(posixpath.join(cwd, words[1]))
     return None if joined == ".." or joined.startswith("../") else "" if joined == "." else joined
+
+
+def settled_commands(text: str) -> int:
+    """How many of ``line_commands(text)`` run before the first ``cd`` the reader cannot settle
+    (``make check && cd "$WORKDIR"`` keeps ``make check``, #1834): all of them with no such
+    ``cd``, none on a line with a loop, function, ``if``, ``case`` or ``{ }`` group (which
+    command runs after the ``cd`` is not read) or when the text before
+    the ``cd`` does not split into the same leading commands."""
+    commands = [c.text for c in line_commands(text)]
+    match = UNSETTLED_CD.search(text)
+    if match is None:
+        return len(commands)
+    if re.search(r"(?:^|[;&|(]\s*)(?:for|while|until|select|function|if|case|\{)(?:\s|$)|\(\s*\)", text):
+        return 0
+    before = [c.text for c in line_commands(text[:match.start()].rstrip(" ;&|("))]
+    return len(before) if before == commands[:len(before)] else 0
 
 
 def _combine(verdicts: list[Verdict]) -> Verdict:
@@ -118,8 +155,9 @@ def _runner(words: list[str]) -> str:
 
 
 class _Walk:
-    def __init__(self, read: ReadLocal, tracked: frozenset[str]) -> None:
-        self.read, self.tracked = read, tracked
+    def __init__(self, read: ReadLocal, tracked: frozenset[str], runs: ScriptRuns | None = None,
+                 prefer_home: bool = False) -> None:
+        self.read, self.tracked, self.runs, self.prefer_home = read, tracked, runs, prefer_home
         self.visits = 0   # targets walked: a shared-prerequisite graph is read once per target
         self.masked = False   # a recipe line ran a test that body_runs cannot show fails it
 
@@ -178,9 +216,11 @@ class _Walk:
             dirs = [posixpath.dirname(p) for p in paths or []]
         if not paths:
             return None
+        home = posixpath.dirname(rel) if named else base
         files = _plausible([parse_makefile(p, self.read, overrides, "" if d == "." else d)
                             for p, d in zip(paths, dirs, strict=True)], targets, exact)
-        return _agree([self._file(f, targets, stack) for f in files])
+        verdicts = [self._file(f, targets, stack) for f in files]
+        return _settle(files, verdicts, targets, home) if self.prefer_home else _agree(verdicts)
 
     def _just(self, args: list[str], cwd: str, exact: bool, stack: frozenset[tuple[str, str]]) -> Verdict:
         options: dict[str, str] = {}
@@ -216,8 +256,10 @@ class _Walk:
             paths = self._candidates(base, _JUST_FILES, exact, fold=True)
         if not paths:
             return None
+        home = posixpath.dirname(rel) if named else base
         files = _plausible([parse_justfile(p, self.read, overrides) for p in paths], positional[:1], exact)
-        return _agree([self._just_file(f, positional, stack) for f in files])
+        verdicts = [self._just_file(f, positional, stack) for f in files]
+        return _settle(files, verdicts, positional[:1], home) if self.prefer_home else _agree(verdicts)
 
     def _just_file(self, file: RecipeFile | None, words: list[str], stack: frozenset[tuple[str, str]]) -> Verdict:
         if file is None:
@@ -268,13 +310,20 @@ class _Walk:
         out += [self._line(file, text, ignored, stack) for text, ignored in recipe.lines]
         return out + [self._prereq(file, p, stack) for p in recipe.after]
 
-    def _plain(self, command: str, directory: str) -> Verdict:
+    def _plain(self, command: str, directory: str, follow: bool = True) -> Verdict:
         """``test_verdict`` of a recipe command; a script the tree does not hold reads null,
-        as a CI line's missing script does (``./scripts/run_tests.sh`` with no such file)."""
+        as a CI line's missing script does (``./scripts/run_tests.sh`` with no such file). A
+        committed shell script whose body fails on a failing test reads true (``runs``, as
+        ``ScriptTree.runs`` reads one on a CI line), and an interpreter running a script file
+        the name does not settle (``python tools/run_suite.py``) reads null, never false (#1834)."""
         path = script_path(command)
         if path is not None and posixpath.normpath(posixpath.join(directory, path)) not in self.tracked:
             return None
-        return test_verdict(command)
+        verdict = test_verdict(command)
+        if verdict is not True and path is not None and self.runs is not None and follow \
+                and self.runs(command, lambda c: test_verdict(c) is True, directory):
+            return True
+        return None if verdict is False and _interpreter_script(command) else verdict
 
     def _up_to_date(self, file: RecipeFile, name: str) -> bool:
         """A make target, not ``.PHONY``, that names a tracked file or directory: make may
@@ -289,7 +338,7 @@ class _Walk:
             if file.kind == "just" and file.recipes[name][0].required:
                 return None   # a bare dependency on a recipe that needs an argument fails
             return self._target(file, name, stack)
-        if UNRESOLVED in name or file.kind == "just" or any(_matches(p, name) for p in file.patterns):
+        if UNRESOLVED in name or "$" in name or file.kind == "just" or any(_matches(p, name) for p in file.patterns):
             return None
         return None if file.dynamic else False   # a file the rule depends on
 
@@ -301,6 +350,7 @@ class _Walk:
             return None   # $(PYTEST) unset, $$PYTEST: the program is not read
         if any(w and _runner(w) for w in commands) and UNSETTLED_CD.search(text):
             return None   # cd "$DIR" && make: which file is not followed
+        follow = UNSETTLED_CD.search(text) is None   # cd "$DIR" && bash tools/ci.sh: not the root script
         places = {(c.text, posixpath.normpath(posixpath.join(file.cwd, c.cwd))) for c in parsed}
         if len(places) > len({text for text, _ in places}):
             return None   # make check; cd svc && make check: one text, two directories
@@ -317,7 +367,7 @@ class _Walk:
                     cache[command] = (True, None)
                     return cache[command]
                 cache[command] = ((True, self.invoke(words, "" if directory == "." else directory, True, stack))
-                                  if words and _runner(words) else (False, self._plain(command, directory)))
+                                  if words and _runner(words) else (False, self._plain(command, directory, follow)))
             return cache[command]
 
         def runs(command: str) -> bool:
@@ -360,21 +410,60 @@ def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool) 
             or all(t in f.recipes or any(_matches(p, t) for p in f.patterns) for t in targets)]
 
 
+def _explicit(file: RecipeFile | None, targets: list[str]) -> bool:
+    """A file read in full with an explicit recipe for every asked target."""
+    return file is not None and not (file.unread or file.dynamic) and all(t in file.recipes for t in targets)
+
+
+def _settle(files: list[RecipeFile | None], verdicts: list[Verdict], targets: list[str], home: str) -> Verdict:
+    """``_agree`` over the candidates; when they disagree and the file in ``home`` (the
+    directory the line names) has an explicit recipe for every asked target and reads true,
+    a candidate that supplies a target only through a pattern rule is left out (a Sphinx
+    ``docs/Makefile`` with its ``%:`` catch-all, #1834). A false or null home reading keeps
+    them, so a catch-all that may run a test never turns not measured into unmet."""
+    agreed = _agree(verdicts)
+    if agreed is not None or not targets:
+        return agreed
+    own = [v for f, v in zip(files, verdicts, strict=True)
+           if f is not None and posixpath.dirname(f.path) == home and _explicit(f, targets)]
+    if own[:1] != [True]:
+        return None
+    # a file the reader could not read (None) stays: its reading is unknown, never dropped
+    return _agree([v for f, v in zip(files, verdicts, strict=True)
+                   if f is None or f.unread or f.dynamic or all(t in f.recipes for t in targets)])
+
+
+def _interpreter_script(command: str) -> bool:
+    """``python tools/run_suite.py``: an interpreter given a script file, whose body is not read."""
+    words = command_words(command)
+    if not words or PurePosixPath(words[0]).name not in _INTERPRETERS:
+        return False
+    for word in words[1:]:
+        if word in ("-m", "-c", "-e", "--eval", "-r", "--require"):
+            return False   # python -m mypy, node -e '...': no script file
+        if not word.startswith("-"):
+            return _SCRIPT_SUFFIX.search(word) is not None
+    return False
+
+
 def _matches(pattern: str, name: str) -> bool:
     head, _, tail = pattern.partition("%")
     return len(name) > len(head) + len(tail) - 1 and name.startswith(head) and name.endswith(tail)
 
 
-def target_reading(text: str, read_local: ReadLocal, tracked: frozenset[str],
-                   cwd: str = "") -> tuple[Verdict, bool]:
+def target_reading(text: str, read_local: ReadLocal, tracked: frozenset[str], cwd: str = "",
+                   runs: ScriptRuns | None = None, exact: bool = False,
+                   prefer_home: bool = False) -> tuple[Verdict, bool]:
     """``(reading, replaces)`` of one ``make`` / ``just`` command: ``replaces`` is true when the
     reading stands in place of the name reading, a null one too (a test the recipe runs but
-    cannot be shown to fail on)."""
+    cannot be shown to fail on). ``exact`` reads only the build file in ``cwd`` (a step's
+    settled ``working-directory:``); ``runs`` reads a recipe's committed script; ``prefer_home``
+    is true when the line is known to run in ``cwd`` (``_settle``)."""
     words = command_words(text)
     if not _runner(words) or is_info_invocation(text) or _ENV_PREFIX.match(text):
         return None, False
-    walk = _Walk(read_local, tracked)
-    verdict = walk.invoke(words, cwd, False, frozenset())
+    walk = _Walk(read_local, tracked, runs, prefer_home)
+    verdict = walk.invoke(words, cwd, exact, frozenset())
     return verdict, verdict is not None or walk.masked
 
 

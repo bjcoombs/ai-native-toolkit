@@ -412,6 +412,7 @@ from lib.ci.ci_masking import mask_lines, unmasked_lines
 from lib.named_check import instruction_words, named_count
 from lib.ci.ci_triggers import Trigger, gitlab_line_triggers, keep, resolve_workflows, workflow_trigger
 from lib.ci.ci_scripts import ScriptTree, runs_missing
+from lib.ci.ci_workdirs import workflow_workdirs
 from lib.instructions.command_index import CI_CONFIG_FILES, ci_config_files, read_config, repo_files
 from lib.dot_source import dot_as_source
 from lib.runner_args import reads_pdm_scripts
@@ -658,6 +659,13 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
     workflows = resolve_workflows(
         {rel: workflow_trigger(texts[rel]) for rel in files if rel not in CI_CONFIG_FILES}, texts)
     present = ScriptTree(root, tracked)
+    # a step's working-directory: settles which build file make / just reads (#1834); a GitLab
+    # line of the same text has none, so it unsettles that text
+    other = [*(texts[rel] for rel in files if rel in CI_CONFIG_FILES),
+             *(f.text for f in (resolution.files if resolution else ())),
+             *([merged.text] if merged.read and merged.text is not None else [])]
+    present.workdirs, present.starts = workflow_workdirs([(read_config(root, rel), texts[rel]) for rel in files if rel not in CI_CONFIG_FILES],
+                                         other, tracked)
     tests: tuple[LineTest, ...] = tuple(
         partial(t, present=present) for t in (_line_runs_check, _line_runs_lint,
                                               instruction_words(runs_missing(_line_runs_check)),
