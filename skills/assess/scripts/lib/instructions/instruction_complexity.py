@@ -12,13 +12,13 @@ build on it). Outside the frontmatter (``instruction_placement.frontmatter_end``
 fences (``instruction_placement.fence_mask``), skipping headings and blank lines:
 
 - a list item (``-``, ``*``, ``+`` or ``1.``) with its continuation lines is one unit;
-  its ``parent`` is the nearest enclosing item, by indent;
+  its ``parent`` is the nearest enclosing item, by indent, that is itself a unit;
 - a prose paragraph splits into sentences at ``.``, ``!`` and ``?``
   (``plain_language.split_sentences``: an end mark inside a code span ends none);
 - a table row is one unit, its prose read without the outer pipes so a first cell opening
   with a directive counts; a separator row and the header row above it are none;
 - a leading blockquote ``>`` is dropped, HTML comments (one line or several) are dropped
-  without ending a paragraph, and a unit with no word character is no unit.
+  without ending a paragraph (an opener inside a code span is text), and a unit with no word character is no unit.
 
 Each unit keeps its ``text`` in ``plain_language.plain`` form, whatever its kind (links
 read as their text, bold marks gone, whitespace collapsed, code spans intact for a
@@ -76,6 +76,8 @@ _QUOTE = re.compile(r"^\s*(?:>\s?)+")
 _WORD = re.compile(r"\w")
 _COMMENT_OPEN = "<!--"
 _COMMENT_CLOSE = "-->"
+# A code span on one line; a comment opener inside one is text, not a comment.
+_SPAN = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)")
 
 
 @dataclass(frozen=True)
@@ -179,7 +181,7 @@ class _Splitter:
                     return "".join(out)
                 line, self.in_comment = line[end + len(_COMMENT_CLOSE):], False
                 continue
-            start = line.find(_COMMENT_OPEN)
+            start = _SPAN.sub(lambda m: " " * len(m.group(0)), line).find(_COMMENT_OPEN)
             if start < 0:
                 out.append(line)
                 break
@@ -237,8 +239,7 @@ def split_units(text: str) -> list[InstructionUnit]:
     for raw in kept:
         prose = mask_prose(raw.text.strip("| ") if raw.text.startswith("|") else raw.text)
         conditions = len(_CONDITION.findall(prose))
-        parent_raw = splitter.raw[raw.parent] if raw.parent is not None else None
-        parent = index.get(id(parent_raw)) if parent_raw is not None else None
+        parent = _kept_parent(splitter.raw, raw, index)
         nested = max(conditions - 1, 0)
         if conditions and _conditional_ancestor(units, parent):
             nested += 1
@@ -247,6 +248,14 @@ def split_units(text: str) -> list[InstructionUnit]:
             conditions, nested, bool(DIRECTIVE.search(prose)),
         ))
     return units
+
+
+def _kept_parent(raw: list[_Raw], unit: _Raw, index: dict[int, int]) -> int | None:
+    """The nearest enclosing item that is a unit: a dropped level is skipped, not the chain's end."""
+    up = unit.parent
+    while up is not None and id(raw[up]) not in index:
+        up = raw[up].parent
+    return index[id(raw[up])] if up is not None else None
 
 
 def _conditional_ancestor(units: list[InstructionUnit], parent: int | None) -> bool:

@@ -243,3 +243,16 @@ def test_every_unit_kind_keeps_text_in_plain_form() -> None:
     text = "See [the docs](./a.md) if **needed**.\n\n- See [the docs](./a.md) `x`.\n\n| [a](b) | c |\n"
     assert [u.text for u in split_units(text)] == [
         "See the docs if needed.", "See the docs `x`.", "| a | c |"]
+
+
+def test_dropped_middle_item_keeps_the_ancestor_chain() -> None:
+    units = split_units("- If red:\n  - ---\n    - when x, stop.\n")
+    assert len(units) == 2
+    assert units[-1].parent == 0
+    assert units[-1].nested == 1
+
+
+def test_comment_opener_inside_a_code_span_opens_no_comment() -> None:
+    units = split_units("Comments open with `<!--`.\n\n- If red, stop.\n")
+    assert len(units) == 2
+    assert file_complexity("Comments open with `<!--`.\n\n- If red, stop.\n")["ratios"]["conditional_share"] == 0.5
