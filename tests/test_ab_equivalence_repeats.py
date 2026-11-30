@@ -330,3 +330,46 @@ def test_judge_prompt_never_names_the_versions_to_the_judge() -> None:
     template = text.split("```text", 1)[1].split("```", 1)[0]
     for word in ("ORIGINAL", "CANDIDATE", "TEACHER", "control", "teacher", "candidate"):
         assert word not in template, word
+
+
+# --- replay of a live run on invented documents ----------------------------
+#
+# tests/fixtures/ab_equivalence_live/ holds the key and the blind judge's
+# marks from one live run of the method (k = 3, Haiku runners, a Sonnet
+# judge) on an invented six-rule release-note skill. `eq` compares the skill
+# with an unchanged copy; `loss` compares it with the copy that drops rule 6
+# ("End the note with the line `Full list: CHANGES.md`"). The documents and
+# the case are in `documents/`.
+
+LIVE = REPO / "tests" / "fixtures" / "ab_equivalence_live"
+
+
+def _live(name: str) -> Dict[str, Any]:
+    key = ab._load_key(json.loads((LIVE / name / "key.json").read_text(encoding="utf-8")))
+    report: Dict[str, Any] = ab.aggregate(key, LIVE / name / "judge")
+    return report
+
+
+def test_live_unchanged_copy_reads_equivalent() -> None:
+    report = _live("eq")
+    case = report["cases"][0]
+    assert case["verdict"] == "equivalent"
+    assert report["summary"]["pass"] is True
+    # The runs did vary: noise was present and the control absorbed it.
+    assert any(b["status"] == "noisy" for b in case["behaviours"])
+
+
+def test_live_removed_rule_is_reported_lost() -> None:
+    report = _live("loss")
+    case = report["cases"][0]
+    assert case["verdict"] == "candidate-regressed"
+    lost = [b for b in case["behaviours"] if b["status"] == "lost"]
+    assert len(lost) == 1
+    assert "Full list: CHANGES.md" in lost[0]["text"]
+    assert (lost[0]["original"], lost[0]["candidate"], lost[0]["control"]) == (3, 0, 3)
+
+
+def test_live_documents_differ_by_one_rule() -> None:
+    original = (LIVE / "documents" / "original.md").read_text(encoding="utf-8").splitlines()
+    removed = (LIVE / "documents" / "one-rule-removed.md").read_text(encoding="utf-8").splitlines()
+    assert [line for line in original if line not in removed] == ["6. End the note with the line `Full list: CHANGES.md`."]

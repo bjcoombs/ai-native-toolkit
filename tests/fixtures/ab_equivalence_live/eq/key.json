@@ -1,0 +1,17 @@
+{
+  "cases": {
+    "K1": {
+      "R1": "control-1",
+      "R2": "control-2",
+      "R3": "candidate-1",
+      "R4": "candidate-3",
+      "R5": "original-3",
+      "R6": "original-2",
+      "R7": "control-3",
+      "R8": "original-1",
+      "R9": "candidate-2"
+    }
+  },
+  "repeats": 3,
+  "seed": 1844
+}
