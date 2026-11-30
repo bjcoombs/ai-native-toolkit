@@ -60,6 +60,8 @@ unit's `subject_code_count` is the staleness row's value, so both blocks report 
 per document. That count covers discovered code files only, while `complexity_summarised`
 sums the join subject over the scored files, so a base doc owning only files discovery
 skips (Lua, say) can report `subject_code_count` 0 with non-zero complexity. `_extract_file_ccn` is the single read of the stats' per-file CCN.
+A doc in an old version tree (`old_version`, #1754) is never a `lying_map`, and a doc matched to a
+directory by name alone reads confidence low upstream, so the low-confidence guard keeps it out.
 """
 from __future__ import annotations
 
@@ -336,7 +338,9 @@ def analyze_doc_complexity_join(
             # stale-hub reporting applies. Leave such a doc unclassified. A
             # provenance verdict is exempt (see has_provenance_verdict).
             low_confidence = confidence == "low" and not has_provenance_verdict
-            if freshness < 0 and not low_confidence:
+            # A page in an old version tree (``old_version``, lib.docs.doc_versions,
+            # #1754) is a frozen release snapshot, not a map of current code.
+            if freshness < 0 and not low_confidence and not doc.get("old_version"):
                 finding = "lying_map"
             elif freshness > 0:
                 finding = "good_contract"

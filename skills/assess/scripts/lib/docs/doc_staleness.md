@@ -42,6 +42,11 @@ A page of only generator directives (`lib.docs.doc_directives`, a mkdocstrings `
 stub with no declared provenance) renders from code at build time: its row carries
 `directive_only: true` and ratio 0, it leaves `measured_docs`, and
 `summary.generator_directive_docs` counts it (#816).
+A doc matched to a code directory by its name alone (`parallel-docs-tree` with a directory
+root, not a module file) reads confidence `low`: a busy directory makes a page beside it read
+stale after a few commits anywhere in it, so the `lying_map` guard leaves it out (#1754). A page
+in an old version tree (`lib.docs.doc_versions`: `docs/vN/` and Docusaurus `versioned_docs/`)
+carries `old_version: true`; the join leaves it out of `lying_map` and it stays in `summary`.
 Paths are repo-relative POSIX (`as_posix`) on every platform. The `modularity` block's `base_doc_dir_ratio`
 is code directories holding a base doc over all code directories; a base doc in a
 directory with no code (`docs/`, `agents/`) counts in neither, so the ratio stays

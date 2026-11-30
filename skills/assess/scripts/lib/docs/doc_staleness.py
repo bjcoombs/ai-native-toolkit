@@ -37,7 +37,9 @@ A base doc is measured against its direct-child code only, and below `MIN_MEASUR
 stale share is null with its reason (#822, `lib.docs.doc_staleness_scale`). A doc in a subtree a
 CI check keeps true is fresh (`kept_true_by`, #852, `lib.ci.docs_kept_true`). Ownership, churn,
 provenance, bulk commits and the summary are covered in the full reference. Docs
-are the doc graph's set, reST and Sphinx `.txt` sources included (#840).
+are the doc graph's set, reST and Sphinx `.txt` sources included (#840). A doc matched to a
+directory by name alone (`parallel-docs-tree`) reads confidence low, and a page in an old
+version tree carries `old_version` (`lib.docs.doc_versions`), both kept out of `lying_map` (#1754).
 Full reference: lib/docs/doc_staleness.md.
 """
 from __future__ import annotations
@@ -57,8 +59,10 @@ from lib.docs.doc_graph import (
     is_excluded_path,
     is_repo_file,
 )
+from lib.docs.doc_modularity import DocModularity, modularity_block
 from lib.docs.doc_ownership import (
     NEAREST_ANCESTOR,
+    PARALLEL_DOCS_TREE,
     REPO_BASELINE,
     SubjectSpec,
     bounded_subject_paths,
@@ -81,6 +85,7 @@ from lib.docs.doc_staleness_scale import (
     rename_events,
     renamed_children_named,
 )
+from lib.docs.doc_versions import old_version_docs
 from lib.docs.parallel_docs import parallel_index
 from lib.history.git_churn import (
     CHURN_WINDOWS,
@@ -130,6 +135,7 @@ class DocStalenessRow(TypedDict):
     provenance: NotRequired[DocProvenance]
     directive_only: NotRequired[bool]
     kept_true_by: NotRequired[KeptTrueBy]  # a CI check keeps its subtree true (#852)
+    old_version: NotRequired[bool]  # a page in an old version tree (#1754)
 
 
 class DocAssociation(TypedDict):
@@ -140,15 +146,6 @@ class DocAssociation(TypedDict):
     docs_mapping_to_code: int
     pct_docs_mapping_to_code: float
     methods: dict[str, int]
-
-
-class DocModularity(TypedDict):
-    module_dir_count: int
-    module_dirs_with_base_doc: int
-    base_doc_dir_ratio: float
-    base_doc_coverage_when_present: float
-    code_file_count: int
-    large_repo: bool
 
 
 class DocStalenessSummary(TypedDict):
@@ -198,11 +195,6 @@ class DocStalenessBlock(TypedDict):
     kept_true: NotRequired[DocsKeptTrueBlock]  # lib.ci.docs_kept_true (#852)
 
 
-# A repo at or above this many hand-written code files is "large" enough that
-# missing modular base docs is a navigability gap rather than needless overhead.
-LARGE_REPO_CODE_FILES = 40
-
-
 @dataclass
 class DocStaleness:
     path: str
@@ -245,6 +237,8 @@ class DocStaleness:
     directive_only: bool = False  # generator-directive page (#816)
     measured_code_count: int = 0  # the files the churn reads (#822)
     renamed_children_named: int = 0
+    name_only_dir: bool = False  # parallel-docs-tree match to a directory (#1754)
+    old_version: bool = False  # lib.docs.doc_versions (#1754)
 
     @property
     def confidence(self) -> str:
@@ -252,9 +246,11 @@ class DocStaleness:
         # stale-ratio computed against it is a coarse proxy. Mark it low so a
         # reader knows to discount before acting on the ranking. A creation-date
         # fallback is low for the same reason: its age is not a content age, and
-        # so is a churn count that could not follow renames or a truncated history.
+        # so is a churn count that could not follow renames or a truncated history,
+        # and a directory matched by its name alone (#1754): a busy directory makes
+        # a page beside it read stale after a few commits anywhere in it.
         if (self.subject_method == "repo-baseline" or self.last_change_basis == "creation"
-                or not self.renames_followed or self.history_truncated):
+                or not self.renames_followed or self.history_truncated or self.name_only_dir):
             return "low"
         return "high"
 
@@ -284,6 +280,8 @@ class DocStaleness:
             d["last_commit_days_bound"] = "lower"
         if self.directive_only:
             d["directive_only"] = True
+        if self.old_version:
+            d["old_version"] = True
         if self.provenance_method:
             d["provenance"] = {
                 "method": self.provenance_method,
@@ -578,6 +576,7 @@ def _doc_row(
         subject_method=method,
         subject_roots=tuple(spec["roots"]),
         subject_match=spec.get("match"),
+        name_only_dir=method == PARALLEL_DOCS_TREE and spec["roots"][0] not in abs_of,
         base_doc_dir=spec["base_dir"],
         subject_paths=tuple(bounded_subject_paths(subject_rels)),
         ratio=ratio,
@@ -596,42 +595,6 @@ def _doc_row(
         else renamed_children_named(d, doc_rel, own_dir, ctx.renames, ctx.clock.epoch(d),
                                     ctx.repo_root),
     )
-
-
-def _modularity(
-    code_files: list[Path], base_doc_dirs: dict[Path, Path],
-    code_dirs: set[Path], pct_code_under_base: float,
-) -> DocModularity:
-    """The size-weighted modularity coverage block."""
-    # Modularity coverage is *size-weighted*: a 200-file service without a base
-    # doc is a real navigability gap, a 3-file utility dir without one isn't.
-    # Counting every code-containing directory equally (the un-weighted ratio
-    # below) penalises nested internal dirs (`services/<x>/internal/`,
-    # `adapters/persistence/`) the same as top-level service roots and pushes
-    # the headline to near-zero on any non-trivial repo. The weighted ratio is
-    # the fraction of *code* (by file count) sitting under a base doc - identical
-    # to `pct_code_under_base_doc`. Both are reported so the denominator stays
-    # auditable.
-    # Numerator and denominator both count code directories only: a base doc in
-    # a directory with no code (`docs/`, `agents/`) documents no module, and
-    # counting it let the ratio exceed 1.0 and move when a README did.
-    module_dirs_with_base = len(code_dirs & base_doc_dirs.keys())
-    module_dir_count = len(code_dirs)
-    base_doc_dir_ratio = module_dirs_with_base / module_dir_count if module_dir_count else 0.0
-    # `pct_code_under_base` reaches 1.0 whenever a single root-level base doc
-    # (a top README) is an ancestor of every code file - it does NOT mean every
-    # module is documented. Reported as `base_doc_coverage_when_present` so it
-    # is never misread as headline coverage; `base_doc_dir_ratio` (fraction of
-    # code-containing dirs that actually hold a base doc) is the headline.
-    return {
-        "module_dir_count": module_dir_count,
-        "module_dirs_with_base_doc": module_dirs_with_base,
-        # Headline first: fraction of code-containing dirs with a base doc.
-        "base_doc_dir_ratio": round(base_doc_dir_ratio, 3),
-        "base_doc_coverage_when_present": round(pct_code_under_base, 3),
-        "code_file_count": len(code_files),
-        "large_repo": len(code_files) >= LARGE_REPO_CODE_FILES,
-    }
 
 
 def analyze_doc_staleness(
@@ -733,11 +696,13 @@ def analyze_doc_staleness(
 
     results: list[DocStaleness] = []
     method_counts: dict[str, int] = {}
+    old_versions = old_version_docs(specs)
     for d in docs:
         doc_rel = d.relative_to(repo_root).as_posix()
         spec = specs[doc_rel]
         method_counts[spec["method"]] = method_counts.get(spec["method"], 0) + 1
         results.append(_doc_row(d, doc_rel, spec, subjects[doc_rel], abs_of, ctx))
+        results[-1].old_version = doc_rel in old_versions
     docs_mapping_to_code = len(docs) - method_counts.get(REPO_BASELINE, 0)
 
     # Association-derivability is itself a Layer 0 signal.
@@ -782,7 +747,7 @@ def analyze_doc_staleness(
             "pct_docs_mapping_to_code": round(pct_docs_mapping, 3),
             "methods": method_counts,
         },
-        "modularity": _modularity(
+        "modularity": modularity_block(
             code_files, base_doc_dirs, code_dirs, pct_code_under_base,
         ),
     }
