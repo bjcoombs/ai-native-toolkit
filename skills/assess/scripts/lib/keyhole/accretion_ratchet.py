@@ -288,7 +288,11 @@ def _numstat_rows(body: str) -> list[tuple[int, int, str, str]]:
 def _accumulate_history(
     repo_top: str, renames: Mapping[str, str] | None = None,
 ) -> dict[str, _FileHistory]:
-    """Per-file growth from :func:`_read_history`, without the commit times."""
+    """Per-file growth from :func:`_read_history`, without the commit times.
+
+    A test seam: the scan calls :func:`_read_history`; the tests read per-file
+    histories through this.
+    """
     return _read_history(repo_top, renames)[0]
 
 
@@ -507,7 +511,8 @@ def scan_accretion_ratchet(
         # we found but mark it unreliable so nothing downstream reads it as a
         # clean bill of health. Same verdict definition as git_churn.
         commit_counts = [h.commit_count for h in histories.values()]
-        reliable = not churn_is_degenerate(commit_counts)
+        degenerate = churn_is_degenerate(commit_counts)
+        reliable = not degenerate
         # Without renames, a moved file's history splits at the move: the
         # result is the --no-renames reading, named rather than passed off as
         # the full one.
@@ -515,11 +520,14 @@ def scan_accretion_ratchet(
             reliable = False
         # A short history passes the degenerate check yet carries too few
         # snapshots to tell a ratchet from ordinary early growth (#1758). A
-        # rename fallback reason, already set, keeps its place.
+        # rename fallback reason, already set, keeps its place, and degenerate
+        # history keeps its empty reason, so a shallow clone still reads as
+        # shallow/squashed (its fix is a full fetch), not as a short history.
         short = _short_history_reason(times)
         if short:
             reliable = False
-            reason = reason or short
+            if not degenerate:
+                reason = reason or short
 
         files: list[AccretionFile] = []
         for path, hist in histories.items():
