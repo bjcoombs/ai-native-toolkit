@@ -2,8 +2,9 @@
 
 ``render_ladder(level, steps)`` draws one rung per Step of the maturity model
 (``levels/default.toml`` ``[[steps]]``), bottom to top, each with its number, its model
-name and one plain sentence of what an agent can do there (``STEP_MEANING``, the one
-table of those sentences; a Step it does not know reads its model name only). Between
+name and one plain sentence of what an agent can do there: the first sentence of the Step's
+``decides`` line in the model (``meaning``, #1779), the same words the report's Step table
+reads, so the two cannot drift; a Step without ``decides`` reads its model name only. Between
 two rungs sits the gate that lifts you to the upper one: the gates the upper Step adds
 over the one below, worded by ``headline.GATE_CHANGE`` ("CI turns red on a broken check"), each marked
 "in place", "not yet", "not measured", "not applicable" or "excluded by owner" from the level result's
@@ -15,7 +16,11 @@ over the level result's ``ceiling_step``, #1333), the Step it reaches carries th
 away" marker and ``data-one-change``, and each gate the result lists in ``held_above`` reads
 "already in place" rather than "in place". Each gate a band names takes its own line
 (``band_height``), so a Step that adds several gates (the cumulative Steps, #1641) stays inside
-the drawing. Nothing is hard-coded about the number of Steps or their gates.
+the drawing. A Step's gates include the gates of the Steps below it, so under the new gates the
+band says how many it carries and from which Steps (``carried_line``: "plus 1 gate carried from
+Step 2, 1 in place"), and the band's ``data-carried`` holds that count: drawn plus carried is
+the top card's "of N Step 3 gates" count (#1779). Nothing is hard-coded about the number of
+Steps or their gates.
 
 ``ladder_in_place`` and ``ladder_caption`` are the report section's opening line and
 caption; the caption reads ``next_step.blockers`` the way the headline's Next line does, so
@@ -27,6 +32,7 @@ Tests: ``tests/test_assess_diagrams_ladder.py``.
 """
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
@@ -44,13 +50,6 @@ LADDER_TITLE = "Where you are on the Steps"
 ALREADY = "already in place"
 ONE_CHANGE = "One change away"
 
-# What an agent can do at each Step, in one plain sentence: the one table of them.
-STEP_MEANING: dict[int, str] = {
-    1: "an agent can read and help with your code",
-    2: "an agent makes changes, and a person reviews each one",
-    3: "agents make changes nobody has to watch",
-    4: "agents run longer loops on their own",
-}
 
 PAD = 16.0
 WIDTH = 680.0
@@ -60,9 +59,37 @@ RUNG_X = PAD + 24.0
 RUNG_W = 500.0
 
 
-def meaning(step: int) -> str:
-    """The plain sentence for a Step, or ``""`` for a Step the table does not know."""
-    return STEP_MEANING.get(step, "")
+def meaning(step: StepDef) -> str:
+    """What an agent can do at a Step: the first sentence of its ``decides`` line, or ``""``
+    for a Step without one (#1779)."""
+    decides = step.get("decides", "").strip()
+    return re.split(r"(?<=[.!?])\s+", decides, maxsplit=1)[0] if decides else ""
+
+
+def carried_gates(steps: Sequence[StepDef], step: int) -> list[StepGate]:
+    """The gates Step ``step`` carries from the Steps below it: its gates ``new_gates`` leaves out."""
+    new = {g["id"] for g in new_gates(steps, step)}
+    by_step = {s["step"]: s for s in steps}
+    return [g for g in by_step[step].get("gates", []) if g["id"] not in new]
+
+
+def _origin(steps: Sequence[StepDef], gate: StepGate) -> int:
+    """The lowest Step whose gates name ``gate``."""
+    return min(s["step"] for s in steps if any(g["id"] == gate["id"] for g in s.get("gates", [])))
+
+
+def carried_line(steps: Sequence[StepDef], step: int, level: LevelResult) -> str:
+    """The band line under the new gates (#1779): how many gates Step ``step`` carries, from
+    which Steps and how many of them are in place; ``""`` when it carries none."""
+    carried = carried_gates(steps, step)
+    if not carried:
+        return ""
+    origins = sorted({_origin(steps, g) for g in carried})
+    where = (f"Step {origins[0]}" if len(origins) == 1
+             else f"Steps {', '.join(str(n) for n in origins[:-1])} and {origins[-1]}")
+    held = sum(1 for g in carried if gate_state(level, g) == "in place")
+    noun = "gate" if len(carried) == 1 else "gates"
+    return f"plus {len(carried)} {noun} carried from {where}, {held} in place"
 
 
 def new_gates(steps: Sequence[StepDef], step: int) -> list[StepGate]:
@@ -78,12 +105,16 @@ def gate_state(level: LevelResult, gate: StepGate) -> str:
     (``level_tally._gate_blocker``): ``not measured``, ``excluded by owner`` (not
     applicable), ``not applicable`` (a scan's ``NOT_APPLICABLE_REASONS`` code, #1407), or
     ``not yet`` (unmet, declined, or absent from the result). Missing
-    evidence never reads as "not yet"."""
+    evidence never reads as "not yet". A gate whose conditions are all met still reads ``not yet``
+    when a met hazard names it in ``blocks``, as the engine blocks it (#828, #1779), so the
+    ladder's in-place counts equal the top card's Holding count."""
     by_id: dict[str, Mapping[str, Any]] = {c["id"]: c for c in level["conditions"]}
     reads = [by_id.get(f"{gate['row']}.{n}", {"state": "unmet"}) for n in range(1, gate["level"] + 1)]
     first = next((read for read in reads if read["state"] != "met"), None)
     if first is None:
-        return "in place"
+        undermined = any(c.get("blocks") == gate["id"] and c["state"] == "met" and c.get("polarity") == "hazard"
+                         for c in by_id.values())
+        return "not yet" if undermined else "in place"
     if scan_not_applicable(first, by_id) is not None:
         return "not applicable"  # a scan's reason, not the owner's (#1407)
     return {"not_measured": "not measured", "not_applicable": "excluded by owner"}.get(first["state"], "not yet")
@@ -109,33 +140,35 @@ def _rung(x: float, y: float, step: StepDef, state: str, one_change: bool = Fals
              f'{paint} stroke-width="2" data-step="{step["step"]}" data-state="{state}"{mark}/>',
              svg.text(x + 14, y + 21, f"Step {step['step']} · {step['name']}", size=14,
                       weight="600", cls=head_cls)]
-    sentence = meaning(step["step"])
+    sentence = meaning(step)
     if sentence:
-        parts.append(svg.text(x + 14, y + 40, sentence[:1].upper() + sentence[1:], size=12, cls=body_cls))
+        parts.append(svg.text(x + 14, y + 40, sentence, size=12, cls=body_cls))
     return parts
 
 
 LINE_H = 16.0
 
 
-def band_height(gates: Sequence[StepGate]) -> float:
-    """A gate band's height: ``GATE_H`` for one gate, one more line for each further gate (#1641)."""
-    return GATE_H + LINE_H * max(len(gates) - 1, 0)
+def band_height(gates: Sequence[StepGate], carried: str = "") -> float:
+    """A gate band's height: ``GATE_H`` for one gate, one more line for each further gate (#1641)
+    and one for the ``carried`` line (#1779)."""
+    return GATE_H + LINE_H * (max(len(gates) - 1, 0) + (1 if carried else 0))
 
 
 def _gate_band(x: float, y: float, gates: Sequence[StepGate], to: int, level: LevelResult,
-               is_next: bool) -> list[str]:
+               is_next: bool, carried: str = "", n_carried: int = 0) -> list[str]:
     """The arrow between two rungs and the gates it needs, one line per gate, so a Step that
     adds several gates (the cumulative Steps, #1641) never runs past the drawing's width."""
     cls = "warn" if is_next else "muted"
     mid = x + 30
-    height = band_height(gates)
-    extra = ' data-next="true"' if is_next else ""
+    height = band_height(gates, carried)
+    extra = (' data-next="true"' if is_next else "") + (f' data-carried="{n_carried}"' if n_carried else "")
     parts = [f'<path d="M{mid:.1f} {y + height - 4:.1f} L{mid:.1f} {y + 8:.1f} M{mid - 6:.1f} {y + 14:.1f} '
              f'L{mid:.1f} {y + 8:.1f} L{mid + 6:.1f} {y + 14:.1f}" fill="none" class="s-{cls}" '
              f'stroke-width="{2.5 if is_next else 1.5}" data-gate-to="{to}"{extra}/>']
     words = [f"{_gate_words(g)} ({_held_state(level, g)})" for g in gates] or ["no new gate"]
     lead = f"{'Next gate' if is_next else 'Gate'}{'s' if len(words) > 1 else ''}: "
+    words += [carried] if carried else []
     top = y + GATE_H / 2 + 4
     for i, line in enumerate(words):
         parts.append(svg.text(mid + 18, top + LINE_H * i, (lead if i == 0 else "") + line + (";" if i < len(words) - 1 else ""),
@@ -168,8 +201,9 @@ def render_ladder(level: LevelResult, steps: Sequence[StepDef]) -> str:
         y += RUNG_H
         if index < len(ordered) - 1:
             gates = new_gates(ordered, n)
-            body += _gate_band(RUNG_X, y, gates, n, level, n == nxt)
-            y += band_height(gates)
+            carried = carried_line(ordered, n, level)
+            body += _gate_band(RUNG_X, y, gates, n, level, n == nxt, carried, len(carried_gates(ordered, n)))
+            y += band_height(gates, carried)
     desc = f"{ladder_in_place(level, ordered)} {ladder_caption(level, ordered)}"
     return svg.document(WIDTH, y + PAD, LADDER_TITLE, desc, body, scope=SCOPES["step-ladder"])
 
@@ -179,12 +213,13 @@ def _name(steps: Sequence[StepDef], step: int) -> str:
 
 
 def ladder_in_place(level: LevelResult, steps: Sequence[StepDef]) -> str:
-    """The section's opening line: the Step reached, its name and what an agent can do there."""
+    """The section's opening line: the Step reached, its name and what an agent can do there
+    (``meaning``), or the name alone for a Step without ``decides``."""
     here = level["step"]
     top = max((s["step"] for s in steps), default=0)
-    sentence = meaning(here) if here is not None else ""
-    tail = f": {sentence}" if sentence else ""
-    return f"{IN_PLACE} Step {here} of {top}, {_name(steps, here or 0)}{tail}."
+    step = next((s for s in steps if s["step"] == here), None)
+    sentence = meaning(step) if step is not None else ""
+    return f"{IN_PLACE} Step {here} of {top}, {_name(steps, here or 0)}." + (f" {sentence}" if sentence else "")
 
 
 def ladder_caption(level: LevelResult, steps: Sequence[StepDef]) -> str:
@@ -211,6 +246,7 @@ def gate_conditions(steps: Sequence[StepDef]) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
-__all__ = ["ALREADY", "LADDER_FILE", "ONE_CHANGE", "LADDER_TITLE", "STEP_MEANING", "band_height", "gate_conditions", "gate_state",
+__all__ = ["ALREADY", "LADDER_FILE", "ONE_CHANGE", "LADDER_TITLE", "band_height", "carried_gates", "carried_line",
+           "gate_conditions", "gate_state",
            "ladder_caption", "ladder_in_place", "meaning", "new_gates", "render_ladder"]
 

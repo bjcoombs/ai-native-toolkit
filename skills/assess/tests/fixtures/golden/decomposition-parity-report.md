@@ -254,7 +254,7 @@ By tag: behaviour 0 of 3 (NOT MEASURED: 4) · contracts 0 of 2 · docs 0 of 2 (N
 
 ## Where you are on the Steps
 
-In place: Step 1 of 4, Assisted: an agent can read and help with your code.
+In place: Step 1 of 4, Assisted. A person writes each change, with help from an agent in the editor.
 
 [![Where you are on the Steps](./step-ladder.svg)](./step-ladder.svg)
 

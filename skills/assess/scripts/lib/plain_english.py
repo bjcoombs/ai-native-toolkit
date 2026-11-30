@@ -11,7 +11,7 @@ and no phrasal verb. ``lint(text)`` returns a ``PlainIssue`` per sentence that b
   their words, matched as whole words, case-insensitively.
 
 ``fixed_lines()`` names every fixed line by source and key: ``headline.GATE_CHANGE`` and
-``GATE_NOUN``, ``top_card.GATE_TASK`` and ``GATE_GAP``, ``assess_diagrams_ladder.STEP_MEANING``,
+``GATE_NOUN``, ``top_card.GATE_TASK`` and ``GATE_GAP``,
 ``keyhole_signals.FINDING_ACTIONS``, ``headline_kinds.DISCLOSURES`` (#1697), and the summary lines and call to action rendered for
 every Step of the default model (``top_card.card_lines``, #1252), so the words as printed
 are checked, not only the tables. ``tests/test_plain_english.py`` asserts the
@@ -26,7 +26,8 @@ and ``whys`` texts are left out: each was approved by the maintainer under #939,
 one is proposed and joins the lint only once approved, by its key in ``APPROVED_WHYS``.
 
 ``rendered_lines()`` (#1735) is every string code renders as prose: ``fixed_lines()``, the
-next-step guidance and measure hints, the shipped models' ``decides`` and ``blind_to`` lines and
+next-step guidance and measure hints, the shipped models' ``decides`` and ``blind_to`` lines (the Step ladder's sentences are the first
+sentences of the Steps' ``decides``, #1779) and
 the prose in the top card's and the fleet page's sources (``lib/plain_language_pages.py``). ``tests/test_plain_english.py`` lints it, and
 ``tests/test_plain_language.py`` applies the plain-language rules file to it
 (``lib/plain_language.py``).
@@ -128,7 +129,6 @@ def _rendered() -> dict[str, str]:
 
 def fixed_lines() -> dict[str, str]:
     """Every fixed user-facing line, keyed ``<source>.<key>``."""
-    from lib.assess_diagrams_ladder import STEP_MEANING
     from lib.scoring.headline import GATE_CHANGE, GATE_NOUN
     from lib.keyhole.keyhole_signals import FINDING_ACTIONS
     from lib.headline_kinds import DISCLOSURES
@@ -136,7 +136,7 @@ def fixed_lines() -> dict[str, str]:
     out: dict[str, str] = {}
     for source, table in (("GATE_CHANGE", GATE_CHANGE), ("GATE_NOUN", GATE_NOUN), ("GATE_TASK", GATE_TASK),
                           ("GATE_GAP", GATE_GAP),
-                          ("STEP_MEANING", STEP_MEANING), ("FINDING_ACTIONS", FINDING_ACTIONS),
+                          ("FINDING_ACTIONS", FINDING_ACTIONS),
                           ("DISCLOSURES", DISCLOSURES)):
         out.update({f"{source}.{k}": str(v) for k, v in table.items()})
     out.update(_rendered())
