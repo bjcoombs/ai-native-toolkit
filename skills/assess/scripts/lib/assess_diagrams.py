@@ -40,10 +40,11 @@ Diagrams, in report order:
   met hazard blocks it) and a border key with no fill (``GATE_KEY``, ``data-key="gate"``)
   sits apart from the fill key (#1766). A bordered square whose gate still blocks the next
   Step (``assess_diagrams_ladder.blocking_gate_conditions``, read from ``next_step.blockers``)
-  draws in the warn colour with ``data-blocking="<Step>"``, a "Warn border" key entry, and
-  the caption names it ("Still blocking Step N: ..."). Each square carries what its
-  ``<title>`` shows as data attributes (#1360): ``data-practice``, ``data-level``,
-  ``data-category-label`` and, when not measured, ``data-reason``.
+  draws dashed (``BLOCKING_DASH``) in the warn colour, so it reads without colour (#1868), with
+  ``data-blocking="<Step>"``, a "Dashed warn border" key entry, and the caption names it
+  ("Still blocking Step N: ..."). Each square carries what its ``<title>`` shows as data
+  attributes (#1360): ``data-practice``, ``data-level``, ``data-category-label`` and, when not
+  measured, ``data-reason``.
 
 A new diagram adds its ``FILE`` and heading to ``HEADINGS``, a builder returning an
 ``AssessDiagram``, and an entry in ``build_diagrams``; it draws its cells, legend and
@@ -131,6 +132,8 @@ GATE_HEADLINE = "Bordered squares decide your Step."
 GATE_RULE = ("A gate holds when its square and every square to its left are met, at any grade, "
              "listed ones too, unless a met hazard blocks it.")
 GATE_KEY = "Bordered: a Step gate's square"
+# the blocking border's dash, so it differs by shape as well as colour (#1868)
+BLOCKING_DASH = "4 2"
 
 
 def style() -> str:
@@ -238,13 +241,14 @@ def _counts(squares: Sequence[WaffleSquare]) -> Counter[str]:
 def _gate_outline(x: float, y: float, gate: str | None = None, size: float = SQ, *,
                   blocks: int | None = None, key: str | None = None) -> str:
     """The Step-gate border drawn around a square (``gate``: the condition id it marks); a gate
-    that still blocks Step ``blocks`` draws in the warn colour with ``data-blocking``; ``key``
+    that still blocks Step ``blocks`` draws dashed in the warn colour with ``data-blocking``; ``key``
     tags a legend swatch, which is a border alone, never a fill state."""
     data = (f' data-gate="{gate}"' if gate is not None else "") + \
         (f' data-blocking="{blocks}"' if blocks is not None else "") + (f' data-key="{key}"' if key else "")
     paint = "s-warn" if blocks is not None else "s-fg"
+    dash = f' stroke-dasharray="{BLOCKING_DASH}"' if blocks is not None else ""
     return (f'<rect x="{x - 3:.1f}" y="{y - 3:.1f}" width="{size + 6:.1f}" height="{size + 6:.1f}" '
-            f'rx="3" fill="none" class="{paint}" stroke-width="2"{data}/>')
+            f'rx="3" fill="none" class="{paint}" stroke-width="2"{dash}{data}/>')
 
 
 def _gate_key(y: float, blocked: Sequence[WaffleSquare], next_step: int | None) -> list[str]:
@@ -254,7 +258,7 @@ def _gate_key(y: float, blocked: Sequence[WaffleSquare], next_step: int | None) 
     if blocked and next_step is not None:
         x = PAD + 25 + svg.text_width(GATE_KEY) + 24
         parts += [_gate_outline(x, y, size=14, blocks=next_step, key="blocking"),
-                  svg.text(x + 22, y + 11, f"Warn border: still blocks Step {next_step} ({len(blocked)})",
+                  svg.text(x + 22, y + 11, f"Dashed warn border: still blocks Step {next_step} ({len(blocked)})",
                            size=12, cls="fg")]
     return parts
 
