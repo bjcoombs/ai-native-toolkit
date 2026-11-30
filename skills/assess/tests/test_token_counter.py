@@ -64,13 +64,22 @@ def test_regex_missing_inside_ctok_falls_back_without_raising(monkeypatch: pytes
     assert count_tokens("abcdefgh") == {"tokens": 2, "family": ESTIMATE_FAMILY}
 
 
-def test_ctok_raising_at_count_time_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("error", [TypeError, ValueError, KeyError, RuntimeError])
+def test_ctok_raising_at_count_time_falls_back(monkeypatch: pytest.MonkeyPatch, error: type[Exception]) -> None:
     _fake_ctok(monkeypatch)
 
     def _raises(text: str, family: str = "3.0") -> int:
-        raise TypeError("version must be a string")
+        raise error("ctok failed")
 
     monkeypatch.setattr(sys.modules["ctok"], "token_count", _raises)
+    assert count_tokens("abcd") == {"tokens": 1, "family": ESTIMATE_FAMILY}
+
+
+def test_ctok_failing_to_load_its_vocabulary_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    def _broken_import(name: str) -> types.ModuleType:
+        raise OSError("vocabulary file missing")
+
+    monkeypatch.setattr(tc.importlib, "import_module", _broken_import)
     assert count_tokens("abcd") == {"tokens": 1, "family": ESTIMATE_FAMILY}
 
 
