@@ -43,7 +43,7 @@ jobs:
       - name: Run Claude Code Review
         id: claude-review
         continue-on-error: true  # advisory: never gates merge (not a required context); the final step turns the check red when the review itself errored so a missed review is visible
-        uses: anthropics/claude-code-action@v1
+        uses: anthropics/claude-code-action@d1f58ad5e6f4d2b79547e63e37c2116064135896  # v1.0.277
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
@@ -66,8 +66,8 @@ jobs:
               floor core, contract gates and canary harness), and the Python
               and bash scripts other skills ship
               under `skills/<name>/scripts/`. It is a PUBLIC repo.
-            - The latest Claude models are the 4.x family (Opus 4.x / Sonnet 4.x /
-              Haiku 4.x) - do not flag these as invalid versions.
+            - Claude model ids change faster than your training data: do not
+              flag Claude model ids as invalid.
             - CI may still be running - check with `gh pr checks ${{ github.event.pull_request.number }}`.
 
           # Opus for review quality. Read-only gh surface plus comment/review posting.
