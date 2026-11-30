@@ -405,7 +405,8 @@ def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool,
             or all(t in f.recipes or any(_matches(p, t) for p in f.patterns) for t in targets)]
     own = [f for f in kept if f is not None and posixpath.dirname(f.path) == home]
     if targets and own and not (own[0].unread or own[0].dynamic) and all(t in own[0].recipes for t in targets):
-        kept = [f for f in kept if f is not None and (f.unread or f.dynamic or all(t in f.recipes for t in targets))]
+        # a file the reader could not read (None) stays: its reading is unknown, never dropped
+        kept = [f for f in kept if f is None or f.unread or f.dynamic or all(t in f.recipes for t in targets)]
     return kept
 
 

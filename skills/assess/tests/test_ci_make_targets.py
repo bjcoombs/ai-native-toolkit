@@ -577,6 +577,12 @@ def test_an_explicit_recipe_beats_a_sphinx_catch_all() -> None:
     assert _target("make html", {"Makefile": "check:\n\tpytest\n", "docs/Makefile": _SPHINX}) is None
 
 
+def test_an_unreadable_candidate_stays_beside_an_explicit_recipe() -> None:
+    """A tracked ``svc/Makefile`` the reader cannot read (a symlink out of the checkout)."""
+    files: dict[str, str] = {"Makefile": "test:\n\truff check .\n"}
+    assert target_tests("make test", _read(files), frozenset({"Makefile", "svc/Makefile"})) is None
+
+
 def test_an_interpreter_script_in_a_recipe_is_not_measured() -> None:
     files = {"Makefile": "check: unit\nunit:\n\tpython tools/run_suite.py\n",
              "tools/run_suite.py": "import pytest\nraise SystemExit(pytest.main())\n"}
