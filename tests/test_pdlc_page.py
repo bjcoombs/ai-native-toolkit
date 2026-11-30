@@ -182,3 +182,19 @@ def test_reset_sits_in_the_control_block_not_the_page_header() -> None:
     block = page.split('<div id="controls">', 1)[1].split('<p id="coach"', 1)[0]
     assert '<button type="button" id="reset" class="close">Reset</button>' in block
     assert "min-height:32px;min-width:58px" in page  # big enough to tap
+
+
+def test_the_load_marker_follows_the_bar_scale() -> None:
+    page = _page()
+    # the bar's scale changes past a load of 3.4; the marker moves with it, so it always sits at a load of 1
+    assert "const scale = 100 / Math.max(3.4, t);" in page
+    assert "$('limit').style.left = scale + '%';" in page
+
+
+def test_a_short_window_scales_the_page_down_and_the_frame_loop_reads_no_style() -> None:
+    page = _page()
+    assert "k = Math.max(.5, k * room / need * .99);" in page
+    assert "#stage{flex:0 0 auto}" in page
+    # the only style read is in measure(); the frame loop uses the colours it stored
+    assert page.count("getComputedStyle(") == 1
+    assert "const cs = getComputedStyle(document.documentElement)" in page
