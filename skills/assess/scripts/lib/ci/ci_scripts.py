@@ -45,8 +45,12 @@ its shebang, and only when git records the file as executable (mode 100755), sin
 upgrades a name reading: ``./ci.sh`` that ends in ``pytest`` reads true; one it cannot show
 keeps the name's reading (``check_target``, or true for ``./test.sh``).
 
-``ScriptTree.target(text, cwd)`` reads a ``make`` or ``just`` line through the recipe it runs
-(``lib.ci.ci_target_tests``, #1819), cached per line and directory.
+``ScriptTree.target(text, cwd, exact)`` reads a ``make`` or ``just`` line through the recipe it
+runs (``lib.ci.ci_target_tests``, #1819), cached per line and directory; ``exact`` reads only
+the build file in ``cwd`` (a step's settled ``working-directory:``, kept in ``workdirs`` by
+``lib.ci.ci_checks`` from ``lib.ci.ci_workdirs``, #1834). A recipe's committed script is read
+with ``runs(text, test, directory)``, its path resolved from the recipe's directory and never
+by suffix.
 
 Inward-only imports: ``lib.ci.ci_step_paths``, ``lib.ci.ci_target_tests``, ``lib.instructions.command_index``,
 ``lib.instructions.command_resolver``, ``lib.docs.doc_graph`` and ``lib.script_body``; never an
@@ -54,6 +58,7 @@ orchestrator.
 """
 from __future__ import annotations
 
+import posixpath
 import subprocess
 from collections.abc import Callable
 from pathlib import Path
@@ -86,7 +91,8 @@ class ScriptTree:
     def __init__(self, root: Path, tracked: frozenset[str]) -> None:
         self._root, self._tracked, self._present = root, tracked, present_in(root, tracked)
         self._modes: dict[str, str] | None = None
-        self._targets: dict[tuple[str, str], tuple[bool | None, bool]] = {}
+        self._targets: dict[tuple[str, str, bool], tuple[bool | None, bool]] = {}
+        self.workdirs: dict[str, str] = {}   # a CI line's settled working-directory (#1834)
 
     def executable(self, path: str) -> bool:
         """Whether git records ``path`` as executable (mode 100755): ``./x`` of a 100644
@@ -98,20 +104,25 @@ class ScriptTree:
     def __call__(self, path: str) -> bool:
         return self._present(path)
 
-    def target(self, text: str, cwd: str = "") -> tuple[bool | None, bool]:
+    def target(self, text: str, cwd: str = "", exact: bool = False) -> tuple[bool | None, bool]:
         """What the Makefile or justfile recipe ``text`` runs says (#1819,
-        ``lib.ci.ci_target_tests.target_reading``): ``(reading, replaces the name reading)``."""
-        key = (text, cwd)
+        ``lib.ci.ci_target_tests.target_reading``): ``(reading, replaces the name reading)``.
+        ``exact`` is true when ``cwd`` is the step's whole working directory (#1834); a
+        recipe's committed script is read through ``runs``."""
+        key = (text, cwd, exact)
         if key not in self._targets:
             self._targets[key] = target_reading(text, local_reader(self._root, self._tracked),
-                                                self._tracked, cwd)
+                                                self._tracked, cwd, runs=self.runs, exact=exact)
         return self._targets[key]
 
-    def runs(self, text: str, test: Callable[[str], bool]) -> bool:
+    def runs(self, text: str, test: Callable[[str], bool], directory: str | None = None) -> bool:
         """Whether the script ``text`` runs, at its exact tracked path, provably fails on a
-        failing ``test`` command (``lib.script_body``); false when its body is not read."""
+        failing ``test`` command (``lib.script_body``); false when its body is not read. With
+        ``directory`` (a Makefile or justfile recipe's, #1834) the path resolves from there."""
         path = script_path(text)
-        if path is None or path not in self._tracked or any(
+        if path is not None and directory is not None:
+            path = posixpath.normpath(posixpath.join(directory, path))
+        if path is None or path not in self._tracked or directory is None and any(
                 rel.endswith("/" + path) for rel in self._tracked):
             return False   # cd svc && ./ci.sh may run svc/ci.sh: only an unambiguous path is read
         body = read_script(self._root, path)   # never a symlink out of the checkout (#799)

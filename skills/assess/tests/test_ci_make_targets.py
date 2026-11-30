@@ -14,6 +14,7 @@ import pytest
 from lib.ci.ci_checks import CiChecksBlock, scan_ci_checks
 from lib.ci.ci_target_tests import target_tests
 from lib.ci.ci_test_command import test_verdict as verdict
+from lib.ci.ci_workdirs import step_workdirs, workflow_workdirs
 
 _LINT_AND_TEST = "check: lint test\n\nlint:\n\truff check .\n\ntest:\n\tpytest -q\n"
 _LINT_ONLY = "check: lint types\n\nlint:\n\t@ruff check .\n\ntypes:\n\tmypy src\n"
@@ -294,8 +295,11 @@ def test_a_just_parameter_shadows_a_variable() -> None:
     assert _target("just test x", files) is None
 
 
-def test_dune_runtest_is_unread() -> None:
-    assert verdict("dune runtest") is None
+@pytest.mark.parametrize(("text", "expected"), [
+    ("dune runtest", True), ("dune test", True), ("dune build @runtest", True), ("dune build", False),
+    ("dune fmt", False), ("dune exec ./main.exe", None)])
+def test_dune_is_classified(text: str, expected: bool | None) -> None:
+    assert verdict(text) is expected
 
 
 # Review of #1832, third round: a candidate that may supply the target stays in the reading.
@@ -499,3 +503,118 @@ def test_a_bare_dependency_that_needs_arguments_is_unread() -> None:
     assert _target("just check", files) is None
     optional = {"justfile": "check: needs\n  pytest\n\nneeds arg='x':\n  echo {{arg}}\n"}
     assert _target("just check", optional) is True
+
+
+# #1834: readings #1832 left null or unmet where a closer reading settles them.
+_SPHINX = ("SPHINXBUILD ?= sphinx-build\nSOURCEDIR = source\nBUILDDIR = build\n"
+           ".PHONY: help Makefile\nhelp:\n\t@$(SPHINXBUILD) -M help \"$(SOURCEDIR)\" \"$(BUILDDIR)\"\n"
+           "%: Makefile\n\t@$(SPHINXBUILD) -M $@ \"$(SOURCEDIR)\" \"$(BUILDDIR)\" $(SPHINXOPTS) $(O)\n")
+
+
+def test_a_step_working_directory_picks_the_makefile(tmp_path: Path) -> None:
+    files = {"Makefile": _LINT_AND_TEST, "examples/Makefile": _LINT_ONLY}
+    block = _scan(tmp_path, files, "run: make check\n        working-directory: examples")
+    assert (block["enforced_test_runs"], block["test_basis"]) == (False, "no_test_command")
+
+
+def test_a_job_default_working_directory_picks_the_makefile(tmp_path: Path) -> None:
+    files = {"Makefile": _LINT_ONLY, "svc/Makefile": _LINT_AND_TEST, ".github/workflows/ci.yml": (
+        "on: [pull_request]\njobs:\n  ci:\n    runs-on: ubuntu-latest\n"
+        "    defaults:\n      run:\n        working-directory: ./svc\n"
+        "    steps:\n      - run: make check\n")}
+    block = scan_ci_checks(_write(tmp_path, files))
+    assert (block["enforced_test_runs"], block["test_basis"]) == (True, "enforced_test")
+
+
+def test_one_line_under_two_working_directories_is_not_settled(tmp_path: Path) -> None:
+    files = {"Makefile": _LINT_AND_TEST, "examples/Makefile": _LINT_ONLY}
+    block = _scan(tmp_path, files, "run: make check\n        working-directory: examples", "run: make check")
+    assert block["enforced_test_runs"] is None
+
+
+def test_an_expression_working_directory_is_not_settled(tmp_path: Path) -> None:
+    files = {"Makefile": _LINT_AND_TEST, "examples/Makefile": _LINT_ONLY}
+    block = _scan(tmp_path, files, "run: make check\n        working-directory: ${{ matrix.dir }}")
+    assert block["enforced_test_runs"] is None
+
+
+def test_a_working_directory_with_no_tracked_files_is_not_settled(tmp_path: Path) -> None:
+    """A checkout under ``path: app`` with ``working-directory: app``: the root Makefile runs."""
+    block = _scan(tmp_path, {"Makefile": _LINT_AND_TEST}, "run: make check\n        working-directory: app")
+    assert block["enforced_test_runs"] is True
+
+
+@pytest.mark.parametrize(("workflow", "expected"), [
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: ./svc/\n", [("make check", "svc")]),
+    ("jobs:\n  a:\n    steps:\n      - working-directory: .\n        run: |\n          make lint\n          make check\n",
+     [("make lint", ""), ("make check", "")]),
+    ("defaults:\n  run:\n    working-directory: svc\njobs:\n  a:\n    steps:\n      - run: make check\n",
+     [("make check", "svc")]),
+    ("jobs:\n  a:\n    defaults:\n      run:\n        working-directory: svc\n    steps:\n"
+     "      - run: make check\n        working-directory: lib\n", [("make check", "lib")]),
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n", [("make check", None)]),
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: ../up\n", [("make check", None)]),
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: /abs\n", [("make check", None)]),
+])
+def test_step_workdirs(workflow: str, expected: list[tuple[str, str | None]]) -> None:
+    assert step_workdirs(workflow) == expected
+
+
+def test_workflow_workdirs_keeps_agreeing_held_directories() -> None:
+    flows = ["jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: svc\n"
+             "      - run: make lint\n        working-directory: svc\n"]
+    tracked = frozenset({"svc/Makefile"})
+    assert workflow_workdirs(flows, [], tracked) == {"make check": "svc", "make lint": "svc"}
+    assert workflow_workdirs(flows, ["test:\n  script:\n    - make lint\n"], tracked) == {"make check": "svc"}
+    assert workflow_workdirs(flows, [], frozenset({"Makefile"})) == {}
+
+
+def test_an_explicit_recipe_beats_a_sphinx_catch_all() -> None:
+    files = {"Makefile": "check: lint test\nlint:\n\truff check .\ntest:\n\tpytest\n", "docs/Makefile": _SPHINX}
+    assert _target("make check", files) is True
+    # the exact-directory file without a recipe for the target keeps the pattern candidate
+    assert _target("make html", {"Makefile": "check:\n\tpytest\n", "docs/Makefile": _SPHINX}) is None
+
+
+def test_an_interpreter_script_in_a_recipe_is_not_measured() -> None:
+    files = {"Makefile": "check: unit\nunit:\n\tpython tools/run_suite.py\n",
+             "tools/run_suite.py": "import pytest\nraise SystemExit(pytest.main())\n"}
+    assert _target("make check", files) is None
+    assert _target("make check", {**files, "Makefile": "check:\n\tnode tools/run.js\n", "tools/run.js": ""}) is None
+
+
+def test_a_recipe_shell_script_is_followed(tmp_path: Path) -> None:
+    files = {"Makefile": ".PHONY: check unit\ncheck: unit\nunit:\n\tbash tools/run_suite.sh\n",
+             "tools/run_suite.sh": "set -e\npytest -q\n"}
+    block = _scan(tmp_path, files, "run: make check")
+    assert (block["enforced_test_runs"], block["test_basis"]) == (True, "enforced_test")
+
+
+def test_a_missing_script_beside_a_followed_target_is_compared_per_command(tmp_path: Path) -> None:
+    files = {"Makefile": "test:\n\truff check .\n"}
+    block = _scan(tmp_path, files, "run: make test && ./scripts/setup.sh")
+    assert (block["enforced_test_runs"], block["test_basis"]) == (False, "no_test_command")
+
+
+def test_dune_runtest_in_a_recipe_holds() -> None:
+    assert _target("make check", {"Makefile": "check:\n\tdune runtest\n"}) is True
+
+
+@pytest.mark.parametrize(("makefile", "expected"), [
+    (".SECONDEXPANSION:\nT = test\ncheck: $$(T)\ntest:\n\tpytest\n", (True, None)),
+    (".DEFAULT:\n\tpytest\ncheck: unit\n", (None,)),
+    ("check: $$(T)\n\truff check .\n", (None,)),
+])
+def test_second_expansion_and_default_rules_are_not_read_as_files(
+        makefile: str, expected: tuple[bool | None, ...]) -> None:
+    assert _target("make check", {"Makefile": makefile}) in expected
+
+
+def test_commands_before_an_unsettled_cd_are_followed(tmp_path: Path) -> None:
+    block = _scan(tmp_path, {"Makefile": ".PHONY: check\ncheck:\n\tpytest\n"}, 'run: make check && cd "$WORKDIR"')
+    assert (block["enforced_test_runs"], block["test_basis"]) == (True, "enforced_test")
+
+
+def test_commands_after_an_unsettled_cd_are_not_followed(tmp_path: Path) -> None:
+    block = _scan(tmp_path, {"Makefile": "check:\n\truff check .\n"}, 'run: cd "$WORKDIR" && make check')
+    assert block["enforced_test_runs"] is None

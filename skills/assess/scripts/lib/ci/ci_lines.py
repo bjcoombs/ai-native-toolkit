@@ -30,7 +30,7 @@ from lib.ci.check_command import (
 from lib.ci.ci_compound import compound_core
 from lib.ci.ci_lint_gates import line_commands
 from lib.ci.ci_scripts import Present, ScriptTree, committed, runs_missing, script_runs
-from lib.ci.ci_target_tests import UNSETTLED_CD
+from lib.ci.ci_target_tests import next_cwd, settled_commands
 from lib.ci.ci_test_command import is_test_command, may_test_action, test_verdict
 from lib.command_flags import maven_skips_tests
 from lib.instructions.command_index import ci_line_text
@@ -141,14 +141,20 @@ def _line_may_check(line: str, *, script_item: bool = True) -> bool:
 def _test_readings(line: str, present: Present | None) -> list[tuple[str, bool | None, bool]]:
     """``(command, reading, followed)`` per command of one CI line: ``test_verdict``, or the
     recipe a ``make`` / ``just`` command runs where ``present`` can read it (#1819,
-    ``ScriptTree.target``), from the directory an earlier ``cd`` on the line sets (``Command.cwd``);
-after a ``cd`` the reader cannot settle no recipe is followed."""
+    ``ScriptTree.target``), from the directory an earlier ``cd`` on the line sets (``Command.cwd``)
+    under the step's settled ``working-directory:`` (``ScriptTree.workdirs``, read as the whole
+    directory, #1834); after a ``cd`` the reader cannot settle no recipe is followed
+    (``ci_target_tests.settled_commands``: the commands before it are)."""
     out: list[tuple[str, bool | None, bool]] = []
-    unsettled = UNSETTLED_CD.search(ci_line_text(line)) is not None   # cd "$DIR", cd /x
-    for c in line_commands(line):
-        cwd = None if unsettled else c.cwd
+    text = ci_line_text(line)
+    settled = settled_commands(text)   # cd "$DIR", cd /x: later commands are not followed
+    tree = present if isinstance(present, ScriptTree) else None
+    workdir = tree.workdirs.get(text) if tree is not None else None
+    for i, c in enumerate(line_commands(line)):
+        cwd = (None if i >= settled else c.cwd if workdir is None
+               else next_cwd(workdir, ["cd", c.cwd]) if c.cwd else workdir)
         reading = test_verdict(c.text)
-        followed, replaces = (present.target(c.text, cwd) if isinstance(present, ScriptTree)
+        followed, replaces = (tree.target(c.text, cwd, workdir is not None) if tree is not None
                               and cwd is not None else (None, False))
         out.append((c.text, followed if replaces else reading, replaces))
     return out
@@ -168,9 +174,13 @@ def _line_runs_test(line: str, *, script_item: bool = True, present: Present | N
 
 def _line_missing_test(line: str, *, script_item: bool = True, present: Present | None = None) -> bool:
     """A line that runs tests only through a script the tree does not hold (#937,
-    ``ci_scripts.runs_missing``); a followed recipe that runs none is not a missing script (#1819)."""
+    ``ci_scripts.runs_missing``), compared per command: the missing script itself is the one
+    that would run the test (#1834). A followed recipe that runs none is not a missing script (#1819)."""
     return (runs_missing(_line_runs_test)(line, script_item=script_item, present=present)
-            and any(not committed(c.text, present) for c in line_commands(line)))
+            # compared per command (#1834): make test && ./scripts/setup.sh, whose make test
+            # follows to a lint-only recipe, runs no test through the missing script
+            and any(not committed(c.text, present) and _line_runs_test(c.text)
+                    for c in line_commands(line)))
 
 
 def _line_may_test(line: str, *, script_item: bool = True, present: Present | None = None) -> bool:

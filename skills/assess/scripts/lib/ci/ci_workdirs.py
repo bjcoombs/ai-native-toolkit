@@ -1,0 +1,114 @@
+"""The working directory a GitHub workflow step's ``run:`` lines start in (issue #1834).
+
+``step_workdirs(text)`` maps each ``run:`` command line of one workflow (its ``ci_line_text``)
+to the directory the step's ``working-directory:`` key names, or the nearest
+``defaults.run.working-directory`` of its job or of the workflow, as a repository-relative path
+(``""`` for the root). A line with no such key, or with one the reader cannot settle (an
+expression, an absolute path, ``~``, a ``$`` variable, a path above the checkout), maps to
+None. ``settled_workdirs(occurrences)`` (``workflow_workdirs`` over a scan's CI texts, continuations
+joined) keeps only the lines whose every occurrence across
+the CI files maps to the same settled directory: one text read under two directories, or once
+with none (a GitLab job, a step with no key), is not settled, so the reader falls back to every
+build file the line may use, and so is a directory that holds no tracked file.
+
+``lib.ci.ci_lines`` reads a settled directory as the step's whole working directory, so a
+``make check`` there reads only that directory's Makefile (``lib.ci.ci_target_tests``). The
+key settles where the step starts, not where the repository is checked out: a checkout under
+``path:`` leaves the build file untracked at the joined path, and the reading is null.
+
+Inward-only imports: ``lib.ci.ci_continuations``, ``lib.ci.ci_masking`` (the YAML line reader) and
+``lib.instructions.command_index``. Tests: ``tests/test_ci_make_targets.py``.
+"""
+from __future__ import annotations
+
+import posixpath
+from collections.abc import Iterable
+
+from lib.ci.ci_continuations import join_continued
+from lib.ci.ci_masking import IndentTree, parse_lines
+from lib.instructions.command_index import ci_line_text
+
+__all__ = ["settled_workdirs", "step_workdirs", "workflow_workdirs"]
+
+_BLOCK = ("|", ">")
+
+
+def _directory(value: str) -> str | None:
+    """A ``working-directory:`` value as a repository-relative path, or None when not settled."""
+    value = value.strip().strip("\"'")
+    if not value or value.startswith(("/", "~")) or "$" in value or "\\" in value:
+        return None
+    joined = posixpath.normpath(value)
+    if joined == ".." or joined.startswith("../"):
+        return None
+    return "" if joined == "." else joined
+
+
+def _key(tree: IndentTree, keys: list[int], name: str) -> int | None:
+    return next((k for k in keys if tree.lines[k].key == name), None)
+
+
+def _defaults(tree: IndentTree, keys: list[int]) -> int | None:
+    """The ``defaults: run: working-directory:`` key line under one mapping, if any."""
+    defaults = _key(tree, keys, "defaults")
+    run = _key(tree, tree.children(defaults), "run") if defaults is not None else None
+    return _key(tree, tree.children(run), "working-directory") if run is not None else None
+
+
+def _workdir(tree: IndentTree, run: int) -> tuple[bool, str | None]:
+    """``(keyed, directory)`` for the step whose ``run:`` key is line ``run``."""
+    found = _key(tree, tree.siblings[tree.mapping_of[run]], "working-directory")
+    for ancestor in tree.ancestors(run):
+        if found is not None:
+            break
+        if ancestor in tree.mapping_of:
+            found = _defaults(tree, tree.siblings[tree.mapping_of[ancestor]])
+    if found is None:
+        return False, None
+    return True, _directory(tree.lines[found].value)
+
+
+def step_workdirs(text: str) -> list[tuple[str, str | None]]:
+    """``(command line, directory)`` per ``run:`` line of one workflow (module docstring)."""
+    lines = text.splitlines()
+    tree = IndentTree(parse_lines(lines))
+    out: list[tuple[str, str | None]] = []
+    for i, line in enumerate(tree.lines):
+        if not line.structural or line.key != "run" or not line.value or i not in tree.mapping_of:
+            continue   # defaults: run: (a mapping, no command)
+        _, directory = _workdir(tree, i)
+        body = [i] if line.value and not line.value.startswith(_BLOCK) else [
+            j for j in tree.subtree(i) if j != i]
+        out += [(t, directory) for t in (ci_line_text(lines[j]) for j in body) if t]
+    return out
+
+
+def settled_workdirs(occurrences: Iterable[tuple[str, str | None]]) -> dict[str, str]:
+    """The lines whose every occurrence names the same settled directory (module docstring)."""
+    seen: dict[str, set[str | None]] = {}
+    for text, directory in occurrences:
+        seen.setdefault(text, set()).add(directory)
+    out: dict[str, str] = {}
+    for text, dirs in seen.items():
+        only = next(iter(dirs))
+        if len(dirs) == 1 and only is not None:
+            out[text] = only
+    return out
+
+
+def workflow_workdirs(workflows: Iterable[str], others: Iterable[str],
+                      tracked: frozenset[str]) -> dict[str, str]:
+    """``settled_workdirs`` over GitHub ``workflows`` and other CI texts (``others``: GitLab
+    files, includes, a merged configuration), whose lines name no directory. A directory that
+    holds no ``tracked`` file is not settled: the repository may be checked out under a
+    ``path:`` (``working-directory: app`` for a checkout at ``app/``)."""
+    occurrences = [o for text in workflows for o in step_workdirs(join_continued(text))]
+    occurrences += [(ci_line_text(line), None) for text in others for line in join_continued(text).splitlines()]
+    dirs = {posixpath.dirname(p) for p in tracked}
+    held = {d for p in dirs for d in _parents(p)}
+    return {t: d for t, d in settled_workdirs(o for o in occurrences if o[0]).items() if d in held}
+
+
+def _parents(path: str) -> list[str]:
+    parts = path.split("/") if path else []
+    return [""] + ["/".join(parts[:i]) for i in range(1, len(parts) + 1)]
