@@ -56,6 +56,7 @@ happens) and folds its hidden-seam direction into the `hidden_coupling` finding,
 Tier 1 result for `assess_core` to serialise into the `structure_drift` run-context block - so
 structure-drift findings flow through this barrier rather than being assembled in the orchestrator.
 `integrate` itself only sequences named steps: `_prepare_commit_sets` (parse, rename-fold,
+drop every `.assess/` path so the tool's own outputs never reach the behaviour block (#1783),
 scope), `_integrate_blocks` (the four `_safe_block` builds), one `_*_paths` helper per finding
 that needs more than a list comprehension, `_finding_path_inputs` (the `assemble_findings`
 input, with the degenerate-churn gate on `_CHURN_DERIVED_FINDINGS`) and `_filter_findings`

@@ -39,7 +39,8 @@ chained through in sequence or across sibling branches; then any source name tha
 again in the working tree is left out), and `complete`, False when git could not be read so an empty map is
 never mistaken for "no renames"; `events` keeps each rename with its author time, which doc
 staleness reads for renamed direct children (#822). `fold_renames` rewrites the commit sets through `paths`,
-so history made before a rename counts under the current path. `repo_top` is the shared
+so history made before a rename counts under the current path. `drop_own_outputs` removes
+every path under an `.assess` directory, the tool's own outputs, from the commit sets (#1783). `repo_top` is the shared
 `git rev-parse --show-toplevel` helper; the git-log readers take an optional `top` so a
 caller that already resolved it skips the extra subprocess. Both readers pin `-M` and
 `core.quotepath=false`, so rename detection ignores the user's `diff.renames` and
@@ -59,6 +60,7 @@ from typing import TypedDict
 
 from lib.agent_identity import AI_EMAIL_HINTS as AI_EMAIL_HINTS
 from lib.agent_identity import coauthors_have_agent, identity_is_agent
+from lib.assess_config import ASSESS_DIR
 from lib.run_context_types import CoChangePair as CoChangePair
 
 # Cap every git call so a stuck invocation (huge repo, lock contention, a hung
@@ -270,6 +272,18 @@ def fold_renames(
         {Path(rename_map.get(f.as_posix(), f.as_posix())) for f in files}
         for files in commit_sets
     ]
+
+
+def drop_own_outputs(commit_sets: list[set[Path]]) -> list[set[Path]]:
+    """Remove every path with an ``.assess`` component from each commit's file-set.
+
+    ``.assess/`` holds what ``/assess`` writes, so a repository that commits it
+    would feed each run's artifacts back in as co-change evidence about the tool
+    itself (#1783). Matching any component also covers a unit's own
+    ``<unit>/.assess/``. A commit left with no files stays as an empty set, the
+    shape a merge commit already has, so the list length still counts commits.
+    """
+    return [{f for f in files if ASSESS_DIR not in f.parts} for files in commit_sets]
 
 
 class Contributor(TypedDict):

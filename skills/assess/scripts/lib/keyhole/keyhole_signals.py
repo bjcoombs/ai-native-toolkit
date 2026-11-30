@@ -33,7 +33,7 @@ from lib.assess_config import is_user_excluded
 from lib.manifest.check_manifest import core_manifest, finding_tables
 from lib.history.change_coupling import (
     RenameMap, authorship_analysis, build_rename_map, change_coupling_pairs, containment_ratio,
-    find_self_referential_tests, fold_renames, parse_commit_file_sets, repo_top,
+    drop_own_outputs, find_self_referential_tests, fold_renames, parse_commit_file_sets, repo_top,
 )
 from lib.keyhole.coupling_analysis import (
     StaticModularity, detect_hidden_coupling, find_refactor_boundaries)
@@ -1187,7 +1187,7 @@ def _prepare_commit_sets(
     rename_map: RenameMap | None,
     scope: Scope | None,
 ) -> tuple[list[set[Path]], RenameMap]:
-    """Parse (when not passed in), rename-fold and scope the commit file-sets."""
+    """Parse (when not passed in), rename-fold, drop ``.assess/`` outputs (#1783) and scope the commit file-sets."""
     if commit_sets is None:
         try:
             commit_sets = parse_commit_file_sets(repo_root, top=top)
@@ -1195,7 +1195,7 @@ def _prepare_commit_sets(
             commit_sets = []
     if rename_map is None:
         rename_map = build_rename_map(repo_root, top=top)
-    commit_sets = fold_renames(commit_sets, rename_map.paths)
+    commit_sets = drop_own_outputs(fold_renames(commit_sets, rename_map.paths))
     return _scope_commit_sets(commit_sets, repo_root, scope), rename_map
 
 
