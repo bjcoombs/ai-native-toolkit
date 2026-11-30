@@ -21,7 +21,8 @@ fences (``instruction_placement.fence_mask``), skipping headings and blank lines
   without ending a paragraph (an opener inside a code span is text), and a unit with no word character is no unit.
 
 Setext headings and indented (four-space) code blocks read as prose, as they do in
-``split_sections`` and ``fence_mask``.
+``split_sections`` and ``fence_mask``. An abbreviation such as ``e.g.`` ends a sentence, as it does
+in ``split_sentences``.
 
 Each unit keeps its ``text`` in ``plain_language.plain`` form, whatever its kind (links
 read as their text, bold marks gone, whitespace collapsed; code spans keep their
@@ -34,7 +35,9 @@ Readings per unit. ``conditions``: the words ``if``, ``when`` and ``unless`` in 
 prose. ``nested``: each condition after the first in the unit, plus one when a
 conditional list item sits under a conditional item at any depth above it (an
 unconditional middle level does not undo the nesting). ``directive``: the
-``hard_rules`` pattern ``instruction_placement.DIRECTIVE`` matches the prose.
+``hard_rules`` pattern ``instruction_placement.DIRECTIVE`` matches the prose (its lower-case words
+count only at the start of a unit, so a directive after a leading condition, such as
+``If red, never merge.``, is not counted).
 
 ``ratios`` over any list of units gives ``units``, ``conditional_units``,
 ``conditional_share``, ``nested_conditions``, ``nested_per_unit``, ``directive_units``
