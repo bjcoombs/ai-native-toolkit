@@ -266,7 +266,7 @@ In place: 0 counted conditions met (0 verified, 0 measured) and 1 listed from co
 
 [![Evidence behind the Step](./evidence-waffle.svg)](./evidence-waffle.svg)
 
-Verified and measured squares count toward catalogue coverage, listed ones are shown but never counted, and hatched ones were not measured, never read as zero.
+Verified and measured squares count toward catalogue coverage, listed ones are shown but never counted, and hatched ones were not measured, never read as zero. Still blocking Step 2: Agent instructions level 2.
 
 ## Practices in place by truth tag
 
