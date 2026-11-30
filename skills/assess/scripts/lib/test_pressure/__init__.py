@@ -69,10 +69,15 @@ Layer 1 write-side truth pressure. Two tiers:
   package's run (`root`, `config` of `repo` or `generated`, `scope`, `runner`, `interpreter` when a uv run
   lacking its `.python-version` interpreter was retried under an installed one, `mutation_run`, a
   `reason` when it could not run, and `unmeasured` focus files when it ran without them), surfaced as `test_pressure.mutation_groups`; the pass
-  counts as run when any group recovered records. Every group draws on one `MUTATION_TIMEOUT` budget: the
+  counts as run when any group recovered records. Every group draws on one budget,
+  `[mutation] budget_seconds` in `.assess/config.toml` (default `MUTATION_TIMEOUT`, 300;
+  `test_pressure/budget.py`, issue #1762): the
   snapshot and the run are bounded by what remains, and a copy (not interruptible) is
   checked against the deadline before and after, so a later group can record a timeout
-  without copying. mutmut 3 saves each verdict to its `.meta` as it lands, so a run stopped
+  without copying. A group that spends the budget names the stage it was in (repository
+  copy, git snapshot, environment build, or the last phase mutmut announced: mutant
+  generation, baseline stats, baseline test run, mutant runs) and the setting that
+  extends it. mutmut 3 saves each verdict to its `.meta` as it lands, so a run stopped
   at the budget keeps the mutants it tested: the group reports them with `partial: true`
   and a `reason` saying the figures cover only the mutants tested before the stop (mutmut
   tests the fastest first), and records a timeout only when no focus-file verdict was
@@ -129,6 +134,7 @@ from .aggregate import (
     _overall_coverage,
     scan_test_pressure,
 )
+from .budget import load_mutation_budget
 from .common import MAX_FINDINGS, MUTATION_TIMEOUT
 from .heuristics import (
     CHEAP_HEURISTIC_NOTE,
@@ -168,6 +174,7 @@ __all__ = [
     "detect_duplicate_truth",
     "CHEAP_HEURISTIC_NOTE",
     "MUTATION_TIMEOUT",
+    "load_mutation_budget",
     "MAX_FILES_TO_MUTATE",
     "MAX_FINDINGS",
     "CLUSTER_MIN_SURVIVORS",

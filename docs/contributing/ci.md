@@ -117,7 +117,7 @@ It is time-boxed (45m inner timeout, 60m job), prints killed/survived/score per 
 
 mutmut 3 keys mutants by file path with only a leading `src.` stripped, so the run mutates through `skills/assess/src`, a committed relative symlink to `scripts`. Without it every mutant key misses and mutmut stops before testing any, so the workflow fails loudly when the link is missing or retargeted. `/assess`'s walks (treemap, doc graph, structure graph, test pressure), the file-size ratchet, ruff and mypy do not descend the link, so nothing is counted twice (`skills/assess/tests/test_symlink_walks.py`). After a local run, `rm -rf mutants`; `/assess` skips it anyway.
 
-The `/assess` opt-in mutation pass runs this config as checked out, narrowed to the focus files' mutants, inside its own 300s budget; a group stopped at that budget keeps the verdicts mutmut already saved and is marked `partial`.
+The `/assess` opt-in mutation pass runs this config as checked out, narrowed to the focus files' mutants, inside its own budget (300s, or `[mutation] budget_seconds` in `.assess/config.toml`); a group stopped at that budget keeps the verdicts mutmut already saved and is marked `partial`.
 
 ## Security scanning
 
