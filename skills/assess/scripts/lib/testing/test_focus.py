@@ -116,7 +116,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from lib.skill_script_tests import counts_as_test, is_test_file
+from lib.skill_script_tests import TEST_DATA_DIRS, counts_as_test, is_test_file
 from lib.testing.sibling_tests import (
     TestIndex,
     build_test_index,
@@ -270,12 +270,13 @@ def _is_test_file(path: str, root: Path | None) -> bool:
     folder it is a test, elsewhere only when it defines one, so a library module
     such as ``lib/testing/test_focus.py`` is source. Other test spellings
     (``FooTest.java``, ``baz_spec.rb``, ``__tests__/``) fall back to
-    ``is_test_path``. A Go ``*_test.go`` file is a test by name: Go builds it only
+    ``is_test_path``, except under a ``TEST_DATA_DIRS`` folder (``data/``,
+    ``fixtures/``), which that check reads as test data, not a test. A Go ``*_test.go`` file is a test by name: Go builds it only
     for tests, so ``export_test.go`` with no ``Test`` function is still one.
     Without ``root`` the name decides and nothing is read."""
     rel = PurePosixPath(path)
     if not is_test_file(rel):
-        return is_test_path(path)
+        return is_test_path(path) and not any(p in TEST_DATA_DIRS for p in rel.parts[:-1])
     return root is None or rel.suffix == ".go" or counts_as_test(root / path, rel)
 
 

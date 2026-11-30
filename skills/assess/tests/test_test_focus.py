@@ -581,3 +581,13 @@ def test_go_test_file_with_no_test_function_gives_no_row(tmp_path: Path) -> None
     block = compute_test_focus(["pkg/export_test.go", "pkg/core.go"], None, None,
                                repo_root=tmp_path)
     assert [e["path"] for e in block["entries"]] == ["pkg/core.go"]
+
+
+def test_test_named_module_under_a_data_folder_keeps_its_row(tmp_path: Path) -> None:
+    """#1782 review: the skill-script-tests check reads a file under a test-data
+    folder (``data/``, ``fixtures/``) as data, not a test, so a hot
+    ``ml/data/test_split.py`` that defines no test is source and keeps its row."""
+    _write(tmp_path, "ml/data/test_split.py", "def split(x):\n    return x\n")
+    block = compute_test_focus(["ml/data/test_split.py"], None, None, repo_root=tmp_path)
+    assert [(e["path"], e["test_signal"]) for e in block["entries"]] == [
+        ("ml/data/test_split.py", "unsupported")]
