@@ -82,7 +82,8 @@ protection's ``require_code_owner_reviews``, combined as the other flags are.
 default branch reads the checkout when ``git branch --show-current`` names it; any other branch,
 or a checkout on another branch, reads ``repos/<slug>/contents/<path>?ref=<b>`` uncached (the
 file names logins), where a 404 or an entry that is not a file is no file there, a 404 "No
-commit found" is ``not_found``, a refusal its code, and a file the read does not return as
+commit found" is ``not_found``, a refusal its code, any other failure its own code (a timeout or
+rate limit nulls this field alone, never the block), and a file the read does not return as
 base64 text ``not_reported``. Any file naming an owner counts, though GitHub reads only the
 first it finds: a miss, never an invented finding. The field is read whatever
 ``code_owner_review`` says, so an auditor sees the file with or without the setting. With review required and no owner named,
@@ -324,7 +325,9 @@ def _remote_codeowners(slug: str, ref: str) -> Reading:
         try:
             got = gh_json(["api", f"repos/{slug}/contents/{rel}?ref={ref}"], cache=False)
         except GhUnavailable as e:
-            code = _refusal(e)
+            # An optional read: any failure nulls this field alone, never the block.
+            code = e.reason.partition(":")[0].strip()
+            code = _refusal(e) if code in REFUSED else code
             if code == "not_found" and "no commit found" not in e.reason.lower():
                 continue  # no file at this place
             return None, code

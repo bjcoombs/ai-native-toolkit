@@ -205,6 +205,7 @@ def test_any_file_naming_an_owner_counts(tmp_path: Path, monkeypatch: pytest.Mon
 
 @pytest.mark.parametrize("got, reason", [
     (REFUSED, "no_access"),
+    (GhUnavailable("gh_timeout: `gh api ...` did not answer"), "gh_timeout"),
     (GhUnavailable("not_found: `gh api ...` (gh: No commit found for the ref release/1.x (HTTP 404))"),
      "not_found"),
     ({"type": "file", "encoding": "none", "content": ""}, "not_reported"),
