@@ -256,3 +256,8 @@ def test_comment_opener_inside_a_code_span_opens_no_comment() -> None:
     units = split_units("Comments open with `<!--`.\n\n- If red, stop.\n")
     assert len(units) == 2
     assert file_complexity("Comments open with `<!--`.\n\n- If red, stop.\n")["ratios"]["conditional_share"] == 0.5
+
+
+def test_symbol_only_row_is_no_separator_and_keeps_the_row_above() -> None:
+    text = "| Feature | Ok |\n|:---|---:|\n| Push to main | never |\n| — | — |\n| Tag | yes |\n"
+    assert [u.text for u in split_units(text)] == ["| Push to main | never |", "| Tag | yes |"]

@@ -20,6 +20,9 @@ fences (``instruction_placement.fence_mask``), skipping headings and blank lines
 - a leading blockquote ``>`` is dropped, HTML comments (one line or several) are dropped
   without ending a paragraph (an opener inside a code span is text), and a unit with no word character is no unit.
 
+Setext headings and indented (four-space) code blocks read as prose, as they do in
+``split_sections`` and ``fence_mask``.
+
 Each unit keeps its ``text`` in ``plain_language.plain`` form, whatever its kind (links
 read as their text, bold marks gone, whitespace collapsed, code spans intact for a
 caller that keys on them), and its masked ``prose`` (``plain_language.mask_prose``: links read as their
@@ -74,6 +77,7 @@ _ITEM = re.compile(r"^([ \t]*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _HEADING = re.compile(r"^#{1,6}\s")
 _QUOTE = re.compile(r"^\s*(?:>\s?)+")
 _WORD = re.compile(r"\w")
+_SEPARATOR = re.compile(r"^\|\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$")
 _COMMENT_OPEN = "<!--"
 _COMMENT_CLOSE = "-->"
 # A code span on one line; a comment opener inside one is text, not a comment.
@@ -202,10 +206,10 @@ class _Splitter:
         if _HEADING.match(stripped) or stripped.startswith("|"):
             self.flush()
             self.stack = []
-            if stripped.startswith("|") and _WORD.search(stripped):
-                self.raw.append(_Raw(number, number, stripped, False, None))
-            elif stripped.startswith("|") and self.raw and self.raw[-1].line == number - 1 \
-                    and self.raw[-1].text.startswith("|"):
+            if not _SEPARATOR.match(stripped):
+                if stripped.startswith("|"):
+                    self.raw.append(_Raw(number, number, stripped, False, None))
+            elif self.raw and self.raw[-1].line == number - 1 and self.raw[-1].text.startswith("|"):
                 self.raw.pop()  # the header row above a separator labels columns, it is no rule
             return
         match = _ITEM.match(line)
