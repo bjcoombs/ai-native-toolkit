@@ -54,7 +54,7 @@ def test_a_skill_with_scripts_and_tests_beside_them_reads_met(tmp_path: Path) ->
                               "skills/a/tests/test_run.py": "def test_x(): pass\n"})
     block = scan_skill_script_tests(repo)
     assert block["skills"] == [{"path": "skills/a", "scripts": 1, "tests": 1, "untested": False,
-                                "tested_elsewhere": []}]
+                                "tested_elsewhere": [], "tested_elsewhere_cut": 0}]
     assert (block["skills_with_scripts"], block["skills_untested"]) == (1, 0)
     assert _state(block) == ("met", None)
 
@@ -219,3 +219,83 @@ def test_same_named_scripts_in_one_skill_get_no_credit(tmp_path: Path) -> None:
     assert sst.script_tested_elsewhere(repo, "skills/a/scripts/run.sh") is False
     assert sst.script_tested_elsewhere(repo, "skills/a/scripts/nested/run.sh") is False
     assert sst.script_tested_elsewhere(repo, "skills/a/scripts/solo.sh") is True
+
+
+# --- a test-named module that defines no test (#1781) ------------------------------------
+
+
+@pytest.mark.parametrize(("rel", "text", "test"), [
+    ("pkg/test_focus.py", '"""Reads skills/reposync/scripts/reposync.sh."""\n@dataclass\nclass TestFocusEntry:\n'
+     "    path: str\n", False),
+    ("pkg/test_run.py", "def test_run():\n    assert True\n", True),
+    ("pkg/test_run.py", "class TestRun:\n    def test_one(self):\n        pass\n", True),
+    ("pkg/test_run.py", "async def test_run():\n    pass\n", True),
+    ("pkg/test_run.py", "class RunTests(TestCase):\n    def testRun(self):\n        pass\n", True),
+    ("pkg/test_paths.py", "def tested_paths():\n    return []\ndef testing_root():\n    pass\n", False),
+    ("tests/test_data.py", "ROWS = [1, 2]\n", True),  # under a tests folder the path decides
+    ("web/app.test.ts", "it('renders', () => {});\n", True),
+    ("web/app.test.ts", "export const fixture = 1;\n", False),
+    ("web/app.test.ts", "export const isId = (s) => /^\\d+$/.test(s);\n", False),  # RegExp .test(
+    ("pkg/x_test.go", "package pkg\n\nfunc TestX(t *testing.T) {}\n", True),
+    ("pkg/x_test.go", "package pkg\n\nconst x = 1\n", False),
+    ("t/x.bats", "@test \"runs\" {\n  run x\n}\n", True),
+    ("pkg/run.py", "def test_run(): pass\n", False),  # not named like a test
+])
+def test_a_test_named_file_outside_a_tests_folder_counts_only_when_it_defines_a_test(
+        tmp_path: Path, rel: str, text: str, test: bool) -> None:
+    path = tmp_path / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    assert sst.counts_as_test(path, PurePosixPath(rel)) is test
+
+
+def test_an_unreadable_test_named_file_keeps_the_name_verdict(tmp_path: Path) -> None:
+    assert sst.counts_as_test(tmp_path / "pkg" / "test_gone.py", PurePosixPath("pkg/test_gone.py")) is True
+
+
+REPOSYNC = {"skills/reposync/SKILL.md": SKILL.format("reposync"), "skills/reposync/scripts/reposync.sh": "echo\n"}
+LIBRARY = '"""Matches skills/reposync/scripts/reposync.sh in a docstring."""\nclass TestFocusEntry:\n    x: int\n'
+
+
+def test_tests_named_for_the_script_come_first_and_a_library_module_never_lists(tmp_path: Path) -> None:
+    repo = _plugin(tmp_path, {
+        **REPOSYNC, "pkg/test_focus.py": LIBRARY,
+        "tests/test_alpha.py": 'FIXTURE = "skills/reposync/scripts/reposync.sh"\ndef test_a(): pass\n',
+        "tests/test_beta.py": 'FIXTURE = "skills/reposync/scripts/reposync.sh"\ndef test_b(): pass\n',
+        "tests/test_reposync.py": 'SCRIPT = ROOT / "skills/reposync/scripts/reposync.sh"\ndef test_r(): pass\n',
+    })
+    (skill,) = scan_skill_script_tests(repo)["skills"]
+    assert skill["tested_elsewhere"] == ["tests/test_reposync.py", "tests/test_alpha.py", "tests/test_beta.py"]
+    assert skill["tested_elsewhere_cut"] == 0
+
+
+def test_the_list_says_how_many_matches_it_cut(tmp_path: Path) -> None:
+    line = 'X = "skills/reposync/scripts/reposync.sh"\n'
+    repo = _plugin(tmp_path, {**REPOSYNC, **{f"tests/test_{n}.py": line for n in ("a", "b", "c", "d")},
+                              "tests/reposync_env.py": line, "tests/test_reposync_clone.py": line,
+                              "tests/test_reposync_porcelain.py": line})
+    (skill,) = scan_skill_script_tests(repo)["skills"]
+    assert skill["tested_elsewhere"] == ["tests/test_reposync_clone.py", "tests/test_reposync_porcelain.py",
+                                         "tests/reposync_env.py"]  # named tests before a named helper
+    assert skill["tested_elsewhere_cut"] == 4
+
+
+def test_a_name_ranks_first_only_on_whole_tokens(tmp_path: Path) -> None:
+    line = 'X = "skills/a/scripts/run.sh"\n'
+    repo = _plugin(tmp_path, {"skills/a/SKILL.md": SKILL.format("a"), "skills/a/scripts/run.sh": "echo\n",
+                              "tests/test_parser.py": line, "tests/test_runner.py": line, "tests/test_run_x.py": line})
+    (skill,) = scan_skill_script_tests(repo)["skills"]
+    assert skill["tested_elsewhere"] == ["tests/test_run_x.py", "tests/test_parser.py", "tests/test_runner.py"]
+
+
+def test_a_test_named_module_with_no_test_is_a_script_of_its_skill(tmp_path: Path) -> None:
+    repo = _plugin(tmp_path, {"skills/a/SKILL.md": SKILL.format("a"), "skills/a/scripts/test_focus.py": LIBRARY,
+                              "skills/a/scripts/test_run.py": "def test_x(): pass\n"})
+    (skill,) = scan_skill_script_tests(repo)["skills"]
+    assert (skill["scripts"], skill["tests"], skill["untested"]) == (1, 1, False)
+
+
+def test_one_script_named_only_by_a_library_module_has_no_test_elsewhere(tmp_path: Path) -> None:
+    repo = _plugin(tmp_path, {**REPOSYNC, "pkg/test_focus.py": LIBRARY})
+    sst._test_index.cache_clear()
+    assert sst.script_tested_elsewhere(repo, "skills/reposync/scripts/reposync.sh") is False
