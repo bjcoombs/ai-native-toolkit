@@ -7,6 +7,7 @@ the shipped model and read the rungs and gates back out of the SVG.
 from __future__ import annotations
 
 import copy
+import re
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -81,8 +82,59 @@ def test_each_rung_names_its_step_and_what_an_agent_can_do(step: int) -> None:
     content = ladder.render_ladder(_at(step), STEPS)
     for s in STEPS:
         assert f"Step {s['step']} · {s['name']}" in content
-        sentence = ladder.STEP_MEANING[s["step"]]
-        assert sentence[:1].upper() + sentence[1:] in content
+        assert f">{_first_sentence(s['decides'])}</text>" in content  # the model's words, verbatim (#1779)
+
+
+def _first_sentence(text: str) -> str:
+    return text.split(". ", 1)[0].rstrip(".") + "."
+
+
+def test_the_step_sentence_is_the_first_sentence_of_the_models_decides() -> None:
+    """#1779: one sentence per Step, so the ladder and the Step table cannot drift."""
+    assert not hasattr(ladder, "STEP_MEANING")
+    for s in STEPS:
+        assert ladder.meaning(s) == _first_sentence(s["decides"])
+    assert ladder.meaning({"step": 2, "name": "Further", "gates": []}) == ""
+
+
+def test_a_step_without_decides_falls_back_to_its_name() -> None:
+    steps: list[StepDef] = [{"step": 1, "name": "Start", "gates": []},
+                            {"step": 2, "name": "Further", "gates": [{"id": "own_gate", "row": "r", "level": 1}]}]
+    level = _at(1)
+    level["next_step"] = {"step": 2, "blockers": [{"kind": "gate", "gate": "own_gate"}]}
+    assert ladder.ladder_in_place(level, steps) == f"{IN_PLACE} Step 1 of 2, Start."
+
+
+def _card_denominator(level: LevelResult, step: int) -> int:
+    from lib.top_card import card_facts
+    model = default_model()
+    holding = next(f["text"] for f in card_facts(level, model, {"available": True, "first_run": True})
+                   if f["fact_id"] == "holding")
+    match = re.search(rf"of (\d+) Step {step} gates held", holding)
+    assert match, holding
+    return int(match.group(1))
+
+
+@pytest.mark.parametrize("step", [1, 2, 3])
+def test_drawn_gates_plus_carried_ones_equal_the_cards_count(step: int) -> None:
+    """#1779: the card counts every gate of the next Step; the ladder draws the new ones and
+    says how many it carries from the Steps below, so the two counts reconcile."""
+    level = _at(step)
+    content = ladder.render_ladder(level, STEPS)
+    root = ET.fromstring(content.encode("utf-8"))
+    band = next(p for p in root.iter(f"{SVG_NS}path") if p.attrib.get("data-gate-to") == str(step + 1))
+    drawn = len(ladder.new_gates(STEPS, step + 1))
+    carried = int(band.attrib.get("data-carried", "0"))
+    assert drawn + carried == _card_denominator(level, step + 1)
+    if carried:
+        assert ladder.carried_line(STEPS, step + 1, level) in content
+
+
+def test_the_carried_line_names_where_the_gates_come_from() -> None:
+    assert ladder.carried_line(STEPS, 2, _at(1)) == ""
+    assert ladder.carried_line(STEPS, 3, _at(2)) == "plus 1 gate carried from Step 2, 1 in place"
+    assert ladder.carried_line(STEPS, 4, _at(3)) == "plus 5 gates carried from Steps 2 and 3, 5 in place"
+    assert ladder.carried_line(STEPS, 4, _at(2)) == "plus 5 gates carried from Steps 2 and 3, 1 in place"
 
 
 @pytest.mark.parametrize("step", [1, 2, 3, 4])
@@ -103,8 +155,9 @@ def test_gate_words_come_from_gate_change_and_say_whether_they_hold(step: int) -
 def test_in_place_and_caption(step: int, caption: str) -> None:
     level = _at(step)
     name = next(s["name"] for s in STEPS if s["step"] == step)
+    decides = next(s["decides"] for s in STEPS if s["step"] == step)
     assert ladder.ladder_in_place(level, STEPS) == (
-        f"{IN_PLACE} Step {step} of 4, {name}: {ladder.STEP_MEANING[step]}.")
+        f"{IN_PLACE} Step {step} of 4, {name}. {_first_sentence(decides)}")
     assert ladder.ladder_caption(level, STEPS) == caption
 
 
@@ -168,7 +221,6 @@ def test_a_model_of_its_own_draws_its_own_steps() -> None:
     content = ladder.render_ladder(level, steps)
     assert sorted(_rungs(content)) == [1, 2]
     assert "Step 2 · Further" in content and "the own_gate gate holds (not yet)" in content
-    assert ladder.meaning(2) and ladder.meaning(9) == ""
     assert ladder.ladder_caption(level, steps) == "Step 2, Further, opens when the own_gate gate holds."
 
 
