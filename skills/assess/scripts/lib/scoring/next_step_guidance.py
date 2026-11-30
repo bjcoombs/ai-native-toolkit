@@ -538,13 +538,13 @@ _WORDING: dict[str, Wording] = {
         "`*_test.py`, `*.test.ts` or similar)."),
     "skill_disclosure.files_breaking": _none_left(
         # #1845: progressive disclosure, not only moving detail out. A split that leaves
-        # SKILL.md long still drops instructions (#1841), so the router comes first.
+        # SKILL.md long can still drop instructions (#1841), so a body over the limit gets a router.
         "In each `SKILL.md` or agent definition the report names, fix the rule it breaks. Give "
-        "each a `name` and a `description` of at most 1024 characters. Make `SKILL.md` a router: "
+        "each a `name` and a `description` of at most 1024 characters. Link each reference from "
+        "`SKILL.md` to a file that exists. For a body over the limit, make `SKILL.md` a router: "
         "the steps, decisions, triggers and refusals, and at each step the reference to read. "
         "Move data, tables, examples and long detail into `references/` files linked straight "
-        "from `SKILL.md`, one level deep. Link each to a file that exists. Give a long reference a "
-        "contents list. Run the same "
+        "from `SKILL.md`, one level deep. Give a long reference a contents list. Then run the same "
         "tasks several times on the old and new versions, not once.",
         "Every `SKILL.md` and agent definition has a body of 500 lines or fewer and about 5,000 "
         "tokens (20,000 characters) or fewer. Each has a `name` and a `description` of 1024 "

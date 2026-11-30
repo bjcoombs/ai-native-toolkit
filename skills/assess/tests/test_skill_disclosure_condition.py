@@ -20,9 +20,8 @@ CID = "skill-disclosure.1"
 # The why, byte for byte: #1045's text, with #1845's router point (a split keeps behaviour only
 # when SKILL.md becomes a short router; a long file still drops instructions, #1841).
 WHY = ("A skill loads its whole SKILL.md each time it triggers, so detail only one branch needs "
-       "spends context before work starts. Moving detail out keeps behaviour only when SKILL.md "
-       "becomes a short router that names the reference each step needs; agents still drop "
-       "instructions from a long file.")
+       "spends context before work starts. A split works best when SKILL.md becomes a short router "
+       "that names the reference each step needs; agents can still drop instructions from a long file.")
 WHY_SOURCE = "https://docs.claude.com/en/docs/agents-and-tools/agent-skills/best-practices"
 
 PLUGIN = {
@@ -98,6 +97,8 @@ def test_the_advice_for_a_skill_over_the_limit_states_progressive_disclosure(tmp
     for advice, terms in ((fix, FIX_TERMS), (words["change"] + " " + words["done_when"], ADVICE_TERMS)):
         plain = advice.replace("`", "").lower()
         assert [t for t in terms if t.lower() not in plain] == [], advice
+        # The router and the repeated check are for a body over the limit, not every break.
+        assert "for a body over" in plain.split("router")[0], advice
 
 
 # --- per skill unit --------------------------------------------------------------------
