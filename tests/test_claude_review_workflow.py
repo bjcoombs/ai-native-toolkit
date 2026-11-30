@@ -130,10 +130,13 @@ def test_the_final_status_is_on_the_posting_job() -> None:
     assert "exit 1" in run
 
 
-def test_the_posting_job_runs_when_the_model_job_failed() -> None:
+def test_the_posting_job_runs_when_the_model_job_failed_or_was_cancelled() -> None:
+    """A skipped claude-review check passes merge_gate.py, so a cancelled run must report red."""
     condition = _jobs()[POST_JOB]["if"]
-    assert "!cancelled()" in condition and "success()" not in condition
+    assert "always()" in condition and "!cancelled()" not in condition and "success()" not in condition
     assert "needs." not in condition, "a failed model run must still reach the verdict"
+    (verdict,) = [s for s in _jobs()[POST_JOB]["steps"] if s.get("name") == "Report final status"]
+    assert '"$MODEL_RESULT" = "cancelled"' in verdict["run"]
 
 
 def test_the_gated_check_name_is_the_posting_job() -> None:

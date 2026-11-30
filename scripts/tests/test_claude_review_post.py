@@ -44,8 +44,11 @@ class FakeGh:
         self.fail_on = fail_on
         self.writes: List[Tuple[List[str], Dict[str, Any]]] = []
         self.queries = 0
+        self.head = HEAD
 
     def __call__(self, args: Sequence[str], payload: Optional[str]) -> str:
+        if list(args) == ["repos/acme/widgets/pulls/7"]:
+            return json.dumps({"head": {"sha": self.head}})
         if args[0] == "--paginate":
             for suffix, items in (("/files", self.files), ("/comments", self.issue), ("/reviews", self.reviews)):
                 if args[1].endswith(suffix):
@@ -255,14 +258,15 @@ def test_a_non_blocking_review_dismisses_this_tokens_own_block(event: str) -> No
     reviews = [{"id": 1, "user": OURS, "state": "CHANGES_REQUESTED", "body": "x " + crp.REVIEW_MARKER},
                {"id": 2, "user": OURS, "state": "COMMENTED", "body": crp.REVIEW_MARKER},
                {"id": 3, "user": OURS, "state": "CHANGES_REQUESTED", "body": "another workflow"},
-               {"id": 4, "user": {"login": "claude[bot]"}, "state": "CHANGES_REQUESTED", "body": crp.REVIEW_MARKER},
-               {"id": 5, "user": OURS, "state": "CHANGES_REQUESTED", "body": crp.REVIEW_MARKER}]
+               {"id": 4, "user": {"login": "claude[bot]"}, "state": "CHANGES_REQUESTED", "body": "pre-split block"},
+               {"id": 5, "user": OURS, "state": "CHANGES_REQUESTED", "body": crp.REVIEW_MARKER},
+               {"id": 6, "user": {"login": "claude[bot]"}, "state": "COMMENTED", "body": "x"},
+               {"id": 7, "user": {"login": "mallory"}, "state": "CHANGES_REQUESTED", "body": crp.REVIEW_MARKER}]
     gh = FakeGh(reviews=reviews)
     out = run(review(event), gh)
     dismissals = [a[2] for a, _ in gh.writes if a[1] == "PUT"]
-    assert dismissals == ["repos/acme/widgets/pulls/7/reviews/1/dismissals",
-                          "repos/acme/widgets/pulls/7/reviews/5/dismissals"]
-    assert out["dismissed"] == 2
+    assert dismissals == ["repos/acme/widgets/pulls/7/reviews/%d/dismissals" % n for n in (1, 4, 5)]
+    assert out["dismissed"] == 3
 
 
 def test_request_changes_dismisses_nothing() -> None:
@@ -294,3 +298,21 @@ def test_main_refuses_a_review_file_that_is_not_json(tmp_path: Any) -> None:
     path.write_text("{not json", encoding="utf-8")
     with pytest.raises(SystemExit, match="cannot read the review file"):
         crp.main(["--review", str(path), "--repo", REPO, "--pr", "7", "--head-sha", HEAD])
+
+
+def test_a_review_of_an_older_head_writes_nothing() -> None:
+    reviews = [{"id": 1, "user": OURS, "state": "CHANGES_REQUESTED", "body": crp.REVIEW_MARKER}]
+    gh = FakeGh(issue=[{"id": 55, "user": OURS, "body": crp.SUMMARY_MARKER + "\ncurrent head"}], reviews=reviews)
+    gh.head = "c" * 40
+    with pytest.raises(SystemExit, match="older head"):
+        run(review("APPROVE"), gh)
+    assert gh.writes == []
+
+
+@pytest.mark.parametrize("line", ["Commit: 0000000", "- **Commit:** `0000000`", "**commit** : 0000000",
+                                  "  _Commit_: 0000000 | CI: passing"])
+def test_any_commit_line_the_model_writes_is_dropped(line: str) -> None:
+    gh = FakeGh()
+    run(review(summary="## Claude Code Review\n\n%s\n\nFine." % line), gh)
+    body = _summary(gh)
+    assert "0000000" not in body and body.lower().count("commit") == 1

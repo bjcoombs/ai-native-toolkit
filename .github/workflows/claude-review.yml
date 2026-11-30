@@ -169,9 +169,11 @@ jobs:
   # The check this job reports is the one merge_gate.py and CLAUDE.md read.
   claude-review:
     needs: review-model
-    # Runs when the model job failed too (not when the run was superseded),
-    # so a failed review still turns this check red.
-    if: ${{ !cancelled() && github.actor != 'dependabot[bot]' }}
+    # Runs when the model job failed or the run was cancelled too, so a
+    # review that did not happen turns this check red, never skipped: the
+    # merge gate accepts a skipped check as passing. A run superseded by a
+    # new push reports red on its old head; the gate reads the current head.
+    if: ${{ always() && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -219,7 +221,9 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           reason=""
-          if [ "$MODEL_RESULT" != "success" ]; then
+          if [ "$MODEL_RESULT" = "cancelled" ]; then
+            reason="the model job was cancelled (a newer push supersedes this run, or it timed out)"
+          elif [ "$MODEL_RESULT" != "success" ]; then
             reason="the model job ended ${MODEL_RESULT:-unset}"
           elif [ -n "$MODEL_REASON" ]; then
             reason="$MODEL_REASON"

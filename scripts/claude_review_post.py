@@ -13,7 +13,7 @@ text, so nothing in it is trusted beyond its shape:
 - the summary goes into one comment, found by `SUMMARY_MARKER` among this
   token's own comments and edited in place, or created when none exists. The
   `**Commit**:` line is stamped here from the validated `--head-sha`, and any
-  the model wrote is dropped. Each off-diff finding is cut to `MAX_CITED`
+  `Commit:` line the model wrote is dropped. Each off-diff finding is cut to `MAX_CITED`
   characters and the whole body to `MAX_BODY`, under GitHub's 65536-character
   limit, each cut marked with `TRUNCATED`;
 - inline comments whose lines are all in the diff go into one review on the
@@ -23,13 +23,17 @@ text, so nothing in it is trusted beyond its shape:
   outcome the model chose is stated in the summary. A `COMMENT` with no
   inline comment posts no review, since the summary carries it. On `APPROVE`
   or `COMMENT`, this token's own earlier `CHANGES_REQUESTED` reviews (those
-  carrying `REVIEW_MARKER`) are dismissed, so a fixed finding stops blocking;
+  carrying `REVIEW_MARKER`) and the reviewer's `claude[bot]` ones from before
+  the split are dismissed, so a fixed finding stops blocking;
 - a thread is resolved only when it is open on this pull request and is the
   reviewer's own: opened by `claude[bot]` (the reviewer before this split) or
   by this token with `FINDING_MARKER` in its first comment. Any other id the
   model names is refused and printed.
 
-Writes go in this order: the summary, the review, the dismissals, then the
+Before any write the pull request is read: when its head is no longer
+`--head-sha` (a re-run of an old head), the script exits non-zero and writes
+nothing, so it never overwrites the current head's summary or dismisses its
+change request. Writes go in this order: the summary, the review, the dismissals, then the
 thread resolutions, so a failure part-way leaves the summary posted and no
 thread resolved on a review that was not posted. A malformed review, or a
 review file that is not JSON, is refused before any write. Every call goes through
@@ -51,7 +55,7 @@ REVIEW_MARKER = "<!-- claude-review:review -->"
 TRUNCATED = "... (truncated)"
 MAX_BODY = 65000  # GitHub refuses a comment body over 65536 characters
 MAX_CITED = 1000
-COMMIT_LINE = re.compile(r"^\*\*Commit\*\*.*$", re.MULTILINE)
+COMMIT_LINE = re.compile(r"^[\W_]*Commit[\W_]*:.*$", re.MULTILINE | re.IGNORECASE)
 HEADING = "## Claude Code Review"
 # The login `github.token` posts as, and the app the reviewer posted as before #1796.
 BOT = "github-actions[bot]"
@@ -249,8 +253,10 @@ def _dismiss(review: Review, pulls: str, run: Runner) -> int:
         return 0
     dismissed = 0
     for item in _pages(run(["--paginate", pulls + "/reviews"], None)):
-        if (_ours(item) and item.get("state") == "CHANGES_REQUESTED"
-                and REVIEW_MARKER in str(item.get("body") or "")):
+        user = item.get("user") if isinstance(item, dict) else None
+        legacy = isinstance(user, dict) and user.get("login") == LEGACY_BOT
+        if item.get("state") == "CHANGES_REQUESTED" and (
+                legacy or (_ours(item) and REVIEW_MARKER in str(item.get("body") or ""))):
             run(["--method", "PUT", "%s/reviews/%s/dismissals" % (pulls, item["id"]), "--input", "-"],
                 json.dumps({"message": "Superseded: the latest Claude Code Review no longer requests changes.",
                             "event": "DISMISS"}))
@@ -274,6 +280,10 @@ def post(raw: Any, repo: str, pr: int, head_sha: str, run: Runner = gh) -> Outco
     """Apply the review: summary, review, dismissals, resolutions, in that order."""
     review = validate(raw)
     pulls = "repos/%s/pulls/%d" % (repo, pr)
+    current = json.loads(run([pulls], None)).get("head", {}).get("sha")
+    if current != head_sha:
+        raise SystemExit("claude_review_post: the pull request head is now %s, not %s; this review is"
+                         " of an older head, so nothing is posted" % (current, head_sha))
     issue = "repos/%s/issues/%d" % (repo, pr)
     files: Dict[str, Set[int]] = {}
     for item in _pages(run(["--paginate", pulls + "/files"], None)):

@@ -31,11 +31,11 @@ The marathon's hold for the AI review before merging is that setting applied thr
 | State | What the lead does |
 |-------|--------------------|
 | In progress | Keep waiting until the 20m max wait expires. |
-| Completed, conclusion `success` | Criterion satisfied. Confirm the summary's `Commit:` line cites the head before merging on it. |
+| Completed, conclusion `success` | Criterion satisfied. Confirm the summary's `Commit:` line, which the posting job stamps from the head it reviewed, cites the head before merging on it. |
 | Completed, conclusion `skipped` | The reviewer is not applicable to this PR (the workflow skips Dependabot actors by design). Criterion satisfied, no warning. |
 | Completed, any other conclusion (failure, cancelled, neutral, timed_out) | A settled verdict that the reviewer did not complete a green pass. Take the warning path at once. |
 
-On expiry, or on a settled run whose conclusion is neither `success` nor `skipped`, the lead merges with a warning in the merge record naming `claude-review`, the head SHA, the run's conclusion, and whether the reviews endpoint shows a `github-actions[bot]` review of that head SHA anyway (`claude[bot]` on reviews before #1796). Nothing holds forever on this advisory bot.
+On expiry, or on a settled run whose conclusion is neither `success` nor `skipped`, the lead merges with a warning in the merge record naming `claude-review`, the head SHA, the run's conclusion, and whether the reviewer's summary comment carries a `Commit:` line citing that head SHA anyway. Check the summary, not the reviews endpoint: a clean review posts only the summary, with no review object. Nothing holds forever on this advisory bot.
 
 ## CI patterns
 
