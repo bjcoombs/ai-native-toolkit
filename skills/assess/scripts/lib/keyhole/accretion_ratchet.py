@@ -26,8 +26,20 @@ growth *with almost no deletion pressure* that fingerprints pure accretion.
 Determinism is non-negotiable - same repo, byte-identical output. The history
 is parsed once and sorted by author time (``%at``) with the commit SHA as a
 tie-breaker, so the accumulation order never depends on git's traversal
-heuristics or clone-to-clone ref ordering. ``--no-renames`` keeps a file under
-its current name only (a rename is not accretion), and ``--no-merges`` keeps
+heuristics or clone-to-clone ref ordering. A file's history follows its renames:
+the walk detects renames with ``-M`` and the file limit pinned on the command
+line (``RENAME_ARGS``), so a rename credits only the lines it really changed, and
+each historical path folds into its current path through the shared rename map
+(``build_rename_map``, as churn does), so a moved file is not read as one large
+addition with no history before it (#1776). When rename history cannot be read
+the walk falls back to ``--no-renames``, where a rename nets the old path to zero
+and leaves the new path a single all-additions commit, and the scan reads
+``reliable: False`` with the reason ``rename history unreadable``. A walk with
+rename detection that times out on every attempt is read again without it,
+with the reason ``rename detection unavailable: <the git failure>``. A rename
+whose old name is reused later is left out of the map; the walk splits that
+file's history at the move as ``--no-renames`` would, so the reused name never
+keeps the moved file's lines. ``--no-merges`` keeps
 merge double-counts out of the totals.
 
 Pure subprocess (git) + stdlib. No LLM calls, no heavy dependencies, every git
@@ -44,13 +56,15 @@ CLI (standalone use)::
     uv run accretion_ratchet.py <repo_root> [--deletion-threshold 0.15] [--json OUT]
 
 Write-side accretion instrument: detects files that only ever grow. Walks each
-file's full numstat history in author-time order (one `git log --no-merges
---no-renames --numstat` pass, sorted explicitly by `%at` then SHA so the
-accumulation order is clone-independent) and flags a file when its running
+file's full numstat history in author-time order (one `git log --no-merges -M -l1000
+--numstat -z` pass, sorted explicitly by `%at` then SHA so the accumulation order is
+clone-independent, each historical path folded into its current one through
+`build_rename_map`, the run's shared map when the caller passes one; `--no-renames` and
+`reliable: False` when that map is incomplete or the walk with renames times out) and flags a file when its running
 net-delta is non-decreasing *and* its deletion fraction (deletions over total
 churn) stays below a threshold - growth with almost no deletion pressure, the
 fingerprint of pure append-only accretion rather than ordinary maintenance. A
-multi-commit gate drops single-touch rename artifacts; binary files (numstat
+multi-commit gate drops single-touch files; binary files (numstat
 `-`) are skipped, and documentation files (`DOC_SUFFIXES`: `.md`, `.markdown`, `.mdx`,
 `.rst`, `.adoc`; not `.txt`, which covers `CMakeLists.txt` and `requirements.txt`) are never
 flagged, since an appended-to document carries no change risk. Compensates the *Accretion* contributor tendency named in the
@@ -73,14 +87,17 @@ import json
 import subprocess
 import sys
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 try:
+    from lib.history.change_coupling import RENAME_ARGS, RenameMap, build_rename_map
     from lib.history.git_churn import GIT_TIMEOUT_SECONDS, churn_is_degenerate
 except ImportError:  # standalone CLI: script dir is lib/keyhole/, put scripts/ on path
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from lib.history.change_coupling import RENAME_ARGS, RenameMap, build_rename_map
     from lib.history.git_churn import GIT_TIMEOUT_SECONDS, churn_is_degenerate
 
 # A file is flagged only when deletions are below this share of its total churn:
@@ -89,9 +106,10 @@ except ImportError:  # standalone CLI: script dir is lib/keyhole/, put scripts/ 
 # rather than reworked. A file that churns by rewriting clears the flag.
 DELETION_FRACTION_THRESHOLD = 0.15
 
-# Renames register as a single all-additions commit under the new name, which
-# would read as perfect accretion. Requiring at least this many commits filters
-# those single-touch artifacts: accretion is a property of repeated growth.
+# Accretion is a property of repeated growth. Requiring at least this many
+# commits keeps a file written once or twice out, and covers a rename whose old
+# history could not be read: under --no-renames it is a single all-additions
+# commit under the new name, which would otherwise read as perfect accretion.
 MIN_COMMITS_FOR_ACCRETION = 3
 
 # Documentation is never accretion. A plan or changelog that grows by appending
@@ -224,7 +242,34 @@ def _repo_top(repo_root: Path) -> str | None:
     return None if out is None else out.strip()
 
 
-def _accumulate_history(repo_top: str) -> dict[str, _FileHistory]:
+def _numstat_rows(body: str) -> list[tuple[int, int, str, str]]:
+    """``(added, removed, path, source)`` rows from one commit's ``--numstat -z`` body.
+
+    A plain row is ``added\tremoved\tpath`` then NUL, with ``source`` empty. A
+    rename row leaves the path empty and names the old and new paths as the next
+    two NUL fields: ``source`` is the old path, ``path`` the new one, and the
+    counts are the lines the rename really changed. Binary files (``-`` for
+    added/removed) carry no line-count signal and are skipped.
+    """
+    rows: list[tuple[int, int, str, str]] = []
+    fields = iter(body.split("\0"))
+    for field_ in fields:
+        parts = field_.strip("\n").split("\t")
+        if len(parts) < 3:
+            continue
+        added_s, removed_s, path, source = parts[0], parts[1], parts[2], ""
+        if not path:
+            source = next(fields, "")
+            path = next(fields, "")
+        if not path or not added_s.isdigit() or not removed_s.isdigit():
+            continue
+        rows.append((int(added_s), int(removed_s), path, source))
+    return rows
+
+
+def _accumulate_history(
+    repo_top: str, renames: Mapping[str, str] | None = None,
+) -> dict[str, _FileHistory]:
     """Walk the full numstat history and accumulate per-file growth.
 
     Returns ``{repo-relative-path: _FileHistory}``. Each commit contributes its
@@ -233,52 +278,73 @@ def _accumulate_history(repo_top: str) -> dict[str, _FileHistory]:
     sequence is built in a clone-independent order - the essential
     reproducibility guarantee. Binary files (numstat ``-`` for added/removed)
     are skipped: they carry no line-count signal.
+
+    ``renames`` is the historical-path to current-path map
+    (``build_rename_map(...).paths``). Given it, the walk detects renames
+    (``RENAME_ARGS``), credits a rename only its real line changes and folds
+    every historical path into its current one. ``None`` means rename history
+    is unknown: the walk keeps ``--no-renames``, so no old-name commit is
+    credited to a path it cannot be traced to.
     """
     # \x1e (RS) opens each commit record; the header is "<author_time> <sha>",
-    # then the numstat rows ("added\tremoved\tpath") on their own lines.
+    # then a newline and the NUL-separated numstat fields.
+    rename_mode = ["--no-renames"] if renames is None else list(RENAME_ARGS)
     cmd = [
         "git", "-C", repo_top, "log",
-        "--no-merges", "--no-renames", "--numstat",
+        "--no-merges", *rename_mode, "--numstat", "-z",
         "--pretty=format:\x1e%at %H",
     ]
     raw = _run_git(cmd)
     if raw is None:
         return {}
+    current = renames or {}
 
     # Parse into (author_time, sha, [(added, removed, path), ...]) per commit,
     # then sort. We do NOT trust git's emission order: --reverse / traversal
     # order can differ across clones, so the ordering pin is an explicit sort
     # on (author_time, sha) rather than the order git happened to print.
-    commits: list[tuple[int, str, list[tuple[int, int, str]]]] = []
+    commits: list[tuple[int, str, list[tuple[int, int, str, str]]]] = []
     for chunk in raw.split("\x1e"):
-        if not chunk.strip():
+        if not chunk.strip("\0\n "):
             continue
-        lines = chunk.splitlines()
-        header = lines[0].split(" ", 1)
+        head, _, body = chunk.partition("\n")
+        header = head.split(" ", 1)
         if len(header) != 2:
             continue
         try:
             author_time = int(header[0])
         except ValueError:
             continue
-        sha = header[1]
-        rows: list[tuple[int, int, str]] = []
-        for row in lines[1:]:
-            parts = row.split("\t")
-            if len(parts) < 3:
-                continue
-            added_s, removed_s, path = parts[0], parts[1], parts[2]
-            # Binary files numstat as "-\t-\t<path>": no line-count signal.
-            if not added_s.isdigit() or not removed_s.isdigit():
-                continue
-            rows.append((int(added_s), int(removed_s), path))
-        commits.append((author_time, sha, rows))
+        commits.append((author_time, header[1], _numstat_rows(body)))
 
     commits.sort(key=lambda c: (c[0], c[1]))
 
     histories: dict[str, _FileHistory] = defaultdict(_FileHistory)
     for author_time, _sha, rows in commits:
-        for added, removed, path in rows:
+        # A commit that touched two names of one file (an old-name row folded
+        # onto the current name) counts once.
+        merged: dict[str, tuple[int, int]] = {}
+
+        def credit(path: str, added: int, removed: int) -> None:
+            a0, r0 = merged.get(path, (0, 0))
+            merged[path] = (a0 + added, r0 + removed)
+
+        for added, removed, path, source in rows:
+            target = current.get(path, path)
+            origin = current.get(source, source) if source else target
+            if origin == target:
+                credit(target, added, removed)
+                continue
+            # A rename the map does not carry to the same current path (the
+            # old name was reused, so build_rename_map left it out) splits the
+            # history as --no-renames would: the old name gives up every line
+            # it held and the new name starts with the whole file.
+            before = histories.get(origin)
+            size = 0 if before is None else before.additions - before.deletions
+            if before is not None:
+                credit(origin, 0, size)
+            credit(target, max(0, size + added - removed), 0)
+        for path, (added, removed) in merged.items():
             hist = histories[path]
             hist.additions += added
             hist.deletions += removed
@@ -347,20 +413,35 @@ def _build_accretion_file(
 def scan_accretion_ratchet(
     repo_root: Path,
     deletion_threshold: float = DELETION_FRACTION_THRESHOLD,
+    rename_map: RenameMap | None = None,
 ) -> AccretionScan:
     """Full pipeline: parse numstat history -> accumulate -> flag pure-growth files.
 
     Returns an :class:`AccretionScan`. ``available`` is False when ``repo_root``
     is not inside a git repo or git is unreachable; ``reliable`` is False on
     degenerate history. Flagged files are sorted by net additions descending,
-    then by path for a stable tie-break.
+    then by path for a stable tie-break. ``rename_map`` is the run's shared
+    :class:`RenameMap`; without one the scan builds its own.
     """
     try:
         repo_top = _repo_top(repo_root)
         if repo_top is None:
             return AccretionScan(available=False, reason="not a git repository")
 
-        histories = _accumulate_history(repo_top)
+        if rename_map is None:
+            rename_map = build_rename_map(Path(repo_top), top=repo_top)
+        reason = "" if rename_map.complete else "rename history unreadable"
+        try:
+            histories = _accumulate_history(
+                repo_top, rename_map.paths if rename_map.complete else None,
+            )
+        except GitUnavailable as exc:
+            if not rename_map.complete:
+                raise
+            # Rename detection is the walk's extra cost: on a repository where
+            # it cannot finish, read without it rather than report nothing.
+            histories = _accumulate_history(repo_top, None)
+            reason = f"rename detection unavailable: {exc}"
         if not histories:
             return AccretionScan(available=False, reason="no commit history")
 
@@ -370,6 +451,11 @@ def scan_accretion_ratchet(
         # clean bill of health. Same verdict definition as git_churn.
         commit_counts = [h.commit_count for h in histories.values()]
         reliable = not churn_is_degenerate(commit_counts)
+        # Without renames, a moved file's history splits at the move: the
+        # result is the --no-renames reading, named rather than passed off as
+        # the full one.
+        if reason:
+            reliable = False
 
         files: list[AccretionFile] = []
         for path, hist in histories.items():
@@ -380,6 +466,7 @@ def scan_accretion_ratchet(
         files.sort(key=lambda f: (-f.net_additions, f.path))
         return AccretionScan(
             available=True,
+            reason=reason,
             reliable=reliable,
             deletion_fraction_threshold=deletion_threshold,
             files=files,

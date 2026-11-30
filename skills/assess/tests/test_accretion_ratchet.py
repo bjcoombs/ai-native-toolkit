@@ -150,29 +150,27 @@ def test_deletion_fraction_discriminates_refactor_from_ratchet(tmp_path: Path) -
 
 # --- 2. Rename handling ------------------------------------------------------
 
-def test_rename_is_not_flagged_as_accretion(tmp_path: Path) -> None:
-    """A create -> rename -> add sequence is not a ratchet.
+def test_rename_keeps_history_under_the_current_name(tmp_path: Path) -> None:
+    """A create -> rename -> add sequence reads as one file's history.
 
-    With ``--no-renames`` (the scanner's mode) a rename reads as a full delete of
-    the old path plus a full add of the new path. The old path nets to zero (and
-    is filtered: net <= 0). The new path appears in only one commit (the rename
-    itself) and would need ``MIN_COMMITS_FOR_ACCRETION`` (3) touches to qualify;
-    the single later edit gives it two, still under the gate. So neither path is
-    flagged - the rename produces no false positive.
+    The history follows the rename: ``old_name.py``'s create commit folds into
+    ``new_name.py``, the rename credits no lines, and the later edit adds 50. The
+    current path then has three commits, +350 -0: append-only growth, flagged
+    under its current name only. The old path is never reported. Renames under
+    an unreadable map are in ``test_accretion_ratchet_renames.py``.
     """
     repo = _init_repo(tmp_path)
     clock = _Clock()
 
     _commit(repo, "old_name.py", _lines(300), clock, "create")
-    # Rename: git mv, content unchanged. Under --no-renames this is del old / add new.
+    # Rename: git mv, content unchanged. Detected as a rename crediting no lines.
     _git(repo, "mv", "old_name.py", "new_name.py")
     _git(repo, "commit", "-q", "-m", "rename", env=clock.env())
     # One later edit under the new name.
     _commit(repo, "new_name.py", _lines(300) + _lines(50, start=300), clock, "extend")
 
     flagged = _flagged_paths(repo)
-    assert "old_name.py" not in flagged
-    assert "new_name.py" not in flagged
+    assert flagged == ["new_name.py"]
 
 
 # --- 3. Degenerate history ---------------------------------------------------
@@ -522,7 +520,7 @@ def test_scan_degrades_when_accumulate_raises(tmp_path: Path, monkeypatch) -> No
     clock = _Clock()
     _commit(repo, "a.py", _lines(10), clock)
 
-    def boom(_repo_top: str) -> dict:
+    def boom(_repo_top: str, _renames: object = None) -> dict:
         raise RuntimeError("synthetic failure")
 
     monkeypatch.setattr(ar, "_accumulate_history", boom)
@@ -629,16 +627,17 @@ def test_accumulate_history_skips_malformed_records(monkeypatch) -> None:
     a header with no SHA (one field -> skipped at the len check), a header whose
     timestamp is non-numeric (ValueError -> skipped), and one well-formed commit.
     Only the good commit's file survives, proving the two parse guards skip rather
-    than crash. ``\x1e`` opens each record; rows are ``added\tremoved\tpath``.
+    than crash. ``\x1e`` opens each record; rows are ``added\tremoved\tpath``
+    closed by NUL (``-z``), and a short row is skipped.
     """
     RS = "\x1e"
     payload = (
         f"{RS}1700000000\n"               # header missing the SHA -> len(header)!=2
-        "5\t0\torphan.py\n"
+        "5\t0\torphan.py\0\0"
         f"{RS}notanumber abc123\n"         # non-numeric author time -> ValueError
-        "9\t0\tbadtime.py\n"
+        "9\t0\tbadtime.py\0\0"
         f"{RS}1700100000 deadbeef\n"       # well-formed
-        "40\t2\tgood.py\n"
+        "40\t2\tgood.py\0short\0\0"
     )
 
     class _Result:

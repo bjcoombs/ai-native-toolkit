@@ -1439,7 +1439,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 |---|---|---|---|---|
 | `accretion_by_file` | Accretion by file | `accretion_scan` | private input | no |
 | `accretion_ratchet` | Accretion ratchet | `accretion_scan`, `current` | `accretion_ratchet` | no |
-| `accretion_scan` | Accretion scan | `repo_root` | private input | no |
+| `accretion_scan` | Accretion scan | `repo_root`, `rename_map` | private input | no |
 | `agent_building` | Agent building | `repo_root` | `agent_building` | no |
 | `agent_consistency` | Cross-agent instruction consistency | `repo_root`, `excludes` | `agent_consistency` | no |
 | `agent_environment` | Agent working environment | `repo_root`, `instruction_files`, `agent_harness`, `excludes` | `agent_environment` | yes |
