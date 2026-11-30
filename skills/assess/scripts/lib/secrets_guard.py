@@ -93,7 +93,9 @@ tracked file is read as it stands.
   1, not level 2. Graded ``measured`` and
   counted. With no CI scan on a github.com remote and the settings not read (no ``--platform``,
   no admin, owner or security manager rights), push protection could still guard the repository, so the reading is not
-  measured (``secret_scanning_not_read``), never unmet; read and off, it is unmet. On a public
+  measured (``secret_scanning_not_read``), never unmet; read and off, it is unmet. Whether the
+  remote is on github.com is read with git, capped at ``GIT_REMOTE_TIMEOUT_SECONDS``
+  (``ASSESS_NO_CALL_TIMEOUT=1`` lifts the cap, ``lib.call_timeout``, #1729). On a public
   repository GitHub also turns on push protection for each user by default; that does not show in
   the repository's settings and a pusher can opt out of it, so it does not meet level 2.
   Repository push protection does meet it, though by default a pusher can bypass a block by
@@ -137,6 +139,7 @@ from pathlib import Path
 from collections.abc import Mapping
 from typing import TypedDict
 
+from lib.call_timeout import call_timeout
 from lib.run.run_scope import Scope
 from lib.ci.ci_action_inputs import ReadLocal
 from lib.ci.ci_step_follower import follow_workflow
@@ -560,13 +563,17 @@ REASON_RULES = "gitlab_rules_unevaluated"
 _GITHUB_REMOTE = re.compile(r"^(?:https?://(?:[^@/]+@)?github\.com/|(?:[^@/]+@)?github\.com:"
                             r"|ssh://(?:[^@/]+@)?github\.com(?::\d+)?/)")
 
+# The cap on each git remote read; ``ASSESS_NO_CALL_TIMEOUT=1`` lifts it (``lib.call_timeout``, #1729).
+GIT_REMOTE_TIMEOUT_SECONDS = 10
+
 
 def _on_github(root: Path) -> bool:
     """Whether ``origin`` (else the sole remote) is on github.com; false when git cannot tell."""
     def remote(*args: str) -> str:
         try:
             proc = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                                  encoding="utf-8", errors="replace", timeout=10,
+                                  encoding="utf-8", errors="replace",
+                                  timeout=call_timeout(GIT_REMOTE_TIMEOUT_SECONDS),
                                   env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})  # read only
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return ""

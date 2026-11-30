@@ -18,6 +18,7 @@ import pytest
 from assess_test_support import skip_without_posix_shell
 
 import lib.fleet.fleet_platform as fleet_platform
+from lib.call_timeout import NO_CALL_TIMEOUT_ENV
 from lib.fleet.runner import (
     SCAN_TIMEOUT,
     STATUS_FAILED,
@@ -157,6 +158,7 @@ def test_join_never_touches_status():
 
 GH_STUB = """#!/bin/sh
 echo "$*" >> "$GH_STUB_DIR/log"
+echo "${ASSESS_NO_CALL_TIMEOUT:-}" >> "$GH_STUB_DIR/switch"
 case "$1" in
   auth) exit 0 ;;
   api) [ "$2" = "repos/grp/svc" ] && {
@@ -181,6 +183,9 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (bindir / "glab").chmod(0o755)
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("GH_STUB_DIR", str(data))
+    # No per-call cap in the children: a loaded machine must not read as gh_timeout,
+    # no_remote or "not on GitHub" (#1729). --platform-timeout still bounds each child.
+    monkeypatch.setenv(NO_CALL_TIMEOUT_ENV, "1")
     monkeypatch.chdir(tmp_path)
     make_repo(tmp_path / "root", "grp/svc", remote="https://github.com/grp/svc.git")
     return data
@@ -233,6 +238,13 @@ def test_delivery_is_absent_offline_and_joined_by_the_platform_pass(world, tmp_p
     delivery = rows[0]["scans"]["delivery"]
     assert delivery["available"] is True and delivery["merged_count"] == 0
     jsonschema.validate(rows[0], build_schema())
+
+
+def test_the_platform_child_runs_gh_with_the_per_call_cap_lifted(world, tmp_path):
+    """The world's switch reaches every gh call the platform child makes (#1729)."""
+    _run(tmp_path, "--platform")
+    switch = _calls(world, "switch")
+    assert switch and set(switch) == {"1"}
 
 
 def test_a_refused_pr_list_gives_both_platform_blocks_no_access(world, tmp_path):
@@ -374,6 +386,7 @@ def test_no_github_review_or_comment_body_is_written_to_disk(tmp_path, monkeypat
     monkeypatch.setenv("PATH", f"{bindir}{os.pathsep}{os.environ['PATH']}")
     monkeypatch.setenv("GH_STUB_DIR", str(data))
     monkeypatch.setenv("LEAK_DIRS", f"{scratch} {out}")
+    monkeypatch.setenv(NO_CALL_TIMEOUT_ENV, "1")  # load never reads as gh_timeout (#1729)
     monkeypatch.setenv("TMPDIR", str(scratch))
     monkeypatch.setattr(tempfile, "tempdir", str(scratch))  # the pass's cache directory
     monkeypatch.chdir(tmp_path)

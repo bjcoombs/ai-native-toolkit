@@ -52,7 +52,8 @@ prints it: REST `(HTTP 403)` and GraphQL `HTTP 403: ...`, as GitLab's 403 does; 
 server error without parsing the reason (`merged_sample`, #995). `gh` runs through `platform_cli.run_cli`. A scan must degrade on it,
 never report a clean result. Tests fake `gh` with a script first on `PATH`
 (`tests/test_config_drift.py`). `git_remote_url` (the remote both providers read)
-lives here and is shared with `gitlab_cli`.
+lives here and is shared with `gitlab_cli`. Its git calls and every `gh` call are capped at
+`GH_TIMEOUT_SECONDS`; `ASSESS_NO_CALL_TIMEOUT=1` lifts the cap (`lib.call_timeout`, #1729).
 """
 from __future__ import annotations
 
@@ -63,6 +64,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from lib.call_timeout import call_timeout
 from lib.hosting.platform_cli import OFFLINE_REASON, offline_requested, rate_limited, run_cli
 
 # Cap every gh call so a hung network read or credential prompt degrades the
@@ -135,7 +137,7 @@ def git_remote_url(repo_root: Path) -> str | None:
             proc = subprocess.run(
                 ["git", "-C", str(repo_root), *args],
                 capture_output=True, text=True,
-                encoding="utf-8", errors="replace", timeout=GH_TIMEOUT_SECONDS,
+                encoding="utf-8", errors="replace", timeout=call_timeout(GH_TIMEOUT_SECONDS),
             )
         except (FileNotFoundError, subprocess.TimeoutExpired):
             return None
