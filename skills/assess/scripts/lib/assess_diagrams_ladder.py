@@ -105,12 +105,16 @@ def gate_state(level: LevelResult, gate: StepGate) -> str:
     (``level_tally._gate_blocker``): ``not measured``, ``excluded by owner`` (not
     applicable), ``not applicable`` (a scan's ``NOT_APPLICABLE_REASONS`` code, #1407), or
     ``not yet`` (unmet, declined, or absent from the result). Missing
-    evidence never reads as "not yet"."""
+    evidence never reads as "not yet". A gate whose conditions are all met still reads ``not yet``
+    when a met hazard names it in ``blocks``, as the engine blocks it (#828, #1779), so the
+    ladder's in-place counts equal the top card's Holding count."""
     by_id: dict[str, Mapping[str, Any]] = {c["id"]: c for c in level["conditions"]}
     reads = [by_id.get(f"{gate['row']}.{n}", {"state": "unmet"}) for n in range(1, gate["level"] + 1)]
     first = next((read for read in reads if read["state"] != "met"), None)
     if first is None:
-        return "in place"
+        undermined = any(c.get("blocks") == gate["id"] and c["state"] == "met" and c.get("polarity") == "hazard"
+                         for c in by_id.values())
+        return "not yet" if undermined else "in place"
     if scan_not_applicable(first, by_id) is not None:
         return "not applicable"  # a scan's reason, not the owner's (#1407)
     return {"not_measured": "not measured", "not_applicable": "excluded by owner"}.get(first["state"], "not yet")

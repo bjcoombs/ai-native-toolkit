@@ -286,3 +286,32 @@ def test_every_step_sentence_fits_inside_its_rung() -> None:
     for s in STEPS:
         sentence = ladder.meaning(s)
         assert ladder.RUNG_X + 14 + GLYPH_PX * len(sentence) <= ladder.RUNG_X + ladder.RUNG_W, s["step"]
+
+
+def _held_on_card(level: LevelResult, step: int) -> int:
+    from lib.top_card import card_facts
+    holding = next(f["text"] for f in card_facts(level, default_model(), {"available": True, "first_run": True})
+                   if f["fact_id"] == "holding")
+    match = re.search(rf"Holding: (\d+) of \d+ Step {step} gates held", holding)
+    assert match, holding
+    return int(match.group(1))
+
+
+@pytest.mark.parametrize("state", ["met_hazard", "not_applicable", "not_measured"])
+def test_gates_in_place_plus_carried_in_place_equal_the_cards_held_count(state: str) -> None:
+    """#1779: the engine blocks a gate on any condition not met and on a met hazard that names it
+    (``level_tally._gate_blocker``); the ladder reads the same, so its in-place counts add up to H."""
+    from lib.scoring.level_tally import gate_blockers
+    level = _at(3)
+    if state == "met_hazard":
+        level["conditions"].append({"id": "hz.1", "row": "hz", "level": 1, "grade": "verified", "counted": True,
+                                    "state": "met", "polarity": "hazard", "blocks": "ci_runs_tests"})  # type: ignore[typeddict-unknown-key]
+    else:
+        next(c for c in level["conditions"] if c["id"] == "layer-0-instructions.2")["state"] = state  # type: ignore[typeddict-item]
+    step4 = [s for s in STEPS if s["step"] == 4]
+    level["next_step"] = {"step": 4, "blockers": gate_blockers(step4, level["conditions"])}  # type: ignore[typeddict-item]
+    drawn = sum(1 for g in ladder.new_gates(STEPS, 4) if ladder.gate_state(level, g) == "in place")
+    carried = ladder.carried_line(STEPS, 4, level)
+    match = re.search(r", (\d+) in place$", carried)
+    assert match, carried
+    assert drawn + int(match.group(1)) == _held_on_card(level, 4)
