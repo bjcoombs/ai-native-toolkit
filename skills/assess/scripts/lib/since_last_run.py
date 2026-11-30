@@ -40,7 +40,7 @@ this run's publish step overwrites any of them:
 - **still open** (#1793): how many entries of that committed ``actions.json`` are not marked
   done (``still_open``), and in ``unflagged`` those this run no longer flags: the condition an
   entry names now holds (``card_facts.holds``: met, or unmet for a hazard, ``hazard_clear``), or the finding it names (this run's
-  ``derived_findings``) names paths and none of its ``files`` (a path equal to one or under it).
+  ``derived_findings``) names paths and none of its ``files`` (the same path, or either under the other).
   An empty row is not read: a finding whose input was not measured has one. A scoped run (or a
   lens, whose directory is not ``.assess/``) clears nothing and gives the count only, since its
   conditions and findings cover its scope and ``actions.json`` the whole repo; an entry
@@ -325,8 +325,10 @@ def closed_actions(repo_root: Path, previous: str) -> tuple[list[ClosedAction], 
 
 
 def _names(path: str, files: Sequence[str]) -> bool:
-    """Whether a finding's ``path`` is one of an action's ``files`` or under one of them."""
-    return any(path == f or path.startswith(f.rstrip("/") + "/") for f in files)
+    """Whether a finding's ``path`` and one of an action's ``files`` are the same path or either
+    lies under the other (a finding can name a directory, an action a file in it)."""
+    p = path.rstrip("/")
+    return any(p == (f := g.rstrip("/")) or p.startswith(f + "/") or f.startswith(p + "/") for g in files)
 
 
 def _cleared(entry: Mapping[str, Any], states: Mapping[str, Any], findings: Any) -> str | None:

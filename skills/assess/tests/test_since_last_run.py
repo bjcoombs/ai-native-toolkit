@@ -576,3 +576,12 @@ def test_a_hazard_that_now_reads_unmet_is_worded_as_unmet(repo: Path) -> None:
     assert block["unflagged"] == [{"action": "Remove the bypass", "condition": "hazard-x.1", "finding": None,
                                    "reason": "hazard_clear"}]
     assert "  `hazard-x.1` now reads unmet: Remove the bypass" in block["lines"]
+
+
+def test_a_finding_on_a_directory_still_flags_an_action_on_a_file_in_it(repo: Path) -> None:
+    """hidden_coupling names directories; an action may list a file inside one, or a trailing slash."""
+    _finished_but_open(repo)
+    for path in ("pkg", "pkg/tests/", "pkg/tests/test_a.py"):
+        rows = [{"name": "hidden_coupling", "paths": [path], "action": "x"}, *FINDINGS[1:]]
+        block = since_last_run(_level("met", "unmet"), repo / ".assess", repo, derived_findings=rows)
+        assert block["unflagged"] == [], path
