@@ -49,6 +49,8 @@ def test_budget_defaults_to_mutation_timeout(tmp_path: Path) -> None:
     ('"900"', 300.0),
     ("inf", 300.0),
     ("nan", 300.0),
+    ("86400", 86400.0),
+    ("1e10", 86400.0),
 ])
 def test_budget_reads_a_positive_finite_number(tmp_path: Path, value: str,
                                                expected: float) -> None:
@@ -272,3 +274,45 @@ def test_mirror_that_spends_the_budget_names_the_repository_copy(
     r = mutmut3._run_mutmut3(tmp_path, ["pkg/calc.py"], budget_seconds=60)
     assert snapshots == []
     assert r["groups"][0]["reason"] == budget.budget_reason(60, "repository copy")
+
+
+def test_no_time_left_once_a_path_runner_is_chosen_reads_start_up(
+        tmp_path: Path, monkeypatch) -> None:
+    _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _as_mutmut3(monkeypatch)
+    clock = _clocked(monkeypatch)
+    monkeypatch.setattr(tp.subprocess, "run", lambda cmd, **k: subprocess.CompletedProcess(
+        cmd, 128, stdout="", stderr=""))
+
+    def slow_resolve(*_a):
+        clock["now"] += 61
+        return "path", ("mutmut",)
+
+    monkeypatch.setattr(mutmut3, "_resolve_runner", slow_resolve)
+    r = mutmut3._run_mutmut3(tmp_path, ["pkg/calc.py"], budget_seconds=60)
+    assert r["groups"][0]["reason"] == budget.budget_reason(60, "mutmut start-up")
+
+
+def test_interpreter_search_that_spends_the_budget_names_the_environment_build(
+        tmp_path: Path, monkeypatch) -> None:
+    """uv lacked the pinned interpreter and the search for an installed one
+    used what was left: the reason is the budget, not uv's error."""
+    _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _as_mutmut3(monkeypatch, runner="uv")
+    clock = _clocked(monkeypatch)
+
+    def fake_run(cmd, **kwargs):
+        if cmd[0] == "git":
+            return subprocess.CompletedProcess(cmd, 128, stdout="", stderr="")
+        return subprocess.CompletedProcess(
+            cmd, 2, stdout="", stderr="error: No interpreter found for Python 3.14 in "
+                                      "managed installations or search path\n")
+
+    def slow_retry(proc, *_a, **_k):
+        clock["now"] += 61
+        return proc, ""
+
+    monkeypatch.setattr(tp.subprocess, "run", fake_run)
+    monkeypatch.setattr(mutmut3, "retry_on_missing_interpreter", slow_retry)
+    r = mutmut3._run_mutmut3(tmp_path, ["pkg/calc.py"], budget_seconds=60)
+    assert r["groups"][0]["reason"] == budget.budget_reason(60, "environment build")

@@ -56,13 +56,19 @@ from lib.run_context_types import (
     MutationRunResult,
 )
 
-from .budget import budget_reason, run_stage, spent_before_reason, stopped_reason
+from .budget import (
+    budget_reason,
+    run_stage,
+    spent_before_reason,
+    start_stage,
+    stopped_reason,
+)
 from .common import MUTATION_TIMEOUT, _read
 # Re-exported: the tests reach the stored-reason helpers through this module.
 from .failure_reason import _MAX_REASON_DETAIL as _MAX_REASON_DETAIL
 from .failure_reason import _no_records_reason as _no_records_reason
 from .failure_reason import _tool_error_line as _tool_error_line
-from .interpreter_fallback import retry_on_missing_interpreter
+from .interpreter_fallback import missing_interpreter, retry_on_missing_interpreter
 from .reason_paths import cut_prefix as _cut_prefix  # noqa: F401
 
 # mutmut 3 exit codes per mutant, read from ``status_by_exit_code`` in
@@ -639,6 +645,9 @@ def _run_group(repo_root: Path, pkg_rel: str, rel_scope: list[str], deadline: fl
             proc, note = _run_mutmut(pkg, pkg_on_disk, config, cfg_scope,
                                      Path(tmp), deadline, record, repo_root)
             if proc is None:
+                return {**record, **spent(start_stage(record.get("runner")))}, []
+            if not note and missing_interpreter(proc) and out_of_time():
+                # the interpreter search spent what was left (interpreter_fallback)
                 return {**record, **spent("environment build")}, []
         except subprocess.TimeoutExpired as e:
             stage = run_stage(e.output, record.get("runner"))

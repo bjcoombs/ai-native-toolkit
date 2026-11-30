@@ -76,8 +76,8 @@ Layer 1 write-side truth pressure. Two tiers:
   checked against the deadline before and after, so a later group can record a timeout
   without copying. A group that spends the budget names the stage it was in (repository
   copy, git snapshot, environment build, or the last phase mutmut announced: mutant
-  generation, baseline stats, baseline test run, mutant runs) and the setting that
-  extends it. mutmut 3 saves each verdict to its `.meta` as it lands, so a run stopped
+  generation, type-check filter, baseline stats, baseline test run, mutant runs) and the
+  setting that extends it. mutmut 3 saves each verdict to its `.meta` as it lands, so a run stopped
   at the budget keeps the mutants it tested: the group reports them with `partial: true`
   and a `reason` saying the figures cover only the mutants tested before the stop (mutmut
   tests the fastest first), and records a timeout only when no focus-file verdict was
