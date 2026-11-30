@@ -47,8 +47,8 @@ root, not a module file) reads confidence `low`: a busy directory makes a page b
 stale after a few commits anywhere in it, so the `lying_map` guard leaves it out (#1754). A page
 in an old version tree (`lib.docs.doc_versions`: `docs/vN/` and Docusaurus `versioned_docs/`)
 carries `old_version: true`; the join leaves it out of `lying_map` and it stays in `summary`.
-A doc under a working-notes tree the doc graph sets apart (`doc_graph.excluded_working_notes_trees`,
-release-note fragments or session logs) leaves `docs` and every count, as it leaves the graph's
+A doc the doc graph sets apart as working notes (`doc_graph.working_notes_docs`: unlinked
+release-note fragments, session logs) leaves `docs` and every count, as it leaves the graph's
 headline; `association.working_notes_set_apart` counts them, and the drift map's caption names
 the count, so the graph and the drift section report one doc set (#1780).
 Paths are repo-relative POSIX (`as_posix`) on every platform. The `modularity` block's `base_doc_dir_ratio`

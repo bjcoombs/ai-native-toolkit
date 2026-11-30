@@ -1,10 +1,11 @@
 """The doc drift map sets apart the working notes the doc graph sets apart (#1780).
 
-A tree of release-note fragments is a working-notes tree to the doc graph
-(``doc_graph.excluded_working_notes_trees``). The staleness scan reads that set,
-drops its docs from ``doc_staleness.docs`` and counts them in
-``doc_staleness.association.working_notes_set_apart``, so the graph and the
-drift section agree on one doc count. Fixtures are invented.
+A directory of release-note fragments is a working-notes tree to the doc graph, which lists
+the docs it removes from its headline in ``doc_graph.working_notes_docs``. The staleness scan
+drops exactly those docs from ``doc_staleness.docs`` and counts them in
+``doc_staleness.association.working_notes_set_apart``, so the graph and the drift section
+agree on one doc count. A tree's README, a linked fragment and an ignored subdirectory stay in
+both. Fixtures are invented.
 """
 from __future__ import annotations
 
@@ -12,15 +13,18 @@ import os
 import subprocess
 from pathlib import Path
 
+import pytest
+
 from assess_diagrams_review_fixture import DOC_STALENESS
 from lib import assess_diagrams_review as rd
 from lib.assess_config import WorkingNotesConfig
 from lib.counts_only.content_free import counts_only
 from lib.docs.doc_staleness import analyze_doc_staleness
 from lib.run import core_scans, headless_static
-from lib.run.context_blocks import working_notes_trees
+from lib.run.context_blocks import working_notes_docs
 
 FRAGMENTS = [f"changes/{n}.notes.md" for n in (101, 102, 103)]
+NO_EXCLUDES: tuple[set[str], list[str]] = (set(), [])
 
 
 def _write(root: Path, rel: str, text: str) -> None:
@@ -30,10 +34,13 @@ def _write(root: Path, rel: str, text: str) -> None:
 
 
 def _fixture(root: Path) -> None:
-    _write(root, "README.md", "# Widget\n\nSee [the guide](docs/guide.md).\n")
+    """A fragment tree the doc graph finds by itself: a README and unlinked fragments."""
+    _write(root, "README.md", "# Widget\n\nSee [the guide](docs/guide.md) and "
+                              "[the change notes](changes/README.md).\n")
     _write(root, "docs/guide.md", "# Guide\n\nThe `src/widget/core.py` module.\n")
     _write(root, "src/widget/README.md", "# Widget core\n")
     _write(root, "src/widget/core.py", "def run():\n    return 1\n")
+    _write(root, "changes/README.md", "# Change notes\n\nOne file per change.\n")
     for rel in FRAGMENTS:
         _write(root, rel, "- An invented release note.\n")
 
@@ -46,64 +53,80 @@ def _git(root: Path, *args: str) -> None:
                    encoding="utf-8", errors="replace", env=env)
 
 
+def _commit(root: Path) -> None:
+    _git(root, "init", "-q")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "init")
+
+
 def _paths(block: dict) -> set[str]:
     return {d["path"] for d in block["docs"]}
 
 
-def test_set_apart_trees_leave_the_rows_and_are_counted(tmp_path: Path) -> None:
+def test_set_apart_docs_leave_the_rows_and_are_counted(tmp_path: Path) -> None:
     _fixture(tmp_path)
     whole = analyze_doc_staleness(tmp_path)
     assert set(FRAGMENTS) <= _paths(whole)
     assert whole["association"]["working_notes_set_apart"] == 0
 
-    block = analyze_doc_staleness(tmp_path, working_notes_trees=["changes"])
+    block = analyze_doc_staleness(tmp_path, working_notes_docs=FRAGMENTS)
     assert not set(FRAGMENTS) & _paths(block)
+    assert "changes/README.md" in _paths(block)  # only the listed docs leave
     assert block["association"]["working_notes_set_apart"] == len(FRAGMENTS)
     assert block["association"]["doc_count"] == whole["association"]["doc_count"] - len(FRAGMENTS)
 
 
-def test_a_tree_name_matches_whole_segments_only(tmp_path: Path) -> None:
+def test_working_notes_docs_reads_the_doc_graph_block() -> None:
+    graph = {"available": True, "working_notes_docs": ["changes/1.a.md", "notes/log.md"]}
+    assert working_notes_docs(graph) == ["changes/1.a.md", "notes/log.md"]
+    assert working_notes_docs({**graph, "available": False}) == []
+    assert working_notes_docs({"available": True}) == []  # a block written before the list
+
+
+def _assert_one_doc_set(graph: dict, staleness: dict) -> None:
+    assert graph["working_notes_doc_count"] > 0
+    assert not set(graph["working_notes_docs"]) & _paths(staleness)
+    assert staleness["association"]["working_notes_set_apart"] == graph["working_notes_doc_count"]
+    assert staleness["association"]["doc_count"] == graph["doc_count"]
+
+
+def test_an_auto_detected_fragment_tree_gives_one_doc_count(tmp_path: Path) -> None:
+    """The success criterion, on the tree the doc graph finds with no config: its README and a
+    linked fragment stay in both counts, the unlinked fragments leave both."""
     _fixture(tmp_path)
-    _write(tmp_path, "changeset/notes.md", "# Not a fragment\n")
-    block = analyze_doc_staleness(tmp_path, working_notes_trees=["changes"])
-    assert "changeset/notes.md" in _paths(block)
+    _write(tmp_path, "docs/guide.md", "# Guide\n\nThe `src/widget/core.py` module; "
+                                      "[a linked note](../changes/104.notes.md).\n")
+    _write(tmp_path, "changes/104.notes.md", "- A linked invented note.\n")
+    _commit(tmp_path)
+    graph = core_scans.doc_graph(tmp_path, NO_EXCLUDES, None, WorkingNotesConfig([], []))
+    assert sorted(graph["working_notes_docs"]) == FRAGMENTS
+    core = core_scans.doc_staleness(tmp_path, graph, NO_EXCLUDES, None)
+    _assert_one_doc_set(graph, core)
+    assert {"changes/README.md", "changes/104.notes.md"} <= _paths(core)
+
+    headless_graph = headless_static.doc_graph(tmp_path, NO_EXCLUDES)
+    _assert_one_doc_set(headless_graph, headless_static.doc_staleness(tmp_path, headless_graph, NO_EXCLUDES))
 
 
-def test_working_notes_trees_reads_the_doc_graph_block() -> None:
-    graph = {"available": True, "excluded_working_notes_trees": [
-        {"path": "changes", "file_count": 3}, {"path": "notes/log", "file_count": 9}]}
-    assert working_notes_trees(graph) == ["changes", "notes/log"]
-    assert working_notes_trees({"available": False}) == []
-    assert working_notes_trees({"available": True}) == []
-
-
-def test_graph_and_staleness_agree_on_one_doc_count(tmp_path: Path) -> None:
-    """The success criterion: one doc count across the graph and the drift section, and
-    no fragment in ``doc_staleness.docs``, through both run paths."""
+@pytest.mark.parametrize("config", [
+    'working_notes_dirs = ["journal"]\n',
+    'working_notes_dirs = ["journal"]\nworking_notes_ignore = ["journal/keep"]\n',
+])
+def test_a_forced_tree_gives_one_doc_count(tmp_path: Path, config: str) -> None:
     _fixture(tmp_path)
-    _git(tmp_path, "init", "-q")
-    _git(tmp_path, "add", "-A")
-    _git(tmp_path, "commit", "-q", "-m", "init")
-    notes = WorkingNotesConfig(dirs=["changes"], ignore=[])
-    graph = core_scans.doc_graph(tmp_path, (set(), []), None, notes)
-    assert graph["working_notes_doc_count"] == len(FRAGMENTS)
-
-    core = core_scans.doc_staleness(tmp_path, graph, (set(), []), None)
-    assert not set(FRAGMENTS) & _paths(core)
-    assert core["association"]["doc_count"] == graph["doc_count"]
-    assert core["association"]["working_notes_set_apart"] == len(FRAGMENTS)
-
-    _write(tmp_path, ".assess/config.toml", 'working_notes_dirs = ["changes"]\n')
-    headless_graph = headless_static.doc_graph(tmp_path, (set(), []))
-    headless = headless_static.doc_staleness(tmp_path, headless_graph, (set(), []))
-    assert not set(FRAGMENTS) & _paths(headless)
-    assert headless["association"]["working_notes_set_apart"] == len(FRAGMENTS)
+    for rel in ("journal/day-one.md", "journal/day-two.md", "journal/keep/plan.md"):
+        _write(tmp_path, rel, "# An invented note\n")
+    _write(tmp_path, ".assess/config.toml", config)
+    _commit(tmp_path)
+    graph = headless_static.doc_graph(tmp_path, NO_EXCLUDES)
+    staleness = headless_static.doc_staleness(tmp_path, graph, NO_EXCLUDES)
+    _assert_one_doc_set(graph, staleness)
+    assert ("journal/keep/plan.md" in _paths(staleness)) == ("ignore" in config)
 
 
 def test_drift_caption_names_the_notes_set_apart() -> None:
-    assert "working notes" not in rd.drift_caption(2)
-    caption = rd.drift_caption(2, set_apart=238)
-    assert "238 working notes the doc graph sets apart are left out" in caption
+    assert "working note" not in rd.drift_caption(2)
+    assert "238 working notes the doc graph sets apart are left out" in rd.drift_caption(2, set_apart=238)
     assert "1 working note the doc graph sets apart is left out" in rd.drift_caption(0, set_apart=1)
 
 

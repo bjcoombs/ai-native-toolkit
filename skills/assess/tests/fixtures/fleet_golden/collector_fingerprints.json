@@ -210,19 +210,19 @@
     },
     "core.doc_graph": {
       "repos": {
-        "grpa/sub/deep/svc2": "feba28cdb714b3a2d4af872b126a7cda1a6e1309b0ef53b5c7d5dd04c86c00d3",
-        "grpa/svc1": "871716ba7733d71b856fe5625b424af393106757bb36bca2cf9462d2d83b58a3",
-        "grpb/lib1": "a1f8efbcf16093220be4b29880ada33343d210b489d20c0ea5b507803087f9a0"
+        "grpa/sub/deep/svc2": "fa9a85b6dea8033389f66a3ca17f48982c01863a9df42b9e275f08c840e3be9b",
+        "grpa/svc1": "bb203ec4dadc981249665811ecb4763a59bdacaed5cded1b77bbb221d08605c0",
+        "grpb/lib1": "38e2c433c8a67215acbbdb558816af6adc906b76876be6794afe98a09653d375"
       },
-      "revision": 2
+      "revision": 3
     },
     "core.doc_staleness": {
       "repos": {
-        "grpa/sub/deep/svc2": "4d1986b8902363fb5d4530db4aadb6cf230529694968f7961478b2c61d38bf0a",
-        "grpa/svc1": "7f92845d5d86203856fa03d097b83277727c0101dd3f92d88145453700bb42c8",
-        "grpb/lib1": "1f9f21c1ede492efa87653892815bc2ec7cf12559025873b0387fb7d36d6f31d"
+        "grpa/sub/deep/svc2": "5561937444464ae19af72c17d1aa7dd6af54890c54a8c1aeec4b0c00b556b46b",
+        "grpa/svc1": "65128a260d39b6975e0490981f13396c4e03389fc430ed180299289d8c5f8404",
+        "grpb/lib1": "0b725eddf44d13d2ad796a5e2ca0dd6fbb3eee49ceb4bbe2e7baf089e39c6b55"
       },
-      "revision": 3
+      "revision": 4
     },
     "core.gap_actions": {
       "repos": {

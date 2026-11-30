@@ -675,7 +675,7 @@ def main() -> int:
         root, doc_to_code_edges=result.doc_to_code_edges,
         extra_exclude_dirs=extra_dirs,
         extra_exclude_patterns=extra_patterns,
-        working_notes_trees=[t["path"] for t in result.excluded_working_notes_trees])
+        working_notes_docs=result.working_notes_docs)
     staleness = {d["path"]: d for d in staleness_block.get("docs", [])}
 
     out = args.out or Path(f"doc-graph-{root.name}.svg")
