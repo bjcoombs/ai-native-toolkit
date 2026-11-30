@@ -228,6 +228,7 @@ class MutationGroupRecord(TypedDict):
     scope: list[str]
     # "venv", "uv" or "path"; absent when the run stopped before resolving it.
     runner: NotRequired[str]
+    interpreter: NotRequired[str]  # Python X.Y.Z a uv retry ran under (#1761)
     # Focus files the run produced no figures for.
     unmeasured: NotRequired[list[str]]
     reason: NotRequired[str]

@@ -6550,6 +6550,7 @@
           "test_pressure.cheap_heuristics.untested_boundaries.operator": "token",
           "test_pressure.gap_signal": "token",
           "test_pressure.mutation_groups.config": "token",
+          "test_pressure.mutation_groups.interpreter": "token",
           "test_pressure.mutation_groups.reason": "drop",
           "test_pressure.mutation_groups.root": "path",
           "test_pressure.mutation_groups.runner": "token",
