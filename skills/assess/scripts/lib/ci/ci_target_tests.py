@@ -7,7 +7,8 @@ recipe's later dependencies, ``$(MAKE) <target>`` and ``just <recipe>`` lines fo
 turn) runs tests and fails the run when they fail, false when every line runs none, and null
 when it is not followed or not settled. Each recipe line runs in its own shell, so a line is
 read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest`` and
-``cd tests && pytest`` hold, ``pytest; echo done`` and ``pytest || true`` do not, and a ``-``
+``cd tests && pytest`` hold, and so does a test in a last statement joined only by ``&&``
+(``pytest && coverage report``), ``pytest; echo done`` and ``pytest || true`` do not, and a ``-``
 line (its failure ignored) never does. A line that runs a test ``body_runs`` does not show
 fails it (a masked line, or a shape it does not model such as ``(pytest)``) reads null, never
 false, and that null stands in place of the name reading (``target_reading``), so
@@ -54,6 +55,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from collections.abc import Callable
 from pathlib import PurePosixPath
 
 from lib.ci.ci_action_inputs import ReadLocal
@@ -65,6 +67,7 @@ from lib.ci.ci_step_paths import script_path
 from lib.ci.ci_test_command import test_verdict
 from lib.command_flags import make_args
 from lib.instructions.command_resolver import command_words
+from lib.ci.ci_masking import split_statements
 from lib.script_body import body_runs
 
 __all__ = ["UNSETTLED_CD", "next_cwd", "target_reading", "target_tests"]
@@ -321,7 +324,8 @@ class _Walk:
             return inner(command)[1] is True
 
         compound = _COMPOUND.search(text) is not None
-        if not ignored and not compound and body_runs(text, errexit=False, pipefail=False, test=runs):
+        if not ignored and not compound and (body_runs(text, errexit=False, pipefail=False, test=runs)
+                                             or _and_chain(text, runs)):
             return True
         verdicts = [inner(c.text)[1] for c in line_commands(text)]
         if True in verdicts:
@@ -330,6 +334,20 @@ class _Walk:
             self.masked = True
             return None
         return False if not compound and verdicts and all(v is False for v in verdicts) else None
+
+
+_CHAIN_REFUSED = re.compile(r"<<|(?<![&>])&(?![&>])|(?:^|[;&|]\s*)(?:exec|eval|trap|source|\.)\s")
+
+
+def _and_chain(text: str, runs: Callable[[str], bool]) -> bool:
+    """A test in the last statement joined by ``&&`` alone (``pytest && coverage report``,
+    ``go test ./... && go vet``): the line exits non-zero when the test fails."""
+    statements = split_statements(text)
+    if not statements or _CHAIN_REFUSED.search(text):
+        return False
+    last = statements[-1]
+    return all(op == "&&" for op, _ in last[1:]) and any(
+        runs(seg.strip()) and not seg.strip().startswith("!") for _, seg in last)
 
 
 def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool) -> list[RecipeFile | None]:

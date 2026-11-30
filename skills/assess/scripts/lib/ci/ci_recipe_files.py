@@ -220,7 +220,8 @@ class _MakeReader:
         known = self.known()
         self.rules, self.rule_depth = [], self.depth
         for target in targets:
-            recipe = Recipe(prereqs=[w for p in prereqs for w in expand_make(p, known, target).split()],
+            # $@ is empty in an ordinary prerequisite list (check: prep$@ depends on prep)
+            recipe = Recipe(prereqs=[w for p in prereqs for w in expand_make(p, known, "").split()],
                             unread=bool(self.depth))
             if inline:
                 recipe.lines.append(_strip_prefix(inline))
@@ -362,19 +363,40 @@ def _attributes(line: str) -> set[str]:
     return {re.split(r"[(:\s]", a.strip(), maxsplit=1)[0] for a in line.strip()[1:-1].split(",") if a.strip()}
 
 
+def _param_words(text: str) -> list[str]:
+    """A just recipe's parameters, each whole: a default may hold spaces in quotes or
+    parentheses (``suite=(flavor + "-tests")``)."""
+    words: list[str] = []
+    buf, depth, quote = "", 0, ""
+    for ch in text:
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+        elif ch.isspace() and depth == 0:
+            if buf:
+                words.append(buf)
+            buf = ""
+            continue
+        buf += ch
+    return words + ([buf] if buf else [])
+
+
 def _param_names(text: str) -> list[str]:
-    words = re.findall(r"""[^\s'"=]+(?:=(?:'[^']*'|"[^"]*"|\S+))?""", text)
-    return [w.split("=", 1)[0].lstrip("$+*") for w in words]
+    return [w.split("=", 1)[0].lstrip("$+*") for w in _param_words(text)]
 
 
 def _required(text: str) -> int:
     """How many arguments a just recipe must be given: parameters with no default, ``+x`` one."""
-    words = re.findall(r"""[^\s'"=]+(?:=(?:'[^']*'|"[^"]*"|\S+))?""", text)
-    return sum(1 for w in words if "=" not in w and not w.lstrip("$").startswith("*"))
+    return sum(1 for w in _param_words(text) if "=" not in w and not w.lstrip("$").startswith("*"))
 
 
 def _params(text: str) -> int | None:
-    words = re.findall(r"""[^\s'"=]+(?:=(?:'[^']*'|"[^"]*"|\S+))?""", text)
+    words = _param_words(text)
     if any(w.lstrip("$").startswith(("+", "*")) for w in words):
         return None
     return len(words)
@@ -477,6 +499,10 @@ class _JustReader:
         values = self.values | overrides
         for recipe, lines in self.bodies:
             _just_body(recipe, lines, values)
+        for recipes in self.file.recipes.values():   # just rejects a bare dependency that needs arguments
+            if any(d in self.file.recipes and self.file.recipes[d][0].required
+                   for r in recipes for d in (*r.prereqs, *r.after)):
+                self.file.unread = self.file.unread or "dependency arguments"
         for alias_name, target in self.aliases.items():
             if target in self.file.recipes and alias_name not in self.file.recipes:
                 self.file.recipes[alias_name] = self.file.recipes[target]

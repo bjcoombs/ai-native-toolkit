@@ -471,3 +471,30 @@ def test_a_masked_test_recipe_reads_not_measured(tmp_path: Path, recipe: str) ->
 ])
 def test_a_masked_line_under_a_set_shell_is_unread(command: str, files: dict[str, str]) -> None:
     assert _target(command, files) is None
+
+
+# Review of #1832, eleventh round.
+@pytest.mark.parametrize(("recipe", "expected"), [
+    ("coverage run -m pytest && coverage report", True), ("go test ./... && go vet ./...", True),
+    ("pytest && echo ok", True), ("ruff check . && pytest", True), ("pytest || echo x && echo y", None),
+    ("pytest | tee log && echo ok", None), ("pytest && echo ok &", None),
+])
+def test_a_test_joined_by_and_holds(recipe: str, expected: bool | None) -> None:
+    assert _target("make check", {"Makefile": f"check:\n\t{recipe}\n"}) is expected
+
+
+def test_target_name_is_empty_in_prerequisites() -> None:
+    files = {"Makefile": "check: prep$@\nprep:\n\truff check .\nprepcheck:\n\tpytest\n"}
+    assert _target("make check", files) is False
+
+
+def test_just_parameter_defaults_are_whole() -> None:
+    files = {"justfile": 'flavor := "unit"\n\ncheck suite=(flavor + "-tests") other="a b":\n  pytest\n'}
+    assert _target("just check", files) is True
+
+
+def test_a_bare_dependency_that_needs_arguments_is_unread() -> None:
+    files = {"justfile": "check: needs\n  pytest\n\nneeds arg:\n  echo {{arg}}\n"}
+    assert _target("just check", files) is None
+    optional = {"justfile": "check: needs\n  pytest\n\nneeds arg='x':\n  echo {{arg}}\n"}
+    assert _target("just check", optional) is True
