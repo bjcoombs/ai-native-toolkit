@@ -116,7 +116,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from lib.skill_script_tests import TEST_DATA_DIRS, counts_as_test, is_test_file
+from lib.skill_script_tests import counts_as_test, is_test_file
 from lib.testing.sibling_tests import (
     TestIndex,
     build_test_index,
@@ -265,19 +265,29 @@ def _hollow_kinds(path: str, cheap_heuristics: dict[str, Any]) -> list[str]:
 
 
 def _is_test_file(path: str, root: Path | None) -> bool:
-    """True when a hot file is itself a test (#1782). A name the skill-script-tests
-    check knows is decided by its ``counts_as_test`` (#1781): under a ``tests``
-    folder it is a test, elsewhere only when it defines one, so a library module
-    such as ``lib/testing/test_focus.py`` is source. Other test spellings
-    (``FooTest.java``, ``baz_spec.rb``, ``__tests__/``) fall back to
-    ``is_test_path``, except under a ``TEST_DATA_DIRS`` folder (``data/``,
-    ``fixtures/``), which that check reads as test data, not a test. A Go ``*_test.go`` file is a test by name: Go builds it only
-    for tests, so ``export_test.go`` with no ``Test`` function is still one.
-    Without ``root`` the name decides and nothing is read."""
+    """True when a hot file is itself a test (#1782). A Go ``*_test.go`` file is a
+    test by name: Go builds it only for tests, so ``export_test.go`` with no
+    ``Test`` function is still one. Any other name the skill-script-tests check
+    knows is decided by its ``counts_as_test`` (#1781): under a ``tests`` folder it
+    is a test, elsewhere only when it defines one, so a library module such as
+    ``lib/testing/test_focus.py`` is source. That check reads a file under a
+    ``TEST_DATA_DIRS`` folder (``data/``, ``fixtures/``) as data, but ``data`` is
+    also a common package name, so there the body decides: ``app/data/test_loader.py``
+    with a ``def test_`` is a test, ``ml/data/test_split.py`` without one is source.
+    Other spellings (``FooTest.java``, ``baz_spec.rb``, ``__tests__/``) are decided
+    by ``is_test_path``. Without ``root`` the name decides and nothing is read."""
     rel = PurePosixPath(path)
-    if not is_test_file(rel):
-        return is_test_path(path) and not any(p in TEST_DATA_DIRS for p in rel.parts[:-1])
-    return root is None or rel.suffix == ".go" or counts_as_test(root / path, rel)
+    if rel.name.endswith("_test.go"):
+        return True
+    if is_test_file(rel):
+        return root is None or counts_as_test(root / path, rel)
+    if not is_test_path(path):
+        return False
+    name = PurePosixPath(rel.name)
+    if root is None or not is_test_file(name):
+        return True
+    # A test-named file under a test-data folder: drop the folders so the body decides.
+    return counts_as_test(root / path, name)
 
 
 def _classify(

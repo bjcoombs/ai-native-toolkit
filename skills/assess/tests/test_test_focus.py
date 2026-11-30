@@ -591,3 +591,14 @@ def test_test_named_module_under_a_data_folder_keeps_its_row(tmp_path: Path) -> 
     block = compute_test_focus(["ml/data/test_split.py"], None, None, repo_root=tmp_path)
     assert [(e["path"], e["test_signal"]) for e in block["entries"]] == [
         ("ml/data/test_split.py", "unsupported")]
+
+
+def test_real_test_in_a_data_package_gives_no_row(tmp_path: Path) -> None:
+    """#1782 review: ``data`` is also a package name, so a test there that defines
+    a test (or any ``*_test.go``) is still a test file and gives no row."""
+    _write(tmp_path, "internal/data/repo_test.go", "package data\n\nfunc TestRepo(t *testing.T) {}\n")
+    _write(tmp_path, "app/data/test_loader.py", "def test_load():\n    pass\n")
+    _write(tmp_path, "app/data/loader.py", "def load():\n    pass\n")
+    block = compute_test_focus(["internal/data/repo_test.go", "app/data/test_loader.py",
+                                "app/data/loader.py"], None, None, repo_root=tmp_path)
+    assert [e["path"] for e in block["entries"]] == ["app/data/loader.py"]
