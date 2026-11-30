@@ -57,6 +57,7 @@ files = [
     "standalone_skill_config.py",
     "floor_anchor.py",
     "fold_changes.py",
+    "claude_review_post.py",
     "contract",
     "canaries",
 ]

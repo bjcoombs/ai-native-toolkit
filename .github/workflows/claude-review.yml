@@ -1,8 +1,24 @@
 name: Claude Code Review
 
+# Two jobs, so the model never holds a write token (issue #1796):
+#   claude-review  (read-only token, no id-token) reads the pull request and
+#                  returns its review as structured output, shaped by
+#                  .github/claude-review/review.schema.json. The review goes to
+#                  post-review as an artifact. The final-status step stays here,
+#                  so the `claude-review` check still says whether the model
+#                  completed.
+#   post-review    (pull-requests: write, no model, no model credential)
+#                  applies it with scripts/claude_review_post.py: the summary
+#                  comment, one review with the inline comments on diff lines,
+#                  and the reviewer's own threads the model marked resolved.
+# Both jobs check out the default branch, never the pull request's head, so
+# no code from the pull request runs. Posts come from github-actions[bot].
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
 
 # One review per PR: cancel an in-progress review when new commits land.
 concurrency:
@@ -16,25 +32,40 @@ jobs:
 
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Read only. No id-token: write, which the action would use to mint a
+    # write-scoped app token; it runs on the job token passed below.
     permissions:
       contents: read
-      pull-requests: write
-      issues: write
-      id-token: write
+      pull-requests: read
+      issues: read
       actions: read
       checks: read
       statuses: read
+    outputs:
+      review: ${{ steps.save.outputs.written }}
 
     steps:
       # SECURITY: check out the DEFAULT branch, never the PR's head SHA, so a
-      # malicious PR cannot run untrusted code in this privileged (write) job.
-      # Claude reviews the PR diff read-only through the gh CLI.
+      # malicious PR cannot run untrusted code in this job. Claude reviews the
+      # PR diff read-only through the gh CLI.
       - name: Checkout repository (default branch)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 1
           persist-credentials: false
+
+      # From the default branch, like the instructions. A default branch
+      # without the file fails here, so the review does not run and the
+      # final-status step reports it (the pull request that adds the split).
+      # No `if:` on the model step: the cost reader (lib/ci/ci_model_jobs.py)
+      # reads a step condition as unsettled.
+      - name: Load the review schema
+        id: schema
+        run: |
+          # The value goes inside single quotes below; a test keeps ' out of it.
+          schema=$(jq -c . .github/claude-review/review.schema.json)
+          echo "schema=$schema" >> "$GITHUB_OUTPUT"
 
       - name: Get current date
         id: date
@@ -45,6 +76,7 @@ jobs:
         continue-on-error: true  # advisory: never gates merge (not a required context); the final step turns the check red when the review itself errored so a missed review is visible
         uses: anthropics/claude-code-action@d1f58ad5e6f4d2b79547e63e37c2116064135896  # v1.0.277
         with:
+          github_token: ${{ github.token }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           prompt: |
             Read `.github/claude-review-instructions.md` for your complete review
@@ -70,11 +102,36 @@ jobs:
               flag Claude model ids as invalid.
             - CI may still be running - check with `gh pr checks ${{ github.event.pull_request.number }}`.
 
-          # Opus for review quality. Read-only gh surface plus comment/review posting.
-          claude_args: '--model opus --allowed-tools "Bash(gh api:*),Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr checks:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"'
+          # Opus for review quality. Read-only gh surface on a read-only token;
+          # the review comes back as structured output, never as a post.
+          claude_args: |
+            --model opus
+            --allowed-tools "Bash(gh api:*),Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+            --json-schema '${{ steps.schema.outputs.schema }}'
+
+      - name: Save the review (no model)
+        id: save
+        if: ${{ !cancelled() && steps.claude-review.outputs.structured_output != '' }}
+        env:
+          REVIEW: ${{ steps.claude-review.outputs.structured_output }}
+        run: |
+          mkdir -p .claude-review
+          printf '%s' "$REVIEW" > .claude-review/review.json
+          jq '{event, comments: (.comments | length), resolve_threads: (.resolve_threads | length)}' .claude-review/review.json
+          echo "written=true" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the review to the post job
+        if: ${{ !cancelled() && steps.save.outputs.written == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: claude-review-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: .claude-review/review.json
+          if-no-files-found: error
 
       - name: Report final status
         if: always()
+        env:
+          SAVED: ${{ steps.save.outputs.written }}
         run: |
           {
             echo "## Claude Code Review Summary"
@@ -97,9 +154,46 @@ jobs:
           elif ! jq -es '[.[] | if type == "array" then .[] else . end] | map(select(.type == "result")) | last | (. != null) and (.is_error == false)' "$EXEC_FILE" >/dev/null 2>&1; then
             # -s slurps every top-level value, so the check accepts the execution log as a JSON array or as JSON lines.
             REASON="final result entry missing or is_error:true"
+          elif [ "$SAVED" != "true" ]; then
+            REASON="no structured review output, so nothing was posted"
           fi
           if [ -n "$REASON" ]; then
             echo "::warning::Claude Code review did not complete for PR #${{ github.event.pull_request.number }}: ${REASON} (missing CLAUDE_CODE_OAUTH_TOKEN or an API refusal). Non-blocking: this check is not a required context. It reports red so a green check always means the head was actually reviewed."
             exit 1
           fi
           exit 0
+
+  # No model runs here and nothing from the pull request is checked out.
+  post-review:
+    needs: claude-review
+    if: ${{ !cancelled() && needs.claude-review.outputs.review == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out the posting script (default branch)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          fetch-depth: 1
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            scripts/claude_review_post.py
+
+      - name: Fetch the review
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: claude-review-${{ github.event.pull_request.number }}-${{ github.run_attempt }}
+          path: .claude-review
+
+      - name: Post the review (no model)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 scripts/claude_review_post.py --review .claude-review/review.json \
+            --repo "$GITHUB_REPOSITORY" --pr "$PR" --head-sha "$HEAD_SHA"

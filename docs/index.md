@@ -111,7 +111,7 @@ The Six Thinking Hats team, orchestrated by [`/huddle`](../skills/huddle/SKILL.m
 - [Modernization programme (2026-09)](./design/2026-09-modernization/README.md) - intent, recorded probes, and the eleven workstream specs behind the multi-plugin split.
 - [Repository test suite](../tests/README.md) - what the plugin contract suite (`make test-contract`) pins, starting with `test_plugin_contract.py`.
 - [Code review instructions](../.github/claude-review-instructions.md) - the guidelines the automated reviewer follows on pull requests.
-  - [Review commands](../.github/claude-review/gh-commands.md) - the `gh` calls the reviewer reads on demand: full files, bot threads, the summary comment, inline reviews, thread resolution.
+  - [Review commands](../.github/claude-review/gh-commands.md) - the read-only `gh` calls the reviewer reads on demand: full files, bot threads, diff lines, its own open threads.
   - [/assess core boundary](../.github/claude-review/assess-core-boundary.md) - the deterministic-core rules the reviewer reads when a diff touches `skills/assess/scripts/`.
 - [How to build a narrated skill explainer](./huddle-explainer/README.md) - the repeatable Claude Code + Claude Design + ElevenLabs pipeline, worked through end to end on `/huddle`.
 

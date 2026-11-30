@@ -7,8 +7,8 @@ workflow prompt gives the values of `{REPO}`, `{PR_NUMBER}`, `{HEAD_SHA}`, `{REP
 Two files hold detail you read on demand (paths relative to the repo root):
 
 - `.github/claude-review/gh-commands.md` - the exact `gh` calls for reading
-  files, bot threads, the summary comment, inline reviews and thread
-  resolution. Read it before you run any of those steps.
+  files, bot threads and your own earlier threads. Read it before you run any
+  of those steps.
 - `.github/claude-review/assess-core-boundary.md` - the `/assess`
   deterministic-core rules. Read it whenever the diff touches
   `skills/assess/scripts/`. It applies only there: its network limits do not
@@ -132,9 +132,11 @@ a note. **Don't** flag missing functionality outside the PR's stated scope.
    `### Bot Review Notes` in your summary. **Never reply in a CodeRabbit
    thread** - it ignores other bots. A valid unresolved bot concern means
    `COMMENT`, not `APPROVE`.
-4. **Outcome** (below), then post the summary comment and the review.
-5. **On a re-review,** resolve your own threads whose concern the current code
-   or an author reply has genuinely addressed. Leave open the ones that still
+4. **Outcome** (below), then return the review as your structured output
+   (see "Your output").
+5. **On a re-review,** list your own open threads (query in `gh-commands.md`)
+   and put the id of each whose concern the current code or an author reply
+   has genuinely addressed in `resolve_threads`. Leave out the ones that still
    stand.
 
 ## Review outcomes (three states)
@@ -158,11 +160,27 @@ woken because this shipped?" Match depth to **risk**, not diff size: a
   `**Note**:` (informational). Default to MUST FIX when correctness, a secret
   or a broken contract is at stake.
 
+## Your output
+
+You cannot write to the pull request: your token is read-only. Return the
+review as your structured output, and a separate job with no model posts it.
+The fields:
+
+- `summary` - the summary comment body below. The posting job keeps one
+  summary comment per PR and edits it in place each run.
+- `event` - `APPROVE`, `COMMENT` or `REQUEST_CHANGES` (the outcome above).
+  The posting job states it in the summary; it posts `APPROVE` as a
+  `COMMENT` review, because a job token does not approve.
+- `comments` - inline comments, each `path`, `line` and `body`, with
+  `start_line` for a range. They are posted as one review with the event
+  above. Every line must appear in the diff (`gh pr diff {PR_NUMBER}`); one
+  that does not is moved into the summary under its own heading.
+- `resolve_threads` - ids of your own open threads to resolve (procedure
+  step 5). The posting job resolves only threads that are yours and open.
+
 ## Summary comment
 
-Keep **one** summary comment per PR, found by author `claude[bot]` and the
-heading `## Claude Code Review`, and update it in place each run; create it
-only when none exists. No HTML comments - they render as visible text. Body:
+No HTML comments in it - the posting job adds its own marker. Body:
 
 ```markdown
 ## Claude Code Review
@@ -184,7 +202,5 @@ only when none exists. No HTML comments - they render as visible text. Body:
 
 ## Inline comments
 
-Post inline comments as part of one review, not standalone, with a minimal
-review body (detail lives in the summary). Every line number must appear in
-the diff (`gh pr diff {PR_NUMBER}`). Never write "see inline comment" without
-posting one.
+Detail lives in the summary; an inline comment holds the finding at its line.
+Never write "see inline comment" without putting one in `comments`.

@@ -20,9 +20,11 @@ On this repo CodeRabbit is rate-limited and its check often reports neutral or `
 
 An advisory AI reviewer; its check is `cubic · AI code reviewer`. Same handling as CodeRabbit: the review stop rule, fix and push, resolve its threads via GraphQL, never reply in them. Its check is not required, so a merge never waits on it.
 
-### claude-review (`claude[bot]`)
+### claude-review (`github-actions[bot]`)
 
 The advisory AI review workflow. It re-reviews on push. The 20m max wait exists because the `claude-review` job has `timeout-minutes: 15` and runs of 9-12m are routine, so 20m keeps the timeout an escape hatch rather than the usual outcome. Resolve its threads via GraphQL after addressing the feedback.
+
+The workflow has two jobs (#1796). `claude-review` runs the model on a read-only token and returns the review as structured output; its check says whether the model completed. `post-review`, with no model, then posts the summary, the inline review and the thread resolutions as `github-actions[bot]`, seconds later. A red `post-review` check means the review was written but not posted. The posting job never approves: an approval reads as a `COMMENT` review, with the outcome stated in the summary.
 
 The marathon's hold for the AI review before merging is that setting applied through `pr-review-merge` Ready Criterion 6. The `claude-review` check run on the head SHA has four states:
 
@@ -33,7 +35,7 @@ The marathon's hold for the AI review before merging is that setting applied thr
 | Completed, conclusion `skipped` | The reviewer is not applicable to this PR (the workflow skips Dependabot actors by design). Criterion satisfied, no warning. |
 | Completed, any other conclusion (failure, cancelled, neutral, timed_out) | A settled verdict that the reviewer did not complete a green pass. Take the warning path at once. |
 
-On expiry, or on a settled run whose conclusion is neither `success` nor `skipped`, the lead merges with a warning in the merge record naming `claude-review`, the head SHA, the run's conclusion, and whether the reviews endpoint shows a `claude[bot]` review of that head SHA anyway. Nothing holds forever on this advisory bot.
+On expiry, or on a settled run whose conclusion is neither `success` nor `skipped`, the lead merges with a warning in the merge record naming `claude-review`, the head SHA, the run's conclusion, and whether the reviews endpoint shows a `github-actions[bot]` review of that head SHA anyway (`claude[bot]` on reviews before #1796). Nothing holds forever on this advisory bot.
 
 ## CI patterns
 

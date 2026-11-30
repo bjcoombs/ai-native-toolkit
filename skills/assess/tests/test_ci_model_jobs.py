@@ -7,6 +7,8 @@ from typing import Any
 import pytest
 
 import lib.scoring.level_tally as lt
+from lib.agents.agent_job_scope import summarize
+from lib.agents.agent_ops import scan_agent_jobs
 from lib.counts_only.content_free import counts_only
 from lib.ci.ci_masking import IndentTree, parse_lines
 from lib.ci.ci_model_jobs import GATES, scan_ci_model_jobs, signs_in, without_changes
@@ -108,6 +110,16 @@ def test_this_repository_reads_unmet_naming_claude_review() -> None:
     assert "agent_action" in review["signs"]
     assert review["cancel_superseded"] is True  # recorded, not a gate
     assert _state(block) == ("unmet", None)
+
+
+@pytest.mark.toolkit_repo
+def test_this_repositorys_review_model_job_holds_no_write_token() -> None:
+    """#1796: the model job reads only and a job with no model posts its review."""
+    jobs, unread = scan_agent_jobs(REPO)
+    review = [j for j in jobs if j["path"] == ".github/workflows/claude-review.yml"]
+    assert [(j["job"], j["scope"], j["write_scopes"], j["split"]) for j in review] == [
+        ("claude-review", "read_only", [], True)]
+    assert summarize(jobs, unread)["agent_job_write_access"] == 0
 
 
 # --- GitHub gates ----------------------------------------------------------------------
