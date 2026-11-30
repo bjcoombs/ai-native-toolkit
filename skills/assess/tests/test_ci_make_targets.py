@@ -561,8 +561,9 @@ def test_step_workdirs(workflow: str, expected: list[tuple[str, str | None]]) ->
 
 
 def test_workflow_workdirs_keeps_agreeing_held_directories() -> None:
-    flows = ["jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: svc\n"
-             "      - run: make lint\n        working-directory: svc\n"]
+    flow = ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: svc\n"
+            "      - run: make lint\n        working-directory: svc\n")
+    flows = [(flow, flow)]
     tracked = frozenset({"svc/Makefile"})
     assert workflow_workdirs(flows, [], tracked) == {"make check": "svc", "make lint": "svc"}
     assert workflow_workdirs(flows, ["test:\n  script:\n    - make lint\n"], tracked) == {"make check": "svc"}
@@ -607,6 +608,19 @@ def test_dune_runtest_in_a_recipe_holds() -> None:
 ])
 def test_second_expansion_and_default_rules_are_not_read_as_files(makefile: str) -> None:
     assert _target("make check", {"Makefile": makefile}) is None
+
+
+def test_a_composite_step_does_not_take_the_job_default(tmp_path: Path) -> None:
+    """``defaults.run`` does not apply inside a local composite action: its ``make check``
+    starts in the workspace root, so the job's ``svc`` default does not settle it."""
+    files = {"Makefile": _LINT_ONLY, "svc/Makefile": _LINT_AND_TEST,
+             ".github/actions/t/action.yml": ("runs:\n  using: composite\n  steps:\n"
+                                              "    - run: make check\n      shell: bash\n"),
+             ".github/workflows/ci.yml": (
+                 "on: [pull_request]\njobs:\n  ci:\n    runs-on: ubuntu-latest\n"
+                 "    defaults:\n      run:\n        working-directory: svc\n"
+                 "    steps:\n      - uses: ./.github/actions/t\n")}
+    assert scan_ci_checks(_write(tmp_path, files))["enforced_test_runs"] is not True
 
 
 @pytest.mark.parametrize("block", ["cd examples", "pushd examples", "cd examples && ls"])

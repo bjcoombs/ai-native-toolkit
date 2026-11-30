@@ -664,7 +664,8 @@ def scan_ci_checks(repo_root: Path, reposync_root: Path | None = None,
     other = [*(texts[rel] for rel in files if rel in CI_CONFIG_FILES),
              *(f.text for f in (resolution.files if resolution else ())),
              *([merged.text] if merged.read and merged.text is not None else [])]
-    present.workdirs = workflow_workdirs([texts[rel] for rel in files if rel not in CI_CONFIG_FILES], other, tracked)
+    present.workdirs = workflow_workdirs([(read_config(root, rel), texts[rel]) for rel in files if rel not in CI_CONFIG_FILES],
+                                         other, tracked)
     tests: tuple[LineTest, ...] = tuple(
         partial(t, present=present) for t in (_line_runs_check, _line_runs_lint,
                                               instruction_words(runs_missing(_line_runs_check)),

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import posixpath
 import re
+from collections import Counter
 from collections.abc import Iterable
 
 from lib.ci.ci_continuations import join_continued
@@ -104,13 +105,21 @@ def settled_workdirs(occurrences: Iterable[tuple[str, str | None]]) -> dict[str,
     return out
 
 
-def workflow_workdirs(workflows: Iterable[str], others: Iterable[str],
+def workflow_workdirs(workflows: Iterable[tuple[str, str]], others: Iterable[str],
                       tracked: frozenset[str]) -> dict[str, str]:
     """``settled_workdirs`` over GitHub ``workflows`` and other CI texts (``others``: GitLab
-    files, includes, a merged configuration), whose lines name no directory. A directory that
-    holds no ``tracked`` file is not settled: the repository may be checked out under a
-    ``path:`` (``working-directory: app`` for a checkout at ``app/``)."""
-    occurrences = [o for text in workflows for o in step_workdirs(join_continued(text))]
+    files, includes, a merged configuration), whose lines name no directory. Each workflow is
+    ``(as written, as read)``: the directories come from the file as written, and a ``run:``
+    line the reading adds (a local composite action's step copied in, where the job's
+    ``defaults.run`` does not apply; a matrix copy) is not settled. A directory that holds no
+    ``tracked`` file is not settled: the repository may be checked out under a ``path:``
+    (``working-directory: app`` for a checkout at ``app/``)."""
+    occurrences: list[tuple[str, str | None]] = []
+    for written, read in workflows:
+        own = step_workdirs(join_continued(written))
+        occurrences += own
+        added = Counter(t for t, _ in step_workdirs(join_continued(read))) - Counter(t for t, _ in own)
+        occurrences += [(t, None) for t in added]
     occurrences += [(ci_line_text(line), None) for text in others for line in join_continued(text).splitlines()]
     dirs = {posixpath.dirname(p) for p in tracked}
     held = {d for p in dirs for d in _parents(p)}
