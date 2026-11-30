@@ -84,6 +84,9 @@ COMMENT = ["issue_comment"]
     ("github.event.issue.pull_request && " + GUARD, COMMENT),
     ("(" + GUARD + ") && contains(github.event.comment.body, '@agent')", COMMENT),
     ("'" + GUARD.replace("'", "''") + "'", COMMENT),
+    # expression property names are case-insensitive
+    ("contains(fromJSON('[\"OWNER\"]'), GitHub.Event.Comment.Author_Association)", COMMENT),
+    ("GitHub.Event.Comment.Author_Association == 'owner'", COMMENT),
 ])
 def test_a_literal_trusted_allow_list_reads_guarded(expr: str, events: list[str]) -> None:
     assert trusted_author_guard(expr, events) is True

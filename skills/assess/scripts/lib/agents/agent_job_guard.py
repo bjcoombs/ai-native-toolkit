@@ -46,7 +46,7 @@ _PAYLOAD: dict[str, tuple[str, ...]] = {
 _ALLOW_LIST = re.compile(r"contains\(\s*fromjson\(\s*'(\[[^']*\])'\s*\)\s*,\s*"
                          r"github\.event\.(\w+)\.author_association\s*\)", re.IGNORECASE)
 _EQUALS = re.compile(r"(?:github\.event\.(\w+)\.author_association\s*==\s*'(\w+)'"
-                     r"|'(\w+)'\s*==\s*github\.event\.(\w+)\.author_association)")
+                     r"|'(\w+)'\s*==\s*github\.event\.(\w+)\.author_association)", re.IGNORECASE)
 _WRAPPER = re.compile(r"\$\{\{(.*)\}\}", re.DOTALL)
 
 
@@ -101,13 +101,13 @@ def _leaf(expr: str, actors: frozenset[str]) -> bool:
             names = json.loads(allow.group(1))
         except ValueError:
             return False
-        return (allow.group(2) in actors and isinstance(names, list) and bool(names)
+        return (allow.group(2).lower() in actors and isinstance(names, list) and bool(names)
                 and all(isinstance(n, str) and n.upper() in TRUSTED for n in names))
     equals = _EQUALS.fullmatch(expr)
     if equals is None:
         return False
     obj, value = (equals.group(1), equals.group(2)) if equals.group(1) else (equals.group(4), equals.group(3))
-    return obj in actors and value.upper() in TRUSTED
+    return obj.lower() in actors and value.upper() in TRUSTED
 
 
 def _guarded(expr: str, actors: frozenset[str]) -> bool:
