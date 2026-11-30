@@ -117,7 +117,9 @@ MEASURE_HINTS = {
                          "read (`manifests_total` 0, `no_manifests`): there is nothing to lock. "
                          "Some library ecosystems commit no lock: Composer, published Pub and "
                          "SwiftPM libraries. The scan lists such a library with the note "
-                         "`skipped_library` and does not count it.",
+                         "`skipped_library` and does not count it. A manifest under an example "
+                         "folder (`examples/`, `samples/`, `demos/`) is listed as `skipped_example` "
+                         "and not counted either.",
     "ci_checks": "The CI runs tests gate reads `enforced_test_runs` and `test_basis`. It is "
                  "unknown when a CI command may or may not run tests. Examples are `make check`, "
                  "`npm run check`, `pre-commit run` and `mvn package`. So is a test runner the "

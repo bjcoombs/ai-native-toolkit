@@ -364,6 +364,16 @@ def test_no_manifest_means_nothing_to_install(tmp_path: Path) -> None:
     assert "no dependency manifest to install" in block["layer5_cap"]["reason"]
 
 
+def test_only_example_manifests_name_no_counted_manifest(tmp_path: Path) -> None:
+    """Issue #1755: a skipped example row is listed, so the reason says none is counted."""
+    root = _repo(tmp_path, {"Makefile": "test:\n\tx\n", "CLAUDE.md": "`make test`\n",
+                            "examples/demo/requirements.txt": "requests\n"})
+    block = _scan(root, ("CLAUDE.md",))
+    assert [r["note"] for r in block["pinning"]["manifests"]] == ["skipped_example"]
+    assert block["setup_ready"] is True and block["layer5_cap"]["applies"] is False
+    assert "no counted dependency manifest to install" in block["layer5_cap"]["reason"]
+
+
 @pytest.mark.parametrize("files, ready", [
     pytest.param({".github/copilot-setup-steps.yml": COPILOT_OK, "Makefile": MAKEFILE,
                   "package.json": json.dumps({"dependencies": {"left-pad": "1.3.0"}})},

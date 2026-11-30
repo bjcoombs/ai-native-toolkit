@@ -313,3 +313,56 @@ def test_a_json_manifest_with_a_byte_order_mark_gives_a_row(
     pinning = _pinning(tmp_path, {name: "\ufeff" + body})
     assert _rows(pinning) == {name: (False, lock, None)}
     assert pinning["manifests_total"] == 1
+
+
+PYPROJECT = '[project]\nname = "app"\ndependencies = ["requests"]\n'
+
+
+def test_an_example_folder_manifest_is_listed_but_not_counted(tmp_path: Path) -> None:
+    """Issue #1755: an unpinned example ``requirements.txt`` no longer makes the condition unmet."""
+    pinning = _pinning(tmp_path, {"pyproject.toml": PYPROJECT, "uv.lock": "version = 1\n",
+                                  "examples/demo/requirements.txt": "requests\n"})
+    assert _rows(pinning) == {"examples/demo/requirements.txt": (False, None, "skipped_example"),
+                              "pyproject.toml": (True, "uv.lock", None)}
+    assert (pinning["manifests_total"], pinning["unlocked_total"], pinning["all_locked"]) == (1, 0, True)
+    assert _condition(pinning) == ("met", None)
+
+
+@pytest.mark.parametrize("rel", ["example/requirements.txt", "Samples/app/package.json",
+                                 "web/demos/package.json", "sample/Cargo.toml"])
+def test_every_example_folder_name_is_skipped(tmp_path: Path, rel: str) -> None:
+    body = json.dumps({"dependencies": {"a": "1"}}) if rel.endswith(".json") else (
+        '[package]\nname = "x"\n' if rel.endswith(".toml") else "requests\n")
+    pinning = _pinning(tmp_path, {rel: body})
+    assert _rows(pinning) == {rel: (False, None, "skipped_example")}
+    assert (pinning["manifests_total"], pinning["unlocked_total"], pinning["all_locked"]) == (0, 0, None)
+    assert _condition(pinning) == ("not_measured", "no_manifests")
+
+
+def test_a_locked_example_manifest_keeps_its_lock_and_is_not_counted(tmp_path: Path) -> None:
+    pinning = _pinning(tmp_path, {"examples/app/package.json": NODE["package.json"],
+                                  "examples/app/package-lock.json": "{}", **NODE})
+    assert _rows(pinning) == {
+        "examples/app/package.json": (True, "examples/app/package-lock.json", "skipped_example"),
+        "package.json": (False, None, None)}
+    assert (pinning["manifests_total"], pinning["unlocked_total"]) == (1, 1)
+    assert _condition(pinning) == ("unmet", None)
+
+
+def test_a_folder_named_like_an_example_in_a_file_name_is_counted(tmp_path: Path) -> None:
+    pinning = _pinning(tmp_path, {"example-app/requirements.txt": "requests\n"})
+    assert _rows(pinning) == {"example-app/requirements.txt": (False, None, None)}
+    assert _condition(pinning) == ("unmet", None)
+
+
+@pytest.mark.parametrize("files, manifest", [
+    pytest.param({"examples/lib/composer.json": json.dumps({"type": "library"})},
+                 "examples/lib/composer.json", id="LIBRARY"),
+    pytest.param({"examples/app/build.gradle.kts": GRADLE_DEPS,
+                  "examples/app/gradle/libs.versions.toml": "[versions]\n"},
+                 "examples/app/build.gradle.kts", id="GRADLE-CATALOG"),
+])
+def test_skipped_example_takes_precedence_over_other_notes(
+        tmp_path: Path, files: dict[str, str], manifest: str) -> None:
+    assert _rows(_pinning(tmp_path, files)) == {manifest: (False, None, "skipped_example")}
+

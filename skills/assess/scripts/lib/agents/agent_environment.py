@@ -35,9 +35,10 @@ at HEAD (``lib.instructions.command_index.repo_files``):
   ``exit 0`` or echo lines) is neither an entry point nor a resolved named
   check: the resolver reads it ``unknown`` (#922).
 - ``pinning``: one row per dependency manifest and the lockfile found for it,
-  built by ``lib.pinning`` (the manifest table, the ``skipped_library`` and
-  ``direct_pins_only`` notes). ``manifests_total`` counts the manifests the lock
-  check reads (every row but a ``skipped_library``); ``unlocked_total`` counts
+  built by ``lib.pinning`` (the manifest table, the ``skipped_library``,
+  ``skipped_example`` and ``direct_pins_only`` notes). ``manifests_total`` counts
+  the manifests the lock check reads (every row but a ``skipped_library`` or a
+  ``skipped_example``); ``unlocked_total`` counts
   those with no lock. Layer 5 level 2 reads ``unlocked_total`` (#786), and reads
   not measured (``no_manifests``, ``signal_grades.EMPTY_DENOMINATORS``) when
   ``manifests_total`` is 0, since there is nothing to lock (#927).
@@ -84,9 +85,10 @@ constraints (one `copilot-setup-steps` job, allowed keys, `timeout-minutes` at
 most 59, the `.yml` path). `layer5_cap` is Partial unless a named check resolves
 and committed setup or a lockfile per manifest exists. `setup_ready` is the
 setup half of that cap on its own (committed setup, or every counted manifest
-locked, or no manifest). The pinning rows and totals come from `lib.pinning`.
+locked, or no manifest; a `skipped_library` or `skipped_example` row is listed but
+not counted, and the cap reason then reads no counted manifest). The pinning rows and totals come from `lib.pinning`.
 `pinning.manifests_total` counts the manifests the lock check reads (every row but
-a `skipped_library`) and `pinning.unlocked_total` those with no lock; Layer 5 level 2 of the maturity
+a `skipped_library` or `skipped_example`) and `pinning.unlocked_total` those with no lock; Layer 5 level 2 of the maturity
 model reads `unlocked_total` `eq 0`, and reads not measured (`no_manifests`,
 `signal_grades.EMPTY_DENOMINATORS`, #927) when `manifests_total` is 0, so committed
 setup does not stand in for a lockfile and the named check is read once, by
@@ -523,7 +525,9 @@ def layer5_cap(named: list[NamedCheck], setup: list[SetupSource], pins: list[Pin
         parts.append("no committed setup and no lockfile for " + ", ".join(f"`{m}`" for m in unlocked))
     if not unmet:
         how = (f"setup: {', '.join(s['path'] for s in setup)}" if setup
-               else "every manifest locked" if counted(pins) else "no dependency manifest to install")
+               else "every manifest locked" if counted(pins)
+               else "no counted dependency manifest to install" if pins
+               else "no dependency manifest to install")
         reason = f"`{resolved[0]['command']}` named in {resolved[0]['file']}:{resolved[0]['line']}; {how}"
     else:
         reason = "; ".join(parts)
