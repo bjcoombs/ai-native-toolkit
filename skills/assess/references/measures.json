@@ -6867,7 +6867,8 @@
       "title": "Accretion scan",
       "publishes": [],
       "reads": [
-        "repo_root"
+        "repo_root",
+        "rename_map"
       ],
       "network": false,
       "private": true,

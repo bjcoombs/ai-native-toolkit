@@ -41,9 +41,10 @@ never mistaken for "no renames"; `events` keeps each rename with its author time
 staleness reads for renamed direct children (#822). `fold_renames` rewrites the commit sets through `paths`,
 so history made before a rename counts under the current path. `repo_top` is the shared
 `git rev-parse --show-toplevel` helper; the git-log readers take an optional `top` so a
-caller that already resolved it skips the extra subprocess. Both readers pin `-M` and
-`core.quotepath=false`, so rename detection ignores the user's `diff.renames` and
-non-ASCII paths come back literal, matching the files on disk.
+caller that already resolved it skips the extra subprocess. Both readers pin `RENAME_ARGS`
+(`-M -l1000`) and `core.quotepath=false`, so rename detection ignores the user's
+`diff.renames` and `diff.renameLimit` and non-ASCII paths come back literal, matching the
+files on disk.
 
 All results are JSON-serialisable so `assess_core` can drop them straight into
 `run-context.json`.
@@ -60,6 +61,12 @@ from typing import TypedDict
 from lib.agent_identity import AI_EMAIL_HINTS as AI_EMAIL_HINTS
 from lib.agent_identity import coauthors_have_agent, identity_is_agent
 from lib.run_context_types import CoChangePair as CoChangePair
+
+# Rename detection, pinned on the command line: ``-M`` at git's default 50%
+# similarity and ``-l`` at git's default limit of 1000 files, so neither
+# ``diff.renames`` nor ``diff.renameLimit`` in a user's or repository's config
+# moves which renames a reader sees (#1776).
+RENAME_ARGS = ("-M", "-l1000")
 
 # Cap every git call so a stuck invocation (huge repo, lock contention, a hung
 # credential prompt) degrades to "no data" rather than blocking the run. Same
@@ -117,12 +124,12 @@ def parse_commit_file_sets(
 
     # \x1e (ASCII record separator) marks the start of each commit so we can
     # split unambiguously; the name-only file list follows on its own lines.
-    # -M pinned so a rename commit lists only the new name whatever the user's
+    # RENAME_ARGS pinned so a rename commit lists only the new name whatever the user's
     # diff.renames setting, matching build_rename_map's detection.
     # core.quotepath=false keeps non-ASCII paths literal, not octal-escaped, so
     # they match files on disk.
-    cmd = ["git", "-c", "core.quotepath=false", "-C", top, "log", "--name-only", "-M",
-           "--pretty=format:\x1e%H"]
+    cmd = ["git", "-c", "core.quotepath=false", "-C", top, "log", "--name-only",
+           *RENAME_ARGS, "--pretty=format:\x1e%H"]
     if since:
         cmd.append(f"--since={since}")
     try:
@@ -186,7 +193,7 @@ def build_rename_map(repo_root: Path, *, top: str | None = None) -> RenameMap:
     # commit before its ancestors, so reversed, an ancestor always has the
     # smaller index.
     cmd = ["git", "-c", "core.quotepath=false", "-C", top, "log", "--topo-order",
-           "--name-status", "-M", "--diff-filter=R", "--pretty=format:\x1e%H %at"]
+           "--name-status", *RENAME_ARGS, "--diff-filter=R", "--pretty=format:\x1e%H %at"]
     try:
         raw = subprocess.run(
             cmd, capture_output=True, text=True,

@@ -65,8 +65,10 @@ def test_a_git_log_timeout_is_read_again_and_matches_an_unloaded_scan(
     loaded = scan_accretion_ratchet(repo)
 
     assert json.dumps(loaded.summary(), sort_keys=True) == clean
-    # rev-parse failed to start once, git log timed out once: four calls in all.
-    assert run.calls == ["rev-parse", "rev-parse", "log", "log"]
+    # rev-parse failed to start once, the numstat git log timed out once. The
+    # rename-map walk between them (``git -c core.quotepath=false -C ...``,
+    # recorded as "-C") ran once.
+    assert run.calls == ["rev-parse", "rev-parse", "-C", "log", "log"]
 
 
 def test_a_git_log_that_keeps_timing_out_names_the_timeout(

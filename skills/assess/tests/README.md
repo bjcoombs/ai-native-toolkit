@@ -94,6 +94,7 @@ Every `test_*.py` file in this directory has a row below.
 | `test_command_index.py` | `lib/instructions/command_index.py` - the per-repo target index: config parsing, tracked files, lenient families |
 | `test_instruction_content.py` | `lib/instructions/instruction_content.py` - stale path and symbol references, directory trees, overview headings, README overlap |
 | `test_accretion_ratchet.py` | `lib/keyhole/accretion_ratchet.py` - the accretion-ratchet scanner (files that only ever grow) |
+| `test_accretion_ratchet_renames.py` | `lib/keyhole/accretion_ratchet.py` - history follows renames through the shared rename map (#1776) |
 | `test_accretion_ratchet_threshold.py` | `lib/keyhole/accretion_ratchet.py` - regression: the caller's `--deletion-threshold` is the cut applied |
 | `test_agent_instructions_grader.py` | `lib/instructions/agent_instructions_grader.py` - heuristic grading of agent instruction files, the verified-commands vs directive-monolith fixture pair, findings |
 | `test_agent_harness.py` | `lib/agents/agent_harness.py` - the committed agent harness inventory and its secret-exposure findings: a planted fixture with one of each finding kind, a clean fixture with the near misses, and this repository |

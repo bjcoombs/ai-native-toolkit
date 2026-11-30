@@ -102,9 +102,10 @@ def promissory_scan(repo_root: Path, excludes: Excludes, scope: Scope | None) ->
     ).summary()
 
 
-def accretion_scan(repo_root: Path) -> AccretionScan:
-    """Accretion ratchet over every file; never raises (degrades internally)."""
-    return scan_accretion_ratchet(repo_root)
+def accretion_scan(repo_root: Path, rename_map: RenameMap) -> AccretionScan:
+    """Accretion ratchet over every file, following the run's rename map; never raises
+    (degrades internally)."""
+    return scan_accretion_ratchet(repo_root, rename_map=rename_map)
 
 
 def hot_test_index(repo_root: Path, current: dict[str, Any]) -> TestIndex | None:
