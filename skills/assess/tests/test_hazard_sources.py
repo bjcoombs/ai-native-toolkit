@@ -88,7 +88,7 @@ def test_no_located_source_leaves_the_line_as_it_was() -> None:
     assert line.startswith("HAZARD: agent-job-write-access.1. Fix: ")
 
 
-def test_a_gate_hazard_names_its_source_before_the_gate(tmp_path: Path) -> None:
+def test_a_gate_hazard_names_its_source_before_the_gate() -> None:
     level = _level(ci_hazards={"available": True, "skip_labels": 1, "test_failures_ignored": 0, "instructions_unchecked": 0,
                                "skip_label_files": [".github/workflows/checks.yml"]})
     (line,) = [ln for ln in badge_lines(level) if ln.startswith("HAZARD: ci-skip-label.1")]
