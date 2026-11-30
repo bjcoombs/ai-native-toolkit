@@ -33,6 +33,14 @@ def test_every_version_dir_is_old_beside_unversioned_pages() -> None:
     assert old_version_docs(docs) == {"docs/v1/server.md", "docs/v2/guide/start.md"}
 
 
+def test_any_unversioned_page_beside_makes_every_version_old() -> None:
+    """Intended: a non-index page beside the version directories reads as the
+    current docs, so even the highest version is a snapshot. This errs toward a
+    missed lying_map, never a false one."""
+    docs = ["docs/contributing.md", "docs/v1/api.md", "docs/v2/api.md"]
+    assert old_version_docs(docs) == {"docs/v1/api.md", "docs/v2/api.md"}
+
+
 def test_without_unversioned_pages_the_highest_version_is_current() -> None:
     docs = ["docs/v1/a.md", "docs/v2/a.md", "docs/v10/a.md", "docs/v9/b.md"]
     assert old_version_docs(docs) == {"docs/v1/a.md", "docs/v2/a.md", "docs/v9/b.md"}
