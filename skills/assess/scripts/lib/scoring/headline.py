@@ -52,8 +52,8 @@ ladder and the fleet's one-change-away count (``lib/fleet/fleet_step_lifts.py``)
 When every open gate of the next Step was not measured (``lib/scoring/step_reading.py``,
 #1640) it reads ``Step 2, Step 3 not measured (needs a full run) · next: CI runs tests``, never
 the next Step and never a gate not held. An owner exclusion of a hazard condition still releases
-the gate the hazard holds (#1767), so ``excluded_hazards_note`` names each excluded hazard beside
-the Step: ``Step 4 (hazard ci-skip-label.1 excluded by owner: false positive) · all gates held``;
+the gate the hazard holds (#1767), so ``excluded_hazards_note`` names every excluded hazard beside
+the Step, whether or not that exclusion released a gate this run: ``Step 4 (hazard ci-skip-label.1 excluded by owner: false positive) · all gates held``;
 the top card's Step line reads it too. The summary reads ``Step 4 · all gates held`` at the top Step, ``no Step yet · next: <gate>`` below the first
 Step of a model whose Step 1 has a gate (#889), and ``no Steps defined`` for a model without
 ``[[steps]]``. ``markdown`` is the lines, pasted verbatim by the report and
@@ -184,8 +184,9 @@ def gate_change(blocker: Blocker) -> str:
 
 def excluded_hazards_note(level: Mapping[str, Any]) -> str:
     """`` (hazard <id> excluded by owner: <kind>)`` for each hazard condition the owner excluded,
-    joined by ``; ``, to stand beside the Step (#1767): the exclusion releases the gate the hazard
-    holds, so the Step says what it rests on. ``""`` when no hazard is excluded."""
+    joined by ``; ``, to stand beside the Step (#1767). Every excluded hazard is named, met or not
+    and whatever Step its gate belongs to, since an exclusion can release the gate the hazard
+    holds. ``""`` when no hazard is excluded."""
     conditions = level.get("conditions")
     named = [f"hazard {c.get('id', '')} excluded by owner: {str(c.get('exclusion_kind', 'other')).replace('_', ' ')}"
              for c in (conditions if isinstance(conditions, list) else [])

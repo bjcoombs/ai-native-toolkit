@@ -16,8 +16,8 @@ precedes every gate line.
      reads ``1 advisory, and it blocks no Step.``; none reads ``Holding Step 4 of 4.``;
    - below it: ``Step 3 of 4: unattended agent changes.``, the Step's name in the model, its first
      letter lowered unless the name opens with an acronym (``CI-gated merges`` stays);
-   - beside the Step on either form, each hazard the owner excluded, since the exclusion releases
-     the gate it holds (``headline.excluded_hazards_note``, #1767): ``Step 3 of 4 (hazard
+   - beside the Step on any form that names a held Step, each hazard the owner excluded, since
+     an exclusion can release the gate the hazard holds (``headline.excluded_hazards_note``, #1767): ``Step 3 of 4 (hazard
      ci-skip-label.1 excluded by owner: false positive): unattended agent changes.``;
    - below it, when every gate of the next Step that does not hold was not measured
      (``lib/scoring/step_reading.py``, #1640): ``Step 2, Step 3 not measured · Step 2 of 4:
