@@ -41,7 +41,7 @@ from typing import Any
 import lib.fleet.fleet_svg as svg
 from lib.svg_scope import SCOPES
 from lib.scoring.headline import GATE_CHANGE, gate_change, one_change_ceiling
-from lib.scoring.level_result_types import LevelResult
+from lib.scoring.level_result_types import Blocker, LevelResult
 from lib.scoring.level_tally import scan_not_applicable
 from lib.scoring.levels import StepDef, StepGate
 from lib.vocabulary import IN_PLACE
@@ -248,16 +248,21 @@ def gate_conditions(steps: Sequence[StepDef]) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
-def blocking_gate_conditions(level: LevelResult, steps: Sequence[StepDef]) -> list[str]:
-    """The square of each gate that still blocks the level result's next Step, once each, in
-    blocker order (#1766): the gates ``next_step.blockers`` names, read by the engine, so a gate
-    a met hazard holds is listed though its squares are met. ``[]`` with no next Step."""
+def blocking_gate_conditions(level: LevelResult, steps: Sequence[StepDef]) -> dict[str, Blocker]:
+    """The square of each gate that still blocks the level result's next Step, mapped to the
+    engine's blocker for it, once each, in blocker order (#1766): the gates
+    ``next_step.blockers`` names, so a gate a met hazard holds is listed though its squares are
+    met, and the blocker's ``condition`` names the cause. ``{}`` with no next Step."""
     upcoming = level.get("next_step")
     if not upcoming:
-        return []
+        return {}
     squares = {g["id"]: f"{g['row']}.{g['level']}" for s in steps for g in s.get("gates", [])}
-    ids = [squares[b["gate"]] for b in upcoming["blockers"] if b.get("gate") in squares]
-    return list(dict.fromkeys(ids))
+    out: dict[str, Blocker] = {}
+    for blocker in upcoming["blockers"]:
+        square = squares.get(blocker.get("gate", ""))
+        if square is not None and square not in out:
+            out[square] = blocker
+    return out
 
 
 __all__ = ["ALREADY", "LADDER_FILE", "ONE_CHANGE", "LADDER_TITLE", "band_height", "blocking_gate_conditions",

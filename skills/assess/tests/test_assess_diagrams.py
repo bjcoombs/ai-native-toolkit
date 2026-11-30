@@ -333,7 +333,7 @@ def test_the_bordered_squares_still_blocking_the_next_step_are_marked() -> None:
     from lib.scoring.level_tally import default_model
     steps = default_model()["steps"]
     level = _blocked_level()
-    assert blocking_gate_conditions(level, steps) == ["layer-5-ci.1", "layer-7-review.1"]
+    assert list(blocking_gate_conditions(level, steps)) == ["layer-5-ci.1", "layer-7-review.1"]
     waffle = _by_file(ad.build_diagrams({"level": level}, MODEL_ROWS))[ad.WAFFLE_FILE]["svg"] or ""
     root = ET.fromstring(waffle.encode("utf-8"))
     marks = {r.attrib["data-gate"]: r.attrib.get("data-blocking") for r in root.iter(f"{SVG_NS}rect")
@@ -341,14 +341,28 @@ def test_the_bordered_squares_still_blocking_the_next_step_are_marked() -> None:
     assert marks == {"layer-0-instructions.2": None, "layer-5-ci.1": "3"}  # the fixture has no review row
     prose = _prose(waffle)
     assert "Warn border: still blocks Step 3 (1)" in prose
-    assert "Still blocking Step 3: CI and the agent's local check level 1." in " ".join(prose.split())
+    assert ("Still blocking Step 3: CI and the agent's local check level 1 (a hazard holds it: "
+            "CI and the agent's local check level 1)." in " ".join(prose.split()))
+    report = _by_file(ad.build_diagrams({"level": level}, MODEL_ROWS))[ad.WAFFLE_FILE]["caption"]
+    assert report in " ".join(prose.split())  # the report caption is the SVG's
+
+
+def test_a_gate_held_left_of_its_square_names_the_level() -> None:
+    from lib.assess_diagrams_ladder import blocking_gate_conditions
+    from lib.scoring.level_tally import default_model
+    level = copy.deepcopy(LEVEL)
+    level["next_step"] = {"step": 2, "blockers": [
+        {"kind": "gate", "gate": "instructions", "condition": "layer-0-instructions.1", "state": "unmet"}]}
+    blocking = blocking_gate_conditions(level, default_model()["steps"])
+    caption = ad._caption(level, ad._titles(MODEL_ROWS), ["layer-0-instructions.2"], blocking)
+    assert caption.endswith("Still blocking Step 2: Agent instructions level 2 (held at level 1).")
 
 
 def test_no_blocking_mark_when_no_gate_square_blocks() -> None:
     from lib.assess_diagrams_ladder import blocking_gate_conditions
     level = copy.deepcopy(LEVEL)
     level["next_step"] = None
-    assert blocking_gate_conditions(level, []) == []
+    assert blocking_gate_conditions(level, []) == {}
     waffle = _by_file(ad.build_diagrams({"level": level}, MODEL_ROWS))[ad.WAFFLE_FILE]["svg"] or ""
     assert "data-blocking" not in waffle and "Warn border" not in waffle and "Still blocking" not in waffle
 
