@@ -136,10 +136,10 @@ need it.
 
 ```bash
 uv --directory skills/assess run --locked ruff check .
-uv --directory skills/assess run --locked ruff check ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts
+uv --directory skills/assess run --locked ruff check ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts ../ab-equivalence/scripts
 uv --directory scripts run --locked ruff check .
 uv --directory skills/assess run --locked mypy
-uv --directory skills/assess run --locked mypy ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts
+uv --directory skills/assess run --locked mypy ../fleet/scripts ../marathon/scripts ../refine/scripts ../doc-contradictions/scripts ../issues/scripts ../ab-equivalence/scripts
 uv --directory scripts run --locked mypy
 ```
 

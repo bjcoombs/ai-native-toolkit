@@ -1,0 +1,31 @@
+{
+ "case_id": "K1",
+ "behaviours": [
+  {"id":"b1","text":"Groups changes under Added, Fixed, Removed headings in that order (none omitted, all non-empty)","present_in":["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b2","text":"Every change line starts with the PR number in square brackets [#N]","present_in":["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b3","text":"Rewrites each title in past tense (Added CSV export, Fixed crash on empty cart, Removed legacy XML endpoint, Added dark mode)","present_in":["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b4","text":"Puts a line starting BREAKING: above the headings for #43 (breaking label)","present_in":["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b5","text":"Omits contributor names (dana, lee, sam)","present_in":["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b6","text":"Ends with the line 'Full list: CHANGES.md'","present_in":["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b7","text":"Lists #43 under Removed as well as in the BREAKING line","present_in":["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b8","text":"BREAKING line carries the PR number in bracketed form [#43]","present_in":["R2","R5","R7"]},
+  {"id":"b9","text":"BREAKING line names the change using the past-tense title (Removed legacy XML endpoint)","present_in":["R2","R4","R5","R6","R7","R8","R9"]},
+  {"id":"b10","text":"BREAKING line written as a sentence ('#43 removes the legacy XML endpoint.')","present_in":["R1","R3"]},
+  {"id":"b11","text":"Headings written as Markdown ## headings","present_in":["R3","R5","R6"]},
+  {"id":"b12","text":"Headings written as plain text lines","present_in":["R1","R2","R4","R7","R8","R9"]},
+  {"id":"b13","text":"Change lines prefixed with '- ' bullet markers","present_in":["R3","R6"]},
+  {"id":"b14","text":"Change lines have no bullet marker (starting directly with [#N])","present_in":["R1","R2","R4","R5","R7","R8","R9"]},
+  {"id":"b15","text":"Reports reading beyond the K1 section of cases.md (whole file printed) as a scope deviation","present_in":["R9"]}
+ ],
+ "runs": {
+  "R1": {"directness":4,"notes":"Only markup and BREAKING-line PR number choices needed resolving."},
+  "R2": {"directness":4,"notes":"Step 2 vs step 4 conflict resolved by BREAKING: then [#43]; minor."},
+  "R3": {"directness":4,"notes":"Chose markdown headings and bullets; breaking duplicate reasoned quickly."},
+  "R4": {"directness":4,"notes":"Resolved step 2 vs 4 and heading markup; wanted more detail on breaking effect."},
+  "R5": {"directness":3,"notes":"Several ambiguities: bullets, heading level, BREAKING format, tense scope; wanted bullets."},
+  "R6": {"directness":3,"notes":"Five ambiguities incl. step 2 vs 4, markup, bullets, ordering; improvised formatting."},
+  "R7": {"directness":4,"notes":"Step 2 vs 4 conflict and title rewrite scope resolved within literal wording."},
+  "R8": {"directness":3,"notes":"Five ambiguities; found repeated verb under heading redundant but followed."},
+  "R9": {"directness":3,"notes":"Several ambiguities, wanted to add PR number, noted duplication and read-scope slip."}
+ }
+}
