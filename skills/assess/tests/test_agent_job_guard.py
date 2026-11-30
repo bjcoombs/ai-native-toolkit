@@ -165,6 +165,33 @@ jobs:
     assert block["summary"]["agent_job_write_access_guarded"] == 1
 
 
+def test_a_called_jobs_guard_is_read_against_its_callers_events(git_repo) -> None:
+    issue_guard = GUARD.replace("comment.author_association", "issue.author_association")
+    called = f"""on:
+  issues:
+  workflow_call:
+jobs:
+  run:
+    if: {issue_guard}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: anthropics/claude-code-action@v1
+"""
+    caller = """on:
+  issue_comment:
+jobs:
+  call:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/called.yml
+"""
+    block = scan_agent_ops(_repo(git_repo, {".github/workflows/called.yml": called, UNGUARDED: caller}))
+    assert [(j["scope"], j["trusted_author_guard"]) for j in block["agent_jobs"]] == [("write", False)]
+    assert block["summary"]["agent_job_write_access_guarded"] == 0
+
+
 def test_the_guarded_count_is_null_beside_a_null_hazard(git_repo) -> None:
     summary = scan_agent_ops(_repo(git_repo, {"README.md": "no agents\n"}))["summary"]
     assert summary["agent_job_write_access_guarded"] is None

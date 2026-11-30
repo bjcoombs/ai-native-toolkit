@@ -171,7 +171,8 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
                   inherited: Scope | None = None, seen: frozenset[str] = frozenset(),
                   remote_of: SignsOf | None = None, unsettled: list[str] | None = None,
                   alone: frozenset[str] = frozenset(),
-                  readings: list[AgentJob] | None = None, guarded: bool = False) -> list[AgentJob]:
+                  readings: list[AgentJob] | None = None, guarded: bool = False,
+                  caller_events: list[str] | None = None) -> list[AgentJob]:
     """The agent jobs of one GitHub Actions workflow; ``signs_of`` says whether a job's text
     runs an agent (``lib.agents.agent_ops`` follows local actions and reusable workflows).
 
@@ -185,7 +186,8 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
     A called workflow in ``alone`` is also read on its own trigger: its capped jobs go to
     ``readings`` in place of the caller's entry, for ``merge_readings`` to count once. A sign
     outside every job of a called workflow reads the worst of its jobs' capped scopes.
-    ``guarded`` is the caller job's trusted-author guard while reading a called workflow."""
+    ``guarded`` is the caller job's trusted-author guard while reading a called workflow, and
+    ``caller_events`` the caller's events: ``github.event`` there is the caller's payload."""
     lines = text.splitlines()
     tree = _tree(text)
     top = _top(tree)
@@ -195,7 +197,7 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
     jobs_key = top.get("jobs")
     jobs = [k for k in tree.children(jobs_key) if tree.lines[k].key] if jobs_key is not None else []
     needs = {job: _needs(tree, job) for job in jobs}
-    events = workflow_events(text)
+    events = workflow_events(text) if inherited is None else caller_events
     scopes: dict[int, Scope] = {}
     for job in jobs:
         key = _child(tree, job, "permissions")
@@ -228,7 +230,8 @@ def workflow_jobs(rel: str, text: str, signs_of: SignsOf, read_local: ReadLocal 
         if called is not None and local is not None:
             before = len(readings) if readings is not None else 0
             inner = workflow_jobs(local, called, signs_of, read_local, (scope, writes),
-                                  seen | {rel}, alone=alone, readings=readings, guarded=guard)
+                                  seen | {rel}, alone=alone, readings=readings, guarded=guard,
+                                  caller_events=events)
             if inner and local in alone and readings is not None:
                 # read on its own too: count the called jobs, not this one
                 readings += [j.copy() for j in inner]
