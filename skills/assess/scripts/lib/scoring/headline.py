@@ -51,7 +51,10 @@ condition of the next Step's gates open and unmet on its own criteria. The top c
 ladder and the fleet's one-change-away count (``lib/fleet/fleet_step_lifts.py``) read it too.
 When every open gate of the next Step was not measured (``lib/scoring/step_reading.py``,
 #1640) it reads ``Step 2, Step 3 not measured (needs a full run) · next: CI runs tests``, never
-the next Step and never a gate not held. The summary reads ``Step 4 · all gates held`` at the top Step, ``no Step yet · next: <gate>`` below the first
+the next Step and never a gate not held. An owner exclusion of a hazard condition still releases
+the gate the hazard holds (#1767), so ``excluded_hazards_note`` names every excluded hazard beside
+the Step, whether or not that exclusion released a gate this run: ``Step 4 (hazard ci-skip-label.1 excluded by owner: false positive) · all gates held``;
+the top card's Step line reads it too. The summary reads ``Step 4 · all gates held`` at the top Step, ``no Step yet · next: <gate>`` below the first
 Step of a model whose Step 1 has a gate (#889), and ``no Steps defined`` for a model without
 ``[[steps]]``. ``markdown`` is the lines, pasted verbatim by the report and
 ``assess_report.py``. ``verified`` and ``tags`` (``TagCell`` per cell, from ``tag_cells``, which lives in
@@ -85,7 +88,7 @@ from lib.scoring.gate_words import GATE_CHANGE, GATE_NOUN
 from lib.scoring.level_tally import NOT_APPLICABLE_REASONS, default_model, scan_not_applicable
 from lib.scoring.levels import MaturityModel, StepDef, condition_id
 from lib.scoring.next_step_guidance_outside import ELSEWHERE_CONDITIONS, not_found_note
-from lib.scoring.step_reading import first_measured, next_unread, step_reading
+from lib.scoring.step_reading import first_measured, next_unread
 
 # Bumped when the headline block's shape changes. It has no changes/ counter, so a
 # release PR moves it by hand during a version freeze.
@@ -97,7 +100,8 @@ from lib.scoring.step_reading import first_measured, next_unread, step_reading
 #   `summary_markdown`, the report's three-line summary and its one call to action (#1102).
 HEADLINE_VERSION = 4
 
-__all__ = ["GATE_CHANGE", "GATE_NOUN", "GLOSSARY_URL", "Headline", "as_headline", "badge_lines", "gate_change", "gate_note", "headline",
+__all__ = ["GATE_CHANGE", "GATE_NOUN", "GLOSSARY_URL", "Headline", "as_headline", "badge_lines", "excluded_hazards_note",
+           "gate_change", "gate_note", "headline",
            "lone_condition", "one_change_ceiling", "practices_held", "reason_word", "run_context_headline", "tag_cells", "verified_count"]
 
 # The plain-English glossary (#1102). The report's markdown links a term's first use to its
@@ -178,6 +182,18 @@ def gate_change(blocker: Blocker) -> str:
     return GATE_CHANGE.get(gate, f"the {gate} gate holds") + gate_note(blocker)
 
 
+def excluded_hazards_note(level: Mapping[str, Any]) -> str:
+    """`` (hazard <id> excluded by owner: <kind>)`` for each hazard condition the owner excluded,
+    joined by ``; ``, to stand beside the Step (#1767). Every excluded hazard is named, met or not
+    and whatever Step its gate belongs to, since an exclusion can release the gate the hazard
+    holds. ``""`` when no hazard is excluded."""
+    conditions = level.get("conditions")
+    named = [f"hazard {c.get('id', '')} excluded by owner: {str(c.get('exclusion_kind', 'other')).replace('_', ' ')}"
+             for c in (conditions if isinstance(conditions, list) else [])
+             if isinstance(c, Mapping) and c.get("polarity") == "hazard" and c.get("disposition") == "excluded_by_owner"]
+    return f" ({'; '.join(named)})" if named else ""
+
+
 def _summary(level: LevelResult, model: MaturityModel) -> str:
     """The badge message and the log.md readiness line: the Step and its next blocker, no count.
     It reads ``card_facts.blocking_gates``, the function the report's top card reads (#1252)."""
@@ -188,18 +204,21 @@ def _summary(level: LevelResult, model: MaturityModel) -> str:
     first = first_measured(gates)  # #1640: an unmet gate before one not measured
     gate = first.get("gate", "") if first is not None else None
     held = practices_held(level)
+    shown = f"Step {step}{excluded_hazards_note(level)}"  # #1767: an excluded hazard beside the Step
     if step is None:  # below Step 1 of a model whose Step 1 has a gate (#889)
         return f"no Step yet{held} · next: {GATE_NOUN.get(gate, gate)}" if gate else f"no Step yet{held}"
     if gate is None:
-        return f"Step {step}{held} · all gates held"
+        return f"{shown}{held} · all gates held"
     unread = next_unread(level)
     if unread is not None:  # #1640: every open gate of the next Step was not measured
         words = ", ".join(reason_word(code) for code in unread[2])
-        return f"{step_reading(level)}{f' ({words})' if words else ''}{held} · next: {GATE_NOUN.get(gate, gate)}"
+        # #1767: the note stays on the held Step, never on the one not measured
+        reading = f"Step {unread[0]}{excluded_hazards_note(level)}, Step {unread[1]} not measured"
+        return f"{reading}{f' ({words})' if words else ''}{held} · next: {GATE_NOUN.get(gate, gate)}"
     ceiling = one_change_ceiling(level, model.get("steps", []))
     if ceiling is not None:
-        return f"Step {step}{held} · one change from Step {ceiling}: {GATE_NOUN.get(gate, gate)}"
-    return f"Step {step}{held} · next: {GATE_NOUN.get(gate, gate)}"
+        return f"{shown}{held} · one change from Step {ceiling}: {GATE_NOUN.get(gate, gate)}"
+    return f"{shown}{held} · next: {GATE_NOUN.get(gate, gate)}"
 
 
 def practices_held(level: Mapping[str, Any]) -> str:
