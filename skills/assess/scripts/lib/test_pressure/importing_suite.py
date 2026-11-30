@@ -15,15 +15,18 @@ class) imports the file when either
 - one of its imports (``import_credit.python_imports``) names the file's module:
   a dotted name that ends the file's module path (``import report`` after a
   ``sys.path`` insert), a one-part name never a standard-library module, and a
-  relative import only when it resolves to the exact module; or
+  relative import only when it resolves to the exact module (a one-part name
+  never counts in a package that holds a module of that name: ``import utils``
+  there means its own ``utils.py``); or
 - a line names the file by path: its parent directory as a path segment, then
   its file name (``Path(...) / "tools" / "report.py"``, ``"tools/report.py"``),
   the matcher ``skill_script_tests`` uses for scripts tested elsewhere.
 
 Each importing test counts for the package that holds it (``package_of``, the
 nearest marker; ``""`` for a test outside every package). The package with the
-most importing tests wins, ties to the first in path order; None when no test
-imports the file. The walk skips VCS, environment and tool-state directories
+most importing tests wins, ties to the first in path order, and the first of its
+tests is named in the group's reason so the claim can be checked; None when no
+test imports the file. The tests are read once per pass (:func:`load_corpus`). The walk skips VCS, environment and tool-state directories
 and test data (``fixtures``), and reads at most :data:`MAX_TEST_FILES` test
 files of at most :data:`MAX_FILE_BYTES` each, in sorted order, so the answer is
 the same on every platform. No code runs.
@@ -33,9 +36,9 @@ from __future__ import annotations
 import os
 import re
 import sys
-from collections import Counter
 from collections.abc import Callable
 from pathlib import Path, PurePosixPath
+from typing import NamedTuple
 
 from lib.run_context_types import MutationGroup
 from lib.testing.import_credit import module_parts, python_imports
@@ -50,18 +53,36 @@ _SKIP_DIRS = frozenset({
 _DEFINES_TEST = re.compile(r"^[ \t]*(?:async[ \t]+)?def[ \t]+test|^class[ \t]+Test", re.M)
 
 
-def _test_files(repo_root: Path) -> list[str]:
-    """Repo-relative POSIX paths of the Python test files, sorted, at most
-    :data:`MAX_TEST_FILES`."""
-    found: list[str] = []
+
+class TestCorpus(NamedTuple):
+    """The repository's Python test files with their text, and every Python module path
+    by stem, read once per pass however many focus files ask."""
+
+    tests: list[tuple[str, str]]
+    modules: dict[str, list[str]]
+
+
+def load_corpus(repo_root: Path) -> TestCorpus:
+    """One walk: the test files (sorted, at most :data:`MAX_TEST_FILES`, each read once)
+    and the module index the one-part import rule reads."""
+    test_paths: list[str] = []
+    modules: dict[str, list[str]] = {}
     for dirpath, dirnames, filenames in os.walk(repo_root):
         dirnames[:] = sorted(d for d in dirnames if d not in _SKIP_DIRS)
         rel_dir = Path(dirpath).relative_to(repo_root).as_posix()
         for name in filenames:
+            if not name.endswith(".py"):
+                continue
             rel = name if rel_dir == "." else f"{rel_dir}/{name}"
-            if name.endswith(".py") and is_test_path(rel):
-                found.append(rel)
-    return sorted(found)[:MAX_TEST_FILES]
+            if is_test_path(rel):
+                test_paths.append(rel)
+            else:
+                parts = module_parts(rel)
+                if parts:
+                    modules.setdefault(parts[-1], []).append(rel)
+    tests = [(t, text) for t in sorted(test_paths)[:MAX_TEST_FILES]
+             if (text := _read(repo_root / t)) is not None]
+    return TestCorpus(tests, modules)
 
 
 def _read(path: Path) -> str | None:
@@ -73,15 +94,28 @@ def _read(path: Path) -> str | None:
         return None
 
 
-def _imports_module(text: str, test_rel: str, module: tuple[str, ...]) -> bool:
+def _own_module(name: str, rel: str, pkg: str, modules: dict[str, list[str]]) -> bool:
+    """Whether the test's own package holds a module called ``name`` other than ``rel``:
+    then a bare ``import name`` there means that module."""
+    prefix = f"{pkg}/" if pkg else ""
+    return any(m != rel and m.startswith(prefix) for m in modules.get(name, []))
+
+
+def _imports_module(text: str, test_rel: str, rel: str, pkg: str,
+                    modules: dict[str, list[str]]) -> bool:
+    module = module_parts(rel)
+    if not module:
+        return False
     test_dirs = tuple(PurePosixPath(test_rel).parts[:-1])
     for exact, names in python_imports(text, test_dirs):
         for name in names:
             if exact:
                 if name == module:
                     return True
-            elif name and module[-len(name):] == name and not (
-                    len(name) == 1 and name[0] in sys.stdlib_module_names):
+            elif not name or module[-len(name):] != name:
+                continue
+            elif len(name) > 1 or not (name[0] in sys.stdlib_module_names
+                                       or _own_module(name[0], rel, pkg, modules)):
                 return True
     return False
 
@@ -94,54 +128,69 @@ def _path_pattern(rel: str) -> re.Pattern[str] | None:
                       rf"(?<![\w.-]){re.escape(p.name)}(?![\w-])")
 
 
-def imports_file(text: str, test_rel: str, rel: str) -> bool:
-    """Whether the test file ``test_rel`` (body ``text``) imports or names ``rel``."""
+def imports_file(text: str, test_rel: str, rel: str, pkg: str = "",
+                 modules: dict[str, list[str]] | None = None) -> bool:
+    """Whether the test file ``test_rel`` (body ``text``, in package ``pkg``) imports or
+    names ``rel``. A one-part import does not count when ``pkg`` holds a module of that
+    name (``modules``, by stem): ``import utils`` in a package with its own ``utils.py``."""
     if not _DEFINES_TEST.search(text):
         return False
-    module = module_parts(rel)
-    if module and _imports_module(text, test_rel, module):
+    if _imports_module(text, test_rel, rel, pkg, modules or {}):
         return True
     pattern = _path_pattern(rel)
     return pattern is not None and any(pattern.search(line) for line in text.splitlines())
 
 
-def importing_package(repo_root: Path, rel: str,
-                      package_of: Callable[[str], str]) -> str | None:
-    """The package (repo-relative POSIX root, ``""`` outside every package) whose
-    test files import ``rel`` most often, or None when no test file imports it."""
-    counts: Counter[str] = Counter()
-    for test_rel in _test_files(repo_root):
-        text = _read(repo_root / test_rel)
-        if text is not None and imports_file(text, test_rel, rel):
-            counts[package_of(test_rel)] += 1
-    if not counts:
+def importing_package(repo_root: Path, rel: str, package_of: Callable[[str], str],
+                      corpus: TestCorpus | None = None) -> tuple[str, str] | None:
+    """The package (repo-relative POSIX root, ``""`` outside every package) whose test
+    files import ``rel`` most often, with the first of those tests in path order; None
+    when no test file imports it. ``corpus`` (:func:`load_corpus`) is read when absent."""
+    corpus = corpus or load_corpus(repo_root)
+    found: dict[str, list[str]] = {}
+    for test_rel, text in corpus.tests:
+        pkg = package_of(test_rel)
+        if imports_file(text, test_rel, rel, pkg, corpus.modules):
+            found.setdefault(pkg, []).append(test_rel)
+    if not found:
         return None
-    return min(counts, key=lambda pkg: (-counts[pkg], pkg))
+    best = min(found, key=lambda pkg: (-len(found[pkg]), pkg))
+    return best, found[best][0]
 
 
 def unrunnable_groups(repo_root: Path, scope: list[str], package_of: Callable[[str], str],
                       root_is_package: bool, reads_config: Callable[[Path], bool],
                       ) -> tuple[list[str], list[MutationGroup]]:
-    """Split ``scope`` into the files the per-package pass can run and a stated-reason
-    group for each file outside any package that it cannot: one imported only by a
-    package's suite (grouped under that package, whose mutmut run cannot reach a file
-    above its working directory) or by no suite at all. A file a root-level suite
-    imports stays in the runnable list, for the repository-root run."""
+    """Split ``scope`` into the files the per-package pass can run and stated-reason
+    groups for the files outside any package that it cannot: those imported only by a
+    package's suite (one group per package, whose mutmut run cannot reach a file above
+    its working directory; the reason names a test that imports each) and those
+    imported by no suite (one root group). A file a root-level suite imports stays in
+    the runnable list, for the repository-root run. The tests are read once."""
     runnable: list[str] = []
-    groups: list[MutationGroup] = []
+    outside = [rel for rel in scope if not (root_is_package or package_of(rel))]
+    corpus = load_corpus(repo_root) if outside else None
+    by_suite: dict[str, list[tuple[str, str]]] = {}
+    orphans: list[str] = []
     for rel in scope:
-        if root_is_package or package_of(rel):
+        if rel not in outside:
             runnable.append(rel)
             continue
-        suite = importing_package(repo_root, rel, package_of)
-        if suite == "":
+        hit = importing_package(repo_root, rel, package_of, corpus)
+        if hit is None:
+            orphans.append(rel)
+        elif hit[0] == "":
             runnable.append(rel)
-        elif suite is None:
-            groups.append({"root": ".", "config": "generated", "scope": [rel], "mutation_run": False,
-                           "reason": f"{rel} is outside any Python package and no test file imports it"})
         else:
-            groups.append({"root": suite, "scope": [rel], "mutation_run": False,
-                           "config": "repo" if reads_config(repo_root / suite) else "generated",
-                           "reason": (f"{rel} lies outside {suite}, the package whose tests import it, "
-                                      f"and mutmut mutates only files inside the package it runs from")})
+            by_suite.setdefault(hit[0], []).append((rel, hit[1]))
+    groups: list[MutationGroup] = []
+    for suite, files in by_suite.items():
+        named = "; ".join(f"{rel} (imported by {test})" for rel, test in files)
+        groups.append({"root": suite, "scope": [rel for rel, _ in files], "mutation_run": False,
+                       "config": "repo" if reads_config(repo_root / suite) else "generated",
+                       "reason": (f"{named} {'lies' if len(files) == 1 else 'lie'} outside {suite}, the package whose tests import it, "
+                                  f"and mutmut mutates only files inside the package it runs from")})
+    if orphans:
+        groups.append({"root": ".", "config": "generated", "scope": orphans, "mutation_run": False,
+                       "reason": f"{', '.join(orphans)}: outside any Python package, and no test file imports it"})
     return runnable, groups

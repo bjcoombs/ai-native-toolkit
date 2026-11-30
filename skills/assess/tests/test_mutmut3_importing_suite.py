@@ -82,7 +82,8 @@ def test_script_tested_from_a_sibling_package_groups_under_that_package(
     assert (group["root"], group["config"], group["scope"]) == (
         "suite", "generated", ["tools/report.py"])
     assert group["reason"] == r["reason"] == (
-        "tools/report.py lies outside suite, the package whose tests import it, "
+        "tools/report.py (imported by suite/tests/test_report.py) lies outside suite, "
+        "the package whose tests import it, "
         "and mutmut mutates only files inside the package it runs from")
     assert "ModuleNotFoundError" not in r["reason"]
 
@@ -98,7 +99,7 @@ def test_sibling_package_with_its_own_config_is_recorded_as_repo(
 
     assert runs == []
     assert [(g["root"], g["config"]) for g in r["groups"]] == [("suite", "repo")]
-    assert r["reason"].startswith("tools/report.py lies outside suite, ")
+    assert r["reason"].startswith("tools/report.py (imported by suite/tests/test_report.py) lies outside suite, ")
 
 
 def test_no_importing_suite_is_a_stated_reason_not_a_run(
@@ -112,7 +113,7 @@ def test_no_importing_suite_is_a_stated_reason_not_a_run(
     assert runs == []
     assert r["mutation_run"] is False
     assert [(g["root"], g["scope"]) for g in r["groups"]] == [(".", ["tools/report.py"])]
-    assert r["reason"] == ("tools/report.py is outside any Python package and no "
+    assert r["reason"] == ("tools/report.py: outside any Python package, and no "
                            "test file imports it")
 
 
@@ -140,7 +141,7 @@ def test_importing_package_prefers_the_suite_with_most_importers(tmp_path: Path)
     found = importing_suite.importing_package(
         tmp_path, "tools/report.py", lambda rel: mutmut3._package_root(tmp_path, rel))
 
-    assert found == "suite"
+    assert found == ("suite", "suite/tests/test_report.py")
 
 
 def test_a_stdlib_name_or_a_helper_never_counts_as_importing(tmp_path: Path) -> None:
@@ -153,3 +154,30 @@ def test_a_stdlib_name_or_a_helper_never_counts_as_importing(tmp_path: Path) -> 
 
     assert importing_suite.importing_package(
         tmp_path, "tools/json.py", lambda rel: mutmut3._package_root(tmp_path, rel)) is None
+
+
+def test_a_bare_import_of_the_packages_own_module_is_not_the_outside_file(tmp_path: Path) -> None:
+    """``import report`` in a package holding its own ``report.py`` means that module."""
+    _fixture(tmp_path, _IMPORTS_BY_NAME)
+    _write(tmp_path, "suite/report.py", "")
+
+    assert importing_suite.importing_package(
+        tmp_path, "tools/report.py", lambda rel: mutmut3._package_root(tmp_path, rel)) is None
+
+
+def test_files_imported_by_one_suite_share_one_group(tmp_path: Path, monkeypatch) -> None:
+    _fixture(tmp_path, _LOADS_BY_PATH)
+    _write(tmp_path, "tools/extra.py", "")
+    _write(tmp_path, "suite/tests/test_extra.py",
+           "EXTRA = '../tools/extra.py'\n\n\ndef test_extra() -> None:\n    pass\n")
+    runs: list[Path] = []
+    _as_mutmut3(monkeypatch, runs)
+
+    r = run_bounded_mutation(tmp_path, hot_files=["tools/report.py", "tools/extra.py"], opt_in=True)
+
+    assert runs == []
+    assert [(g["root"], g["scope"]) for g in r["groups"]] == [
+        ("suite", ["tools/report.py", "tools/extra.py"])]
+    assert r["reason"].startswith(
+        "tools/report.py (imported by suite/tests/test_report.py); "
+        "tools/extra.py (imported by suite/tests/test_extra.py) lie outside suite, ")
