@@ -72,28 +72,48 @@ Block (``change_controls`` in run-context.json)::
 
 Fields: ``pr_required``, ``required_approvals`` (int), ``last_push_approval``,
 ``dismiss_stale_reviews``, ``required_status_checks`` (int), ``force_push_blocked``,
-``deletion_blocked``, ``enforce_admins``, ``bypass_defined``, ``bypass_actor_count`` (int).
+``deletion_blocked``, ``enforce_admins``, ``bypass_defined``, ``bypass_actor_count`` (int),
+``code_owner_review``, ``code_owners_present``.
+
+Code owners (#1750). ``code_owner_review`` is the rules' ``require_code_owner_review`` or classic
+protection's ``require_code_owner_reviews``, combined as the other flags are.
+``code_owners_present`` says whether a CODEOWNERS file on the branch names an owner
+(``ownership_parser.names_an_owner``), at any of ``ownership_parser.CODEOWNERS_LOCATIONS``. Every
+branch, the default too, reads ``repos/<slug>/contents/<path>?ref=<b>`` uncached (the file
+names logins), never the checkout, which may be another branch, behind the remote or a
+subdirectory. A 404 or an entry that is not a file is no file there, a 404 "No commit found"
+is ``not_found``, a refusal its code, any other failure its own code (a timeout or rate limit
+nulls this field alone, never the block), and a file the read does not return as base64 text
+``not_reported``. Any file naming an owner counts, though GitHub reads only the first it
+finds: a miss, never an invented finding. The field is read whatever ``code_owner_review``
+says, so an auditor sees the file with or without the setting. With review required and no
+owner named, GitHub has no one to ask, so the rule requires nothing;
+``lib/report/change_controls_report.py`` reports that. GitLab reads both null with
+``not_supported``.
 Counts, flags and reason codes: no login, team or app reaches the block, and counts-only output
 drops the branch ``name``. No maturity-model row reads it yet.
-Tests: ``tests/test_change_controls.py``.
+Tests: ``tests/test_change_controls.py``, ``tests/test_change_controls_code_owners.py``.
 """
 from __future__ import annotations
 
+import base64
+import binascii
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Literal, TypedDict, cast
 from urllib.parse import quote
 
 from lib.assess_config import load_config
+from lib.docs.ownership_parser import CODEOWNERS_LOCATIONS, names_an_owner
 from lib.hosting.config_drift import no_classic_protection, read_ruleset
-from lib.hosting.gh_cli import GhUnavailable, gh_api, open_github, unavailable
+from lib.hosting.gh_cli import GhUnavailable, gh_api, gh_json, open_github, unavailable
 from lib.hosting.gitlab_cli import (GitlabProject, branch_protection, glab_api, open_gitlab,
                                     protected_branches)
 from lib.hosting.review_reality import approval_count, read_branch_rules, rule_covers
 
 FIELDS = ("pr_required", "required_approvals", "last_push_approval", "dismiss_stale_reviews",
           "required_status_checks", "force_push_blocked", "deletion_blocked", "enforce_admins",
-          "bypass_defined", "bypass_actor_count")
+          "bypass_defined", "bypass_actor_count", "code_owner_review", "code_owners_present")
 APPROVAL_FIELDS = ("required_approvals", "last_push_approval", "dismiss_stale_reviews")
 # The refusals a token, scope or plan gives (HTTP 403, 404); any other failure is the block's.
 REFUSED = frozenset({"no_access", "not_found"})
@@ -137,6 +157,10 @@ class ChangeControlsBranch(TypedDict, total=False):
     bypass_defined_reason: str
     bypass_actor_count: int | None
     bypass_actor_count_reason: str
+    code_owner_review: bool | None
+    code_owner_review_reason: str
+    code_owners_present: bool | None
+    code_owners_present_reason: str
 
 
 class ChangeControlsBlock(TypedDict, total=False):
@@ -221,6 +245,7 @@ def _from_rules(rules: list[dict[str, Any]]) -> dict[str, Any]:
         "pr": bool(pulls), "approvals": max((approval_count(p) for p in pulls), default=0),
         "last_push": any(p.get("require_last_push_approval") is True for p in pulls),
         "stale": any(p.get("dismiss_stale_reviews_on_push") is True for p in pulls),
+        "code_owner": any(p.get("require_code_owner_review") is True for p in pulls),
         "checks": set().union(*(_contexts(params(r).get("required_status_checks"), "context")
                                 for r in of("required_status_checks"))),
         "force": bool(of("non_fast_forward")), "deletion": bool(of("deletion"))}
@@ -238,6 +263,7 @@ def _from_protection(prot: dict[str, Any]) -> dict[str, Any]:
         "pr": isinstance(rpr, dict), "approvals": approval_count(reviews),
         "last_push": reviews.get("require_last_push_approval") is True,
         "stale": reviews.get("dismiss_stale_reviews") is True,
+        "code_owner": reviews.get("require_code_owner_reviews") is True,
         "checks": _contexts(checks.get("contexts")) | _contexts(checks.get("checks"), "context"),
         "force": bool(prot) and not _enabled(prot.get("allow_force_pushes")),
         "deletion": bool(prot) and not _enabled(prot.get("allow_deletions")),
@@ -272,8 +298,34 @@ def _ruleset_bypass(slug: str, ruleset_id: int, cache: dict[int, Reading]) -> Re
     return cache[ruleset_id]
 
 
-def _github_branch(slug: str, name: str, default: bool,
-                   cache: dict[int, Reading]) -> ChangeControlsBranch:
+def _remote_codeowners(slug: str, ref: str) -> Reading:
+    """Whether a CODEOWNERS file on branch ``ref`` names an owner, through the contents API."""
+    for rel in CODEOWNERS_LOCATIONS:
+        try:
+            got = gh_json(["api", f"repos/{slug}/contents/{rel}?ref={ref}"], cache=False)
+        except GhUnavailable as e:
+            # An optional read: any failure nulls this field alone, never the block.
+            code = e.reason.partition(":")[0].strip()
+            code = _refusal(e) if code in REFUSED else code
+            if code == "not_found" and "no commit found" not in e.reason.lower():
+                continue  # no file at this place
+            return None, code
+        if isinstance(got, list) or (isinstance(got, dict) and got.get("type") != "file"):
+            continue  # a directory, symlink or submodule entry, not a file
+        content = got.get("content") if isinstance(got, dict) else None
+        if not isinstance(content, str) or got.get("encoding") != "base64":
+            return None, NOT_REPORTED
+        try:
+            text = base64.b64decode(content, validate=False).decode("utf-8", errors="replace")
+        except (binascii.Error, ValueError):
+            return None, NOT_REPORTED
+        if names_an_owner(text):
+            return True, ""
+    return False, ""
+
+
+def _github_branch(slug: str, name: str, default: bool, cache: dict[int, Reading],
+                   owners: Reading) -> ChangeControlsBranch:
     ref = quote(name, safe="")
     rules: list[dict[str, Any]] | None = None
     rules_reason = ""
@@ -314,7 +366,9 @@ def _github_branch(slug: str, name: str, default: bool,
         "enforce_admins": _enforce_admins(prot, prot_reason, rules, rules_reason),
         "bypass_defined": _any_of([*((None if v is None else v > 0, why) for v, why in bypass),
                                    _admins_exempt(prot, prot_reason, rules, rules_reason)]),
-        "bypass_actor_count": count})
+        "bypass_actor_count": count,
+        "code_owner_review": _any_of(both("code_owner")),
+        "code_owners_present": owners})
 
 
 def _enforce_admins(prot: dict[str, Any] | None, prot_reason: str,
@@ -350,7 +404,8 @@ def _github(repo_root: Path, configured: list[str]) -> ChangeControlsBlock:
         raise GhUnavailable("gh_bad_json: the repository read reported no default branch")
     cache: dict[int, Reading] = {}
     return {"available": True, "provider": "github", "configured": bool(configured),
-            "branches": [_github_branch(repo.slug, b, b == default, cache)
+            "branches": [_github_branch(repo.slug, b, b == default, cache,
+                                        _remote_codeowners(repo.slug, quote(b, safe="")))
                          for b in _branches(default, configured)]}
 
 
@@ -472,6 +527,7 @@ def _gitlab(project: GitlabProject, configured: list[str]) -> ChangeControlsBloc
         readings.update({
             "bypass_defined": (None, actors[1]) if actors[0] is None else (actors[0] > 0, ""),
             "required_status_checks": (None, NOT_SUPPORTED), "enforce_admins": (None, NOT_SUPPORTED),
+            "code_owner_review": (None, NOT_SUPPORTED), "code_owners_present": (None, NOT_SUPPORTED),
             "required_approvals": _required_approvals(approval_rules, name, protected, prot_reason),
             # Barring commit authors and committers from approving is not last-push approval:
             # a person who pushes someone else's commits may still approve (#1665 review).

@@ -45,6 +45,14 @@ _SETTINGS: tuple[tuple[str, JsonDict, str], ...] = (
     ("bypass_actor_count", _INT_OR_NULL,
      "Actors allowed to bypass: ruleset bypass actors and classic bypass allowances on GitHub, "
      "push grants naming a user, group or deploy key on GitLab. A count, never a list."),
+    ("code_owner_review", _BOOL_OR_NULL,
+     "A change needs a code owner's approval (the rules' require_code_owner_review or classic "
+     "protection's require_code_owner_reviews; GitHub only, null with not_supported on GitLab)."),
+    ("code_owners_present", _BOOL_OR_NULL,
+     "A CODEOWNERS file on the branch (root, .github/ or docs/) names an owner, read "
+     "through the contents API for every branch, never from the checkout; false when none does, so a "
+     "required code owner review has no one to ask (GitHub only, null with not_supported on "
+     "GitLab)."),
 )
 
 

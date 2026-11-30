@@ -3874,7 +3874,7 @@
     {
       "name": "change_controls",
       "title": "Branch change controls",
-      "summary": "Per branch, the review, status check, force-push and bypass settings, read through gh or glab.",
+      "summary": "Per branch, the review, status check, force-push, bypass and code owner settings, read through gh or glab.",
       "collector": "core.change_controls",
       "reads": [
         "repo_root"
@@ -3888,6 +3888,8 @@
         "strings_kept": {
           "change_controls.branches.bypass_actor_count_reason": "token",
           "change_controls.branches.bypass_defined_reason": "token",
+          "change_controls.branches.code_owner_review_reason": "token",
+          "change_controls.branches.code_owners_present_reason": "token",
           "change_controls.branches.deletion_blocked_reason": "token",
           "change_controls.branches.dismiss_stale_reviews_reason": "token",
           "change_controls.branches.enforce_admins_reason": "token",

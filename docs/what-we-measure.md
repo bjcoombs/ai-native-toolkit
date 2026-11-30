@@ -556,12 +556,12 @@ Every change merged in an absolute --period: whether the read was complete, how 
 
 A review rule a merge can skip, or a branch anyone may force-push to, makes every reviewed change unprovable; this reads the settings that make review the only way in.
 
-Per branch, the review, status check, force-push and bypass settings, read through gh or glab.
+Per branch, the review, status check, force-push, bypass and code owner settings, read through gh or glab.
 
 - Collector: `core.change_controls`, reading `repo_root`.
 - Network: yes, GitHub or GitLab (with --platform).
 - Headless: reported by headless and fleet runs.
-- Counts-only: numbers, booleans and nulls kept; strings by field: `change_controls.branches.bypass_actor_count_reason` token, `change_controls.branches.bypass_defined_reason` token, `change_controls.branches.deletion_blocked_reason` token, `change_controls.branches.dismiss_stale_reviews_reason` token, `change_controls.branches.enforce_admins_reason` token, `change_controls.branches.force_push_blocked_reason` token, `change_controls.branches.last_push_approval_reason` token, `change_controls.branches.name` drop, `change_controls.branches.pr_required_reason` token, `change_controls.branches.required_approvals_reason` token, `change_controls.branches.required_status_checks_reason` token, `change_controls.provider` token, `change_controls.reason` reason.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `change_controls.branches.bypass_actor_count_reason` token, `change_controls.branches.bypass_defined_reason` token, `change_controls.branches.code_owner_review_reason` token, `change_controls.branches.code_owners_present_reason` token, `change_controls.branches.deletion_blocked_reason` token, `change_controls.branches.dismiss_stale_reviews_reason` token, `change_controls.branches.enforce_admins_reason` token, `change_controls.branches.force_push_blocked_reason` token, `change_controls.branches.last_push_approval_reason` token, `change_controls.branches.name` drop, `change_controls.branches.pr_required_reason` token, `change_controls.branches.required_approvals_reason` token, `change_controls.branches.required_status_checks_reason` token, `change_controls.provider` token, `change_controls.reason` reason.
 - Used by: no row or finding yet.
 - Evidence: `unclassified`.
 - Not measured when:
