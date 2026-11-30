@@ -109,8 +109,9 @@ authorises the retirement.
 Each entry stays verifiable. An entry is a plain path (no glob, no empty, `.`
 or `..` segment, no leading or trailing `/`, no backslash, never this file,
 listed once), a listed path must not exist on the head side (a dangling
-symlink counts as present), and an entry the pull request adds must name a file that was marked at
-the base. A file brought back to a retired path therefore fails until its
+symlink counts as present), an entry the pull request adds must name a file
+that was marked at the base, and an entry kept from the base must name a file
+that was not. A file brought back to a retired path therefore fails until its
 entry is removed, so an old entry never retires a file nobody signed off.
 
 ## The merge queue

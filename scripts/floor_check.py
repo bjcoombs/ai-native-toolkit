@@ -55,7 +55,8 @@ workflow (``.github/workflows/floor.yml``) and pytest both drive:
     in the ``floor-retired`` block of the head side's ``FLOOR.md``, which is
     floor core, so the entry carries the maintainer's sign-off. Entries stay
     verifiable (``parse_retired_block``, ``_retired_for_run``): a plain path,
-    absent from the head side, and when new, marked at the base.
+    absent from the head side, marked at the base when new and unmarked there
+    when kept.
 
 ``protected``
     Directory-*role* classification of a changed-path list -- the basis of
@@ -279,7 +280,8 @@ def parse_retired_block(floor_text: str | None) -> list[str]:
     """Paths ``FLOOR.md`` declares retired; empty when it has no such block.
 
     Each entry is a plain repository-relative path, listed once: no glob, no
-    empty, ``.`` or ``..`` segment, no leading ``/``, no backslash, never
+    empty, ``.`` or ``..`` segment, no leading or trailing ``/``, no
+    backslash, never
     ``FLOOR.md`` itself. Anything else raises ``FloorTokenError``, so an entry
     can only ever name one exact file.
     """
@@ -747,9 +749,10 @@ def _retired_for_run(base: str, marked_at_base: list[str]) -> set[str]:
     """The head side's retired paths, each checked against the tree.
 
     A listed path must be absent from the head side (a dangling symlink counts
-    as present), and an entry the head adds to the base's list must name a file
-    marked at ``base``, so the list never retires a live file or one nobody
-    marked. Raises ``FloorTokenError``.
+    as present). An entry the head adds to the base's list must name a file
+    marked at ``base``; an entry kept from the base must not, so a file merged
+    back to a listed path is never retired again without sign-off. The list
+    never retires a live file or one nobody marked. Raises ``FloorTokenError``.
     """
     retired = parse_retired_block(_read_head(FLOOR_FILE))
     try:
@@ -761,6 +764,11 @@ def _retired_for_run(base: str, marked_at_base: list[str]) -> set[str]:
             raise FloorTokenError(
                 f"{RETIRED_BLOCK_FENCE[3:]} lists {path}, which exists on the head "
                 f"side; remove the entry or the file"
+            )
+        if path in kept and path in marked_at_base:
+            raise FloorTokenError(
+                f"{RETIRED_BLOCK_FENCE[3:]} keeps {path}, which is a marked file "
+                f"at {base}; remove the entry or add it again with sign-off"
             )
         if path not in kept and path not in marked_at_base:
             raise FloorTokenError(

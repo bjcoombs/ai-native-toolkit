@@ -210,6 +210,19 @@ def test_an_entry_kept_from_the_base_needs_no_marked_file(floor_repo):
     assert code == 0, out
 
 
+def test_an_entry_kept_from_the_base_must_not_name_a_file_marked_there(floor_repo):
+    # A base that merged a marked file back to a listed path past the red
+    # head-absence rule: the kept entry must not retire it again unsigned.
+    _write(floor_repo, "FLOOR.md", _floor_with(COMPONENT))
+    base = _commit(floor_repo, "listed while still marked")
+    (floor_repo / COMPONENT).unlink()
+    _commit(floor_repo, "delete under the kept entry")
+    code, out = _markers(floor_repo, base)
+    assert code == 1
+    assert f"FAIL FLOOR.md: floor-retired keeps {COMPONENT}" in out
+    assert f"ok   {COMPONENT}: retired" not in out
+
+
 @pytest.mark.parametrize(
     "entry",
     ["skills/*/SKILL.md", "skills/demo/../demo/SKILL.md", "/skills/demo/SKILL.md",
