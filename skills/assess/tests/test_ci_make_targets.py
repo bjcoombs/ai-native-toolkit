@@ -553,6 +553,8 @@ def test_a_working_directory_with_no_tracked_files_is_not_settled(tmp_path: Path
     ("jobs:\n  a:\n    defaults:\n      run:\n        working-directory: svc\n    steps:\n"
      "      - run: make check\n        working-directory: lib\n", [("make check", "lib")]),
     ("jobs:\n  a:\n    steps:\n      - run: make check\n", [("make check", None)]),
+    ("jobs:\n  a:\n    defaults:\n      run:\n        working-directory: svc\n    steps:\n"
+     "      - uses: some/action@v1\n        with:\n          run: make check\n", [("make check", None)]),
     ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: ../up\n", [("make check", None)]),
     ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: /abs\n", [("make check", None)]),
 ])

@@ -6,7 +6,8 @@ to the directory the step's ``working-directory:`` key names, or the nearest
 (``""`` for the root). A line with no such key, or with one the reader cannot settle (an
 expression, an absolute path, ``~``, a ``$`` variable, a path above the checkout), maps to
 None, and so does a ``run: |`` block line after an earlier block line that runs ``cd``,
-``pushd`` or ``popd`` (the step's directory no longer holds there). ``settled_workdirs(occurrences)`` (``workflow_workdirs`` over a scan's CI texts, continuations
+``pushd`` or ``popd`` (the step's directory no longer holds there), and an action input
+(``with: run:``, or a ``run:`` beside ``uses:``), which neither key applies to. ``settled_workdirs(occurrences)`` (``workflow_workdirs`` over a scan's CI texts, continuations
 joined) keeps only the lines whose every occurrence across
 the CI files maps to the same settled directory: one text read under two directories, or once
 with none (a GitLab job, a step with no key), is not settled, so the reader falls back to every
@@ -81,8 +82,12 @@ def step_workdirs(text: str) -> list[tuple[str, str | None]]:
     for i, line in enumerate(tree.lines):
         if not line.structural or line.key != "run" or not line.value or i not in tree.mapping_of:
             continue   # defaults: run: (a mapping, no command)
-        _, directory = _workdir(tree, i)
-        body = [i] if line.value and not line.value.startswith(_BLOCK) else [
+        ancestors = tree.ancestors(i)
+        step = tree.siblings[tree.mapping_of[i]]
+        # an action input (with: run:) or a run: beside uses: is not a run step: no directory
+        action = _key(tree, step, "uses") is not None or bool(ancestors) and tree.lines[ancestors[0]].key == "with"
+        directory = None if action else _workdir(tree, i)[1]
+        body =[i] if line.value and not line.value.startswith(_BLOCK) else [
             j for j in tree.subtree(i) if j != i]
         moved = False   # an earlier block line changed directory: later lines are not settled
         for text in (ci_line_text(lines[j]) for j in body):
