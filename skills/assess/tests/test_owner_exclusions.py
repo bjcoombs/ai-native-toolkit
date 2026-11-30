@@ -265,3 +265,57 @@ def test_assess_applies_a_committed_exclusion_and_the_recount_agrees(estate: Pat
     assert ctx["owner_exclusions"]["disclosures"] == [f"`{target}` excluded by owner: Owner reason. (measured elsewhere)"]
     on_disk = json.loads((assess / "run-context.json").read_text(encoding="utf-8"))
     assert lt.run_context_level(on_disk) == on_disk["level"] == level
+
+
+# --- an excluded hazard (#1767) ---------------------------------------------------------------
+# Maintainer decision: the exclusion still releases the gate the hazard holds, and the Step is
+# shown with the excluded hazard named beside it, on the summary and on the top card's Step line.
+
+def _skip_label_result(*exclusions: Any) -> lt.LevelResult:
+    from cumulative_gates_fixture import step3_signals
+
+    data = {**step3_signals(), "ci_hazards": {"skip_labels": 1, "test_failures_ignored": 0, "ci_hazard_files": []}}
+    return lt.level_result(lt.default_model(), data, list(exclusions))
+
+
+def test_an_excluded_hazard_still_releases_the_gate_it_holds():
+    held = _skip_label_result()
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"))
+    assert held["step"] is not None and released["step"] is not None and released["step"] > held["step"]
+    (cond,) = [c for c in released["conditions"] if c["id"] == "ci-skip-label.1"]
+    assert (cond["state"], cond["disposition"], cond["polarity"]) == ("not_applicable", "excluded_by_owner", "hazard")
+    assert released.get("hazards", []) == []
+
+
+def test_the_summary_names_the_excluded_hazard_beside_the_step():
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"))
+    step = released["step"]
+    summary = hl.headline(released, lt.default_model())["summary"]
+    assert summary.startswith(f"Step {step} (hazard ci-skip-label.1 excluded by owner: false positive) · ")
+    assert hl.excluded_hazards_note(released) == " (hazard ci-skip-label.1 excluded by owner: false positive)"
+
+
+def test_the_top_card_step_line_names_the_excluded_hazard():
+    from lib.top_card import card_lines
+
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"))
+    lead = card_lines(released, lt.default_model(), None)[0]
+    assert lead.startswith(f"Step {released['step']} of 4 (hazard ci-skip-label.1 excluded by owner: false positive): ")
+
+
+def test_two_excluded_hazards_are_each_named_and_a_positive_exclusion_is_not():
+    level = {"conditions": [
+        {"id": "a-hazard.1", "state": "not_applicable", "polarity": "hazard",
+         "disposition": "excluded_by_owner", "exclusion_kind": "other"},
+        {"id": "b-hazard.1", "state": "not_applicable", "polarity": "hazard",
+         "disposition": "excluded_by_owner", "exclusion_kind": "measured_elsewhere"},
+        {"id": "ci.1", "state": "not_applicable", "disposition": "excluded_by_owner", "exclusion_kind": "other"},
+        {"id": "c-hazard.1", "state": "met", "polarity": "hazard"}]}
+    assert hl.excluded_hazards_note(level) == (" (hazard a-hazard.1 excluded by owner: other;"
+                                              " hazard b-hazard.1 excluded by owner: measured elsewhere)")
+
+
+def test_no_excluded_hazard_leaves_the_step_unannotated():
+    held = _skip_label_result()
+    assert hl.excluded_hazards_note(held) == ""
+    assert "excluded by owner" not in hl.headline(held, lt.default_model())["summary"]
