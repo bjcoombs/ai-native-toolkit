@@ -25,7 +25,7 @@ class UnflaggedAction(TypedDict):
     action: str  # the directive, folded onto one line: dropped from counts-only output
     condition: str | None  # the condition it names, when that condition now reads met
     finding: str | None  # the finding it names, when that finding no longer names any of its files
-    reason: str  # "condition_met" or "finding_clear"
+    reason: str  # "condition_met", "hazard_clear" (a hazard condition now reads unmet) or "finding_clear"
 
 
 class SinceLastRun(TypedDict):

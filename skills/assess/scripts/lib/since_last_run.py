@@ -39,7 +39,7 @@ this run's publish step overwrites any of them:
   the list is ``None`` (unknown, ``closed_reason`` says why), never empty;
 - **still open** (#1793): how many entries of that committed ``actions.json`` are not marked
   done (``still_open``), and in ``unflagged`` those this run no longer flags: the condition an
-  entry names now reads met (unmet, for a hazard), or the finding it names (this run's
+  entry names now holds (``card_facts.holds``: met, or unmet for a hazard, ``hazard_clear``), or the finding it names (this run's
   ``derived_findings``, a row for it present) names none of its ``files`` (a path equal to one or
   under it). A finding with no row was not measured this run; an entry
   with nothing read this run to show it stays flagged. Credit stays with ``status: "done"``:
@@ -81,7 +81,7 @@ A shallow clone, or a git that cannot answer an ancestry check, reads
 the closed actions as unknown (``shallow_clone``, ``ancestry_unknown``), never as zero.
 ``lines`` and ``markdown`` word the block (``GATE_NOUN`` names each gate, as the badge
 does); counts-only output keeps the counts, ids and shas and drops the action text and the
-lines. ``since_last_run(level, assess_dir, repo_root, superseded, instruction_placement)`` is the
+lines. ``since_last_run(level, assess_dir, repo_root, superseded, instruction_placement, derived_findings)`` is the
 ``since_last_run`` scan
 (``core_scans.since_last_run``). Shape: ``SinceLastRun`` in
 ``run_context_types_since.py``. Tests: ``tests/test_since_last_run.py``.
@@ -95,6 +95,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from lib.card_facts import holds
 from lib.scoring.headline import GATE_NOUN
 from lib.scoring.level_tally import default_model, gate_blockers
 from lib.scoring.levels import StepDef
@@ -332,9 +333,9 @@ def _cleared(entry: Mapping[str, Any], states: Mapping[str, Any], findings: Any)
     condition, finding, files = entry.get("condition"), entry.get("finding"), entry.get("files")
     state = states.get(condition) if isinstance(condition, str) else None
     if isinstance(state, Mapping):
-        if state.get("state") == ("unmet" if state.get("polarity") == "hazard" else "met"):
-            return "condition_met"
-        return None
+        if not holds(state):
+            return None
+        return "hazard_clear" if state.get("polarity") == "hazard" else "condition_met"
     if (not isinstance(finding, str) or not isinstance(findings, list) or not isinstance(files, list)
             or not (named := [f for f in files if isinstance(f, str) and f])):
         return None  # nothing read this run to show it: it stays flagged
@@ -362,7 +363,7 @@ def open_actions(repo_root: Path, level: Any, findings: Any) -> tuple[int, list[
             continue
         action, condition, finding = entry.get("action"), entry.get("condition"), entry.get("finding")
         out.append({"action": _one_line(action) if isinstance(action, str) else "",
-                    "condition": condition if why == "condition_met" else None,
+                    "condition": condition if why != "finding_clear" else None,
                     "finding": finding if why == "finding_clear" else None, "reason": why})
     return len(still), out
 
@@ -376,7 +377,8 @@ def _open_lines(block: SinceLastRun) -> list[str]:
     if unflagged:
         line += (f", {len(unflagged)} no longer flagged; mark an action done in actions.json "
                  "when its work is finished")
-    return [line, *(f"  `{u['condition']}` now reads met: {u['action']}".rstrip() if u["reason"] == "condition_met"
+    words = {"condition_met": "now reads met", "hazard_clear": "now reads unmet"}  # a hazard holds when unmet
+    return [line, *(f"  `{u['condition']}` {words[u['reason']]}: {u['action']}".rstrip() if u["reason"] in words
                     else f"  `{u['finding']}` no longer names its files: {u['action']}".rstrip() for u in unflagged)]
 
 

@@ -480,7 +480,7 @@ def _finished_but_open(repo: Path) -> None:
     _actions(repo,
              {"action": "Run the tests in CI", "status": "pending", "condition": "layer-5-ci.1",
               "files": [".github/workflows/ci.yml"]},
-             {"action": "Record why the tests change together", "status": "in_progress",
+             {"action": "Record why the tests change together", "status": "claimed",
               "finding": "hidden_coupling", "files": ["pkg/tests"]},
              {"action": "Split the big module", "status": "pending", "finding": "hotspot", "files": ["pkg/big.py"]},
              {"action": "Enforce a coverage gate", "status": "pending", "condition": "layer-6-coverage.1"},
@@ -549,3 +549,16 @@ def test_a_finding_this_run_has_no_row_for_stays_flagged(repo: Path) -> None:
     cleared = [{"name": "hidden_coupling", "paths": [], "action": "x"}, *rows]  # a row with no paths: clear
     block = since_last_run(_level("met", "unmet"), repo / ".assess", repo, derived_findings=cleared)
     assert [u["finding"] for u in block["unflagged"] or []] == ["hidden_coupling"]
+
+
+def test_a_hazard_that_now_reads_unmet_is_worded_as_unmet(repo: Path) -> None:
+    """A hazard holds when unmet, so its line never says it reads met (the hazard present)."""
+    _previous(repo, _level("met", "unmet"), _git(repo, "rev-parse", "HEAD"))
+    _actions(repo, {"action": "Remove the bypass", "status": "pending", "condition": "hazard-x.1"})
+    _commit(repo, "2026-11-02T10:00:00Z", "the previous run's actions")
+    level = _level("met", "unmet")
+    level["conditions"].append({**_cond("hazard-x.1", "unmet"), "polarity": "hazard"})
+    block = since_last_run(level, repo / ".assess", repo)
+    assert block["unflagged"] == [{"action": "Remove the bypass", "condition": "hazard-x.1", "finding": None,
+                                   "reason": "hazard_clear"}]
+    assert "  `hazard-x.1` now reads unmet: Remove the bypass" in block["lines"]
