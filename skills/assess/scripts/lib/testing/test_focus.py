@@ -13,11 +13,14 @@ the mutation offer both read - the contract is here, not duplicated downstream.
 It takes four inputs as parameters (the ranked hot files, the parsed coverage
 report, the hollow-test heuristics, and an optional ``repo_root``, plus an
 optional prebuilt repository ``index``) and returns a plain dict. It imports no
-orchestrator and never raises. Its one file-system probe is the sibling-test
-check in `lib/testing/sibling_tests.py`, run only when ``repo_root`` is passed and a hot
-file lacks a coverage record: one repository index (``build_test_index``, built
-on first use when not passed) plus existence checks for at most ten hot files at a fixed ancestor depth; without
-``repo_root`` it does no file I/O at all.
+orchestrator and never raises. It has two file-system probes, both only when
+``repo_root`` is passed. The test-file check (``_is_test_file``) reads the body of
+each test-named top-ten hot file through ``counts_as_test``, whatever the
+coverage report holds. The sibling-test check in `lib/testing/sibling_tests.py`
+runs when a hot file lacks a coverage record: one repository index
+(``build_test_index``, built on first use when not passed) plus existence checks
+for at most ten hot files at a fixed ancestor depth. Without ``repo_root`` it
+does no file I/O at all.
 
 Signal per file (most to least actionable):
   - ``no_covering_test``      - a coverage report exists and it records this file
@@ -42,8 +45,10 @@ Signal per file (most to least actionable):
                                 filtered out of the output.
 
 Test-file evidence comes from `lib/testing/sibling_tests.has_sibling_test`, the same
-resolver behind the hotspot page's ``Has test file`` row, so the two never
-disagree in one run. That resolver also reads a skill's script as tested when
+resolver behind the hotspot page's ``Has test file`` row, so the two agree in
+one run, with one exception: a test-named source file is never its own test
+here (``self_credit=False``), so one with no real test reads ``Has test file``
+on its page but ``unsupported`` here. That resolver also reads a skill's script as tested when
 a test outside the skill folder names it, by the skill-script-tests check's
 ``tested_elsewhere`` matcher (#1233), so ``tests/test_reposync*.py`` credits
 ``skills/reposync/scripts/reposync.sh`` here as it does there. The evidence is a
@@ -87,7 +92,8 @@ focus list. `compute_test_focus` skips a top-10 hot file that is itself a test
 `covered_clean`, and ranks by risk band then signal severity (less tested ranks
 higher: `no_covering_test` > `covered_but_hollow` > `unsupported` >
 `sibling_test_only`). Test-file evidence comes from `sibling_tests.has_sibling_test`,
-so the focus table and the hotspot pages agree. With a `repo_root`, a file with a
+so the focus table and the hotspot pages agree, except that a test-named source
+file is not credited as its own test here. With a `repo_root`, a file with a
 test file but no coverage record - no report at all, or a partial report that
 omits it - is `sibling_test_only` (test file present, coverage unmeasured; never
 a covered bucket); a file with no report and no sibling or parallel-tree test
@@ -95,8 +101,8 @@ file is `unsupported`; both
 carry action `measure_coverage`. A report that records a 0 rate, or omits a file
 with no test file, gives `no_covering_test`. Without `repo_root` a no-report file
 is `unknown_no_coverage`. It never raises and records `coverage_present`. The
-only file I/O is the sibling-test probe (one repository index plus existence
-checks), and only under `repo_root`; the index is built on first use, or passed
+only file I/O is under `repo_root`: the body read of each test-named hot file
+and the sibling-test probe (one repository index plus existence checks); the index is built on first use, or passed
 in as `index` (`assess_core` hands over the one its hotspot pages built); imports no
 orchestrator. This block is the SINGLE source both the report focus table and
 the mutation offer consume. The mutation scope is `mutation_scope(block)`: the
