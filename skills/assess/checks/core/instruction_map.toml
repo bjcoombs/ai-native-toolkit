@@ -1,0 +1,29 @@
+# Check manifest fragment: the instruction_map collector. It publishes a reading for the
+# instruction-file map and owns no signal, condition or finding. Layout and merge order:
+# skills/assess/checks/core.toml.
+
+[[entries]]
+id = "core.instruction_map"
+kind = "collector"
+title = "Instruction-file map readings"
+summary = "One record per instruction, rule, skill, agent and reference file: tokens, complexity ratios, recent commits, whether it loads always or on demand, and the skill disclosure rules it breaks."
+issues = [1896, 1850]
+callable = "lib.instructions.instruction_map:scan_instruction_map"
+publishes = ["instruction_map"]
+reads = ["repo_root", "scope", "excludes"]
+stage = "post_offers"
+headless = { instruction_map = "registered" }
+whys.instruction_map = "The code heatmap scores markdown as zero, yet instruction files are the code an agent runs; this joins each file's size, branching, change and load mode so the instruction-file map can show where that code is heavy. A proxy: nothing scores it."
+shapes = [
+  { path = "instruction_map", type = "lib.run_context_types_instruction_map:InstructionMapBlock" },
+]
+revision = 1
+  [entries.privacy]
+  "instruction_map.token_family" = "token"
+  "instruction_map.churn_window" = "token"
+  "instruction_map.files.path" = "path"
+  "instruction_map.files.kind" = "token"
+  "instruction_map.files.load" = "token"
+  "instruction_map.files.token_family" = "token"
+  "instruction_map.files.sections.heading" = "drop"
+  "instruction_map.files.disclosure_breaks" = "token"

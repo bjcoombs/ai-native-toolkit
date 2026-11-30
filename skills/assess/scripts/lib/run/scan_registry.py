@@ -102,6 +102,7 @@ from lib.instructions.instruction_claims import scan_instruction_claims
 from lib.instructions.instruction_files import nested_instruction_surface
 from lib.instructions.instruction_placement import scan_instruction_placement
 from lib.skill_disclosure import scan_skill_disclosure
+from lib.instructions.instruction_map import scan_instruction_map
 from lib.secrets_guard import scan_secrets_guard
 from lib.backlog_ready_outcomes import scan_backlog_ready_outcomes
 from lib.hosting.issue_outcomes import backlog_outcomes, offline_backlog_outcomes
@@ -569,6 +570,10 @@ SCANS: tuple[ScanSpec, ...] = (
     # skill authoring guidance (body lines, tokens, name and description, references one level
     # deep). Feeds the skill-disclosure row; scoped per skill unit (unit_kinds = ["skill"]).
     _spec("skill_disclosure", scan_skill_disclosure),
+    # Instruction-file map readings (issue #1896): one record per instruction file joining
+    # tokens, complexity ratios, commits, load mode and disclosure breaks. A proxy for the
+    # map (#1850); no condition reads it.
+    _spec("instruction_map", scan_instruction_map),
     # Skill script tests (issue #1045): whether each skill's scripts have tests beside them in
     # its own folder (presence, not coverage). Scoped per skill unit (unit_kinds = ["skill"]).
     _spec("skill_script_tests", scan_skill_script_tests),

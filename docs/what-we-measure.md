@@ -952,6 +952,20 @@ Why the signals named here matter:
 
 - `instruction_claims.failed` feeds `layer-0-instructions.2:instruction_claims.failed`: An agent takes its instructions literally. A line saying a script runs in CI, or a version is pinned, that is no longer true sends it the wrong way with full confidence.
 
+### `instruction_map`: Instruction-file map readings
+
+The code heatmap scores markdown as zero, yet instruction files are the code an agent runs; this joins each file's size, branching, change and load mode so the instruction-file map can show where that code is heavy. A proxy: nothing scores it.
+
+One record per instruction, rule, skill, agent and reference file: tokens, complexity ratios, recent commits, whether it loads always or on demand, and the skill disclosure rules it breaks.
+
+- Collector: `core.instruction_map`, reading `repo_root`, `scope`, `excludes`.
+- Network: no.
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_map.churn_window` token, `instruction_map.files.disclosure_breaks` token, `instruction_map.files.kind` token, `instruction_map.files.load` token, `instruction_map.files.path` path, `instruction_map.files.sections.heading` drop, `instruction_map.files.token_family` token, `instruction_map.token_family` token.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when: it cannot read its input; the block says why.
+
 ### `instruction_placement`: Instruction placement
 
 It names the always-loaded sections that are reference for one tool or subtree, so they can move to files an agent reads when needed and leave the always-loaded text for rules.
@@ -1502,6 +1516,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `instruction_file_size` | Instruction file size | `instruction_files` | `instruction_file_size` | no |
 | `instruction_files` | Graded instruction files | `instruction_grading` | private input | no |
 | `instruction_grading` | Instruction-file grading | `repo_root` | private input | no |
+| `instruction_map` | Instruction-file map readings | `repo_root`, `scope`, `excludes` | `instruction_map` | no |
 | `instruction_placement` | Instruction placement | `repo_root`, `instruction_files`, `nested_instructions`, `scope`, `excludes` | `instruction_placement` | no |
 | `keyhole` | Keyhole integration | `repo_root`, `current`, `doc_staleness`, `liveness_blocks`, `structure_scan`, `test_pressure`, `promissory`, `accretion_ratchet`, `archetype`, `excludes`, `scope`, `rename_map`, `doc_join` | private input | no |
 | `keyhole_blocks` | Keyhole blocks | `keyhole`, `run_scope` | `structure`, `behaviour`, `documentation`, `understanding`, `runtime`, `derived_findings`, `attention`, `attention_low_signal`, `findings_markdown`, `keyhole_summary`, `prescribed_actions` | no |

@@ -264,6 +264,14 @@
       },
       "revision": 2
     },
+    "core.instruction_map": {
+      "repos": {
+        "grpa/sub/deep/svc2": "0036df844b647158825b9e8b788d856907b7d6acfdf0462ee7770aa292a8793f",
+        "grpa/svc1": "98c7cf0f721fc96458582c569399d589e359552d5d40d53b9386841657d3b2f5",
+        "grpb/lib1": "001ca2d18d826fc7b6cbeee3a1eb68e87e4ca523f30bd8c6e0736438619fb37d"
+      },
+      "revision": 1
+    },
     "core.instruction_placement": {
       "repos": {
         "grpa/sub/deep/svc2": "72e39cbb2aef89a688cebca96c8e7a52286a2c12a9e7327f3deb6c534fdf49be",
