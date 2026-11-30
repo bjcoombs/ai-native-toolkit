@@ -20,6 +20,7 @@ import lib.keyhole.keyhole_signals as ks
 from lib.keyhole.accretion_ratchet import (
     MIN_HISTORY_COMMITS,
     MIN_HISTORY_DAYS,
+    history_caveat,
     scan_accretion_ratchet,
 )
 from lib.report.wiki_writer import _growth_profile_line
@@ -157,13 +158,11 @@ def test_hotspot_line_names_the_short_history(tmp_path: Path) -> None:
 
 
 def test_degenerate_history_keeps_its_empty_reason(tmp_path: Path) -> None:
-    """One commit touching many files reads as shallow/squashed, not short history.
-
-    The hotspot caveat then points at a full fetch, the fix for a shallow clone.
-    """
+    """One commit touching many files keeps the degenerate reading, not short history."""
     repo = _Repo(tmp_path)
     for n in range(20):
         repo.append(f"app/mod{n}.py", "x = 1\n")
     repo.commit(_BASE)
     scan = scan_accretion_ratchet(repo.root)
     assert (scan.reliable, scan.reason) == (False, "")
+    assert history_caveat(scan.reason) == "history may be incomplete - shallow/squashed repo"
