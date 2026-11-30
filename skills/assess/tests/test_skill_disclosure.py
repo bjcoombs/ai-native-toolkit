@@ -272,6 +272,7 @@ def test_an_agent_is_never_given_the_name_or_person_rules(tmp_path: Path) -> Non
     ("```\nscripts\\helper.py\n```\n", []),
     ("A plain backslash scripts\\helper.py outside code is prose.\n", []),
     ("Print `line1\\nline2` to split it.\n", []),
+    ("Print `printf 'foo\\nbar\\nbaz'` to split it.\n", []),
 ])
 def test_paths_use_forward_slashes(tmp_path: Path, body: str, breaks: list[str]) -> None:
     _skill(tmp_path, body)
@@ -287,6 +288,10 @@ def test_paths_use_forward_slashes(tmp_path: Path, body: str, breaks: list[str])
     ("## Old patterns\n\nOld.\n\n## Current\n\nBefore August 2025, use the old API.\n", ["dated_instruction"]),
     ("The v2 API shipped in August 2025.\n", []),
     ("Run the checks before you push.\n", []),
+    ("- Run the lint after the build\n- v2 shipped 2025-08-01\n", []),
+    ("| Step | Note |\n|---|---|\n| lint | after build |\n| v2 | 2025-08-01 |\n", []),
+    ("1. Run the lint after the build\n2. v2 shipped 2025-08-01\n", []),
+    ("- Use the v1 API until\n  2025-08-01, then v2.\n", ["dated_instruction"]),
     ("```\nBefore August 2025, use the old API.\n```\n", []),
 ])
 def test_no_dated_instructions_outside_an_old_patterns_section(tmp_path: Path, body: str,

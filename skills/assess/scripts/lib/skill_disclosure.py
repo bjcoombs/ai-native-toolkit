@@ -40,7 +40,7 @@ The authoring rules (``AUTHORING_BREAKS``, #1894). The first two hold for a skil
 - ``windows_path``: outside fences, a Markdown link target or a backticked span holds a
   backslash between two path segments (``scripts\\helper.py``). Precision over recall: a
   regex escape (``\\d+``, ``config\\.json``) or a string escape (``line1\\nline2``) is not a
-  path, so the run must be a drive path, three segments or more, or end in a file extension.
+  path, so the run must be a drive path or end in a file extension.
 - ``dated_instruction``: outside fences and code spans (the frontmatter included, as for
   ``windows_path``: the description loads with the skill), a sentence pairs ``before``,
   ``after``, ``until`` or ``as of`` with a month and year (``August 2025``) or an ISO date
@@ -157,6 +157,8 @@ _DATE_WORD = re.compile(r"\b(?:before|after|until|as of)\b", re.IGNORECASE)
 _MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
           r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)")
 _DATE = re.compile(rf"\b{_MONTH}\.?\s+(?:\d{{1,2}},?\s+)?\d{{4}}\b|\b\d{{4}}-\d{{2}}-\d{{2}}\b")
+# A list item or a table row starts its own paragraph, so rows never join into one sentence.
+_BLOCK_START = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s|^\s*\|")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -339,9 +341,9 @@ def _windows_path(candidate: str) -> bool:
     """A backslash between two path segments: ``scripts\\helper.py``, ``C:\\Users\\x``.
 
     Precision over recall: a regex escape (``\\d+``, ``config\\.json``) or a string escape
-    (``line1\\nline2``) is not a path, so a segment after the first is two characters or more
-    and does not open with a dot, and the run is a drive path, three segments or more, or ends
-    in a file extension."""
+    (``line1\\nline2``, ``foo\\nbar\\nbaz``) is not a path, so a segment after the first is two
+    characters or more and does not open with a dot, and the run is a drive path or ends in a
+    file extension."""
     for match in _PATHLIKE.finditer(candidate):
         parts = match.group(0).split("\\")
         drive = len(parts[0]) == 2 and parts[0].endswith(":")
@@ -350,7 +352,7 @@ def _windows_path(candidate: str) -> bool:
         rest = parts[1:]
         if any(len(p) < 2 or p.startswith(".") or not re.search(r"[A-Za-z0-9]", p) for p in rest):
             continue
-        if drive or len(parts) >= 3 or _EXTENSION.search(parts[-1]):
+        if drive or _EXTENSION.search(parts[-1]):
             return True
     return False
 
@@ -395,6 +397,8 @@ def has_dated_instruction(lines: list[str], fenced: list[bool]) -> bool:
         if code or old or not line.strip() or _HEADING.match(line):
             paragraphs.append([])
             continue
+        if _BLOCK_START.match(line):
+            paragraphs.append([])
         paragraphs[-1].append(line.strip())
     for paragraph in paragraphs:
         for sentence in _SENTENCE_END.split(mask_code_spans(" ".join(paragraph))):
