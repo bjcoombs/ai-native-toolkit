@@ -323,7 +323,7 @@ def test_the_border_key_swatch_has_no_fill_state() -> None:
 def _blocked_level() -> LevelResult:
     level = copy.deepcopy(LEVEL)
     level["next_step"] = {"step": 3, "blockers": [
-        {"kind": "gate", "gate": "ci_runs_tests", "condition": "layer-5-ci.1", "state": "met", "polarity": "hazard"},
+        {"kind": "gate", "gate": "ci_runs_tests", "condition": "review.3", "state": "met", "polarity": "hazard"},
         {"kind": "gate", "gate": "review", "condition": "layer-7-review.1", "state": "unmet"}]}
     return level
 
@@ -342,7 +342,7 @@ def test_the_bordered_squares_still_blocking_the_next_step_are_marked() -> None:
     prose = _prose(waffle)
     assert "Warn border: still blocks Step 3 (1)" in prose
     assert ("Still blocking Step 3: CI and the agent's local check level 1 (a hazard holds it: "
-            "CI and the agent's local check level 1)." in " ".join(prose.split()))
+            "Review on merged changes level 3)." in " ".join(prose.split()))
     report = _by_file(ad.build_diagrams({"level": level}, MODEL_ROWS))[ad.WAFFLE_FILE]["caption"]
     assert report in " ".join(prose.split())  # the report caption is the SVG's
 
