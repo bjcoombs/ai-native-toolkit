@@ -129,6 +129,7 @@
           "guardrails",
           "instruction_claims",
           "instruction_contradictions",
+          "instruction_map",
           "instruction_placement",
           "layer_grades",
           "nested_instructions",

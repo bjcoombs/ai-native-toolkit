@@ -15,8 +15,9 @@ Tagging (``tag_rule``), per ``instruction_complexity.split_units`` unit, on its 
 - modality: ``MUST NOT`` (never, must not, do not, don't), else ``MUST`` (must, always,
   required, shall) or ``MAY`` (may, optional, is or are allowed to). The ``MUST NOT`` phrases
   are read first and blanked, so "must not" is not also a ``MUST``. A unit with words from two
-  classes, a modal word after "not" ("not always"), a condition (if, when, unless), or a
-  closing ``?`` is not tagged.
+  classes, a modal word after "not" ("not always"), a condition (if, when, unless) in the
+  unit or in a list item it sits under at any depth (``tag_units``), or a closing ``?`` is
+  not tagged.
 - subject: the first word after the first modal phrase, lowercased, skipping ``to`` and the
   adverbs in ``_SKIPPED`` ("never directly run"), then the sorted distinct backticked spans
   of the unit's ``text``, as "run `make check`". No backticked span, or no word after the
@@ -57,7 +58,7 @@ from lib.instructions.instruction_complexity import InstructionUnit, split_units
 
 __all__ = [
     "BACKSTOP", "MAX_PAIRS", "MAX_TEXT", "ContradictionPair", "InstructionContradictionsBlock",
-    "Rule", "RuleSide", "scan_instruction_contradictions", "tag_rule",
+    "Rule", "RuleSide", "scan_instruction_contradictions", "tag_rule", "tag_units",
 ]
 
 BACKSTOP: Final = "doc-contradictions"
@@ -143,9 +144,11 @@ def _verb(rest: str) -> str | None:
     return None
 
 
-def tag_rule(unit: InstructionUnit, path: str = "") -> Rule | None:
-    """The unit as a rule with a modality and subject, or None (see the module doc)."""
-    if unit.conditions or unit.text.rstrip().endswith("?"):
+def tag_rule(unit: InstructionUnit, path: str = "", under_condition: bool = False) -> Rule | None:
+    """The unit as a rule with a modality and subject, or None (see the module doc).
+
+    ``under_condition``: a list item the unit sits under carries a condition."""
+    if under_condition or unit.conditions or unit.text.rstrip().endswith("?"):
         return None
     spans = sorted({m.group(2).strip() for m in _SPAN.finditer(unit.text) if m.group(2).strip()})
     if not spans:
@@ -158,6 +161,19 @@ def tag_rule(unit: InstructionUnit, path: str = "") -> Rule | None:
         return None
     subject = " ".join([verb, *(f"`{s}`" for s in spans)])
     return Rule(path, unit.line, modal[0], subject, unit.text[:MAX_TEXT])
+
+
+def tag_units(units: list[InstructionUnit], path: str = "") -> list[Rule]:
+    """The tagged rules among one file's ``split_units``, a unit under a conditional item untagged."""
+    out: list[Rule] = []
+    for unit in units:
+        up, under = unit.parent, False
+        while up is not None and not under:
+            under, up = bool(units[up].conditions), units[up].parent
+        rule = tag_rule(unit, path, under)
+        if rule is not None:
+            out.append(rule)
+    return out
 
 
 def _read(repo: Path, rel: str) -> str | None:
@@ -247,7 +263,7 @@ def scan_instruction_contradictions(
         text = _read(repo, rel)
         if text is None:
             continue
-        rules[rel] = [r for r in (tag_rule(u, rel) for u in split_units(text)) if r is not None]
+        rules[rel] = tag_units(split_units(text), rel)
     pairs = _pairs([[p] for p in rules] + [loaded] + skills, rules)
     return {
         "available": True,

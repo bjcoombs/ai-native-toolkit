@@ -121,6 +121,13 @@ def test_be_rules_with_different_predicates_do_not_pair(tmp_path: Path) -> None:
     assert block["rules_tagged"] == 0 and block["pairs"] == []
 
 
+def test_a_rule_under_a_conditional_item_is_not_tagged(tmp_path: Path) -> None:
+    _write(tmp_path, "CLAUDE.md", "- When releasing:\n  - Notes:\n    - Always run `make check`.\n"
+           "- Never run `make check`.\n")
+    block = _scan(tmp_path)
+    assert block["rules_tagged"] == 1 and block["pairs"] == []
+
+
 def test_rules_with_no_code_span_never_pair(tmp_path: Path) -> None:
     _write(tmp_path, "CLAUDE.md", "- Always run the tests.\n- Never run the tests.\n")
     block = _scan(tmp_path)
