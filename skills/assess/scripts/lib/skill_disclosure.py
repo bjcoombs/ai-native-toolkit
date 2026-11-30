@@ -26,11 +26,34 @@ trigger pays for every branch.
 - ``reference_deep``: a referenced file names a further reference that the file itself does
   not, so the detail sits two levels deep.
 
+The authoring rules (``AUTHORING_BREAKS``, #1894). The first two hold for a skill only
+(``SKILL_ONLY_BREAKS``): an agent's name and description follow the sub-agent docs instead.
+
+- ``name_format``: the ``name`` is over ``SKILL_NAME_MAX_CHARS`` (64) characters, holds
+  anything outside ``[a-z0-9-]``, or contains a reserved word (``NAME_RESERVED_WORDS``:
+  ``anthropic``, ``claude``). A missing name is ``name_missing`` alone.
+- ``description_person``: the description, with code spans masked
+  (``plain_language.mask_code_spans``) and quoted phrases masked (a TRIGGER clause quotes the
+  user: ``'do our docs disagree?'``), has a first-person (``I``, ``I'm``, ``me``, ``my``,
+  ``we``, ``our``) or second-person (``you``, ``your``) pronoun. An imperative opening ("Use
+  when") is not a break; ``i.e.`` and ``I/O`` are not ``I``.
+- ``windows_path``: outside fences, a Markdown link target or a backticked span holds a
+  backslash between two path segments (``scripts\\helper.py``). Precision over recall: a
+  regex escape (``\\d+``, ``config\\.json``) or a string escape (``line1\\nline2``) is not a
+  path, so the run must be a drive path or end in a file extension.
+- ``dated_instruction``: outside fences and code spans (the frontmatter included, as for
+  ``windows_path``: the description loads with the skill), a sentence pairs ``before``,
+  ``after``, ``until`` or ``as of`` with a month and year (``August 2025``) or an ISO date
+  (``2025-08-01``). A heading naming "Old patterns" or "Deprecated" and the lines under it,
+  down to the next heading of its level or higher, are exempt.
+
 Sources: the 500-line body, the required name and description, the 1024-character
 description, references one level deep and the table of contents past about 100 lines are
 from https://docs.claude.com/en/docs/agents-and-tools/agent-skills/best-practices; the 5000
 tokens from https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview (level 2,
-the instructions a skill loads when it triggers).
+the instructions a skill loads when it triggers). The name format, the third-person
+description, forward-slash paths and no time-sensitive instructions (with an "Old patterns"
+section for history) are from both pages.
 
 **References, precision over recall.** A reference is a path into the file's own folder whose
 first part is ``references/``, outside fenced code: a Markdown link
@@ -72,7 +95,9 @@ name and description presence, `description_chars` (block scalars unfolded,
 `description_text`, the parser's `FmEntry.text`), and its `references` (`find_references`: `references/` paths in Markdown
 links or backticks outside fences, one hop down for depth 2; `resolved`, `lines`, `toc` past
 100 lines via `has_toc`), and `breaks` from `BREAKS` against `SKILL_BODY_MAX_LINES` (500),
-`SKILL_MAX_TOKENS` (5000), `DESCRIPTION_MAX_CHARS` (1024). Tests: `tests/test_skill_disclosure.py`.
+`SKILL_MAX_TOKENS` (5000), `DESCRIPTION_MAX_CHARS` (1024), plus `authoring_breaks` (#1894:
+`name_format`, `description_person`, `windows_path`, `dated_instruction`).
+Tests: `tests/test_skill_disclosure.py`.
 """
 from __future__ import annotations
 
@@ -85,6 +110,7 @@ from typing import TypedDict
 from lib.run.run_scope import Scope
 from lib.instructions.claude_config import parse_frontmatter
 from lib.instructions.instruction_placement import LOADED_IN_FULL_MIN_TOKENS, est_tokens, fence_mask, skill_and_agent_files
+from lib.plain_language import mask_code_spans
 
 # --- thresholds (#1045; sources in the module doc) -------------------------------------
 
@@ -96,14 +122,44 @@ REFERENCE_TOC_MIN_LINES = 100
 TOC_MIN_ANCHORS = 3
 TOC_WINDOW_LINES = 40
 
+SKILL_NAME_MAX_CHARS = 64
+
+AUTHORING_BREAKS = ("name_format", "description_person", "windows_path", "dated_instruction")
 BREAKS = ("body_lines", "tokens", "name_missing", "description_missing", "description_long",
-          "reference_missing", "reference_deep")
+          "reference_missing", "reference_deep", *AUTHORING_BREAKS)
+# The rules a skill alone is held to: an agent's name and description follow the sub-agent docs.
+SKILL_ONLY_BREAKS = ("name_format", "description_person")
 REFERENCE_DIR = "references"
 
 _LINK = re.compile(r"\[[^\]]*\]\(\s*<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\s*\)")
 _TICKED = re.compile(r"`(\$\{CLAUDE_SKILL_DIR\}/|\./)?(references/[^`\s]+)`")
 _TOC_HEADING = re.compile(r"^#{1,6}\s+(?:table of\s+)?contents\b", re.IGNORECASE)
 _ANCHOR = re.compile(r"\]\(#[^)]+\)")
+
+# --- the authoring rules (#1894) --------------------------------------------------------
+
+_NAME_FORMAT = re.compile(r"[a-z0-9-]+")
+NAME_RESERVED_WORDS = ("anthropic", "claude")
+# First and second person. A capital ``I`` alone (``I``, ``I'm``), not ``i.e.`` or ``I/O``.
+_PERSON = re.compile(r"(?<![\w/.-])I(?![\w/.-])|(?<![\w'’-])(?i:me|my|we|our|you|your)(?![\w-])")
+# A Roman numeral after a numbered noun ("Phase I", "Tier I") is not the pronoun.
+_NUMERAL_I = re.compile(r"\b(?:Phase|Tier|Level|Part|Type|Step|Stage|Class|Grade|Chapter|Volume|Section"
+                        r"|Appendix|Act|Book|Version|Round|Wave|Category)\s+I(?![\w/.-])")
+# A quoted phrase is someone else's words (a TRIGGER clause quotes the user): ``'do our docs
+# disagree?'``. An apostrophe followed by a letter (``org's``) stays inside the quote.
+_QUOTED = re.compile(r"(?<![\w'])'(?:[^']|'(?=\w))*'(?!\w)|\"[^\"]*\"|“[^”]*”")
+_SPAN = re.compile(r"(?<!`)`([^`]+)`(?!`)")
+_PATHLIKE = re.compile(r"(?:[A-Za-z]:|[\w.-]+)(?:\\[\w.-]+)+")
+_EXTENSION = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,4}$")
+_HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+_EXEMPT_HEADING = re.compile(r"\b(?:old patterns|deprecated)\b", re.IGNORECASE)
+_DATE_WORD = re.compile(r"\b(?:before|after|until|as of)\b", re.IGNORECASE)
+_MONTH = (r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?"
+          r"|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)")
+_DATE = re.compile(rf"\b{_MONTH}\.?\s+(?:\d{{1,2}},?\s+)?\d{{4}}\b|\b\d{{4}}-\d{{2}}-\d{{2}}\b")
+# A list item or a table row starts its own paragraph, so rows never join into one sentence.
+_BLOCK_START = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s|^\s*\|")
+_SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
 class SkillReference(TypedDict):
@@ -259,10 +315,121 @@ def find_references(path: Path, text: str) -> list[SkillReference]:
     return out
 
 
+# --- the authoring rules (#1894) --------------------------------------------------------
+
+
+def _frontmatter_value(text: str, key: str) -> str | None:
+    fm = parse_frontmatter(text)
+    entry = next((e for e in fm.entries if e.key == key), None) if fm else None
+    return entry.text if entry is not None else None
+
+
+def name_breaks_format(name: str) -> bool:
+    """Over ``SKILL_NAME_MAX_CHARS``, anything outside ``[a-z0-9-]``, or a reserved word."""
+    return (len(name) > SKILL_NAME_MAX_CHARS or not _NAME_FORMAT.fullmatch(name)
+            or any(word in name for word in NAME_RESERVED_WORDS))
+
+
+def description_breaks_person(description: str) -> bool:
+    """A first- or second-person pronoun outside code spans and quoted phrases; an imperative
+    ("Use when") is fine."""
+    text = _NUMERAL_I.sub("numeral", _QUOTED.sub("quote", mask_code_spans(description)))
+    return bool(_PERSON.search(text))
+
+
+def _windows_path(candidate: str) -> bool:
+    """A backslash between two path segments: ``scripts\\helper.py``, ``C:\\Users\\x``.
+
+    Precision over recall: a regex escape (``\\d+``, ``config\\.json``) or a string escape
+    (``line1\\nline2``, ``foo\\nbar\\nbaz``) is not a path, so a segment after the first is two
+    characters or more and does not open with a dot, and the run is a drive path or ends in a
+    file extension."""
+    for match in _PATHLIKE.finditer(candidate):
+        parts = match.group(0).split("\\")
+        drive = len(parts[0]) == 2 and parts[0].endswith(":")
+        if not (drive or re.search(r"[A-Za-z0-9]", parts[0])):
+            continue
+        rest = parts[1:]
+        if any(len(p) < 2 or p.startswith(".") or not re.search(r"[A-Za-z0-9]", p) for p in rest):
+            continue
+        if drive or _EXTENSION.search(parts[-1]):
+            return True
+    return False
+
+
+def has_windows_path(lines: list[str], fenced: list[bool]) -> bool:
+    """A Markdown link target or a backticked span outside fences holds a backslash path.
+
+    ``lines`` is the whole file, frontmatter included: the description loads with the skill."""
+    for line, code in zip(lines, fenced):
+        if code:
+            continue
+        targets = [m.group(1) for m in _LINK.finditer(line)] + [m.group(1) for m in _SPAN.finditer(line)]
+        if any(_windows_path(t) for t in targets):
+            return True
+    return False
+
+
+def _exempt(lines: list[str], fenced: list[bool]) -> list[bool]:
+    """True for an "Old patterns" or "Deprecated" heading and every line under it, down to
+    the next heading of the same level or higher."""
+    out: list[bool] = []
+    level: int | None = None
+    for line, code in zip(lines, fenced):
+        match = None if code else _HEADING.match(line)
+        if match is not None:
+            depth = len(match.group(1))
+            if level is not None and depth <= level:
+                level = None
+            if level is None and _EXEMPT_HEADING.search(match.group(2)):
+                level = depth
+        out.append(level is not None)
+    return out
+
+
+def has_dated_instruction(lines: list[str], fenced: list[bool]) -> bool:
+    """A sentence outside fences, code spans and an exempt section that pairs ``before``,
+    ``after``, ``until`` or ``as of`` with a month and year or an ISO date. ``lines`` is the
+    whole file, frontmatter included: the description loads with the skill."""
+    exempt = _exempt(lines, fenced)
+    paragraphs: list[list[str]] = [[]]
+    for line, code, old in zip(lines, fenced, exempt):
+        if code or old or not line.strip() or _HEADING.match(line):
+            paragraphs.append([])
+            continue
+        if _BLOCK_START.match(line):
+            paragraphs.append([])
+        paragraphs[-1].append(line.strip())
+    for paragraph in paragraphs:
+        for sentence in _SENTENCE_END.split(mask_code_spans(" ".join(paragraph))):
+            if _DATE_WORD.search(sentence) and _DATE.search(sentence):
+                return True
+    return False
+
+
+def authoring_breaks(kind: str, text: str) -> set[str]:
+    """The #1894 rules ``text`` breaks; ``SKILL_ONLY_BREAKS`` only for a skill."""
+    lines = text.splitlines()
+    fenced = fence_mask(lines)
+    out = set()
+    if kind == "skill":
+        name = _frontmatter_value(text, "name")
+        description = description_text(text)
+        if name is not None and name.strip() and name_breaks_format(name.strip()):
+            out.add("name_format")
+        if description is not None and description_breaks_person(description):
+            out.add("description_person")
+    if has_windows_path(lines, fenced):
+        out.add("windows_path")
+    if has_dated_instruction(lines, fenced):
+        out.add("dated_instruction")
+    return out
+
+
 # --- the scan --------------------------------------------------------------------------
 
 
-def _breaks(entry: SkillFile) -> list[str]:
+def _breaks(entry: SkillFile, authoring: set[str] | None = None) -> list[str]:
     checks = {
         "body_lines": entry["body_lines"] > SKILL_BODY_MAX_LINES,
         "tokens": entry["est_tokens"] > SKILL_MAX_TOKENS,
@@ -271,6 +438,7 @@ def _breaks(entry: SkillFile) -> list[str]:
         "description_long": (entry["description_chars"] or 0) > DESCRIPTION_MAX_CHARS,
         "reference_missing": any(not r["resolved"] for r in entry["references"]),
         "reference_deep": any(r["depth"] > 1 for r in entry["references"]),
+        **{rule: rule in (authoring or set()) for rule in AUTHORING_BREAKS},
     }
     return [rule for rule in BREAKS if checks[rule]]
 
@@ -287,7 +455,7 @@ def measure(path: Path, rel: str, kind: str, text: str) -> SkillFile:
         description_present=description is not None,
         description_chars=len(description) if description is not None else None,
         references=find_references(path, text), breaks=[])
-    entry["breaks"] = _breaks(entry)
+    entry["breaks"] = _breaks(entry, authoring_breaks(kind, text))
     return entry
 
 

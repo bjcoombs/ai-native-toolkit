@@ -6064,7 +6064,7 @@
     {
       "name": "skill_disclosure",
       "title": "Skill disclosure",
-      "summary": "Each SKILL.md and agent definition against Anthropic's skill authoring guidance: body lines, size in tokens, name and description, and references that resolve one level deep.",
+      "summary": "Each SKILL.md and agent definition against Anthropic's skill authoring rules: size, name, description, paths, dates and references one level deep.",
       "collector": "core.skill_disclosure",
       "reads": [
         "repo_root",

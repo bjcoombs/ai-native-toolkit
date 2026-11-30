@@ -1,7 +1,7 @@
 ---
 name: refine
 disable-model-invocation: true
-description: Backlog refinement on demand - check open issues, or one, against the definition of ready, research the ones that need judgement and propose labels, sizes and blocked-by edges; read-only until you confirm each write
+description: Backlog refinement on demand - check open issues, or one, against the definition of ready, research the ones that need judgement and propose labels, sizes and blocked-by edges; read-only until the user confirms each write
 argument-hint: "[issue-number] (optional - one open issue; default: every open issue)"
 ---
 

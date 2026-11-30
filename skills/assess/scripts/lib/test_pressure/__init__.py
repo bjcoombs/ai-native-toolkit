@@ -69,7 +69,12 @@ Layer 1 write-side truth pressure. Two tiers:
   package's run (`root`, `config` of `repo` or `generated`, `scope`, `runner`, `interpreter` when a uv run
   lacking its `.python-version` interpreter was retried under an installed one, `mutation_run`, a
   `reason` when it could not run, and `unmeasured` focus files when it ran without them), surfaced as `test_pressure.mutation_groups`; the pass
-  counts as run when any group recovered records. Every group draws on one budget,
+  counts as run when any group recovered records. A focus file outside any package (no marker
+  on its path or at the root) belongs to the package whose test suite imports it
+  (`test_pressure/importing_suite.py`, #1882): a root-level suite keeps the root run, a
+  sibling package's suite gets a group rooted there that is not run (mutmut mutates only
+  files under the directory it runs from), and no importing suite gets a root group that
+  is not run; each states its `reason`, never a raw import error. Every group draws on one budget,
   `[mutation] budget_seconds` in `.assess/config.toml` (default `MUTATION_TIMEOUT`, 300;
   `test_pressure/budget.py`, issue #1762): the
   snapshot and the run are bounded by what remains, and a copy (not interruptible) is
