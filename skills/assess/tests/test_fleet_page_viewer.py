@@ -146,7 +146,7 @@ const out = vm.runInContext(`(function () {
   doc.body.querySelector(".viewer .head button").dispatch("click", {});
   r.closeCloses = !doc.body.querySelector(".viewer");
   return JSON.stringify(r);
-})()`.replace("${input.width}", input.width), ctx);
+})()`, ctx);
 process.stdout.write(out);
 """
 
