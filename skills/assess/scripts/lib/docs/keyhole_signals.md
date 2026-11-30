@@ -6,7 +6,12 @@ The full reference for `skills/assess/scripts/lib/keyhole/keyhole_signals.py`, w
 Integration barrier between the individual signal modules and `assess_core`. Derives
 the per-directory containment view from the commit-file sets the orchestrator parses
 once and passes in, then assembles all five run-context blocks from the upstream signal
-outputs. Emits the named derived findings as a fixed-order structured array (the single
+outputs. A nested chain of `hidden_coupling` directories reports once, at its deepest
+level (#1756): `coupling_nesting.explained_ancestors` names each flagged directory whose
+crossing pairs are all crossing pairs of one flagged descendant, and the behaviour block drops
+those rows from `hidden_coupling_findings` and `static_history_disagreement`. A parent with a
+crossing pair no single descendant shares stays; `containment_by_dir` keeps every level and
+`bleeding_module` rows are untouched. Emits the named derived findings as a fixed-order structured array (the single
 source of order is `FINDING_ORDER`, loaded from the finding entries' `order` in
 `checks/core.toml`): `hidden_coupling`, `lying_map`,
 `unexplained_complexity`, `untrusted_hotspot`, `self_referential_tests`,

@@ -34,8 +34,14 @@ Diagrams, in report order:
   condition (``polarity: "hazard"``, #843) is never counted: met draws as ``hazard``
   (the warn colour), unmet as ``hazard_absent`` (a warn outline); the key lists the two
   only when a square uses them. A "Level N" header heads each column, and the square at
-  each Step gate's level (``assess_diagrams_ladder.gate_conditions``) is outlined, with a
-  "Outlined: a Step gate" key entry when any is drawn. Each square carries what its
+  each Step gate's level (``assess_diagrams_ladder.gate_conditions``) is bordered. When any
+  is drawn, lines above the grid say what the border means (``GATE_HEADLINE``, ``GATE_RULE``:
+  a gate holds when its square and every square to its left are met at any grade, unless a
+  met hazard blocks it) and a border key with no fill (``GATE_KEY``, ``data-key="gate"``)
+  sits apart from the fill key (#1766). A bordered square whose gate still blocks the next
+  Step (``assess_diagrams_ladder.blocking_gate_conditions``, read from ``next_step.blockers``)
+  draws in the warn colour with ``data-blocking="<Step>"``, a "Warn border" key entry, and
+  the caption names it ("Still blocking Step N: ..."). Each square carries what its
   ``<title>`` shows as data attributes (#1360): ``data-practice``, ``data-level``,
   ``data-category-label`` and, when not measured, ``data-reason``.
 
@@ -63,10 +69,10 @@ from typing import Any, cast
 
 import lib.fleet.fleet_svg as svg
 from lib.svg_scope import SCOPES
-from lib.assess_diagrams_ladder import (LADDER_FILE, LADDER_TITLE, gate_conditions, ladder_caption,
-                                        ladder_in_place, render_ladder)
+from lib.assess_diagrams_ladder import (LADDER_FILE, LADDER_TITLE, blocking_gate_conditions, gate_conditions,
+                                        ladder_caption, ladder_in_place, render_ladder)
 from lib.scoring.headline import reason_word
-from lib.scoring.level_result_types import ConditionResult, LevelResult
+from lib.scoring.level_result_types import Blocker, ConditionResult, LevelResult
 from lib.scoring.level_tally import default_model
 from lib.model_change import CUSTOM_NOT_DRAWN, custom_run, model_for_level
 from lib.scoring.levels import StepDef
@@ -119,6 +125,12 @@ COL_W = svg.text_width("Level 9", 11) + 10  # one column per level, wide enough 
 MIN_W = 680.0
 MAX_LABEL = 36
 _LAYER_PREFIX = re.compile(r"^Layer \d+:\s*")
+# What the border means, above the grid and apart from the fill key (#1766). A gate reads
+# state, never grade, so a listed square holds a gate as a verified one does.
+GATE_HEADLINE = "Bordered squares decide your Step."
+GATE_RULE = ("A gate holds when its square and every square to its left are met, at any grade, "
+             "listed ones too, unless a met hazard blocks it.")
+GATE_KEY = "Bordered: a Step gate's square"
 
 
 def style() -> str:
@@ -223,17 +235,39 @@ def _counts(squares: Sequence[WaffleSquare]) -> Counter[str]:
     return Counter(s["category"] for s in squares)
 
 
-def _gate_outline(x: float, y: float, gate: str | None = None, size: float = SQ) -> str:
-    """The Step-gate outline drawn around a square (``gate``: the condition id it marks)."""
-    data = f' data-gate="{gate}"' if gate is not None else ""
+def _gate_outline(x: float, y: float, gate: str | None = None, size: float = SQ, *,
+                  blocks: int | None = None, key: str | None = None) -> str:
+    """The Step-gate border drawn around a square (``gate``: the condition id it marks); a gate
+    that still blocks Step ``blocks`` draws in the warn colour with ``data-blocking``; ``key``
+    tags a legend swatch, which is a border alone, never a fill state."""
+    data = (f' data-gate="{gate}"' if gate is not None else "") + \
+        (f' data-blocking="{blocks}"' if blocks is not None else "") + (f' data-key="{key}"' if key else "")
+    paint = "s-warn" if blocks is not None else "s-fg"
     return (f'<rect x="{x - 3:.1f}" y="{y - 3:.1f}" width="{size + 6:.1f}" height="{size + 6:.1f}" '
-            f'rx="3" fill="none" class="s-fg" stroke-width="2"{data}/>')
+            f'rx="3" fill="none" class="{paint}" stroke-width="2"{data}/>')
 
 
-def render_waffle(level: LevelResult, titles: Mapping[str, str], gates: Sequence[str] = ()) -> str:
-    """The evidence waffle SVG for one level result; ``titles`` maps row ids to labels and
-    ``gates`` names the Step-gate condition ids to outline."""
+def _gate_key(y: float, blocked: Sequence[WaffleSquare], next_step: int | None) -> list[str]:
+    """The border key, one line above the grid and apart from the fill key (#1766): a border
+    swatch with no fill, and the warn border when a gate square still blocks the next Step."""
+    parts = [_gate_outline(PAD + 3, y, size=14, key="gate"), svg.text(PAD + 25, y + 11, GATE_KEY, size=12, cls="fg")]
+    if blocked and next_step is not None:
+        x = PAD + 25 + svg.text_width(GATE_KEY) + 24
+        parts += [_gate_outline(x, y, size=14, blocks=next_step, key="blocking"),
+                  svg.text(x + 22, y + 11, f"Warn border: still blocks Step {next_step} ({len(blocked)})",
+                           size=12, cls="fg")]
+    return parts
+
+
+def render_waffle(level: LevelResult, titles: Mapping[str, str], gates: Sequence[str] = (),
+                  blocking: Mapping[str, Blocker] | None = None) -> str:
+    """The evidence waffle SVG for one level result; ``titles`` maps row ids to labels,
+    ``gates`` names the Step-gate condition ids to border and ``blocking`` maps those of them
+    that still block the next Step to the engine's blocker
+    (``assess_diagrams_ladder.blocking_gate_conditions``, #1766)."""
     squares = waffle_squares(level)
+    outlined = set(gates)
+    next_step, blocked = _blocked_squares(level, gates, blocking or {})
     rows: dict[str, list[WaffleSquare]] = {}
     for square in squares:
         rows.setdefault(square["row"], []).append(square)
@@ -246,12 +280,20 @@ def render_waffle(level: LevelResult, titles: Mapping[str, str], gates: Sequence
     body = [svg.text(PAD, 28, HEADINGS[WAFFLE_FILE], size=15, weight="600", cls="fg"),
             svg.text(PAD, 48, f"{len(squares)} conditions: each row is a practice, each square "
                      "one of its levels", size=12, cls="muted")]
+    top = 64.0
+    if any(s["id"] in outlined for s in squares):
+        body.append(svg.text(PAD, top + 4, GATE_HEADLINE, size=12, weight="600", cls="fg"))
+        top += LINE_H - 2
+        for line in wrap(GATE_RULE, int((width - 2 * PAD) / svg.CHAR_W)):
+            body.append(svg.text(PAD, top + 4, line, size=12, cls="muted"))
+            top += LINE_H - 2
+        body += _gate_key(top + 6, blocked, next_step)
+        top += LINE_H + 8
     for index in range(widest):
-        body.append(svg.text(grid_x + index * COL_W + SQ / 2, 64 + HEADER_H - 6, f"Level {index + 1}",
+        body.append(svg.text(grid_x + index * COL_W + SQ / 2, top + HEADER_H - 6, f"Level {index + 1}",
                              size=11, anchor="middle", cls="muted"))
-    y = 64.0 + HEADER_H
-    outlined = set(gates)
-    drawn_gates = 0
+    y = top + HEADER_H
+    blocked_ids = {s["id"] for s in blocked}
     for row, members in rows.items():
         cut = labels[row] != titles.get(row, row)
         body.append(svg.text(grid_x - 12, y + SQ - 3, labels[row], anchor="end", cls="fg",
@@ -266,8 +308,8 @@ def render_waffle(level: LevelResult, titles: Mapping[str, str], gates: Sequence
                 "category-label": LABELS[square["category"]], "reason": reason}
             body.append(cell(grid_x + index * COL_W, y, square["category"], tooltip=tip, values=values))
             if square["id"] in outlined:
-                body.append(_gate_outline(grid_x + index * COL_W, y, square["id"]))
-                drawn_gates += 1
+                body.append(_gate_outline(grid_x + index * COL_W, y, square["id"],
+                                          blocks=next_step if square["id"] in blocked_ids else None))
         y += ROW_H
     reasons = Counter(s["reason"] for s in squares if s["reason"] is not None)
     notes = {"not_measured": [f"{_reason_text(code, titles)}: {n}" for code, n in sorted(reasons.items())]}
@@ -275,13 +317,7 @@ def render_waffle(level: LevelResult, titles: Mapping[str, str], gates: Sequence
                if key not in OPTIONAL or counts[key]]
     key_parts, key_h = legend(PAD, y + 12, entries)
     body += key_parts
-    if drawn_gates:
-        swatch_y = y + 12 + key_h
-        body += [cell(PAD, swatch_y + 2, "unmet", size=14, tagged=False),
-                 _gate_outline(PAD, swatch_y + 2, size=14),
-                 svg.text(PAD + 22, swatch_y + 13, "Outlined: a Step gate", size=12, cls="fg")]
-        key_h += LINE_H
-    caption = waffle_caption()
+    caption = _caption(level, titles, gates, blocking or {})
     y += 12 + key_h
     for line in wrap(caption, int((width - 2 * PAD) / svg.CHAR_W)):
         y += LINE_H - 2
@@ -291,10 +327,47 @@ def render_waffle(level: LevelResult, titles: Mapping[str, str], gates: Sequence
                         defs=svg.THEMED_HATCH)
 
 
-def waffle_caption() -> str:
-    """The one-line caption: what to take from the waffle."""
-    return ("Verified and measured squares count toward catalogue coverage, listed ones are shown but "
-            "never counted, and hatched ones were not measured, never read as zero.")
+def waffle_caption(blocking: Sequence[str] = (), next_step: int | None = None) -> str:
+    """The caption: what to take from the waffle, then the bordered squares that still block
+    the next Step by name (``blocking``, #1766)."""
+    caption = ("Verified and measured squares count toward catalogue coverage, listed ones are shown but "
+               "never counted, and hatched ones were not measured, never read as zero.")
+    if blocking and next_step is not None:
+        caption += f" Still blocking Step {next_step}: {', '.join(blocking)}."
+    return caption
+
+
+def _blocked_squares(level: LevelResult, gates: Sequence[str],
+                     blocking: Mapping[str, Blocker]) -> tuple[int | None, list[WaffleSquare]]:
+    """The next Step and the drawn gate squares that still block it, in model order; one source
+    for the SVG and the report caption."""
+    upcoming = level.get("next_step")
+    if not upcoming:
+        return None, []
+    return upcoming["step"], [s for s in waffle_squares(level) if s["id"] in blocking and s["id"] in set(gates)]
+
+
+def _square_name(condition: str, titles: Mapping[str, str]) -> str:
+    row, _, number = condition.rpartition(".")
+    return f"{titles.get(row, row)} level {number}"
+
+
+def _blocking_name(square: WaffleSquare, blocker: Blocker, titles: Mapping[str, str]) -> str:
+    """A blocking gate square by name, with the cause when it is another square: the met hazard
+    that holds the gate, or the first level to its left not met."""
+    name = _square_name(square["id"], titles)
+    cause = blocker.get("condition", square["id"])
+    if blocker.get("polarity") == "hazard":
+        return f"{name} (a hazard holds it: {_square_name(cause, titles)})"
+    if cause != square["id"]:
+        return f"{name} (held at level {cause.rpartition('.')[2]})"
+    return name
+
+
+def _caption(level: LevelResult, titles: Mapping[str, str], gates: Sequence[str],
+             blocking: Mapping[str, Blocker]) -> str:
+    next_step, blocked = _blocked_squares(level, gates, blocking)
+    return waffle_caption([_blocking_name(s, blocking[s["id"]], titles) for s in blocked], next_step)
 
 
 def waffle_in_place(level: LevelResult) -> str:
@@ -337,9 +410,11 @@ def _waffle(ctx: Mapping[str, Any], model_rows: Sequence[Mapping[str, Any]] | No
         entry["skipped"] = "the maturity model has no conditions."
     else:
         result = cast(LevelResult, level)
+        titles, gates = _titles(model_rows), gate_conditions(steps)
+        blocking = blocking_gate_conditions(result, steps)
         entry["in_place"] = waffle_in_place(result)
-        entry["caption"] = waffle_caption()
-        entry["svg"] = render_waffle(result, _titles(model_rows), gate_conditions(steps))
+        entry["caption"] = _caption(result, titles, gates, blocking)
+        entry["svg"] = render_waffle(result, titles, gates, blocking)
     return entry
 
 

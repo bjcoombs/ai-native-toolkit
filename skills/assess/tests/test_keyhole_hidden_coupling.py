@@ -249,8 +249,11 @@ def test_coupled_pairs_export_ancestor_keeps_only_its_own_crossings() -> None:
         [(["src/app/a.py", "src/b.py"], 4)]
         + [(["src/app/a.py", f"ext/e{i}.py"], 3) for i in range(1, 5)]
     )
-    block = ks.build_behaviour_block(Path("/nonexistent"), commit_sets, _MODULAR)
-    by_path = _by_path(block)
+    # Every crossing pair of src is also one of src/app, so the block folds src
+    # into src/app (#1756); the export is read before that fold.
+    findings = [{"path": "src/app"}, {"path": "src"}]
+    ks._attach_coupled_pairs(findings, ks.change_coupling_pairs(commit_sets))
+    by_path = {f["path"]: f for f in findings}
     assert _pair_ids(by_path["src/app"]) == [
         "src/app/a.py>src/b.py",
         "ext/e1.py>src/app/a.py",
@@ -274,11 +277,13 @@ def test_coupled_pairs_export_reads_windows_separated_pair_paths(monkeypatch) ->
     """Pair paths come from ``str(Path)``, backslash-separated on Windows,
     while finding paths are posix. Ancestors are derived the way
     `_candidate_dirs` derives flagged directories, so the two still meet.
-    CI runs on POSIX, so the module's ``Path`` is pointed at the Windows
+    CI runs on POSIX, so ``coupling_nesting``'s ``Path`` is pointed at the Windows
     flavour to parse the pair paths as Windows would."""
     from pathlib import PureWindowsPath
 
-    monkeypatch.setattr(ks, "Path", PureWindowsPath)
+    import lib.keyhole.coupling_nesting as nesting
+
+    monkeypatch.setattr(nesting, "Path", PureWindowsPath)
     findings = [{"path": "src/app"}, {"path": "src"}]
     pairs = [
         {"file_a": "ext\\e.py", "file_b": "src\\app\\a.py",
