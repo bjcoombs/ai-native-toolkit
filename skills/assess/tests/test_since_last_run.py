@@ -553,14 +553,15 @@ def test_a_finding_this_run_has_no_row_for_stays_flagged(repo: Path) -> None:
     assert block["unflagged"] == []
 
 
-def test_a_scoped_run_never_clears_an_action_by_its_finding(repo: Path) -> None:
-    """A scoped run's findings cover its scope only; actions.json is the whole repository's."""
+def test_a_scoped_run_never_clears_an_action(repo: Path) -> None:
+    """A scoped run's conditions and findings cover its scope only; actions.json is the whole
+    repository's, so a condition met in the scope clears nothing either."""
     _finished_but_open(repo)
     scoped = repo / ".assess" / "pkg-a"
     scoped.mkdir()
     (scoped / "prior-level.json").write_text((repo / ".assess" / "prior-level.json").read_text(encoding="utf-8"),
                                              encoding="utf-8")
-    block = since_last_run(_level("met", "unmet"), scoped, repo, derived_findings=FINDINGS)
+    block = since_last_run(_level("met", "met"), scoped, repo, derived_findings=FINDINGS)
     assert block["still_open"] == 4 and block["unflagged"] == []
 
 

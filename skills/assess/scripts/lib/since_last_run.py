@@ -41,8 +41,9 @@ this run's publish step overwrites any of them:
   done (``still_open``), and in ``unflagged`` those this run no longer flags: the condition an
   entry names now holds (``card_facts.holds``: met, or unmet for a hazard, ``hazard_clear``), or the finding it names (this run's
   ``derived_findings``) names paths and none of its ``files`` (a path equal to one or under it).
-  An empty row is not read: a finding whose input was not measured has one. A scoped run reads
-  no findings here, since they cover its scope and ``actions.json`` the whole repo; an entry
+  An empty row is not read: a finding whose input was not measured has one. A scoped run (or a
+  lens, whose directory is not ``.assess/``) clears nothing and gives the count only, since its
+  conditions and findings cover its scope and ``actions.json`` the whole repo; an entry
   with nothing read this run to show it stays flagged. Credit stays with ``status: "done"``:
   nothing is marked done or credited, and the line ("Still marked open: N earlier actions, M no
   longer flagged; ...") says so in place of a bare zero. ``None`` on a first run or when the
@@ -574,10 +575,11 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
         reason = found
     else:
         closed, unresolved = found
-    # a scoped run's findings cover its scope only, while actions.json is the whole repo's: there a
-    # finding never clears an action (#1793)
+    # a scoped run's conditions and findings cover its scope only, while actions.json is the whole
+    # repo's: there nothing clears an action, and only the count is said (#1793)
     whole_repo = assess_dir.resolve() == (repo_root / ".assess").resolve()
-    opened = None if first else open_actions(repo_root, level, derived_findings if whole_repo else None)
+    opened = None if first else open_actions(repo_root, level if whole_repo else None,
+                                             derived_findings if whole_repo else None)
     current = level if isinstance(level, Mapping) else {}
     # a hold counts once per measured commit: compare with the commit that wrote the stored
     # ledger (the committed baseline), not the "since" baseline a superseding run inherits
