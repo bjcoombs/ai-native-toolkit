@@ -94,11 +94,17 @@ def _read(path: Path) -> str | None:
         return None
 
 
-def _own_module(name: str, rel: str, pkg: str, modules: dict[str, list[str]]) -> bool:
-    """Whether the test's own package holds a module called ``name`` other than ``rel``:
-    then a bare ``import name`` there means that module."""
-    prefix = f"{pkg}/" if pkg else ""
-    return any(m != rel and m.startswith(prefix) for m in modules.get(name, []))
+def _own_module(name: str, rel: str, pkg: str, test_rel: str,
+                modules: dict[str, list[str]]) -> bool:
+    """Whether a bare ``import name`` in the test means a module of its own rather than
+    ``rel``: in a package, any other module called ``name`` inside it; for a root-level
+    test (no package), only one beside the test or at the repository root, since a
+    same-named module in an unrelated directory is no nearer than ``rel``."""
+    if pkg:
+        return any(m != rel and m.startswith(f"{pkg}/") for m in modules.get(name, []))
+    test_dir = PurePosixPath(test_rel).parent
+    return any(m != rel and PurePosixPath(m).parent in (test_dir, PurePosixPath("."))
+               for m in modules.get(name, []))
 
 
 def _imports_module(text: str, test_rel: str, rel: str, pkg: str,
@@ -115,7 +121,7 @@ def _imports_module(text: str, test_rel: str, rel: str, pkg: str,
             elif not name or module[-len(name):] != name:
                 continue
             elif len(name) > 1 or not (name[0] in sys.stdlib_module_names
-                                       or _own_module(name[0], rel, pkg, modules)):
+                                       or _own_module(name[0], rel, pkg, test_rel, modules)):
                 return True
     return False
 
@@ -192,5 +198,5 @@ def unrunnable_groups(repo_root: Path, scope: list[str], package_of: Callable[[s
                                   f"and mutmut mutates only files inside the package it runs from")})
     if orphans:
         groups.append({"root": ".", "config": "generated", "scope": orphans, "mutation_run": False,
-                       "reason": f"{', '.join(orphans)}: outside any Python package, and no test file imports it"})
+                       "reason": f"{', '.join(orphans)}: outside any Python package, and no test file was found that imports it (by module or by path)"})
     return runnable, groups

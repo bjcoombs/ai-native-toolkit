@@ -114,7 +114,7 @@ def test_no_importing_suite_is_a_stated_reason_not_a_run(
     assert r["mutation_run"] is False
     assert [(g["root"], g["scope"]) for g in r["groups"]] == [(".", ["tools/report.py"])]
     assert r["reason"] == ("tools/report.py: outside any Python package, and no "
-                           "test file imports it")
+                           "test file was found that imports it (by module or by path)")
 
 
 def test_a_root_suite_that_imports_the_file_keeps_the_root_run(
@@ -181,3 +181,19 @@ def test_files_imported_by_one_suite_share_one_group(tmp_path: Path, monkeypatch
     assert r["reason"].startswith(
         "tools/report.py (imported by suite/tests/test_report.py); "
         "tools/extra.py (imported by suite/tests/test_extra.py) lie outside suite, ")
+
+
+def test_a_same_named_module_elsewhere_does_not_hide_a_root_suite(tmp_path: Path) -> None:
+    """A root-level test's ``import report`` still means ``tools/report.py`` when an
+    unrelated ``other/report.py`` exists; one beside the test would shadow it."""
+    _write(tmp_path, "tools/report.py", "")
+    _write(tmp_path, "other/report.py", "")
+    _write(tmp_path, "tests/test_report.py", _IMPORTS_BY_NAME.replace("parents[2]", "parents[1]"))
+
+    def package_of(rel: str) -> str:
+        return mutmut3._package_root(tmp_path, rel)
+
+    assert importing_suite.importing_package(tmp_path, "tools/report.py", package_of) == (
+        "", "tests/test_report.py")
+    _write(tmp_path, "tests/report.py", "")
+    assert importing_suite.importing_package(tmp_path, "tools/report.py", package_of) is None
