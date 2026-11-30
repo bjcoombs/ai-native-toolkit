@@ -113,7 +113,12 @@ FAMILY_PATTERNS = {
     "deprecation": r"@[Dd]eprecated\b|\bDEPRECATED\b",
     "suppression": "|".join(leader + token for leader, token in SUPPRESSION_DIRECTIVES),
     "disabled_test": (
-        r"pytest\.mark\.skip|@unittest\.skip|\bxfail\b|"
+        # The bare marker only: a conditional ``skipif`` (or unittest's
+        # ``skipIf`` / ``skipUnless``) still runs the test
+        # where it holds, and ``xfail`` in a sentence is prose (#1748). A
+        # ``pytest.skip(`` call stays uncounted. ``\b``, not a lookahead: rg's
+        # default engine has no lookaround.
+        r"pytest\.mark\.skip\b|@unittest\.skip\b|mark\.xfail\b|pytest\.xfail\(|"
         r"\b(it|test|describe|xit|xdescribe)\.skip\(|"
         r"t\.Skip\(|@Disabled\b|@Ignore\b|"
         r"\bskip:\s*(true|')"  # Dart test() / Playwright fixme param
@@ -183,7 +188,7 @@ _BLOCKQUOTE_RE = re.compile(r"^(?:>\s*)+")
 # Prose files count whole-line for todo/deprecation, and are excluded entirely
 # for the syntactic families (a t.Skip in a guide is an example, not debt).
 COMMENT_LEADERS = ("#", "//", "/*", "*", "<!--", "--", ";;", "%", '"""', "'''")
-PROSE_SUFFIXES = {".md", ".markdown", ".rst", ".txt", ".adoc"}
+PROSE_SUFFIXES = {".md", ".mdx", ".markdown", ".rst", ".txt", ".adoc", ".asciidoc"}
 # Files ``tokenize`` can classify: a hit's position is decided, not guessed.
 PYTHON_SUFFIXES = {".py", ".pyi"}
 # Config formats no directive in SUPPRESSION_DIRECTIVES is read from: a noqa
