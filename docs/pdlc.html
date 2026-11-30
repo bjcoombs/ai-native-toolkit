@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap">
 <style>
-/* layout: phone runs the line top to bottom with return paths on its left; wide screens run it left to right with return paths below. */
+/* layout: the line runs left to right with return paths below it; phones stack the dashboard, who does what and the line. */
 :root{
   --bg:#eef1f6; --panel:#ffffff; --ink:#152238; --soft:#53627a; --line:#c3ccdb; --belt:#dde3ee;
   --gate:#0b6e75; --gate-bg:#d9f0ef; --bad:#b4235a; --judge:#6a4bb8; --warn:#9a5200;
@@ -43,9 +43,20 @@ button{cursor:pointer}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-family:var(--display);font-weight:800;font-size:18px;margin:0;white-space:nowrap}
 h1 span{font-weight:600;font-size:12.5px;color:var(--soft)}
-#controls{border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:2px 8px}
-#speedo{display:grid;grid-template-columns:66px minmax(0,1fr) auto auto auto;gap:8px;align-items:center}
-#dial{width:66px;height:37px}
+/* the dashboard: every measure once, in three groups, with the speed that drives them */
+#controls{display:grid;grid-template-columns:1fr 1fr;grid-template-areas:"flow flow" "quality you" "speed speed";gap:2px 10px;
+  border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:3px 8px}
+#g-flow{grid-area:flow}#g-quality{grid-area:quality}#g-you{grid-area:you}#speedbox{grid-area:speed}
+.grp{min-width:0;display:grid;grid-auto-flow:column;grid-auto-columns:auto;justify-content:start;align-items:end;column-gap:12px;row-gap:1px}
+.grp>h2{grid-row:1;grid-column:1/-1;margin:0;font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);font-weight:700}
+.grp>*:not(h2){grid-row:2}
+#g-flow{grid-template-columns:minmax(0,1fr) auto auto}
+/* a phone has room for the load bar on its own row, with the counts under it */
+#g-you{grid-template-columns:auto auto}
+#load{min-width:0;grid-row:2;grid-column:1/-1}
+#g-you>.tally{grid-row:3}
+#speedo{display:grid;grid-template-columns:50px minmax(0,1fr);gap:6px;align-items:center;min-width:0}
+#dial{width:50px;height:29px}
 #ticks path{stroke:var(--line);stroke-width:7;fill:none}
 #ticks path.lit{stroke:var(--gate)}
 #needle{stroke:var(--ink);stroke-width:3;stroke-linecap:round;transform-origin:50px 50px;transition:transform .6s ease}
@@ -54,84 +65,76 @@ h1 span{font-weight:600;font-size:12.5px;color:var(--soft)}
 #dialtext{line-height:1.05;font-size:10.5px;color:var(--soft);min-width:0}
 #dialtext b{font-family:var(--display);font-size:20px;color:var(--ink);font-variant-numeric:tabular-nums}
 #dialtext small{display:block;font-size:9px;font-style:italic}
-.tally{font-size:9.5px;color:var(--soft);text-align:center;line-height:1.05;max-width:42px}
-.tally b{display:block;font-family:var(--display);font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums}
+.tally{font-size:9px;color:var(--soft);line-height:1.05;max-width:100px}
+.tally b{display:block;font-family:var(--display);font-size:16px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
 .tally.esc b{color:var(--bad)}
-#coach{margin:0;min-height:34px;font-size:14px;line-height:1.2;display:flex;align-items:center}
-#coach.slip{color:var(--bad);font-weight:700;font-size:13px}
-#coach.flag{color:var(--bad);font-weight:700;font-size:11px;line-height:1.15}
-#coach.many,#coach.faster{font-size:12px;line-height:1.15}
-#stage{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-between;gap:4px}
-#belt{position:absolute;left:0;top:0;width:76px;height:100%;touch-action:manipulation}
-.in{margin-left:80px}
-#band{display:none}
-#gates{display:flex;flex-direction:column;gap:3px;flex:0 1 270px;min-height:0}
-.gate{flex:1;min-height:29px;max-height:40px;display:flex;align-items:stretch;
-  border:2px dashed var(--gate);border-radius:10px;overflow:hidden}
-.gate button{border:0;background:transparent;padding:0 8px}
-.open{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;align-items:center;text-align:left;touch-action:none}
-.open>span{display:block}
-.gate .toggle{flex:none;min-width:68px;border-left:1.5px dashed var(--gate);font-weight:700;font-size:12px;color:var(--gate);white-space:nowrap}
-.gate button:focus-visible{outline-offset:-3px}
-.gate b{font-size:12.5px;line-height:1.05;display:block}
-.gate small{display:block;font-size:10.5px;line-height:1.15;color:var(--soft);white-space:nowrap}
-.unchecked{display:inline-block;vertical-align:top;font-size:9px;line-height:1;border:1px dotted var(--ink);border-radius:4px;padding:0 3px;color:var(--ink)}
-.gate.on{border-style:solid;background:var(--gate-bg)}
-.gate.on .toggle{border-left-style:solid}
-.gate.later{border-color:var(--line);color:var(--soft)}
-.gate.later b{font-weight:400}
-svg.ico{width:13px;height:13px;flex:none}
-#you{border:2px solid var(--judge);border-radius:10px;background:var(--panel);padding:4px 6px;display:flex;flex-direction:column;gap:3px}
-#youhead{display:grid;grid-template-columns:40px minmax(0,1fr);gap:6px;align-items:center}
-#face{width:40px;height:46px}
-.title{display:flex;justify-content:space-between;align-items:baseline;gap:6px;font-size:11px;color:var(--soft)}
-#loadword{font-family:var(--display);font-weight:800;font-size:12.5px;color:var(--ink);text-align:right}
+#g-you .tally b{font-size:14px}
+#g-quality{grid-template-columns:auto auto}
+#loadword{display:block;font-family:var(--display);font-weight:800;font-size:11px;line-height:1.1;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .over #loadword{color:var(--warn)}
-#meterbox{position:relative;margin:2px 0 0}
-#meter{height:11px;border:1.5px solid var(--ink);border-radius:4px;display:flex;overflow:hidden}
-#limit{position:absolute;left:29.4%;top:-2px;height:15px;border-left:3px solid var(--bad)}
+#meterbox{position:relative;margin:2px 0}
+#meter{height:9px;border:1.5px solid var(--ink);border-radius:4px;display:flex;overflow:hidden}
+#limit{position:absolute;left:29.4%;top:-2px;height:13px;border-left:3px solid var(--bad)}
 #m-judge{background:repeating-linear-gradient(135deg,var(--judge) 0 4px,transparent 4px 6px)}
 #m-hand{display:flex;gap:2px;padding-left:2px}
 #m-hand i{flex:1;background:var(--ink)}
 #m-loop{background:radial-gradient(circle,var(--ink) 1.3px,transparent 1.6px) 0 0/5px 5px}
 .over #m-hand i{background:var(--warn)}
 .over #m-loop{background-image:radial-gradient(circle,var(--warn) 1.3px,transparent 1.6px)}
-.unused{display:flex;flex-wrap:wrap;column-gap:7px;font-size:10px;color:var(--soft);white-space:nowrap}
-.key i{display:inline-block;width:8px;height:8px;margin-right:3px;background:var(--ink)}
-.key i.j{background:var(--judge)}
-.key i.l{background:radial-gradient(circle,var(--ink) 1.2px,transparent 1.5px) 0 0/4px 4px}
-.key i.m{width:3px;background:var(--bad)}
-#waitline{font-size:11px;color:var(--soft);margin-top:2px;white-space:nowrap}
-#waitline b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:12px}
-@media (max-width:380px){#waitline{font-size:10px}#waitline b{font-size:11px}#speedo{gap:6px;padding-inline:6px}#dialtext{font-size:9.5px}#dialtext b{font-size:18px}.tally{font-size:8.5px}}
-#duties{display:grid;grid-template-columns:1fr 1fr;gap:2px 3px}
-.duty{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:4px;align-items:center;text-align:left;border:1px solid var(--line);border-radius:7px;background:var(--panel);padding:1px 4px;min-height:26px}
-.duty b{font-size:10.5px;line-height:1.1;white-space:nowrap}
-.duty small{grid-column:2;font-size:9.5px;line-height:1.1;color:var(--soft);white-space:nowrap}
-.duty>svg{grid-row:1/3;width:11px;height:11px;color:var(--soft)}
-.duty.moved{border:1px dashed var(--gate);background:transparent}
-.duty.moved b{font-weight:400;color:var(--soft)}
-.duty.moved small,.duty.moved>svg{color:var(--gate)}
-#judge{display:flex;align-items:center;gap:6px;text-align:left;border:2px solid var(--judge);border-radius:7px;background:transparent;padding:2px 6px;min-height:32px}
-#judge>span{flex:1;min-width:0}
-#judge b{display:block;font-size:12px;line-height:1.15}
-#judge small{display:block;font-size:10px;line-height:1.15;color:var(--soft)}
-#judge em{font-style:normal;white-space:nowrap;color:var(--judge);letter-spacing:1px;font-size:11px}
-#judge strong{color:var(--judge)}
-#customers{border:2px solid var(--ink);border-radius:10px;background:var(--panel);padding:2px 6px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
-#customers>strong{font-family:var(--display);font-size:12px;line-height:1.1}
-#customers>small{font-size:10px;line-height:1.15;color:var(--soft)}
-.counts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:10px;color:var(--soft);line-height:1.15;white-space:nowrap}
-.counts b{margin-right:3px;font-family:var(--display);font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.05}
-.counts .esc b{color:var(--bad)}
-#loops{font-size:10.5px;color:var(--soft)}
-#loops>span{display:block}
-#loops .counts b{display:inline-flex;align-items:center;gap:3px;font-size:14px}
-#loops svg{width:18px;height:8px;flex:none}
 #speedbox{display:grid;grid-template-columns:auto 1fr 70px;gap:10px;align-items:center;border-top:1px solid var(--line)}
 #speedbox label{font-family:var(--display);font-weight:800}
-#speed{width:100%;height:28px;margin:0;accent-color:var(--gate)}
+#speed{width:100%;height:26px;margin:0;accent-color:var(--gate)}
 #speedname{font-size:12.5px;text-align:right;transform-origin:right center}
+#coach{margin:0;min-height:34px;font-size:14px;line-height:1.2;display:flex;align-items:center}
+#coach.slip{color:var(--bad);font-weight:700;font-size:13px}
+#coach.flag{color:var(--bad);font-weight:700;font-size:11px;line-height:1.15}
+#coach.many,#coach.faster{font-size:12px;line-height:1.15}
+/* who does what: what you hold on the left, what automated checks and AI hold on the right; a phone stacks the two
+   lists, each row on one line */
+#who{display:grid;grid-template-columns:1fr;gap:3px}
+#who .col{min-width:0;display:flex;flex-direction:column;gap:2px}
+#who h2{margin:0;font-family:var(--display);font-size:12px;line-height:1.2}
+#col-you h2{color:var(--judge)}#col-tools h2{color:var(--gate)}
+.rows{display:grid;grid-template-columns:1fr;gap:2px}
+.row{display:flex;align-items:stretch;min-height:24px;border:1px solid var(--line);border-radius:7px;background:var(--panel);overflow:hidden}
+.row.on{border-color:var(--gate);background:var(--gate-bg)}
+.row.later{border-style:dashed;color:var(--soft)}
+.row button{border:0;background:transparent;padding:1px 5px}
+.row .open{flex:1;min-width:0;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:5px;align-items:center;text-align:left}
+.row .open>span{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0}
+.row b{display:block;font-size:11px;line-height:1.15;white-space:nowrap}
+.row.later b{font-weight:400}
+.row small{display:block;font-size:9.5px;line-height:1.15;color:var(--soft)}
+.row .toggle{flex:none;min-width:30px;font-weight:700;font-size:12px;color:var(--gate);border-left:1px solid var(--line);white-space:nowrap}
+.row.on .toggle{border-left-color:var(--gate)}
+.row .toggle .long{display:none}
+.row .lock{flex:none;display:flex;align-items:center;padding:0 7px;color:var(--soft)}
+.row .lock svg{width:11px;height:11px}
+.row button:focus-visible{outline-offset:-3px}
+.tag{display:inline-block;font-size:8.5px;line-height:1.2;font-weight:700;border-radius:3px;padding:0 3px;margin-left:2px;vertical-align:1px}
+.tag.ai{background:var(--judge);color:var(--panel)}
+.tag.auto{border:1px solid var(--gate);color:var(--gate)}
+.unchecked{display:inline-block;vertical-align:1px;font-size:8.5px;line-height:1.1;border:1px dotted var(--ink);border-radius:4px;padding:0 3px;margin-left:2px;color:var(--ink)}
+.empty{margin:0;font-size:10px;color:var(--soft);padding:3px 2px}
+svg.ico{width:13px;height:13px;flex:none}
+#judge{display:flex;align-items:center;gap:5px;text-align:left;border:2px solid var(--judge);border-radius:7px;background:transparent;padding:1px 6px;min-height:28px;margin-top:1px}
+#judge>span{flex:1;min-width:0}
+#judge b{display:block;font-size:11px;line-height:1.15}
+#judge small{display:block;font-size:9.5px;line-height:1.15;color:var(--soft)}
+#judge em{font-style:normal;white-space:nowrap;color:var(--judge);letter-spacing:1px;font-size:10px}
+#judge strong{color:var(--judge)}
+/* the line: a sequence diagram whose actors are the backlog, the AI, the gates, you and your customers */
+#stage{position:relative;flex:1 0 auto;min-height:0;display:flex;flex-direction:column;justify-content:flex-end}
+#belt{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:manipulation}
+#actors{position:relative;z-index:1;display:flex;justify-content:flex-end;align-items:flex-end;gap:4px;pointer-events:none}
+#you,#customers{background:var(--panel);border-radius:9px;display:flex;flex-direction:column;align-items:center;padding:2px 4px}
+#you{border:2px solid var(--judge);width:44px}
+#you>b{font-size:10px;line-height:1;color:var(--judge)}
+#face{width:28px;height:28px}
+#customers{border:2px solid var(--ink);width:74px;justify-content:center;align-self:stretch}
+#customers>strong{font-family:var(--display);font-size:11px;line-height:1.1}
+#customers>small{display:none;font-size:10px;line-height:1.15;color:var(--soft)}
+#band{height:72px;flex:none}
 .note{margin:0;font-size:9.5px;line-height:1.2;color:var(--soft);text-align:center}
 .note a{color:var(--gate)}
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:5;max-width:492px;margin:0 auto;max-height:56%;overflow:auto;background:var(--panel);
@@ -140,128 +143,112 @@ svg.ico{width:13px;height:13px;flex:none}
 #sheet h2{font-family:var(--display);font-size:18px;margin:0 0 6px;text-wrap:balance}
 #sheet p{margin:0 0 6px}
 .close{border:2px solid var(--ink);background:var(--panel);border-radius:999px;padding:4px 12px;font-weight:700;float:right;margin-left:8px}
-#reset{float:none;margin:0;padding:2px 12px;font-size:12px;border-width:1.5px}
+/* reset sits in the dashboard's top right corner; the group beside it keeps a margin, so nothing runs under it */
+#controls{position:relative}
+#reset{position:absolute;top:4px;right:6px;float:none;margin:0;min-height:32px;min-width:58px;padding:2px 12px;font-size:12px;border-width:1.5px}
+/* on a phone the flow group's heading row is as tall as the button, so the values below run the full width */
+#g-flow>h2{min-height:34px;display:flex;align-items:center}
 .off-line{float:none;margin:0}
-#ghost,.travel{position:fixed;z-index:8;pointer-events:none;background:var(--gate-bg);border:2px solid var(--gate);border-radius:10px;padding:5px 10px;font-weight:700;font-size:12px;white-space:nowrap}
-#ghost{transform:translate(-50%,-130%)}
-@media (max-width:899px) and (max-height:690px){#app{gap:3px;padding-block:5px}#coach{min-height:32px;font-size:13px}h1{font-size:16px}#stage{gap:2px}#gates{gap:2px}#you{gap:2px;padding-block:2px}#face{height:40px}#judge{min-height:30px}#speed{height:24px}.gate b{font-size:12px}.gate small{font-size:10px;line-height:11px}}
+.travel{position:fixed;z-index:8;pointer-events:none;background:var(--gate-bg);border:2px solid var(--gate);border-radius:10px;padding:5px 10px;font-weight:700;font-size:12px;white-space:nowrap}
+/* short phones: each row keeps its name, icon, toggle and its AI or automated mark; what takes it over stays in its
+   accessible name and its details */
+@media (max-width:899px) and (max-height:760px){#app{gap:2px;padding-block:4px}#face{width:22px;height:22px}#band{height:66px}.row{min-height:19px}.grp>h2{line-height:1}.tally b{font-size:14px}#loadword{font-size:10.5px}#controls{padding-block:2px}#coach{min-height:30px;font-size:12.5px}h1{font-size:16px}.row .to{display:none}.row small{line-height:1}.empty{display:none}.row{min-height:22px}#speed{height:22px}#coach.many,#coach.flag,#coach.faster{font-size:11px}.note{font-size:8.5px;line-height:1.15}}
 @media (min-width:900px){
-  #app{max-width:1240px}
-  #belt{width:100%}
-  #stage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.9fr) minmax(0,.9fr);grid-template-rows:auto minmax(170px,230px) auto;align-content:start;column-gap:8px;row-gap:8px}
-  #stage>*{pointer-events:none}
-  #stage button{pointer-events:auto}
-  #stage>#belt{pointer-events:auto}
-  .in{margin-left:0}
-  #gates{grid-area:1/1/2/8;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));column-gap:8px;align-self:end;position:relative}
-  .gate{flex-direction:column;min-height:128px;max-height:none}
-  .open{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;padding-block:6px}
-  .gate .toggle{min-width:0;min-height:44px;border-left:0;border-top:1.5px dashed var(--gate)}
-  .gate.on .toggle{border-top-style:solid}
-  .gate b{font-size:13px}
-  .gate small{font-size:11px;white-space:normal}
-  .unchecked{white-space:normal;font-size:10px}
-  #you{grid-area:1/8/2/9;align-self:end;position:relative}
-  #duties{grid-template-columns:1fr}
-  #band{display:block;grid-area:2/1/3/10}
-  #loops{grid-area:3/1/4/10;align-self:start}
-  /* customers are an actor too: a card on the same row as you, at the end of the line */
-  #customers{grid-area:1/9/2/10;align-self:stretch;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px}
-  #customers>strong{font-size:13px}
-  #controls{align-self:center;width:min(760px,100%)}
-  #speedo{grid-template-columns:96px minmax(0,1fr) auto auto auto}
-  #dial{width:96px;height:54px}
-  /* wide screens: the details open as a panel over the gate cards, above the line, so the line and your card stay in view */
-  #stage>#sheet{grid-area:1/1/2/8;position:relative;left:auto;right:auto;bottom:auto;z-index:3;max-width:none;margin:0;max-height:none;overflow:auto;
-    pointer-events:auto;border:2px solid var(--ink);border-radius:12px;padding:8px 14px 4px;columns:3 220px;column-gap:20px}
-  #sheet h2{column-span:all;padding-right:80px}
-  #sheet>.close:first-child{position:absolute;top:6px;right:10px;float:none;margin:0}
-  #sheet p{break-inside:avoid}
-  /* your card is the tallest thing above the line: two columns of duties keep it about as tall as the gate cards,
-     and the gate cards stretch to match, so no gap opens above them */
-  #stage{grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,2.4fr) minmax(0,.9fr)}
-  #duties{grid-template-columns:1fr 1fr}
-  #gates{align-self:stretch}
-  /* the stage is as tall as what it holds, and any spare height goes above and below the whole page, not inside it */
-  #app{justify-content:center}
   /* wide screens fill the window: the page is laid out at a base size about 1280 by 700 and scaled up by --k to fit,
      so type, cards, the panel and the drawing all grow together and the page never scrolls; very wide windows keep
      the content to 1800 base pixels across */
   body{padding:0}
-  #app{position:fixed;left:0;top:0;margin:0;max-width:none;width:calc(100vw / var(--k,1));height:calc(100vh / var(--k,1));
-    padding-inline:max(16px,calc((100vw / var(--k,1) - 1800px) / 2));transform:scale(var(--k,1));transform-origin:0 0}
-  #ghost,.travel{font-size:calc(12px * var(--k,1));padding:calc(5px * var(--k,1)) calc(10px * var(--k,1))}
-  #stage{flex:0 1 auto}
-  #waitline{white-space:normal}
-}
-@media (min-width:900px){
+  #app{position:fixed;left:0;top:0;margin:0;max-width:none;width:calc(100vw / var(--k,1));height:calc(100vh / var(--k,1));gap:5px;
+    padding-inline:max(16px,calc((100vw / var(--k,1) - 1800px) / 2));transform:scale(var(--k,1));transform-origin:0 0;justify-content:center}
+  .travel{font-size:calc(12px * var(--k,1));padding:calc(5px * var(--k,1)) calc(10px * var(--k,1))}
   #coach{min-height:22px}
-  #speedo{padding-block:0}
-  #dial{height:40px;width:72px}
-  #face{height:36px}
-  .duty{min-height:20px}
-  .duty small{display:inline}
-  .duty b{font-size:10px}
-  #duties{gap:2px}
-  #judge{min-height:28px}
-  .gate{min-height:112px}
-  #app{gap:3px}
-  #stage{row-gap:4px}
+  #g-flow>h2{min-height:0;display:block}
+  #g-you{margin-right:76px}
+  #controls{grid-template-columns:minmax(0,1.3fr) minmax(0,.6fr) minmax(0,1.7fr);grid-template-areas:"flow quality you" "speed speed speed";column-gap:22px;padding:4px 14px}
+  .grp{column-gap:18px}
+  #g-you{grid-template-columns:minmax(0,1fr) auto auto}
+  #load{grid-column:auto;display:block}
+  #g-you>.tally{grid-row:2}
+  .tally{font-size:10px;max-width:120px}
+  #loadword{font-size:13px;white-space:normal}
+  #dial{width:72px;height:40px}
+  #speedo{grid-template-columns:72px minmax(0,1fr)}
+  #who{grid-template-columns:1fr 1fr;gap:14px}
+  .row .open>span{display:block}
+  .row b{overflow:hidden;text-overflow:ellipsis}
+  .rows{grid-template-columns:1fr 1fr;gap:3px}
+  .row{min-height:30px}
+  .row b{font-size:12px}
+  .row .toggle{padding:0 8px}
+  .row .toggle .long{display:inline}
+  #judge{min-height:30px}
+  #stage{flex:0 0 auto;height:262px}
+  #actors{gap:8px}
+  #you{width:96px;flex-direction:row;gap:6px;padding:3px 8px}
+  #you>b{font-size:13px}
+  #face{width:34px;height:34px}
+  #customers{width:150px;align-items:flex-start;padding:3px 8px}
+  #customers>strong{font-size:13px}
+  #customers>small{display:block}
+  #band{height:190px}
+  /* details open in place of who does what, above the line, so the line stays in view */
+  .reading #who{display:none}
+  #sheet{position:relative;left:auto;right:auto;bottom:auto;z-index:3;max-width:none;width:100%;margin:0;max-height:none;overflow:visible;flex:none;
+    border:2px solid var(--ink);border-radius:12px;padding:8px 14px 4px;columns:3 240px;column-gap:20px}
+  #sheet h2{column-span:all;padding-right:80px}
+  #sheet>.close:first-child{position:absolute;top:6px;right:10px;float:none;margin:0}
+  #sheet p{break-inside:avoid}
 }
-/* smallest phones: a duty keeps its name and lock, and its "needs ..." line stays in the accessible name */
-@media (max-width:899px) and (max-height:660px){.duty small{display:none}.duty{min-height:20px}.duty>svg{grid-row:auto}.duty b{font-size:10px}#coach.many,#coach.flag,#coach.faster{font-size:11px}#face{height:34px}#judge{padding-block:0}.note{font-size:8.5px;line-height:1.15}}
 </style>
 </head>
 <body>
 <main id="app">
-  <header><h1>PDLC<span>, product development life cycle</span></h1><button type="button" id="reset" class="close">Reset</button></header>
+  <header><h1>PDLC<span>, product development life cycle</span></h1></header>
   <div id="controls">
-  <div id="speedo">
-    <svg id="dial" viewBox="0 0 100 56" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M50 50L50 14"/><circle cx="50" cy="50" r="4"/></svg>
-    <div id="dialtext"><b id="rate">0</b> <span>good features shipped a month</span><small>illustration</small></div>
-    <div class="tally"><b id="c-shipped">0</b>good shipped</div>
-    <div class="tally esc"><b id="c-escaped">0</b>bad escaped</div>
-    <div class="tally"><b id="c-caught">0</b>bad caught</div>
-  </div>
-  <div id="speedbox">
-    <label for="speed">Speed</label>
-    <input id="speed" type="range" min="1" max="8" step="1" value="1">
-    <span id="speedname"></span>
-  </div>
+    <button type="button" id="reset" class="close">Reset</button>
+    <section class="grp" id="g-flow" aria-label="Flow">
+      <h2>Flow</h2>
+      <div id="speedo">
+        <svg id="dial" viewBox="0 0 100 56" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M50 50L50 14"/><circle cx="50" cy="50" r="4"/></svg>
+        <div id="dialtext"><b id="rate">0</b> <span>good features shipped a month</span><small>illustration</small></div>
+      </div>
+      <div class="tally"><b id="c-shipped">0</b>good shipped</div>
+      <div class="tally"><b id="w-time">1 hour</b>typical wait, request to customer</div>
+    </section>
+    <section class="grp" id="g-quality" aria-label="Quality">
+      <h2>Quality</h2>
+      <div class="tally esc"><b id="c-escaped">0</b>bad escaped</div>
+      <div class="tally"><b id="c-caught">0</b>bad caught</div>
+    </section>
+    <section class="grp" id="g-you" aria-label="You">
+      <h2>You</h2>
+      <div id="load"><span id="loadword"></span>
+      <div id="meterbox"><div id="meter" role="meter" aria-label="Your cognitive load, as a share of what one person can hold" aria-valuemin="0" aria-valuemax="340"><span id="m-judge"></span><span id="m-hand"></span><span id="m-loop"></span></div><i id="limit"></i></div></div>
+      <div class="tally"><b id="w-count">0</b>waiting for you</div>
+      <div class="tally"><b><span id="l-you">0</span> : <span id="l-without">0</span></b>loops by you : without you</div>
+    </section>
+    <div id="speedbox">
+      <label for="speed">Speed</label>
+      <input id="speed" type="range" min="1" max="8" step="1" value="1">
+      <span id="speedname"></span>
+    </div>
   </div>
   <p id="coach" role="status"></p>
+  <div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>
+  <section id="who" aria-label="Who does what">
+    <div class="col" id="col-you"><h2>You</h2><div class="rows" id="mine"></div><button type="button" id="judge"></button></div>
+    <div class="col" id="col-tools"><h2>Automated checks and AI</h2><div class="rows" id="theirs"></div></div>
+  </section>
   <div id="stage">
     <canvas id="belt" tabindex="0" role="button" aria-label="The PDLC: requests, changes and the paths that send work back. Press Enter to look at a bad one."></canvas>
-    <div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>
-    <div class="in" id="gates"></div>
-    <div id="band" aria-hidden="true"></div>
-    <section class="in" id="you" aria-label="You, a gate in the PDLC">
-      <div id="youhead">
-        <svg id="face" viewBox="0 0 40 40" role="img" aria-label="Your face"></svg>
-        <div style="min-width:0">
-          <div class="title"><span><b style="color:var(--judge)">You</b></span><span id="loadword"></span></div>
-          <div id="meterbox"><div id="meter" role="meter" aria-label="Your cognitive load, as a share of what one person can hold" aria-valuemin="0" aria-valuemax="340"><span id="m-judge"></span><span id="m-hand"></span><span id="m-loop"></span></div><i id="limit"></i></div>
-          <div id="waitline">Waiting for you: <b id="w-count">0</b> · typical wait <b id="w-time">1 hour</b></div>
-        </div>
-      </div>
-      <div id="duties"></div>
-      <button type="button" id="judge"></button>
-    </section>
-    <section class="in" id="customers" aria-label="Customers, who get what passes you">
-      <strong>Customers</strong><small>Get what passes you. Send back what breaks.</small>
-    </section>
-    <div class="in" id="loops">
-      <span>Loops back, by who handled them</span>
-      <div class="counts">
-        <div><b><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24" style="stroke:var(--ink)" stroke-width="5"/></svg><span id="l-you">0</span></b>by you</div>
-        <div><b><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24" style="stroke:var(--gate)" stroke-width="2" stroke-dasharray="5 3"/></svg><span id="l-without">0</span></b>without you</div>
-        <div><b><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24" style="stroke:var(--bad)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.1 7"/></svg><span id="l-cust">0</span></b>from customers</div>
-      </div>
+    <div id="actors">
+      <section id="you" aria-label="You, a gate in the PDLC"><svg id="face" viewBox="0 0 40 40" role="img" aria-label="Your face"></svg><b>You</b></section>
+      <section id="customers" aria-label="Customers, who get what passes you"><strong>Customers</strong><small>Get what passes you. Send back what breaks.</small></section>
     </div>
+    <div id="band" aria-hidden="true"></div>
   </div>
   <p class="note">Speed is only as safe as what checks it. A gate shows that a check exists, not that it is good. Illustration: every number is made up, and fixes depend on the team's setup. /assess is the assessment tool this toy draws on. <a href="./">AI Native Toolkit</a></p>
 </main>
-<div id="ghost" hidden></div>
 
 <script id="model">
 // Pure rules, no page access.
@@ -512,7 +499,7 @@ const PATHS = {}; for (const k in MARKS) PATHS[k] = new Path2D(MARKS[k]);
 const SPEEDS = ['Gentle','Steady','Brisk','Quick','Fast','Faster','Very fast','Top speed'];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-let waits = [], fasterT = 0, wavedT = 0, got = {good:0, bad:0};
+let waits = [], clock = 0, fasterT = 0, wavedT = 0, got = {good:0, bad:0};
 let wide, zoom = 1, note = false, S, items, queue, spawnT, serveT, slipMsg, slipT, waveT, colours, geo, opener;
 const canvas = $('belt'), ctx = canvas.getContext('2d');
 
@@ -521,33 +508,31 @@ $('ticks').innerHTML = Array.from({length:15}, (_,i) => {
   return `<path d="M${p((i+.12)*Math.PI/15, 42)}A42 42 0 0 1 ${p((i+.88)*Math.PI/15, 42)}"/>`;
 }).join('');
 $('speedo').setAttribute('role', 'group');
-$('gates').innerHTML = Line.DUTIES.map(k => `<div class="gate" id="gate-${k}"><button type="button" class="open"></button><button type="button" class="toggle"></button></div>`).join('');
-$('duties').innerHTML = Line.DUTIES.map(k => `<button type="button" class="duty" id="duty-${k}"></button>`).join('');
 
 /* ---------- controls ---------- */
+// which responsibilities are handed to AI and which to plain automation: tests are never AI
+const AI = ['refine','instr','read'];
+const taker = k => INFO[k].the.replace(/^the /, '');
+const UNLOCK = 'unlocks once instructions, tests, checker and guard are handed over';
+// one row per responsibility: on the left while you hold it, on the right once it is handed over, with one toggle to move it
+function row(k){
+  const I = INFO[k], on = !!S.gates[k], later = Line.LATER.includes(k) && !S.revealed;
+  const unchecked = Line.UNCHECKED.includes(k);
+  const kind = AI.includes(k) ? '<span class="tag ai">AI</span>' : '<span class="tag auto">automated</span>';
+  const note = later ? UNLOCK : `\u2192 ${taker(k)}`;
+  const toggle = later ? `<span class="lock" title="${UNLOCK}">${LOCK}</span>`
+    : `<button type="button" class="toggle" data-k="${k}" aria-label="${on ? `Take back "${I.duty}" from ${taker(k)}` : `Hand "${I.duty}" over to ${taker(k)}`}">${on
+      ? '<span aria-hidden="true">\u2190</span><span class="long"> Take back</span>' : '<span class="long">Hand over </span><span aria-hidden="true">\u2192</span>'}</button>`;
+  return `<div class="row${on ? ' on' : ''}${later ? ' later' : ''}" id="row-${k}"><button type="button" class="open" data-k="${k}" aria-label="About ${I.duty}, ${later ? UNLOCK : (on ? 'handed to ' : 'can go to ') + taker(k)}${unchecked ? ', not checked by /assess' : ''}">${icon(k)}<span><b>${I.duty}</b><small><span class="to">${note}</span> ${kind}${unchecked ? UNCHECKED : ''}</small></span></button>${toggle}</div>`;
+}
 function ui(){
-  for (const k of Line.DUTIES){
-    const g = $('gate-'+k), d = $('duty-'+k), I = INFO[k], on = !!S.gates[k];
-    const later = Line.LATER.includes(k) && !S.revealed;
-    g.className = 'gate' + (on ? ' on' : '') + (later ? ' later' : '');
-    const unchecked = Line.UNCHECKED.includes(k);
-    const takes = `${on ? 'Holds' : 'Takes'}: ${unchecked ? I.takes : I.duty[0].toLowerCase() + I.duty.slice(1)}`;
-    const open = g.querySelector('.open'), toggle = g.querySelector('.toggle');
-    open.innerHTML = later
-      ? `${icon(k)}<span><b>Another gate comes later</b><small>after the first four are in ${unchecked ? UNCHECKED : ''}</small></span>`
-      : `${icon(k)}<span><b>${I.card}</b><small>${takes} ${unchecked ? UNCHECKED : ''}</small></span>`;
-    open.setAttribute('aria-label', `About ${later ? 'a gate that comes later' : I.card}${unchecked ? ', not checked by /assess' : ''}`);
-    toggle.hidden = later;
-    toggle.textContent = on ? '- Remove' : '+ Add';
-    toggle.setAttribute('aria-label', `${on ? 'Remove' : 'Add'} ${I.card}`);
-    d.className = 'duty' + (on ? ' moved' : ' locked');
-    d.setAttribute('aria-label', on ? `${I.duty}: moved to ${I.gate}` : `${I.duty}: yours, locked until ${I.gate} is in`);
-    d.innerHTML = `${on ? UP : LOCK}<b>${I.duty}</b><small>${on ? 'moved to ' : 'needs '}${I.short}</small>`;
-  }
+  const mine = Line.DUTIES.filter(k => !S.gates[k]), theirs = Line.DUTIES.filter(k => S.gates[k]);
+  $('mine').innerHTML = mine.map(row).join('');
+  $('theirs').innerHTML = theirs.map(row).join('') || '<p class="empty">Nothing yet. Hand a check over from the left.</p>';
   const L = Line.load(S), t = L.total;
   const now = level();
   wording(now);
-  $('you').classList.toggle('over', now === 2);
+  $('controls').classList.toggle('over', now === 2);
   const scale = 100 / Math.max(3.4, t);   // the bar fills at 3.4 times what one person can hold and stays full beyond
   $('m-judge').style.width = (L.judge * scale) + '%';
   $('m-loop').style.width = (L.loops * scale) + '%';
@@ -579,10 +564,18 @@ function lasting(t){
 }
 function queues(){
   const f = Line.flow(S);
-  const typical = still.matches ? f.wait : waits.length ? waits.reduce((a,b) => a+b, 0) / waits.length : f.checkTime;
+  // from request to customer: measured on the last few good changes to arrive, or worked out for the still picture
+  const typical = still.matches ? leadTime() : waits.length ? waits.reduce((a,b) => a+b, 0) / waits.length : leadTime();
   $('w-count').textContent = queue.length;
   $('w-time').textContent = lasting(typical);
   dial();
+}
+// a good change's expected time from request to customer: along the line, held at each gate that is in, the pile and
+// your check, then out at half the line's pace; loops back are not in it
+function leadTime(){
+  if (!geo) return 0;
+  const v = pxPerSecond(), on = Line.DUTIES.filter(k => S.gates[k]).length;
+  return (geo.desk - geo.backlog) / v + on * holdFor() + Line.flow(S).wait + (geo.end - geo.desk) / (v * DOWN);
 }
 // the needle's full scale: every tool in at the top speed
 const DIAL_MAX = (() => { const s = Line.fresh(); for (const k of Line.DUTIES) s.gates[k] = true; s.speed = Line.RATE.length; return Line.speedo(s).good; })();
@@ -644,40 +637,42 @@ function face(now){
   $('face').setAttribute('aria-label', 'Your face: ' + f.name);
 }
 
-// the responsibility is seen to travel between your desk and its gate
-function travel(k, toGate){
-  if (still.matches) return;
-  const a = $('duty-'+k).getBoundingClientRect(), b = $('gate-'+k).getBoundingClientRect();
-  const [from, to] = toGate ? [a,b] : [b,a];
+// the responsibility is seen to travel from its old row to its new one
+function travel(k, from){
+  if (still.matches || !from) return;
+  const to = $('row-'+k).getBoundingClientRect();
   const chip = document.createElement('div');
   chip.className = 'travel'; chip.textContent = INFO[k].duty;
   document.body.appendChild(chip);
   const at = r => `translate(${Math.max(8, Math.min(innerWidth - chip.offsetWidth - 8, r.left + r.width/2 - chip.offsetWidth/2))}px,${r.top + r.height/2 - chip.offsetHeight/2}px)`;
   chip.style.left = chip.style.top = '0';
-  chip.animate([{transform:at(from)}, {transform:at(from) + ' scale(1.12)', offset:.18}, {transform:at(to)}], {duration:1100, easing:'ease-in-out', fill:'forwards'})
+  chip.animate([{transform:at(from)}, {transform:at(from) + ' scale(1.12)', offset:.18}, {transform:at(to)}], {duration:900, easing:'ease-in-out', fill:'forwards'})
     .finished.then(() => chip.remove(), () => chip.remove());
 }
+const spot = k => $('row-'+k) && $('row-'+k).getBoundingClientRect();
 function say(text){ note = true; slipMsg = text; slipT = 4; coach(); }
 function addGate(k){
   const before = S.revealed, speedWas = S.speed;
+  const from = spot(k);
   if (!Line.install(S,k)) return false;
   if (S.speed > speedWas) fasterT = 8;
   $('sheet').hidden = true;
-  changed(); travel(k, true);
-  const up = S.speed > speedWas, moved = `"${INFO[k].duty}" moved to ${INFO[k].card.toLowerCase().replace('ai ','AI ')}.`;
+  changed(); travel(k, from);
+  const up = S.speed > speedWas, moved = `"${INFO[k].duty}" moved to ${taker(k)}.`;
   // the control is seen to step up
   if (up && !still.matches) $('speedname').animate([{transform:'scale(1.3)', color:colours.gate}, {transform:'scale(1)'}], {duration:900});
-  say(S.revealed && !before ? 'Four moved off your desk. Two new gates are ready to add.'
+  say(S.revealed && !before ? 'Four moved off your desk. Two more can be handed over now.'
     : up ? `${moved} Speed is up: you can keep this pace now.`
     : Line.load(S).total > 1 ? `${moved} Still too fast: add a gate or turn the speed down.`
     : !still.matches && queue.length >= 3 ? `${moved} Your pile now shrinks, one check at a time.`
-    : `${moved} Your load fell. Tap the gate to see why.`);
+    : `${moved} Your load fell. Tap the row to see why.`);
   return true;
 }
 function removeGate(k){
+  const from = spot(k);
   if (!Line.remove(S,k)) return;
   $('sheet').hidden = true;
-  changed(); travel(k, false);
+  changed(); travel(k, from);
   say(`"${INFO[k].duty}" is back on your desk.`);
 }
 function changed(){ slipT = 0; note = false; ui(); if (still.matches) stillFrame(); }
@@ -696,52 +691,33 @@ function openSheet(k, from, lead){
     <p><b>How it is checked:</b> ${I.how}</p>
     <p><b>${wrong ? 'What stays:' : 'What can still slip:'}</b> ${I.miss}</p>
     ${wrong ? '' : `<p><b>Trust is earned:</b> ${I.trust}</p>`}
-    ${!wrong && !S.gates[k] && !later ? '<p><button type="button" class="close off-line add">Add this gate</button></p>' : ''}`;
+    ${!wrong && !S.gates[k] && !later ? `<p><button type="button" class="close off-line add">Hand it over to ${taker(k)}</button></p>` : ''}`;
   sh.hidden = false;
   sh.querySelector('.close').onclick = closeSheet;
   sh.querySelector('.close').focus({preventScroll:true});
   const add = sh.querySelector('.add');
-  if (add) add.onclick = () => { addGate(k); $('gate-'+k).querySelector('.toggle').focus({preventScroll:true}); };
+  if (add) add.onclick = () => { addGate(k); const t = $('row-'+k).querySelector('.toggle'); if (t) t.focus({preventScroll:true}); };
 }
 function closeSheet(){
   $('sheet').hidden = true;
   if (opener && $('sheet').contains(document.activeElement)) opener.focus();
 }
-const LATER_TEXT = 'This gate appears once the first four are in.';
-
-for (const k of Line.DUTIES){
-  const g = $('gate-'+k).querySelector('.open');
-  let drag = null, dragged = false;
-  const usable = () => !S.gates[k] && !(Line.LATER.includes(k) && !S.revealed);
-  g.addEventListener('pointerdown', e => { drag = {x:e.clientX, y:e.clientY, moved:false}; dragged = false; try{ g.setPointerCapture(e.pointerId) }catch(_){} });
-  g.addEventListener('pointermove', e => {
-    if (!drag || !usable()) return;
-    if (Math.hypot(e.clientX-drag.x, e.clientY-drag.y) > 10) drag.moved = true;
-    if (drag.moved){ const gh = $('ghost'); gh.hidden = false; gh.textContent = INFO[k].card; gh.style.left = e.clientX+'px'; gh.style.top = e.clientY+'px'; }
-  });
-  g.addEventListener('pointerup', e => {
-    if (drag && drag.moved){
-      dragged = true;
-      const p = toLine(e);
-      if (Math.abs(p.d) < 60 && p.a > geo.gates.refine - 40 && p.a < geo.end + 40) addGate(k);
-    }
-    drag = null; $('ghost').hidden = true;
-  });
-  g.addEventListener('pointercancel', () => { drag = null; $('ghost').hidden = true; });
-  // the card explains the gate; only its toggle adds or removes it
-  g.addEventListener('click', () => {
-    if (dragged){ dragged = false; return; }
-    openSheet(k, g, Line.LATER.includes(k) && !S.revealed ? LATER_TEXT : undefined);
-  });
-  $('gate-'+k).querySelector('.toggle').addEventListener('click', () => {
+const LATER_TEXT = 'This one unlocks once written instructions, automatic tests, the code checker and the secrets guard have taken their checks.';
+// a row's text opens its details; its toggle moves it across, and focus follows the row
+$('who').addEventListener('click', e => {
+  const b = e.target.closest('button[data-k]'); if (!b) return;
+  const k = b.dataset.k;
+  if (b.classList.contains('toggle')){
     if (S.gates[k]) removeGate(k); else addGate(k);
-    $('gate-'+k).querySelector('.toggle').focus({preventScroll:true});
-  });
-  $('duty-'+k).addEventListener('click', e => openSheet(k, e.currentTarget,
-    S.gates[k] ? `Moved to ${INFO[k].card.toLowerCase().replace('ai ','AI ')}. It is no longer on your desk.`
+    const t = $('row-'+k) && $('row-'+k).querySelector('.toggle'); if (t) t.focus({preventScroll:true});
+    return;
+  }
+  openSheet(k, b, S.gates[k] ? `Handed over to ${taker(k)}. It is no longer on your desk.`
     : Line.LATER.includes(k) && !S.revealed ? `Locked. ${LATER_TEXT}`
-    : `Locked. This stays on your desk until the gate is in, or nothing would be doing it.`));
-}
+    : `Yours until it is handed over to ${taker(k)}.`);
+});
+// on a wide screen the details take the place of who does what, above the line
+new MutationObserver(() => $('app').classList.toggle('reading', !$('sheet').hidden)).observe($('sheet'), {attributes:true, attributeFilter:['hidden']});
 $('judge').onclick = e => openSheet('wrong', e.currentTarget);
 $('speed').addEventListener('input', e => { const was = S.speed; Line.setSpeed(S, +e.target.value); if (S.speed > was) fasterT = 8; $('sheet').hidden = true; changed(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
@@ -766,44 +742,38 @@ canvas.addEventListener('keydown', e => {
 });
 
 /* ---------- the line ----------
-   Everything is placed by a (distance along the line) and d (distance towards the return side),
-   so one set of rules draws the phone (top to bottom) and the wide screen (left to right). */
-const xy = (a,d) => wide ? [a, geo.main + d] : [geo.main - d, a];
+   Everything is placed by a (distance along the line, left to right) and d (distance below it, where the return paths run). */
+const xy = (a,d) => [a, geo.main + d];
 function toLine(e){
   const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / zoom, y = (e.clientY - r.top) / zoom;
-  return wide ? {a:x, d:y - geo.main} : {a:y, d:geo.main - x};
+  return {a:x, d:y - geo.main};
 }
 // wide screens scale the base layout to fit the window, never below 1 and never above 2.5; phones are not scaled
 const fit = () => wide ? Math.min(2.5, Math.max(1, Math.min(innerWidth / 1280, innerHeight / 700))) : 1;
 function measure(){
   wide = matchMedia('(min-width:900px)').matches;
   zoom = fit(); document.documentElement.style.setProperty('--k', zoom);
-  // every size below is in base pixels: what is on screen, divided by the scale
-  const S0 = $('stage').getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  const rel = el => { const r = el.getBoundingClientRect(); return {left:(r.left - S0.left)/zoom, top:(r.top - S0.top)/zoom, width:r.width/zoom, height:r.height/zoom}; };
-  const st = rel($('stage'));
-  const w = wide ? st.width : 76;
+  // every size below is in base pixels, from the canvas's top left: what is on screen, divided by the scale
+  const C0 = canvas.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  const rel = el => { const r = el.getBoundingClientRect(); return {left:(r.left - C0.left)/zoom, top:(r.top - C0.top)/zoom, width:r.width/zoom, height:r.height/zoom}; };
+  const w = C0.width/zoom, h = C0.height/zoom;
   // the drawing is redrawn at the screen's pixel density times the scale, so lines and marks stay sharp
-  canvas.width = Math.round(w*dpr*zoom); canvas.height = Math.round(st.height*dpr*zoom);
+  canvas.width = Math.round(w*dpr*zoom); canvas.height = Math.round(h*dpr*zoom);
   ctx.setTransform(dpr*zoom,0,0,dpr*zoom,0,0);
-  const mid = el => { const r = rel(el); return wide ? r.left + r.width/2 : r.top + r.height/2; };
-  const gates = {}; for (const k of Line.DUTIES) gates[k] = mid($('gate-'+k));
-  const end = mid($('customers'));   // the line ends at the customers' card
-  // on a phone the person stands low in their card, leaving room above for the stack
-  const you = rel($('you'));
-  const desk = wide ? mid($('you')) : you.top + you.height * .72;
-  geo = {w, h: st.height, gates, backlog: gates.refine, from: gates.instr, desk, end, main: 56,
-    lane: {gate:20, you:34, cust:48}};
-  if (wide){
-    const band = rel($('band'));
-    geo.lane = {gate:46, you:88, cust:130};
-    geo.main = band.top + Math.max(38, (band.height - 150)/2 + 26);
-  }
+  const mid = el => { const r = rel(el); return r.left + r.width/2; };
+  // you and your customers stand under their cards; the backlog, the AI and the gates are spaced evenly before you,
+  // leaving room in front of you for the pile
+  const desk = mid($('you')), end = mid($('customers')), band = rel($('band'));
+  const first = wide ? 40 : 14, last = desk - (wide ? 170 : 80);
+  const gates = {}; Line.DUTIES.forEach((k, i) => { gates[k] = first + (last - first) * i / (Line.DUTIES.length - 1); });
+  geo = {w, h, gates, backlog: gates.refine, from: gates.instr, desk, end,
+    lane: wide ? {gate:46, you:88, cust:130} : band.height < 70 ? {gate:18, you:31, cust:44} : {gate:20, you:34, cust:48},
+    main: band.top + (wide ? Math.max(38, (band.height - 150)/2 + 26) : 18)};
   const cs = getComputedStyle(document.documentElement), c = n => cs.getPropertyValue(n).trim();
   colours = {warn:c('--warn'), ink:c('--ink'), soft:c('--soft'), belt:c('--belt'), gate:c('--gate'), judge:c('--judge'), bad:c('--bad'), panel:c('--panel'), line:c('--line')};
 }
 // the stack backs up from your gate, several abreast, as far as the last gate before you
-const lanes = () => wide ? [-7, 7, -21, 21] : [0, -12, 12];
+const lanes = () => wide ? [-7, 7, -21, 21] : [-5, 5, -15, 15];
 const STEP = 9;
 const rows = () => Math.max(3, Math.floor((geo.desk - 14 - geo.gates.asked - 14) / STEP) + 1);
 const room = () => rows() * lanes().length;
@@ -815,7 +785,7 @@ const pxPerSecond = () => (wide ? 110 : 70) * (1 + .45 * (S.speed - 1));
 // work the person has checked leaves at half the line's pace; work waved through keeps the line's pace
 const DOWN = .5;
 const holdFor = () => .3 - .025 * (S.speed - 1);
-const make = (c, a) => ({c, a, d:0, state:'run', next:0, t:0});
+const make = (c, a) => ({c, a, d:0, state:'run', next:0, t:0, born:clock});
 const spawn = () => items.push(make(Line.deal(S), geo.backlog - 14));
 // send an item back to the AI along one of the return paths
 function sendBack(it, path){
@@ -827,7 +797,7 @@ function toward(it, a, d, dist){
   if (len <= dist){ it.a = a; it.d = d; return true; }
   it.a += da/len*dist; it.d += dd/len*dist; return false;
 }
-const resubmit = (it, at = geo.from) => Object.assign(it, make(Line.fixed(), at), {path:null, esc:false, sorted: at >= geo.from});
+const resubmit = (it, at = geo.from) => Object.assign(it, make(Line.fixed(), at), {path:null, esc:false, sorted: at >= geo.from, born: it.born});
 
 // back at the backlog, a duplicate or finished request that was built by mistake is closed; anything else goes round again
 function closeOrResubmit(it){
@@ -853,7 +823,6 @@ function wave(it){
 // the person checks the piece at the front of the pile and it leaves, or goes back
 function serve(f){
   const it = queue.shift(), r = Line.atPerson(S, it.c, false);
-  waits.push(it.waited); if (waits.length > 8) waits.shift();
   if (Line.route(r) === 'you') sendBack(it, 'you');
   else { it.state = 'go'; it.esc = r === 'escaped'; it.waved = false; it.d = 0; }
   if (it.c.kind === 'wrong'){ slipMsg = r === 'escaped' ? 'Wrong thing built: every code gate passed it. It comes back the longest way.' : 'Every code gate passed this one. It was the wrong thing to build.'; slipT = 3.5; note = false; }
@@ -861,6 +830,7 @@ function serve(f){
   counts();
 }
 function step(dt){
+  clock += dt;
   const f = Line.flow(S), v = pxPerSecond();
   // new requests arrive at the line's rate, unevenly, as real requests do
   spawnT -= dt;
@@ -901,7 +871,7 @@ function step(dt){
       if (it.a >= geo.end){
         // only checked work counts as good shipped; work waved through shows only as an escape when it is bad
         const waved = it.waved; it.a = geo.end; it.waved = false;
-        if (it.esc){ got.bad++; sendBack(it, 'cust'); } else { if (it.c.kind === 'ok' && !waved) got.good++; it.state = 'done'; }
+        if (it.esc){ got.bad++; sendBack(it, 'cust'); } else { if (it.c.kind === 'ok' && !waved){ got.good++; waits.push(clock - it.born); if (waits.length > 8) waits.shift(); } it.state = 'done'; }
         counts();
       }
     } else if (it.state === 'drop'){
@@ -937,7 +907,7 @@ function showCounts(t, loops, arrived){
   $('c-shipped').textContent = arrived ? arrived.good : t.shipped;
   $('c-escaped').textContent = arrived ? arrived.bad : t.escaped;
   const l = Line.tally(loops);
-  for (const n in l) $('l-'+n).textContent = l[n];
+  for (const n in l) if ($('l-'+n)) $('l-'+n).textContent = l[n];   // loops to customers show as bad escaped
   $('past').textContent = t.wrongPast;
 }
 const counts = () => showCounts(S, S.loops, got);
@@ -952,8 +922,8 @@ function box(a0,a1,d0,d1,radius){
 }
 const chevron = (a,d) => stroke([[a+5, d-4],[a, d],[a+5, d+4]]);   // points back towards the AI
 function words(text, a, d, colour){
-  ctx.save(); ctx.translate(...xy(a,d)); if (!wide) ctx.rotate(-Math.PI/2);
-  ctx.font = `700 ${wide ? 12 : 9.5}px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.save(); ctx.translate(...xy(a,d));
+  ctx.font = `700 ${wide ? 12 : 8.5}px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 6;
   ctx.fillStyle = getComputedStyle(document.body).backgroundColor; ctx.fillRect(-w/2, -6, w, 12);
   ctx.fillStyle = colour; ctx.fillText(text, 0, 0); ctx.restore();
@@ -980,7 +950,7 @@ function paths(){
   }
   const g = geo.gates;
   const at = wide ? {gate:(geo.from + g.tests)/2 + 30, you:(g.lint + g.secret)/2, cust:(g.secret + g.asked)/2}
-                  : {gate:(g.tests + g.lint)/2, you:(g.secret + g.read)/2, cust:(g.secret + g.read)/2};
+                  : {gate:g.lint, you:(g.secret + g.asked)/2, cust:(g.secret + g.asked)/2};
   const text = wide ? {gate:'a gate sends it back', you:'you find it and send it back', cust:'customers send it back: the longest way round'}
                     : {gate:'gate', you:'through you', cust:'from customers'};
   // on a wide screen each label sits just above its path, except the gates' one: it sits just below, clear of the
@@ -1051,7 +1021,7 @@ function lifelines(){
   for (const a of at) stroke([[a, -30], [a, geo.lane.cust + 10]]);
   ctx.setLineDash([]);
   const g = geo.gates, mid = (x, y) => (x + y) / 2;
-  const said = [['1 request', mid(geo.backlog, geo.from)], ['2 change', mid(geo.from, g.tests)], ['3 through the gates', mid(g.lint, g.read)],
+  const said = [['1 request', mid(geo.backlog, geo.from)], ['2 change', mid(geo.from, g.tests)], ['3 checks', mid(g.secret, g.read)],
     ['4 to you', mid(g.asked, geo.desk) - 20], ['5 shipped', mid(geo.desk, geo.end)]];
   ctx.font = 'italic 10px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const bg = getComputedStyle(document.body).backgroundColor;
@@ -1114,9 +1084,16 @@ function draw(time){
   }
   ctx.fillStyle = colours.ink; ctx.font = '700 11px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('AI', ...xy(geo.from,0));
-  if (wide){
-    ctx.font = '700 12px "Atkinson Hyperlegible",system-ui';
-    ctx.fillText('You', ...xy(geo.desk,-24)); ctx.fillText('Backlog', ...xy(geo.backlog,-24)); ctx.fillText('Customers', ...xy(geo.end,-24));
+  // you and your customers are named on their cards; the backlog is named here, and each gate by the mark of what it stops
+  ctx.font = `700 ${wide ? 12 : 9.5}px "Atkinson Hyperlegible",system-ui`;
+  if (!wide) ctx.textAlign = 'left';
+  ctx.fillText('Backlog', ...xy(wide ? geo.backlog : 1, wide ? -24 : -26));
+  for (const k of Line.KINDS.slice(1)){
+    const [x, y] = xy(geo.gates[k], wide ? -24 : -26), r = wide ? 7 : 5.5, live = S.revealed || !Line.LATER.includes(k);
+    ctx.save(); ctx.translate(x, y); ctx.globalAlpha = live ? 1 : .35;
+    ctx.fillStyle = colours.bad; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+    ctx.scale(r/7, r/7); ctx.strokeStyle = colours.panel; ctx.lineWidth = 1.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(PATHS[k]);
+    ctx.restore();
   }
   if (waveT > 0){ ctx.strokeStyle = colours.ink; ctx.lineWidth = 2; const [x,y] = xy(geo.desk+14, -6); for (const r of [6,11]){ ctx.beginPath(); ctx.arc(x,y,r,.2,1.9); ctx.stroke(); } }
 }
@@ -1185,6 +1162,9 @@ function start(){
   queues();
   run();
 }
+// when the line's box changes size (rows moving between columns can move it on a phone), redraw at the new size and
+// keep the work where it is along the line
+new ResizeObserver(() => { if (!geo) return; measure(); if (still.matches) stillFrame(); else draw(clock); }).observe(canvas);
 addEventListener('resize', () => { const was = [geo.w, geo.h].join(); measure(); if (was !== [geo.w, geo.h].join()){ items = []; queue = []; } if (still.matches) stillFrame(); });
 still.addEventListener('change', () => { items = []; queue = []; run(); });
 const retheme = () => { measure(); if (still.matches) stillFrame(); };

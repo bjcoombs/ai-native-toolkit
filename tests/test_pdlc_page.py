@@ -41,11 +41,25 @@ def test_the_gates_assess_does_not_check_are_marked() -> None:
     assert len(re.findall(r"UNCHECKED\.includes\(k\)", page)) == 2
 
 
-def test_each_gate_card_has_a_details_button_beside_its_toggle() -> None:
+def test_who_does_what_has_one_row_per_responsibility_with_one_toggle() -> None:
     page = _page()
-    assert '<button type="button" class="open"></button><button type="button" class="toggle"></button>' in page
-    assert "on ? '- Remove' : '+ Add'" in page
-    assert "Take this gate out" not in page
+    # you on the left, what is handed over on the right; a row's text opens its details and its toggle moves it across
+    assert '<div class="col" id="col-you"><h2>You</h2>' in page
+    assert '<div class="col" id="col-tools"><h2>Automated checks and AI</h2>' in page
+    assert '<button type="button" class="open" data-k="${k}"' in page
+    assert '<button type="button" class="toggle" data-k="${k}"' in page
+    # "Is it the right change?" stays on your side and never moves
+    you = page.split('id="col-you"', 1)[1].split('id="col-tools"', 1)[0]
+    assert '<button type="button" id="judge"></button>' in you
+    for gone in ("'- Remove'", "'+ Add'", "class=\"duty\"", "Take this gate out"):
+        assert gone not in page
+
+
+def test_ai_is_marked_apart_from_plain_automation() -> None:
+    page = _page()
+    assert "const AI = ['refine','instr','read'];" in page
+    assert '<span class="tag ai">AI</span>' in page
+    assert '<span class="tag auto">automated</span>' in page
 
 
 def test_the_pace_is_never_called_slow() -> None:
@@ -136,18 +150,18 @@ def test_only_checked_work_counts_as_good_shipped() -> None:
     page = _page()
     # waved-through work never raises the dial or the live tally; past the speed the person can keep they check
     # no more than at that speed, so turning the speed up cannot raise the dial
-    assert "if (it.c.kind === 'ok' && !waved) got.good++;" in page
+    assert "if (it.c.kind === 'ok' && !waved){ got.good++;" in page
     assert "return {good: per * e.checkedGood, escaped: per * e.escaped};" in page
     # a duplicate or finished request built by mistake is closed when it comes back, never shipped as a feature
     assert "if (it.c.kind === 'wrong' && (it.c.req === 'dup' || it.c.req === 'done')){ it.state = 'drop';" in page
     assert "serve = arrive * (total > 1 ? FULL : 1) / total;" in page
 
 
-def test_wide_screens_open_details_over_the_gate_cards_not_over_the_line() -> None:
+def test_wide_screens_open_details_in_place_of_who_does_what_not_over_the_line() -> None:
     page = _page()
-    assert "#stage>#sheet{grid-area:1/1/2/8;" in page
-    stage = page.split('<div id="stage">', 1)[1].split('<div class="in" id="gates">', 1)[0]
-    assert '<div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>' in stage
+    assert ".reading #who{display:none}" in page
+    between = page.split('<p id="coach"', 1)[1].split('<section id="who"', 1)[0]
+    assert '<div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>' in between
 
 
 def test_wide_screens_scale_to_fit_the_window_and_redraw_sharp() -> None:
@@ -168,8 +182,31 @@ def test_speed_and_what_it_ships_sit_in_one_control_block() -> None:
 
 def test_the_line_reads_as_a_sequence_of_actors_with_customers_beside_you() -> None:
     page = _page()
-    assert '<section class="in" id="customers" aria-label="Customers, who get what passes you">' in page
-    assert "#customers{grid-area:1/9/2/10;" in page  # the same row as your card on wide screens
+    actors = page.split('<div id="actors">', 1)[1].split('<div id="band"', 1)[0]
+    assert '<section id="you" aria-label="You, a gate in the PDLC">' in actors
+    assert '<section id="customers" aria-label="Customers, who get what passes you">' in actors
     assert "function lifelines()" in page
-    for message in ("'1 request'", "'2 change'", "'3 through the gates'", "'4 to you'", "'5 shipped'"):
+    for message in ("'1 request'", "'2 change'", "'3 checks'", "'4 to you'", "'5 shipped'"):
         assert message in page
+
+
+def test_the_dashboard_holds_every_measure_once_in_three_groups() -> None:
+    page = _page()
+    block = page.split('<div id="controls">', 1)[1].split('<p id="coach"', 1)[0]
+    groups = {"g-flow": ('id="rate"', 'id="c-shipped"', 'id="w-time"'), "g-quality": ('id="c-escaped"', 'id="c-caught"'),
+              "g-you": ('id="loadword"', 'id="meter"', 'id="w-count"', 'id="l-you"', 'id="l-without"')}
+    for group, ids in groups.items():
+        part = block.split(f'id="{group}"', 1)[1].split("</section>", 1)[0]
+        for i in ids:
+            assert i in part
+            assert page.count(i) == 1, f"{i} appears more than once"
+    assert "<small>illustration</small>" in block
+
+
+def test_reset_sits_in_the_dashboard_not_the_page_header() -> None:
+    page = _page()
+    header = page.split("<header>", 1)[1].split("</header>", 1)[0]
+    assert 'id="reset"' not in header
+    block = page.split('<div id="controls">', 1)[1].split('<p id="coach"', 1)[0]
+    assert '<button type="button" id="reset" class="close">Reset</button>' in block
+    assert "min-height:32px;min-width:58px" in page  # big enough to tap
