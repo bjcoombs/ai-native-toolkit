@@ -24,8 +24,9 @@ Setext headings and indented (four-space) code blocks read as prose, as they do 
 ``split_sections`` and ``fence_mask``.
 
 Each unit keeps its ``text`` in ``plain_language.plain`` form, whatever its kind (links
-read as their text, bold marks gone, whitespace collapsed, code spans intact for a
-caller that keys on them), and its masked ``prose`` (``plain_language.mask_prose``: links read as their
+read as their text, bold marks gone, whitespace collapsed; code spans keep their
+backticks for a caller that keys on them, though ``plain`` also drops a ``**`` or reads a
+link inside one), and its masked ``prose`` (``plain_language.mask_prose``: links read as their
 text, each code span one word), and every reading uses the masked prose, so an ``if``
 in a backticked command or a fence is not a condition.
 
@@ -90,7 +91,7 @@ class InstructionUnit:
 
     line: int  # 1-based line the unit starts on
     end_line: int  # 1-based, inclusive
-    text: str  # plain_language.plain form, whitespace collapsed, code spans intact
+    text: str  # plain_language.plain form, whitespace collapsed, code spans keep their backticks
     prose: str  # masked: links read as text, each code span one word
     list_item: bool
     parent: int | None  # index of the enclosing list item in the same split, if any
