@@ -144,7 +144,7 @@ Agent(
 
   1. Block on CI: `gh pr checks $PR --watch --fail-fast`
   2. When CI settles, gather:
-     - CI result: `gh pr checks $PR --json name,state,conclusion`
+     - CI result: `gh pr checks $PR --json name,state,bucket`
      - Unresolved threads: `gh api graphql ...` (all unresolved with path/line/author/body)
      - Conversation comments: `gh pr view $PR --comments --json comments`
      - Pending checks count

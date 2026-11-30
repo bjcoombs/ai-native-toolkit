@@ -5,10 +5,16 @@ command exit with an error, and an agent can read that empty output as "nothing
 found". `rg --head-limit` is one such flag: ripgrep has no `--head-limit` and exits
 with "unrecognized flag". Limit rg output by piping to `head` instead.
 
-The table below names each rejected option per tool. The scan reads every fenced
-block in `agents/` and `skills/`, joins backslash-continued lines, finds each command that starts with the tool
-(at a line start, or after `|`, `;`, `&&`, `||` or `$(`), and fails on any listed
-option in that command.
+`gh pr checks --json` takes a fixed set of fields, and gh rejects any other with
+`Unknown JSON field` (#1833). `conclusion` is a field of check runs in the REST API,
+not of `gh pr checks`; filter on `bucket` instead.
+
+The table below names each rejected option per tool, and the JSON field table names
+every field a command accepts, as `<command> --help` lists them under JSON FIELDS.
+The scan reads every fenced block in `agents/` and `skills/`, joins
+backslash-continued lines, finds each command that starts with the tool (at a line
+start, or after `|`, `;`, `&&`, `||`, `$(` or a backtick), and fails on any listed
+option, or any JSON field outside the command's set.
 """
 import re
 from pathlib import Path
@@ -22,8 +28,14 @@ REJECTED = {
     "rg": ("--head-limit",),
 }
 
+# command -> the fields its `--json` accepts (`gh pr checks --help`, JSON FIELDS)
+JSON_FIELDS = {
+    ("gh", "pr", "checks"): ("bucket", "completedAt", "description", "event", "link",
+                             "name", "startedAt", "state", "workflow"),
+}
+
 _FENCE = re.compile(r"^\s*(```|~~~)")
-_SPLIT = re.compile(r"\|\||&&|[|;]|\$\(")
+_SPLIT = re.compile(r"\|\||&&|[|;`]|\$\(")
 _QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
 
 
@@ -71,7 +83,25 @@ def _scan(path: Path) -> list:
             for flag in REJECTED.get(tool, ()):
                 if any(w == flag or w.startswith(flag + "=") for w in words[1:]):
                     hits.append(f"{n}: {tool} {flag}")
+            hits += [f"{n}: {' '.join(c)} --json {f}" for c, f in _bad_json_fields(words)]
     return hits
+
+
+def _bad_json_fields(words: list) -> list:
+    """(command, field) for each `--json` field outside the command's accepted set."""
+    bad = []
+    for command, accepted in JSON_FIELDS.items():
+        if tuple(words[:len(command)]) != command:
+            continue
+        rest = words[len(command):]
+        for i, w in enumerate(rest):
+            value = rest[i + 1] if w == "--json" and i + 1 < len(rest) else None
+            if w.startswith("--json="):
+                value = w[len("--json="):]
+            if value:
+                fields = value.rstrip(")").split(",")
+                bad += [(command, f) for f in fields if f and f not in accepted]
+    return bad
 
 
 def test_docs_found():
@@ -115,3 +145,25 @@ def test_scan_ignores_prose_and_head_pipes(tmp_path):
     )
     assert _scan(doc) == []
 
+
+
+@pytest.mark.parametrize("line, hit", [
+    ("gh pr checks 5 --json name,conclusion | jq '.[]'", "2: gh pr checks --json conclusion"),
+    ("gh pr checks $PR --json=name,state,conclusion", "2: gh pr checks --json conclusion"),
+    ("- CI result: `gh pr checks $PR --json name,state,conclusion`", "2: gh pr checks --json conclusion"),
+    ("X=$(gh pr checks 5 --json status)", "2: gh pr checks --json status"),
+])
+def test_scan_catches_an_unknown_json_field(tmp_path, line, hit):
+    doc = tmp_path / "doc.md"
+    doc.write_text(f"```bash\n{line}\n```\n", encoding="utf-8")
+    assert _scan(doc) == [hit]
+
+
+def test_scan_accepts_known_json_fields(tmp_path):
+    doc = tmp_path / "doc.md"
+    doc.write_text(
+        "```bash\ngh pr checks 5 --json name,bucket | jq '.[] | select(.bucket == \"fail\")'\n"
+        "gh pr view 5 --json conclusion\n```\n",
+        encoding="utf-8",
+    )
+    assert _scan(doc) == []
