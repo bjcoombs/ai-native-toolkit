@@ -130,3 +130,19 @@ def test_checked_work_leaves_at_half_the_line_pace() -> None:
     page = _page()
     assert "const DOWN = .5;" in page
     assert "it.a += (it.waved ? v : v*DOWN)*dt;" in page
+
+
+def test_only_checked_work_counts_as_good_shipped() -> None:
+    page = _page()
+    # waved-through work never raises the dial or the live tally; past the speed the person can keep they check
+    # no more than at that speed, so turning the speed up cannot raise the dial
+    assert "if (it.c.kind === 'ok' && !waved) got.good++;" in page
+    assert "return {good: per * Math.max(0, e.checkedGood - e.escaped), escaped: per * e.escaped};" in page
+    assert "serve = arrive * (total > 1 ? FULL : 1) / total;" in page
+
+
+def test_wide_screens_open_details_over_the_gate_cards_not_over_the_line() -> None:
+    page = _page()
+    assert "#stage>#sheet{grid-area:1/1/2/8;" in page
+    stage = page.split('<div id="stage">', 1)[1].split('<div class="in" id="gates">', 1)[0]
+    assert '<div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>' in stage

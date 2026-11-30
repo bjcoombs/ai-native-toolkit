@@ -146,7 +146,7 @@ svg.ico{width:13px;height:13px;flex:none}
 @media (min-width:900px){
   #app{max-width:1240px}
   #belt{width:100%}
-  #stage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.9fr) minmax(0,.9fr);grid-template-rows:auto minmax(170px,230px) auto;align-content:center;column-gap:8px;row-gap:8px}
+  #stage{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,1.9fr) minmax(0,.9fr);grid-template-rows:auto minmax(170px,230px) auto;align-content:start;column-gap:8px;row-gap:8px}
   #stage>*{pointer-events:none}
   #stage button{pointer-events:auto}
   #stage>#belt{pointer-events:auto}
@@ -166,12 +166,21 @@ svg.ico{width:13px;height:13px;flex:none}
   #customers{grid-area:3/8/4/10;align-self:start;justify-self:stretch;text-align:right}
   #speedo{align-self:center;width:min(560px,100%);grid-template-columns:96px minmax(0,1fr) auto auto auto}
   #dial{width:96px;height:54px}
-  #sheet{max-height:44%}
+  /* wide screens: the details open as a panel over the gate cards, above the line, so the line and your card stay in view */
+  #stage>#sheet{grid-area:1/1/2/8;position:relative;left:auto;right:auto;bottom:auto;z-index:3;max-width:none;margin:0;max-height:none;overflow:auto;
+    pointer-events:auto;border:2px solid var(--ink);border-radius:12px;padding:8px 14px 4px;columns:3 220px;column-gap:20px}
+  #sheet h2{column-span:all;padding-right:80px}
+  #sheet>.close:first-child{position:absolute;top:6px;right:10px;float:none;margin:0}
+  #sheet p{break-inside:avoid}
+  /* your card is the tallest thing above the line: two columns of duties keep it about as tall as the gate cards,
+     and the gate cards stretch to match, so no gap opens above them */
+  #stage{grid-template-columns:repeat(7,minmax(0,1fr)) minmax(0,2.4fr) minmax(0,.9fr)}
+  #duties{grid-template-columns:1fr 1fr}
+  #gates{align-self:stretch}
+  /* the stage is as tall as what it holds, and any spare height goes above and below the whole page, not inside it */
+  #app{justify-content:center}
+  #stage{flex:0 1 auto}
   #waitline{white-space:normal}
-}
-@media (min-width:1300px) and (max-height:900px){
-  .duty{display:flex;gap:4px;white-space:nowrap;overflow:hidden}
-  .duty>svg{flex:none}
 }
 @media (min-width:900px) and (max-height:900px){
   #coach{min-height:22px}
@@ -204,6 +213,7 @@ svg.ico{width:13px;height:13px;flex:none}
   <p id="coach" role="status"></p>
   <div id="stage">
     <canvas id="belt" tabindex="0" role="button" aria-label="The PDLC: requests, changes and the paths that send work back. Press Enter to look at a bad one."></canvas>
+    <div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>
     <div class="in" id="gates"></div>
     <div id="band" aria-hidden="true"></div>
     <section class="in" id="you" aria-label="You, a gate in the PDLC">
@@ -235,7 +245,6 @@ svg.ico{width:13px;height:13px;flex:none}
   </div>
   <p class="note">Speed is only as safe as what checks it. A gate shows that a check exists, not that it is good. Illustration: every number is made up, and fixes depend on the team's setup. /assess is the assessment tool this toy draws on. <a href="./">AI Native Toolkit</a></p>
 </main>
-<div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>
 <div id="ghost" hidden></div>
 
 <script id="model">
@@ -296,30 +305,34 @@ const Line = (() => {
     const backlog = s.gates.refine ? 0 : rest * .5 * 2 / 8;          // sorting requests by hand
     return {hand, backlog, judge, loops: rest - hand - backlog, total};
   }
+  // share of what reaches an overloaded person that goes past unchecked, once the pile is full: arrivals beyond their checks
+  const waving = s => { const t = load(s).total; return t > 1 ? 1 - FULL / t : 0; };
   // share of not-the-right-change problems the person misses when they do look: the fuller the desk, the thinner the attention
   const missJudge = s => Math.min(.9, Math.max(0, load(s).total - 1) * .75);   // quality holds until overloaded
   // The person is a queue. Work arrives at their desk at one rate and they check it at another;
   // the pile between the two changes only by the difference, one piece at a time.
   //   fresh:   new requests a second, set by the speed
   //   arrive:  pieces reaching the person a second: fresh, less what the backlog drops, plus what loops back
-  //   serve:   pieces the person checks a second; busy for exactly their load, so FULL of the time at the
-  //            highest speed they can keep, and every check a gate takes off the desk raises it one speed step
+  //   serve:   pieces the person checks a second; up to the highest speed they can keep they are busy for exactly
+  //            their load, FULL of the time at that speed, and every check a gate takes off the desk raises it one
+  //            speed step; past it, juggling more than they can hold uses up the spare, and they check no more than
+  //            what arrives at the speed they can keep
   //   checked: what leaves the desk checked, one piece every 1/serve seconds while anything waits
   //   waved:   what arrives past a full pile (HOLD) and goes through unchecked: overload, a separate effect
   function flow(s){
     const total = load(s).total, e = expect(s);
-    const fresh = ARRIVE * rate(s), arrive = fresh * e.visits, serve = arrive / total;
+    const fresh = ARRIVE * rate(s), arrive = fresh * e.visits, serve = arrive * (total > 1 ? FULL : 1) / total;
     const checked = Math.min(arrive, serve);
     // expected pile: full while overloaded, otherwise what uneven arrivals leave waiting (a queue with a fixed check time)
     const pile = total >= 1 ? HOLD : Math.min(HOLD, total * total / (2 * (1 - total)));
     return {fresh, arrive, serve, checked, waved: arrive - checked, pile, checkTime: 1 / serve, wait: (pile + 1) / serve};
   }
   const rate = s => RATE[s.speed-1];
-  // the dial comes from the same flows as the live counts: good features reaching customers per minute of animation,
+  // the dial comes from the same flows as the live counts: checked good features reaching customers per minute of animation,
   // less one for each bad change that escapes
   function speedo(s){
     const e = expect(s), per = flow(s).fresh * 60;
-    return {good: per * Math.max(0, 1 - e.dropped - e.escaped), escaped: per * e.escaped};
+    return {good: per * Math.max(0, e.checkedGood - e.escaped), escaped: per * e.escaped};
   }
   // the scale on screen: good features a month in whole numbers, still a step up with every tool; made up like every other
   const perMonth = s => speedo(s).good / 7 * 4.3;
@@ -334,7 +347,7 @@ const Line = (() => {
     let missed = false;
     if (s.gates.refine) { const n = s.seen.refine = (s.seen.refine || 0) + 1; missed = n % 8 === 3; }   // the helper is not perfect
     else {
-      s.owed += Math.max(0, 1 - 1/load(s).total);
+      s.owed += waving(s);
       if (s.owed >= 1) { s.owed -= 1; missed = true; }     // too busy to look
       else { s.doubtB += missJudge(s); if (s.doubtB >= 1) { s.doubtB -= 1; missed = true; } }
     }
@@ -375,7 +388,7 @@ const Line = (() => {
   const tally = l => ({you: l.you, without: l.ai + l.gate, cust: l.cust});
   // expected outcomes for each new request at the current setting; waved is the share past a full pile in the long run
   function expect(s){
-    const waved = Math.max(0, 1 - 1/load(s).total), mj = missJudge(s);
+    const waved = waving(s), mj = missJudge(s);
     let escaped = 0, caught = 0, wrongPast = 0, tidied = 0, dropped = 0; const l = {ai:0, gate:0, you:0, cust:0};
     for (const kind of DECK){
       if (kind === 'ok') continue;
@@ -398,13 +411,15 @@ const Line = (() => {
     }
     l.cust = escaped;
     // visits to the person: every request not dropped, once more for each one sent back by the person or by customers
-    return {escaped, caught, wrongPast, tidied, dropped, loops: l, visits: 1 - dropped + l.you + l.cust};
+    // every request not dropped ships good once in the end; it counts only if the person checked it, which
+    // past a full pile happens for 1 - waved of what arrives, whatever its kind
+    return {escaped, caught, wrongPast, tidied, dropped, loops: l, visits: 1 - dropped + l.you + l.cust, checkedGood: (1 - dropped) * (1 - waved)};
   }
   // expected counts over n new requests, for the still picture
   function forecast(s,n){
     const e = expect(s), r = x => Math.round(x * n), l = {};
     for (const k in e.loops) l[k] = r(e.loops[k]);
-    return {shipped: r(1 - e.escaped - e.dropped), caught: r(e.caught), escaped: r(e.escaped), wrongPast: r(e.wrongPast), tidied: r(e.tidied), loops: l};
+    return {shipped: r(e.checkedGood), caught: r(e.caught), escaped: r(e.escaped), wrongPast: r(e.wrongPast), tidied: r(e.tidied), loops: l};
   }
   return {speedo, perMonth, WEEK, flow, expect, HOLD, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
 })();
@@ -854,7 +869,12 @@ function step(dt){
       toward(it, s.a, s.d, v*dt);
     } else if (it.state === 'go'){
       it.a += (it.waved ? v : v*DOWN)*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
-      if (it.a >= geo.end){ it.a = geo.end; it.waved = false; if (it.esc){ got.bad++; sendBack(it, 'cust'); } else { if (it.c.kind === 'ok') got.good++; it.state = 'done'; } counts(); }
+      if (it.a >= geo.end){
+        // only checked work counts as good shipped; work waved through shows only as an escape when it is bad
+        const waved = it.waved; it.a = geo.end; it.waved = false;
+        if (it.esc){ got.bad++; sendBack(it, 'cust'); } else { if (it.c.kind === 'ok' && !waved) got.good++; it.state = 'done'; }
+        counts();
+      }
     } else if (it.state === 'drop'){
       it.t += dt; it.d = -16 * Math.min(1, it.t*2.5);   // merged or closed: set aside
       if (it.t > .9) it.state = 'done';
