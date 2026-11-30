@@ -43,7 +43,8 @@ button{cursor:pointer}
 header{display:flex;justify-content:space-between;align-items:center;gap:8px}
 h1{font-family:var(--display);font-weight:800;font-size:18px;margin:0;white-space:nowrap}
 h1 span{font-weight:600;font-size:12.5px;color:var(--soft)}
-#speedo{display:grid;grid-template-columns:66px minmax(0,1fr) auto auto auto;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:2px 8px}
+#controls{border:1.5px solid var(--line);border-radius:10px;background:var(--panel);padding:2px 8px}
+#speedo{display:grid;grid-template-columns:66px minmax(0,1fr) auto auto auto;gap:8px;align-items:center}
 #dial{width:66px;height:37px}
 #ticks path{stroke:var(--line);stroke-width:7;fill:none}
 #ticks path.lit{stroke:var(--gate)}
@@ -117,8 +118,9 @@ svg.ico{width:13px;height:13px;flex:none}
 #judge small{display:block;font-size:10px;line-height:1.15;color:var(--soft)}
 #judge em{font-style:normal;white-space:nowrap;color:var(--judge);letter-spacing:1px;font-size:11px}
 #judge strong{color:var(--judge)}
-#customers{border-top:3px solid var(--ink);padding-top:1px}
+#customers{border:2px solid var(--ink);border-radius:10px;background:var(--panel);padding:2px 6px;display:flex;gap:6px;align-items:baseline;flex-wrap:wrap}
 #customers>strong{font-family:var(--display);font-size:12px;line-height:1.1}
+#customers>small{font-size:10px;line-height:1.15;color:var(--soft)}
 .counts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:10px;color:var(--soft);line-height:1.15;white-space:nowrap}
 .counts b{margin-right:3px;font-family:var(--display);font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.05}
 .counts .esc b{color:var(--bad)}
@@ -126,7 +128,7 @@ svg.ico{width:13px;height:13px;flex:none}
 #loops>span{display:block}
 #loops .counts b{display:inline-flex;align-items:center;gap:3px;font-size:14px}
 #loops svg{width:18px;height:8px;flex:none}
-#speedbox{display:grid;grid-template-columns:auto 1fr 70px;gap:10px;align-items:center}
+#speedbox{display:grid;grid-template-columns:auto 1fr 70px;gap:10px;align-items:center;border-top:1px solid var(--line)}
 #speedbox label{font-family:var(--display);font-weight:800}
 #speed{width:100%;height:28px;margin:0;accent-color:var(--gate)}
 #speedname{font-size:12.5px;text-align:right;transform-origin:right center}
@@ -162,9 +164,12 @@ svg.ico{width:13px;height:13px;flex:none}
   #you{grid-area:1/8/2/9;align-self:end;position:relative}
   #duties{grid-template-columns:1fr}
   #band{display:block;grid-area:2/1/3/10}
-  #loops{grid-area:3/1/4/7;align-self:start}
-  #customers{grid-area:3/8/4/10;align-self:start;justify-self:stretch;text-align:right}
-  #speedo{align-self:center;width:min(560px,100%);grid-template-columns:96px minmax(0,1fr) auto auto auto}
+  #loops{grid-area:3/1/4/10;align-self:start}
+  /* customers are an actor too: a card on the same row as you, at the end of the line */
+  #customers{grid-area:1/9/2/10;align-self:stretch;flex-direction:column;align-items:flex-start;gap:4px;padding:6px 8px}
+  #customers>strong{font-size:13px}
+  #controls{align-self:center;width:min(760px,100%)}
+  #speedo{grid-template-columns:96px minmax(0,1fr) auto auto auto}
   #dial{width:96px;height:54px}
   /* wide screens: the details open as a panel over the gate cards, above the line, so the line and your card stay in view */
   #stage>#sheet{grid-area:1/1/2/8;position:relative;left:auto;right:auto;bottom:auto;z-index:3;max-width:none;margin:0;max-height:none;overflow:auto;
@@ -210,12 +215,19 @@ svg.ico{width:13px;height:13px;flex:none}
 <body>
 <main id="app">
   <header><h1>PDLC<span>, product development life cycle</span></h1><button type="button" id="reset" class="close">Reset</button></header>
+  <div id="controls">
   <div id="speedo">
     <svg id="dial" viewBox="0 0 100 56" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M50 50L50 14"/><circle cx="50" cy="50" r="4"/></svg>
     <div id="dialtext"><b id="rate">0</b> <span>good features shipped a month</span><small>illustration</small></div>
     <div class="tally"><b id="c-shipped">0</b>good shipped</div>
     <div class="tally esc"><b id="c-escaped">0</b>bad escaped</div>
     <div class="tally"><b id="c-caught">0</b>bad caught</div>
+  </div>
+  <div id="speedbox">
+    <label for="speed">Speed</label>
+    <input id="speed" type="range" min="1" max="8" step="1" value="1">
+    <span id="speedname"></span>
+  </div>
   </div>
   <p id="coach" role="status"></p>
   <div id="stage">
@@ -235,7 +247,9 @@ svg.ico{width:13px;height:13px;flex:none}
       <div id="duties"></div>
       <button type="button" id="judge"></button>
     </section>
-    <div class="in" id="customers"><strong>To your customers</strong></div>
+    <section class="in" id="customers" aria-label="Customers, who get what passes you">
+      <strong>Customers</strong><small>Get what passes you. Send back what breaks.</small>
+    </section>
     <div class="in" id="loops">
       <span>Loops back, by who handled them</span>
       <div class="counts">
@@ -244,11 +258,6 @@ svg.ico{width:13px;height:13px;flex:none}
         <div><b><svg viewBox="0 0 26 8" aria-hidden="true"><path d="M2 4H24" style="stroke:var(--bad)" stroke-width="4" stroke-linecap="round" stroke-dasharray="0.1 7"/></svg><span id="l-cust">0</span></b>from customers</div>
       </div>
     </div>
-  </div>
-  <div id="speedbox">
-    <label for="speed">Speed</label>
-    <input id="speed" type="range" min="1" max="8" step="1" value="1">
-    <span id="speedname"></span>
   </div>
   <p class="note">Speed is only as safe as what checks it. A gate shows that a check exists, not that it is good. Illustration: every number is made up, and fixes depend on the team's setup. /assess is the assessment tool this toy draws on. <a href="./">AI Native Toolkit</a></p>
 </main>
@@ -335,11 +344,10 @@ const Line = (() => {
     return {fresh, arrive, serve, checked, waved: arrive - checked, pile, checkTime: 1 / serve, wait: (pile + 1) / serve};
   }
   const rate = s => RATE[s.speed-1];
-  // the dial comes from the same flows as the live counts: checked good features reaching customers per minute of animation,
-  // less one for each bad change that escapes
+  // the dial comes from the same flows as the live tally: checked good features reaching customers per minute of animation
   function speedo(s){
     const e = expect(s), per = flow(s).fresh * 60;
-    return {good: per * Math.max(0, e.checkedGood - e.escaped), escaped: per * e.escaped};
+    return {good: per * e.checkedGood, escaped: per * e.escaped};
   }
   // the scale on screen: good features a month in whole numbers, still a step up with every tool; made up like every other
   const perMonth = s => speedo(s).good / 7 * 4.3;
@@ -396,7 +404,7 @@ const Line = (() => {
   // expected outcomes for each new request at the current setting; waved is the share past a full pile in the long run
   function expect(s){
     const waved = waving(s), mj = missJudge(s);
-    let escaped = 0, caught = 0, wrongPast = 0, tidied = 0, dropped = 0; const l = {ai:0, gate:0, you:0, cust:0};
+    let escaped = 0, caught = 0, wrongPast = 0, tidied = 0, dropped = 0, closed = 0; const l = {ai:0, gate:0, you:0, cust:0};
     for (const kind of DECK){
       if (kind === 'ok') continue;
       const one = 1 / DECK.length;
@@ -404,7 +412,7 @@ const Line = (() => {
         const slip = s.gates.refine ? 1/8 : waved + (1 - waved) * mj;
         const built = one * slip, past = built * (waved + (1 - waved) * mj);
         tidied += one - built;
-        if (kind === 'dup' || kind === 'done') dropped += one - built;
+        if (kind === 'dup' || kind === 'done') { dropped += one - built; closed += built; }   // built, sent back, then closed
         wrongPast += past; escaped += past; caught += built - past; l.you += built - past;
         continue;
       }
@@ -418,9 +426,11 @@ const Line = (() => {
     }
     l.cust = escaped;
     // visits to the person: every request not dropped, once more for each one sent back by the person or by customers
-    // every request not dropped ships good once in the end; it counts only if the person checked it, which
-    // past a full pile happens for 1 - waved of what arrives, whatever its kind
-    return {escaped, caught, wrongPast, tidied, dropped, loops: l, visits: 1 - dropped + l.you + l.cust, checkedGood: (1 - dropped) * (1 - waved)};
+    // every request that is new work ships good once in the end; a duplicate or finished one never does, even when it
+    // is built by mistake: sent back, it is closed at the backlog. A good change counts only if the person checked it,
+    // which past a full pile happens for 1 - waved of what arrives, whatever its kind
+    const newWork = 1 - share('dup') - share('done');
+    return {escaped, caught, wrongPast, tidied, dropped, loops: l, visits: 1 - dropped - closed + l.you + l.cust, checkedGood: newWork * (1 - waved)};
   }
   // expected counts over n new requests, for the still picture
   function forecast(s,n){
@@ -778,7 +788,7 @@ function measure(){
   ctx.setTransform(dpr*zoom,0,0,dpr*zoom,0,0);
   const mid = el => { const r = rel(el); return wide ? r.left + r.width/2 : r.top + r.height/2; };
   const gates = {}; for (const k of Line.DUTIES) gates[k] = mid($('gate-'+k));
-  const end = wide ? st.width - 30 : mid($('customers'));
+  const end = mid($('customers'));   // the line ends at the customers' card
   // on a phone the person stands low in their card, leaving room above for the stack
   const you = rel($('you'));
   const desk = wide ? mid($('you')) : you.top + you.height * .72;
@@ -819,6 +829,11 @@ function toward(it, a, d, dist){
 }
 const resubmit = (it, at = geo.from) => Object.assign(it, make(Line.fixed(), at), {path:null, esc:false, sorted: at >= geo.from});
 
+// back at the backlog, a duplicate or finished request that was built by mistake is closed; anything else goes round again
+function closeOrResubmit(it){
+  if (it.c.kind === 'wrong' && (it.c.req === 'dup' || it.c.req === 'done')){ it.state = 'drop'; it.t = 0; it.a = geo.backlog; it.path = null; it.esc = false; return; }
+  resubmit(it, it.a);
+}
 // a request reaches the backlog station and is sorted, by you or by the helper
 function sort(it){
   it.sorted = true;
@@ -893,7 +908,7 @@ function step(dt){
       it.t += dt; it.d = -16 * Math.min(1, it.t*2.5);   // merged or closed: set aside
       if (it.t > .9) it.state = 'done';
     } else if (it.state === 'back'){
-      if (toward(it, it.way[0][0], it.way[0][1], v*1.4*dt)){ it.way.shift(); if (!it.way.length) resubmit(it, it.a); }
+      if (toward(it, it.way[0][0], it.way[0][1], v*1.4*dt)){ it.way.shift(); if (!it.way.length) closeOrResubmit(it); }
     } else if (it.state === 'self'){
       // once round the AI's own loop, then out as a fixed change
       it.t += dt/.7;
@@ -1029,8 +1044,26 @@ function mark(it){
   if (it.path === 'you'){ ctx.strokeStyle = colours.ink; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(0,0,10,0,7); ctx.stroke(); }
   ctx.restore();
 }
+// a sequence diagram: each actor has a lifeline, and the work between them is a message along the line, in order
+function lifelines(){
+  const at = [geo.backlog, geo.from, ...Line.KINDS.slice(1).map(k => geo.gates[k]), geo.desk, geo.end];
+  ctx.strokeStyle = colours.line; ctx.lineWidth = 1; ctx.setLineDash([2,5]);
+  for (const a of at) stroke([[a, -30], [a, geo.lane.cust + 10]]);
+  ctx.setLineDash([]);
+  const g = geo.gates, mid = (x, y) => (x + y) / 2;
+  const said = [['1 request', mid(geo.backlog, geo.from)], ['2 change', mid(geo.from, g.tests)], ['3 through the gates', mid(g.lint, g.read)],
+    ['4 to you', mid(g.asked, geo.desk) - 20], ['5 shipped', mid(geo.desk, geo.end)]];
+  ctx.font = 'italic 10px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const bg = getComputedStyle(document.body).backgroundColor;
+  for (const [t, a] of said){
+    const text = t + ' \u2192', w = ctx.measureText(text).width + 6, [x, y] = xy(a, -24);
+    ctx.fillStyle = bg; ctx.fillRect(x - w/2, y - 6, w, 12);   // the message reads over any lifeline behind it
+    ctx.fillStyle = colours.soft; ctx.fillText(text, x, y);
+  }
+}
 function draw(time){
   ctx.clearRect(0,0,geo.w,geo.h);
+  if (wide) lifelines();
   ctx.fillStyle = colours.belt; box(geo.backlog - 16, geo.end, -9, 9, 9);
   ctx.strokeStyle = colours.soft; ctx.lineWidth = 1; ctx.setLineDash([3,9]);
   ctx.lineDashOffset = -(time * pxPerSecond()) % 12;
@@ -1083,7 +1116,7 @@ function draw(time){
   ctx.fillText('AI', ...xy(geo.from,0));
   if (wide){
     ctx.font = '700 12px "Atkinson Hyperlegible",system-ui';
-    ctx.fillText('You', ...xy(geo.desk,-24)); ctx.fillText('Backlog', ...xy(geo.backlog,-24)); ctx.textAlign = 'right'; ctx.fillText('Customers', ...xy(geo.end+28,-24));
+    ctx.fillText('You', ...xy(geo.desk,-24)); ctx.fillText('Backlog', ...xy(geo.backlog,-24)); ctx.fillText('Customers', ...xy(geo.end,-24));
   }
   if (waveT > 0){ ctx.strokeStyle = colours.ink; ctx.lineWidth = 2; const [x,y] = xy(geo.desk+14, -6); for (const r of [6,11]){ ctx.beginPath(); ctx.arc(x,y,r,.2,1.9); ctx.stroke(); } }
 }

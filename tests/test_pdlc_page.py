@@ -137,7 +137,9 @@ def test_only_checked_work_counts_as_good_shipped() -> None:
     # waved-through work never raises the dial or the live tally; past the speed the person can keep they check
     # no more than at that speed, so turning the speed up cannot raise the dial
     assert "if (it.c.kind === 'ok' && !waved) got.good++;" in page
-    assert "return {good: per * Math.max(0, e.checkedGood - e.escaped), escaped: per * e.escaped};" in page
+    assert "return {good: per * e.checkedGood, escaped: per * e.escaped};" in page
+    # a duplicate or finished request built by mistake is closed when it comes back, never shipped as a feature
+    assert "if (it.c.kind === 'wrong' && (it.c.req === 'dup' || it.c.req === 'done')){ it.state = 'drop';" in page
     assert "serve = arrive * (total > 1 ? FULL : 1) / total;" in page
 
 
@@ -154,3 +156,20 @@ def test_wide_screens_scale_to_fit_the_window_and_redraw_sharp() -> None:
     assert "transform:scale(var(--k,1));transform-origin:0 0" in page
     # the drawing is redrawn at the pixel density times the scale, so it never stretches a smaller bitmap
     assert "ctx.setTransform(dpr*zoom,0,0,dpr*zoom,0,0);" in page
+
+
+def test_speed_and_what_it_ships_sit_in_one_control_block() -> None:
+    page = _page()
+    block = page.split('<div id="controls">', 1)[1].split('<p id="coach"', 1)[0]
+    for part in ('id="dial"', '<b id="c-shipped">0</b>good shipped', 'id="speed" type="range"'):
+        assert part in block
+    assert page.count('id="speedbox"') == 1
+
+
+def test_the_line_reads_as_a_sequence_of_actors_with_customers_beside_you() -> None:
+    page = _page()
+    assert '<section class="in" id="customers" aria-label="Customers, who get what passes you">' in page
+    assert "#customers{grid-area:1/9/2/10;" in page  # the same row as your card on wide screens
+    assert "function lifelines()" in page
+    for message in ("'1 request'", "'2 change'", "'3 through the gates'", "'4 to you'", "'5 shipped'"):
+        assert message in page
