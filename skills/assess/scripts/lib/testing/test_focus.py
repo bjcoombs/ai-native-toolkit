@@ -122,7 +122,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from lib.skill_script_tests import counts_as_test, is_test_file
+from lib.skill_script_tests import body_defines_test, counts_as_test, is_test_file
 from lib.testing.sibling_tests import (
     TestIndex,
     build_test_index,
@@ -278,12 +278,13 @@ def _is_test_file(path: str, root: Path | None) -> bool:
     ``tests``/``test`` folder is a test whatever its name (``tests/helpers.py``, and
     so also a package named ``test``), elsewhere a test-named file is one only when
     it defines a test, so a library module such as
-    ``lib/testing/test_focus.py`` is source. That check reads a file under a
-    ``TEST_DATA_DIRS`` folder (``data/``, ``fixtures/``) as data, but ``data`` is
-    also a common package name, so there the body decides: ``app/data/test_loader.py``
-    with a ``def test_`` is a test, ``ml/data/test_split.py`` without one is source.
-    Other spellings (``FooTest.java``, ``baz_spec.rb``, ``__tests__/``) are decided
-    by ``is_test_path``. Without ``root`` the name decides and nothing is read."""
+    ``lib/testing/test_focus.py`` is source. Any other name ``is_test_path`` reads
+    as a test (``test_utils.ts``, ``foo_spec.ts``, ``ABTest.py``, a test name under
+    a ``data/`` package, which that check reads as test data) is decided by the
+    same body patterns (``body_defines_test``) when its suffix has one, so a helper
+    that defines no test is source in every language. Spellings with no body
+    pattern (``FooTest.java``, ``baz_spec.rb``) are tests by
+    name, as is any file under ``__tests__/``. Without ``root`` the name decides and nothing is read."""
     rel = PurePosixPath(path)
     if rel.name.endswith("_test.go"):
         return True
@@ -291,11 +292,10 @@ def _is_test_file(path: str, root: Path | None) -> bool:
         return root is None or counts_as_test(root / path, rel)
     if not is_test_path(path):
         return False
-    name = PurePosixPath(rel.name)
-    if root is None or not is_test_file(name):
-        return True
-    # A test-named file under a test-data folder: drop the folders so the body decides.
-    return counts_as_test(root / path, name)
+    if root is None or "__tests__" in rel.parts[:-1]:
+        return True  # no file to read, or a test folder by convention
+    defines = body_defines_test(root / path, rel)
+    return True if defines is None else defines
 
 
 def _classify(

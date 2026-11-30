@@ -602,3 +602,20 @@ def test_real_test_in_a_data_package_gives_no_row(tmp_path: Path) -> None:
     block = compute_test_focus(["internal/data/repo_test.go", "app/data/test_loader.py",
                                 "app/data/loader.py"], None, None, repo_root=tmp_path)
     assert [e["path"] for e in block["entries"]] == ["app/data/loader.py"]
+
+
+def test_test_shaped_helper_is_source_in_every_language(tmp_path: Path) -> None:
+    """#1782 review: a name ``is_test_path`` reads as a test but the skill-script-
+    tests check does not know is decided by the body where a pattern covers the
+    suffix, so a helper keeps its row in TypeScript as it does in Python; a name
+    with no body pattern (``FooTest.java``) stays a test by name."""
+    _write(tmp_path, "src/test_utils.ts", "export const x = 1\n")
+    _write(tmp_path, "src/foo_spec.ts", "export const y = 2\n")
+    _write(tmp_path, "src/ABTest.py", "def pick():\n    pass\n")
+    _write(tmp_path, "src/bar_spec.ts", "describe('bar', () => {})\n")
+    _write(tmp_path, "src/FooTest.java", "class FooTest {}\n")
+    hot = ["src/test_utils.ts", "src/foo_spec.ts", "src/ABTest.py", "src/bar_spec.ts",
+           "src/FooTest.java"]
+    block = compute_test_focus(hot, None, None, repo_root=tmp_path)
+    assert sorted(e["path"] for e in block["entries"]) == [
+        "src/ABTest.py", "src/foo_spec.ts", "src/test_utils.ts"]
