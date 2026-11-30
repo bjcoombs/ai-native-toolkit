@@ -76,10 +76,15 @@ jobs:
 
       # Scores come from the same mutants/**/*.meta parser /assess uses for its
       # opt-in mutation pass, so CI and the report count mutants identically.
+      # A run with no mutant records has no score and fails here: green must
+      # mean mutants were tested. pipefail keeps the exit past tee, since the
+      # default bash -e has none (tests/test_mutation_workflow.py pins both).
       - name: Report score per module
         if: ${{ !cancelled() }}
         run: |
-          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          set -o pipefail
+          rc=0
+          python3 - <<'PY' | tee -a "$GITHUB_STEP_SUMMARY" || rc=$?
           import sys
           from pathlib import Path
           sys.path.insert(0, "scripts")
@@ -94,9 +99,16 @@ jobs:
           t = sum(r["total"] for r in rows)
           print(f"| **all** | {k} | {t - k} | {k / t:.1%} |" if t
                 else "| **all** | 0 | 0 | no mutant records |")
+          sys.exit(0 if t else 3)  # 3: no records; any other code is the script failing
           PY
           uv run --locked --with mutmut==3.8.0 mutmut results \
             > mutmut-results.txt || true
+          if [ "$rc" -eq 3 ]; then
+            echo "::error::no mutant records under mutants/: this run tested no mutant, so it has no score"
+          elif [ "$rc" -ne 0 ]; then
+            echo "::error::the score report failed (exit $rc)"
+          fi
+          exit "$rc"
         working-directory: skills/assess
 
       - name: Upload mutmut results
