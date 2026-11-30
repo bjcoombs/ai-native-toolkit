@@ -332,17 +332,17 @@ def test_no_repo_root_keeps_unknown_no_coverage() -> None:
 def test_sibling_test_fallback_hyphenated_stem_and_test_files(tmp_path: Path) -> None:
     """A hyphenated script matches its underscore test name (this repo's
     complexity-treemap.py -> tests/test_complexity_treemap.py), and a hot file
-    that is itself a test is test evidence, never 'no test found'."""
+    that is itself a test gives no row (#1782)."""
     for rel in ("skills/assess/scripts/complexity-treemap.py",
-                "skills/assess/tests/test_complexity_treemap.py",
-                "src/a.test.ts", "web/__tests__/b.js"):
+                "skills/assess/tests/test_complexity_treemap.py", "web/__tests__/b.js"):
         _touch(tmp_path, rel)
+    _write(tmp_path, "src/a.test.ts", "it('a', () => {})\n")
     hot = ["skills/assess/scripts/complexity-treemap.py",
            "skills/assess/tests/test_complexity_treemap.py",
            "src/a.test.ts", "web/__tests__/b.js"]
     block = compute_test_focus(hot, None, None, repo_root=tmp_path)
     by_path = {e["path"]: e["test_signal"] for e in block["entries"]}
-    assert by_path == {path: "sibling_test_only" for path in hot}
+    assert by_path == {hot[0]: "sibling_test_only"}
 
 
 def test_flat_tests_tree_does_not_credit_every_same_named_file(tmp_path: Path) -> None:
@@ -386,7 +386,7 @@ def test_flat_tests_tree_bounded_to_package_depth(tmp_path: Path) -> None:
 def test_sibling_test_fallback_jvm_ruby_and_dotnet_spellings(tmp_path: Path) -> None:
     """The focus signal reads the shared convention list, so JUnit / XCTest /
     RSpec spellings credit a file, a Ruby spec/ mirror tree credits it, and a hot
-    file that is itself a ``_spec`` / ``Test`` file is test evidence."""
+    file that is itself a ``_spec`` / ``Test`` file gives no row (#1782)."""
     for rel in ("src/Foo.java", "src/FooTest.java",
                 "src/Bar.cs", "src/BarTests.cs",
                 "lib/baz.rb", "lib/baz_spec.rb",
@@ -397,7 +397,7 @@ def test_sibling_test_fallback_jvm_ruby_and_dotnet_spellings(tmp_path: Path) -> 
            "lib/quux_spec.rb", "src/CorgeTest.kt"]
     block = compute_test_focus(hot, None, None, repo_root=tmp_path)
     by_path = {e["path"]: e["test_signal"] for e in block["entries"]}
-    assert by_path == {path: "sibling_test_only" for path in hot}
+    assert by_path == {path: "sibling_test_only" for path in hot[:4]}
 
 
 def test_sibling_test_fallback_with_partial_coverage_report(tmp_path: Path) -> None:
@@ -446,41 +446,34 @@ def test_mutation_scope_keeps_only_entries_with_test_evidence(tmp_path: Path) ->
     assert mutation_scope({"entries": "bad"}) == []
 
 
-def test_mutation_scope_excludes_hot_file_that_is_itself_a_test(tmp_path: Path) -> None:
-    """A hot test file counts as its own test (sibling_test_only, never
-    unsupported) and keeps its table row, but nothing tests it, so mutating it
-    measures nothing: it never enters the mutation scope."""
-    for rel in ("src/a.py", "src/test_a.py", "web/b.ts", "web/b.test.ts",
-                "web/__tests__/c.ts"):
+def test_mutation_scope_never_holds_a_hot_test_file(tmp_path: Path) -> None:
+    """Nothing tests a test file, so mutating it measures nothing: a hot test
+    file gives no row (#1782) and so never enters the mutation scope, while a
+    library module named like a test that defines none is source and does."""
+    for rel in ("src/a.py", "web/b.ts", "web/__tests__/c.ts"):
         _touch(tmp_path, rel)
-    hot = ["src/test_a.py", "web/b.test.ts", "web/__tests__/c.ts", "src/a.py", "web/b.ts"]
+    _write(tmp_path, "src/test_a.py", "def test_a():\n    pass\n")
+    _write(tmp_path, "web/b.test.ts", "it('b', () => {})\n")
+    _write(tmp_path, "lib/test_focus.py", "def rank():\n    pass\n")
+    _write(tmp_path, "tests/test_test_focus.py", "def test_rank():\n    pass\n")
+    hot = ["src/test_a.py", "web/b.test.ts", "web/__tests__/c.ts", "src/a.py", "web/b.ts",
+           "lib/test_focus.py"]
     block = compute_test_focus(hot, None, None, repo_root=tmp_path)
     by_path = {e["path"]: e["test_signal"] for e in block["entries"]}
-    assert by_path == {path: "sibling_test_only" for path in hot}
-    assert mutation_scope(block) == ["src/a.py", "web/b.ts"]
-    hollow = {"entries": [
-        {"path": "tests/test_x.py", "test_signal": "covered_but_hollow"},
-        {"path": "x.py", "test_signal": "covered_but_hollow"},
-    ]}
-    assert mutation_scope(hollow) == ["x.py"]
+    assert by_path == {path: "sibling_test_only" for path in hot[3:]}
+    assert mutation_scope(block) == ["src/a.py", "web/b.ts", "lib/test_focus.py"]
 
 
-def test_skill_md_mutation_scope_jq_mirrors_test_path_rule() -> None:
-    """SKILL.md Step 2d re-derives the mutation scope in jq; its test-file regex
-    must stay the same pattern as ``sibling_tests.IS_TEST_RE`` so the offer and
-    the core never disagree about which hot files are tests."""
-    from lib.testing.sibling_tests import IS_TEST_RE
-
+def test_skill_md_mutation_scope_jq_matches_the_core() -> None:
+    """SKILL.md Step 2d re-derives the mutation scope in jq: the signals with
+    test evidence and the mutable suffixes, and no test-file filter, because the
+    block carries no test file (#1782)."""
     skill = (Path(__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8")
     focus_line = next(line for line in skill.splitlines() if line.startswith("FOCUS_FILES="))
-    assert IS_TEST_RE.pattern.replace("\\", "\\\\") in focus_line
-    assert '"__tests__"' in focus_line
-    assert 'endswith(".bats")' in focus_line
+    assert '.test_signal == "covered_but_hollow" or .test_signal == "sibling_test_only"' in focus_line
+    assert "__tests__" not in focus_line
     alternation = "py|tsx?|jsx?|go|rs"
     assert f'select(test("\\\\.({alternation})$"))' in focus_line
-    expanded = {f".{s}" for alt in alternation.split("|")
-                for s in ([alt[:-1], alt[:-2]] if alt.endswith("?") else [alt])}
-    assert expanded == set(MUTABLE_SUFFIXES)
 
 
 def test_mutable_suffixes_match_the_mutation_tool_table() -> None:
@@ -501,3 +494,61 @@ def test_mutation_scope_skips_credited_files_no_tool_can_mutate(tmp_path: Path) 
     assert signals == {"scripts/run.sh": "sibling_test_only",
                        "pkg/a.py": "sibling_test_only"}
     assert mutation_scope(block) == ["pkg/a.py"]
+
+
+# ── a hot test file gives no row (#1782) ──────────────────────────────────────
+
+def _write(root: Path, rel: str, text: str) -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding="utf-8")
+
+
+def test_hot_test_file_gives_no_row_and_source_rows_are_unchanged(tmp_path: Path) -> None:
+    """#1782: a hot file that is itself a test is not a focus target - "test file
+    present, coverage unmeasured: measure coverage" cannot be acted on for a test.
+    The source rows keep the signal and risk band their hotspot position gives,
+    as if the test file were not there. A library module named like a test that
+    defines none (``pkg/testing/test_focus.py``) is source by
+    ``skill_script_tests.counts_as_test`` and keeps its row."""
+    _write(tmp_path, "src/core.py", "def run():\n    return 1\n")
+    _write(tmp_path, "tests/test_core.py", "def test_run():\n    assert True\n")
+    _write(tmp_path, "src/helper.py", "x = 1\n")
+    _write(tmp_path, "web/view.test.ts", "it('renders', () => {})\n")
+    _write(tmp_path, "pkg/testing/test_focus.py", '"""Ranks test work."""\ndef rank():\n    pass\n')
+    _write(tmp_path, "tests/conftest_helpers.py", "x = 1\n")
+    hot = ["tests/test_core.py", "src/core.py", "web/view.test.ts", "src/helper.py",
+           "pkg/testing/test_focus.py", "tests/conftest_helpers.py"]
+    block = compute_test_focus(hot, None, None, repo_root=tmp_path)
+    got = {e["path"]: (e["risk_band"], e["test_signal"]) for e in block["entries"]}
+    assert got == {
+        "src/core.py": ("high", "sibling_test_only"),
+        "src/helper.py": ("medium", "unsupported"),
+        # The hotspot-page resolver still reads the test-like name as its own test file.
+        "pkg/testing/test_focus.py": ("medium", "sibling_test_only"),
+    }
+    assert block["total_focus_targets"] == 3
+    # Source rows are the rows the same hotspot list gives with the tests left in place.
+    sources = [p for p in hot if p in got]
+    alone = compute_test_focus([{"path": p} if p in sources else {} for p in hot],
+                               None, None, repo_root=tmp_path)
+    assert alone["entries"] == block["entries"]
+
+
+def test_hot_test_file_gives_no_row_under_a_coverage_report(tmp_path: Path) -> None:
+    """With a report, a hot test file the report omits or records at 0 is not a
+    no_covering_test row either: nothing tests a test file."""
+    _write(tmp_path, "src/core.py", "def run():\n    return 1\n")
+    _write(tmp_path, "tests/test_core.py", "def test_run():\n    assert True\n")
+    block = compute_test_focus(["tests/test_core.py", "src/core.py"],
+                               _coverage({"src/core.py": 0.0}), _empty_heuristics(),
+                               repo_root=tmp_path)
+    assert [e["path"] for e in block["entries"]] == ["src/core.py"]
+
+
+def test_hot_test_file_gives_no_row_without_repo_root() -> None:
+    """Without ``repo_root`` there is no file to read, so the name decides, as
+    ``counts_as_test`` does for an unreadable file; no file I/O is done."""
+    block = compute_test_focus(["tests/test_core.py", "src/core.py", "src/a.test.ts"],
+                               None, None)
+    assert [(e["path"], e["risk_band"]) for e in block["entries"]] == [("src/core.py", "high")]

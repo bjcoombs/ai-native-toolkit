@@ -49,26 +49,36 @@ a test outside the skill folder names it, by the skill-script-tests check's
 ``skills/reposync/scripts/reposync.sh`` here as it does there. The evidence is a
 file's existence, so the core never spells it as coverage.
 
+A hot file that is itself a test gives no row (#1782) and stays in the hotspot
+list: nothing tests a test file, so "measure coverage" or "add tests" for it
+cannot be acted on. ``_is_test_file`` decides with
+`lib.skill_script_tests.counts_as_test` (#1781), so a library module named like a
+test that defines none (``lib/testing/test_focus.py``) is source and keeps its
+row; a name only that check does not know (``FooTest.java``, ``__tests__/``)
+falls back to `sibling_tests.is_test_path`. Without ``repo_root`` the name alone
+decides, as ``counts_as_test`` does for an unreadable file. The other rows keep
+the risk band their hotspot position gives.
+
 Mutation scope: `mutation_scope` takes the paths of the entries that carry test
 evidence (``covered_but_hollow``, ``sibling_test_only``). Mutating a file with no
 test yields all survivors and measures the missing test, not an existing one's
 strength, so ``unsupported`` / ``no_covering_test`` / ``unknown_no_coverage``
-entries stay in the table but out of the mutation pass. A hot file that is
-itself a test (`sibling_tests.is_test_path`) keeps its ``sibling_test_only`` row
-but never enters the scope: nothing tests a test file, so mutating it measures
-nothing and would come back as an ``untrusted_hotspot``.
+entries stay in the table but out of the mutation pass. The block holds no test
+file, so the scope needs no test filter of its own.
 
 Honest degradation is the hard contract: ``coverage_data is None`` never yields
 ``covered_clean`` for an untested file and records ``coverage_present: False``.
 A risky file we know nothing about is surfaced, not silently blessed as clean.
 
-Inward-only imports: stdlib and `lib.testing.sibling_tests`; imported by the orchestrator
+Inward-only imports: stdlib, `lib.testing.sibling_tests` and
+`lib.skill_script_tests`; imported by the orchestrator
 (`assess_core.py`), never importing one itself.
 
 Cross-joins four inputs - the hotspot risk band (position in
 `complexity_stats.top_hotspots`), the parsed coverage report, the
 `test_pressure` cheap heuristics, and an optional `repo_root` - into one ranked
-focus list. `compute_test_focus` classifies each top-10 hot file
+focus list. `compute_test_focus` skips a top-10 hot file that is itself a test
+(#1782) and classifies each other
 (`no_covering_test` / `covered_but_hollow` / `covered_clean` /
 `unknown_no_coverage` / `unsupported` / `sibling_test_only`), filters out
 `covered_clean`, and ranks by risk band then signal severity (less tested ranks
@@ -88,9 +98,8 @@ in as `index` (`assess_core` hands over the one its hotspot pages built); import
 orchestrator. This block is the SINGLE source both the report focus table and
 the mutation offer consume. The mutation scope is `mutation_scope(block)`: the
 entries with test evidence (`covered_but_hollow`, `sibling_test_only`) in ranked
-order, minus any hot file that is itself a test (`sibling_tests.is_test_path`),
-so neither a file with no test nor a test file heads the mutation pass and comes
-back as an `untrusted_hotspot` for tests that do not exist, and limited to
+order, so a file with no test never heads the mutation pass and comes back as an
+`untrusted_hotspot` for tests that do not exist, and limited to
 `MUTABLE_SUFFIXES` (the suffixes a mutation tool handles), so a credited `.sh`
 does not push a mutable file out of the capped pass; `assess_core --opt-in-mutation`
 and the SKILL.md Step 2d `jq` both apply it. Add cases in
@@ -101,9 +110,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
+from lib.skill_script_tests import counts_as_test, is_test_file
 from lib.testing.sibling_tests import (
     TestIndex,
     build_test_index,
@@ -151,10 +161,9 @@ _ACTION_BY_SIGNAL = {
 }
 
 # Signals whose file has test evidence - the only entries a mutation pass can
-# say anything about. Kept in ranked order by `mutation_scope`, which also drops
-# any hot file that is itself a test: it counts as its own test (so it reads
-# ``sibling_test_only``, never ``unsupported``), but no test exercises it, so
-# mutating it measures nothing.
+# say anything about. Kept in ranked order by `mutation_scope`. A hot file that
+# is itself a test never reaches the block (`_is_test_file`), so the scope needs
+# no test filter.
 MUTATION_SCOPE_SIGNALS = frozenset({"covered_but_hollow", "sibling_test_only"})
 # Suffixes some mutation tool in ``lib.test_pressure.mutation`` can mutate
 # (stryker, mutmut, gremlins, cargo-mutants). A credited file in another
@@ -250,6 +259,19 @@ def _hollow_kinds(path: str, cheap_heuristics: dict[str, Any]) -> list[str]:
                 kinds.append(bucket)
                 break
     return kinds
+
+
+def _is_test_file(path: str, root: Path | None) -> bool:
+    """True when a hot file is itself a test (#1782). A name the skill-script-tests
+    check knows is decided by its ``counts_as_test`` (#1781): under a ``tests``
+    folder it is a test, elsewhere only when it defines one, so a library module
+    such as ``lib/testing/test_focus.py`` is source. Other test spellings
+    (``FooTest.java``, ``baz_spec.rb``, ``__tests__/``) fall back to
+    ``is_test_path``. Without ``root`` the name decides and nothing is read."""
+    rel = PurePosixPath(path)
+    if not is_test_file(rel):
+        return is_test_path(path)
+    return root is None or counts_as_test(root / path, rel)
 
 
 def _classify(
@@ -351,8 +373,8 @@ def compute_test_focus(
         if band is None:
             break  # past the top 10 - no longer a hotspot
         path = _entry_path(item)
-        if path is None:
-            continue
+        if path is None or _is_test_file(path, root):
+            continue  # a test file is no focus target; it keeps its hotspot band
         signal, kinds = _classify(
             path, coverage_present, coverage_data, heuristics,
             root, shared_names, get_index,
@@ -387,7 +409,7 @@ def compute_test_focus(
 def mutation_scope(test_focus: Any) -> list[str]:
     """Paths the bounded mutation pass should mutate, in ranked order: the
     ``test_focus`` entries whose signal is in ``MUTATION_SCOPE_SIGNALS`` (the
-    file has test evidence), minus any path that is itself a test file. Accepts
+    file has test evidence). The block carries no test file. Accepts
     the block dict or its ``entries`` list; anything malformed yields ``[]``.
     Only paths with a :data:`MUTABLE_SUFFIXES` suffix are kept."""
     entries = test_focus.get("entries") if isinstance(test_focus, dict) else test_focus
@@ -397,6 +419,5 @@ def mutation_scope(test_focus: Any) -> list[str]:
         e["path"] for e in entries
         if isinstance(e, dict) and isinstance(e.get("path"), str) and e["path"]
         and e.get("test_signal") in MUTATION_SCOPE_SIGNALS
-        and not is_test_path(e["path"])
         and Path(e["path"]).suffix in MUTABLE_SUFFIXES
     ]
