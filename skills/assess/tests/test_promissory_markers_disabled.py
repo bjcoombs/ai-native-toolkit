@@ -117,6 +117,9 @@ def test_skipif_is_conditional_and_bare_markers_count(tmp_path: Path) -> None:
     ("@pytest.mark.xfail(strict=True)", True),
     ("pytest.xfail('x')", True),
     ("pytest.skip('x')", False),
+    ("@unittest.skip('x')", True),
+    ("@unittest.skipIf(cond, 'x')", False),
+    ("@unittest.skipUnless(cond, 'x')", False),
     ("xfail when the token is unset", False),
     ("@pytest.mark.xfailing", False),
 ])

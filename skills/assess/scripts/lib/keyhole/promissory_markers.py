@@ -113,11 +113,12 @@ FAMILY_PATTERNS = {
     "deprecation": r"@[Dd]eprecated\b|\bDEPRECATED\b",
     "suppression": "|".join(leader + token for leader, token in SUPPRESSION_DIRECTIVES),
     "disabled_test": (
-        # The bare marker only: a conditional ``skipif`` still runs the test
+        # The bare marker only: a conditional ``skipif`` (or unittest's
+        # ``skipIf`` / ``skipUnless``) still runs the test
         # where it holds, and ``xfail`` in a sentence is prose (#1748). A
         # ``pytest.skip(`` call stays uncounted. ``\b``, not a lookahead: rg's
         # default engine has no lookaround.
-        r"pytest\.mark\.skip\b|@unittest\.skip|mark\.xfail\b|pytest\.xfail\(|"
+        r"pytest\.mark\.skip\b|@unittest\.skip\b|mark\.xfail\b|pytest\.xfail\(|"
         r"\b(it|test|describe|xit|xdescribe)\.skip\(|"
         r"t\.Skip\(|@Disabled\b|@Ignore\b|"
         r"\bskip:\s*(true|')"  # Dart test() / Playwright fixme param

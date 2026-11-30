@@ -62,7 +62,8 @@ Feeds the `unactioned_intent` derived finding, the hotspot pages' marker-debt
 sentence, and the Layer 3/5/8 erosion rules. Prose files (`.md`, `.mdx`,
 `.markdown`, `.rst`, `.txt`, `.adoc`, `.asciidoc`) count a todo or deprecation
 whole-line and carry no suppression or disabled-test family. The disabled-test
-family counts a test switched off: `@pytest.mark.skip`, `mark.xfail` and a
-`pytest.xfail(` call, never a conditional `@pytest.mark.skipif` or a
+family counts a test switched off: `@pytest.mark.skip`, `@unittest.skip`,
+`mark.xfail` and a `pytest.xfail(` call, never a conditional `@pytest.mark.skipif`,
+`@unittest.skipIf`, `@unittest.skipUnless` or a
 `pytest.skip(` call (#1748). New ecosystem marker syntaxes need a
 fixture in `tests/test_promissory_markers.py` - absence is a silent miss.
