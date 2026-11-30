@@ -19,12 +19,14 @@ The caller (e.g. `semantic-compress`) owns deriving and confirming the transfer 
 
 A single run per version cannot tell a lost behaviour from runner-to-runner variation: a runner on a long document leaves a different detail out each time, so one original run against one candidate run reads "regressed" even when the two documents are identical. On the #1764 split, an unchanged copy compared with the original that way read `candidate-regressed` in 4 of 6 cases. The method therefore runs each version several times, runs a **control** (a byte-identical copy of the original) the same way, judges blind, and counts a loss only when it outlasts the control's noise.
 
+`<plugin-root>` below is the directory holding the plugin's `skills/`; from inside the loaded skill it is `${CLAUDE_SKILL_DIR}/../..`.
+
 For each case in the transfer set:
 
 1. **Run each version `k` times.** Run the runner (`runner-prompt.md`, the pure-wrapper prompt) `k` times with `original`, `k` times with `candidate` and `k` times with the **control** - a byte-identical copy of `original` - each run a fresh context on the **identical** case input. Give the three version directories neutral names (for example `v1`, `v2`, `v3` in shuffled order) so no path tells a runner which version it holds. Save the transcripts as `<runs>/<case>/original-<i>.md`, `candidate-<i>.md` and `control-<i>.md`.
-2. **Blind the transcripts.** `python3 ../scripts/ab_aggregate.py blind --runs <runs> --out <blind> --key <key.json> --seed <n>` copies every transcript to a shuffled neutral label (`<blind>/<case>/R1.md` ...) and writes the label-to-run key to a path outside `<blind>`.
+2. **Blind the transcripts.** `python3 <plugin-root>/skills/ab-equivalence/scripts/ab_aggregate.py blind --runs <runs> --out <blind> --key <key.json> --seed <n>` copies every transcript to a shuffled neutral label (`<blind>/<case>/R1.md` ...) and writes the label-to-run key to a path outside `<blind>`.
 3. **Judge blind.** One judge per case (`equivalence-judge-prompt.md`) reads the case input and the `3k` labelled transcripts in `<blind>/<case>/` - never the key, the runs directory or the documents. It lists every distinct behaviour any transcript shows, marks which transcripts show each one, and scores each transcript's directness. It writes `<judgements>/<case>.json`.
-4. **Aggregate.** `python3 ../scripts/ab_aggregate.py aggregate --key <key.json> --judgements <judgements> --out <report.json>` maps the labels back and applies the decision rule below. The rule is arithmetic, so it lives in the script, not in a judge's reading.
+4. **Aggregate.** `python3 <plugin-root>/skills/ab-equivalence/scripts/ab_aggregate.py aggregate --key <key.json> --judgements <judgements> --out <report.json>` maps the labels back and applies the decision rule below. The rule is arithmetic, so it lives in the script, not in a judge's reading.
 
 The judge compares observed behaviour to observed behaviour, never a transcript against what a document *says* it should do. It never learns which transcript came from which version, so its own leanings - towards calling a delta a loss, or towards the familiar - fall on all three versions alike, and the control measures them. The judge prompt is in `equivalence-judge-prompt.md`.
 

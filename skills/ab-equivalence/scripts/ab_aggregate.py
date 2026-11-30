@@ -353,10 +353,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return 0
         key = _load_key(json.loads(args.key.read_text(encoding="utf-8")))
         report = aggregate(key, args.judgements)
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     except (OSError, ValueError) as exc:
         print(f"ab_aggregate: {exc}", file=sys.stderr)
         return 2
-    args.out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(report["summary"]))
     return 0
 

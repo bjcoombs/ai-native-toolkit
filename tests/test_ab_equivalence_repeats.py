@@ -426,3 +426,15 @@ def test_a_scored_run_outside_the_key_is_rejected() -> None:
 def test_skill_states_the_residual_noise_rate() -> None:
     text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
     assert "| 3 | 0.026 | 0.083 | 0.133 |" in text
+
+
+def test_cli_creates_the_report_directory(tmp_path: Path) -> None:
+    key_path = tmp_path / "key.json"
+    key = _key(3)
+    key_path.write_text(json.dumps(key), encoding="utf-8")
+    judge_dir = tmp_path / "judge"
+    judge_dir.mkdir()
+    (judge_dir / "C1.json").write_text(json.dumps(_judgement("C1", key, {"x": ALL3})), encoding="utf-8")
+    out = tmp_path / "missing" / "report.json"
+    assert ab.main(["aggregate", "--key", str(key_path), "--judgements", str(judge_dir), "--out", str(out)]) == 0
+    assert out.is_file()
