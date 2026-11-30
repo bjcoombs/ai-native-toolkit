@@ -32,7 +32,8 @@ from lib.run_context_types import MutationGroupRecord
 
 from .common import _read
 
-_MISSING_RE = re.compile(r"No interpreter found for Python (\d[\w.+-]*)")
+# uv's own error line on stderr, not the phrase anywhere in a suite's output.
+_MISSING_RE = re.compile(r"^error: No interpreter found for Python (\d[\w.+-]*)", re.M)
 _FIND_TIMEOUT = 15.0
 _VERSION_PROBE = "import sys; print('%d.%d.%d' % sys.version_info[:3])"
 
@@ -40,8 +41,9 @@ Rerun = Callable[[tuple[str, ...], float], "subprocess.CompletedProcess[str]"]
 
 
 def missing_interpreter(proc: subprocess.CompletedProcess[str]) -> str | None:
-    """The Python version uv said it could not find, or None."""
-    m = _MISSING_RE.search(f"{proc.stderr or ''}\n{proc.stdout or ''}")
+    """The Python version uv said it could not find on its own ``error:``
+    line in stderr, or None."""
+    m = _MISSING_RE.search(proc.stderr or "")
     return m.group(1) if m else None
 
 

@@ -163,6 +163,16 @@ def test_the_observed_uv_text_names_the_pinned_version() -> None:
     assert interpreter_fallback.missing_interpreter(ok) is None
 
 
+def test_the_phrase_inside_suite_output_is_not_uvs_error() -> None:
+    """A failing suite whose own output quotes the phrase (an assertion diff,
+    a log line) is not a missing interpreter: only uv's ``error:`` line on
+    stderr counts."""
+    quoted = f"E   AssertionError: assert 'x' == '{_UV_MISSING.strip()}'\n"
+    for proc in (subprocess.CompletedProcess(["uv"], 1, stdout=_UV_MISSING, stderr=""),
+                 subprocess.CompletedProcess(["uv"], 1, stdout="", stderr=quoted)):
+        assert interpreter_fallback.missing_interpreter(proc) is None
+
+
 def test_requires_python_reads_the_project_table(tmp_path: Path) -> None:
     _write(tmp_path, "pyproject.toml", _PROJECT)
     assert interpreter_fallback.requires_python(tmp_path) == ">=3.11"
