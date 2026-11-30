@@ -25,7 +25,8 @@ a test that would catch the change, because nothing in the folder asks for one.
   (``TEST_CODE_EXTENSIONS``) under a ``tests``/``test`` folder other than package and fixture
   plumbing (``TEST_SUPPORT_NAMES``: ``__init__.py``, ``conftest.py``, ...); nothing under test data
   (``TEST_DATA_DIRS``: fixtures, goldens, snapshots) is a test, so a README or a fixture tree
-  there counts for nothing.
+  there counts for nothing. ``body_defines_test`` is that body check alone, for a caller
+  that names tests by a wider convention (the test-focus block, #1782).
 
 A skill with scripts and no test beside them is ``untested``. **Tested elsewhere** (information
 only): a test file outside the skill folder with a line that names the skill folder's name as a
@@ -109,6 +110,7 @@ _DEFINES_TEST = {
     ".bats": re.compile(r"^[ \t]*@test\b", re.MULTILINE),
 }
 _JS_DEFINES_TEST = re.compile(r"(?<![.\w$])(?:test|it|describe)(?:\.\w+)?[ \t]*\(")
+_JS_SUFFIXES = frozenset({".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"})
 # The affixes stripped from a test file's name before ranking it against the script and skill names.
 _TEST_AFFIX = re.compile(r"^test_|_test$")  # applied to the name before its first dot
 
@@ -146,6 +148,22 @@ def is_test_file(rel: PurePosixPath) -> bool:
 def _defines_test(rel: PurePosixPath, text: str) -> bool:
     pattern = _DEFINES_TEST.get(rel.suffix, _JS_DEFINES_TEST)
     return pattern.search(text) is not None
+
+
+def body_defines_test(path: Path, rel: PurePosixPath) -> bool | None:
+    """Whether the file at ``path`` defines a test, by the ``counts_as_test`` body patterns
+    for ``rel``'s suffix (#1782). ``None`` when no pattern covers the suffix (``.java``,
+    ``.rb``) or the file is unreadable or too large to read: the caller keeps its name's
+    verdict."""
+    if rel.suffix not in _DEFINES_TEST and rel.suffix not in _JS_SUFFIXES:
+        return None
+    try:
+        if path.stat().st_size > _READ_MAX_BYTES:
+            return None
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+    return _defines_test(rel, text)
 
 
 def counts_as_test(path: Path, rel: PurePosixPath, text: str | None = None) -> bool:

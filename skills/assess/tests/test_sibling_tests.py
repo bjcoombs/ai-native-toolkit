@@ -40,10 +40,17 @@ def _touch(root: Path, rel: str) -> None:
     p.write_text("x\n", encoding="utf-8")
 
 
+# A body that defines a test, by suffix, so a test-named file outside a tests
+# folder counts as a test (#1781); other suffixes are decided by name.
+_TEST_BODY = {".go": "func TestX(t *testing.T) {}\n", ".py": "def test_x():\n    pass\n",
+              ".ts": "it('x', () => {})\n", ".js": "it('x', () => {})\n"}
+
+
 def _fixture(root: Path) -> None:
     for src, test in COLOCATED.items():
         _touch(root, src)
-        _touch(root, test)
+        (root / test).parent.mkdir(parents=True, exist_ok=True)
+        (root / test).write_text(_TEST_BODY.get(Path(test).suffix, "x\n"), encoding="utf-8")
     for src in UNTESTED:
         _touch(root, src)
 
@@ -70,15 +77,16 @@ def test_three_resolvers_agree_on_colocated_fixtures(tmp_path: Path) -> None:
 
 
 def test_resolvers_agree_that_a_test_file_is_test_evidence(tmp_path: Path) -> None:
-    """A hot file that is itself a test: the hotspot page and the focus signal
-    both credit it, and E2 maps it to no sibling (it is not a source)."""
+    """A hot file that is itself a test: the hotspot page credits it, E2 maps it
+    to no sibling (it is not a source) and the focus block gives it no row
+    (#1782): nothing tests a test file."""
     _fixture(tmp_path)
     for test in COLOCATED.values():
         assert tc.is_test_path(test), test
         assert run_wiki._has_sibling_test(tmp_path, test) is True
         assert ks._find_sibling_test(tmp_path, test) is None
         block = compute_test_focus([test], None, None, repo_root=tmp_path)
-        assert block["entries"][0]["test_signal"] == "sibling_test_only"
+        assert block["entries"] == [], test
 
 
 def test_hotspot_page_and_focus_agree_on_mirrored_and_flat_trees(tmp_path: Path) -> None:
