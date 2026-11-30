@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 
 from lib.report.wiki_writer import (
     HotspotEntry,
@@ -331,18 +332,29 @@ def test_hotspot_page_growth_profile_defaults_to_none(tmp_assess_dir: Path) -> N
     assert "Growth profile" not in content
 
 
-def test_hotspot_page_growth_profile_disclaims_unreliable_history(tmp_assess_dir: Path) -> None:
-    """reliable=False (shallow/squashed clone) still reports the profile but
-    appends the incomplete-history disclaimer so the count isn't over-trusted."""
+@pytest.mark.parametrize(("reason", "named"), [
+    ("", "shallow/squashed repo"),
+    ("rename history unreadable", "rename history unreadable"),
+    ("rename detection unavailable: git log timed out after 30s on 2 attempts",
+     "rename detection unavailable: git log timed out after 30s on 2 attempts"),
+])
+def test_hotspot_page_growth_profile_disclaims_unreliable_history(
+    tmp_assess_dir: Path, reason: str, named: str,
+) -> None:
+    """reliable=False still reports the profile, and the disclaimer names the
+    scan's own reason (#1871): degenerate history carries no reason and reads
+    as a shallow or squashed repo; a rename fallback names itself."""
     write_hotspot_page(tmp_assess_dir, **_hotspot_kwargs(accretion_data={
         "path": "src/foo.go", "net_additions": 200, "commit_count": 5,
         "deletion_fraction": 0.02, "time_span_months": 3.0, "reliable": False,
+        "unreliable_reason": reason,
     }))
     page = next((tmp_assess_dir / "hotspots").iterdir())
     content = page.read_text(encoding="utf-8")
     assert "Growth profile: monotonic" in content
-    assert "history may be incomplete" in content
-    assert "shallow/squashed repo" in content
+    assert f"(history may be incomplete - {named})" in content
+    if reason:
+        assert "shallow" not in content
 
 
 # --- run_id / schema_version provenance stamps (assess-obey-thyself) ----------
