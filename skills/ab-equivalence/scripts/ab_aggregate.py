@@ -11,7 +11,9 @@ each version per case; the control is a byte-identical copy of the original,
 run the same way), checks every group has the same k >= 2, copies each
 transcript to a shuffled neutral label `<out>/<case>/R<n>.md` and writes the
 label-to-run key to `--key`, a path outside `<out>`. The judge reads only
-`<out>`, so it never learns which run came from which version. The shuffle
+`<out>`, so it never learns which run came from which version. It refuses a
+key inside `<out>` and a case directory that already holds files, so neither
+the key nor a stale run from an earlier round reaches the judge. The shuffle
 is seeded per case, so a seed reproduces it.
 
 `aggregate` reads the key and one judge file per case,
@@ -125,6 +127,9 @@ def _case_runs(case_dir: Path) -> Tuple[int, List[str]]:
 
 def blind(runs: Path, out: Path, key_path: Path, seed: int) -> Key:
     """Copy every case's runs to shuffled neutral labels and write the key apart from them."""
+    out_root, key_abs = out.resolve(), key_path.resolve()
+    if key_abs == out_root or out_root in key_abs.parents:
+        raise ValueError(f"the key must sit outside {out}, where the judge reads")
     case_dirs = sorted(p for p in runs.iterdir() if p.is_dir())
     if not case_dirs:
         raise ValueError(f"{runs}: no case directories")
@@ -138,6 +143,8 @@ def blind(runs: Path, out: Path, key_path: Path, seed: int) -> Key:
         order = list(sources)
         random.Random(f"{seed}:{case_dir.name}").shuffle(order)
         target = out / case_dir.name
+        if target.exists() and any(target.iterdir()):
+            raise ValueError(f"{target} is not empty; blind each round into a fresh directory")
         target.mkdir(parents=True, exist_ok=True)
         labels: Dict[str, str] = {}
         for n, source in enumerate(order, start=1):
@@ -195,6 +202,9 @@ def _parse_behaviours(case_id: str, judgement: Mapping[str, object], labels: Map
         if not isinstance(present, list):
             raise ValueError(f"{case_id}: behaviour {n} needs a present_in list")
         counts = {g: 0 for g in GROUPS}
+        for label in present:
+            if not isinstance(label, str):
+                raise ValueError(f"{case_id}: behaviour {n} has a present_in entry that is not a label string")
         for label in set(present):
             if label not in labels:
                 raise ValueError(f"{case_id}: behaviour {n} names {label}, which is not in the key")
@@ -279,9 +289,22 @@ def aggregate_case(case_id: str, key: Key, judgement: Mapping[str, object]) -> C
 
 
 def _load_key(raw: object) -> Key:
-    if not isinstance(raw, dict) or not isinstance(raw.get("cases"), dict) or not isinstance(raw.get("repeats"), int):
+    """Validate a key file read back from disk: repeats >= 2 and every label mapping to `<version>-<i>`."""
+    if not isinstance(raw, dict) or not isinstance(raw.get("cases"), dict):
         raise ValueError("key file needs repeats and cases")
-    return {"seed": int(raw.get("seed", 0)), "repeats": raw["repeats"], "cases": raw["cases"]}
+    repeats = raw.get("repeats")
+    if not isinstance(repeats, int) or isinstance(repeats, bool) or repeats < 2:
+        raise ValueError("key file repeats must be an integer of at least 2")
+    cases: Dict[str, Dict[str, str]] = {}
+    for case_id, labels in raw["cases"].items():
+        if not isinstance(labels, dict):
+            raise ValueError(f"key file case {case_id} must map labels to runs")
+        for label, source in labels.items():
+            if not isinstance(source, str) or not _RUN_NAME.match(f"{source}.md"):
+                raise ValueError(f"key file case {case_id} label {label} names an unknown run")
+        cases[str(case_id)] = {str(k): str(v) for k, v in labels.items()}
+    seed = raw.get("seed", 0)
+    return {"seed": seed if isinstance(seed, int) else 0, "repeats": repeats, "cases": cases}
 
 
 def aggregate(key: Key, judgements: Path) -> Dict[str, object]:

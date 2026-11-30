@@ -373,3 +373,43 @@ def test_live_documents_differ_by_one_rule() -> None:
     original = (LIVE / "documents" / "original.md").read_text(encoding="utf-8").splitlines()
     removed = (LIVE / "documents" / "one-rule-removed.md").read_text(encoding="utf-8").splitlines()
     assert [line for line in original if line not in removed] == ["6. End the note with the line `Full list: CHANGES.md`."]
+
+
+# --- review round 1: blindness and malformed input -------------------------
+
+
+def test_blind_refuses_a_key_inside_the_judge_directory(tmp_path: Path) -> None:
+    runs, out = tmp_path / "runs", tmp_path / "blind"
+    _write_runs(runs, "C1", 3)
+    with pytest.raises(ValueError, match="outside"):
+        ab.blind(runs, out, out / "C1" / "key.json", seed=1)
+
+
+def test_blind_refuses_a_case_directory_that_already_holds_files(tmp_path: Path) -> None:
+    runs, out = tmp_path / "runs", tmp_path / "blind"
+    _write_runs(runs, "C1", 3)
+    (out / "C1").mkdir(parents=True)
+    (out / "C1" / "R12.md").write_text("stale", encoding="utf-8")
+    with pytest.raises(ValueError, match="not empty"):
+        ab.blind(runs, out, tmp_path / "key.json", seed=1)
+
+
+def test_a_non_string_label_is_rejected() -> None:
+    key = _key(3)
+    judgement = _judgement("C1", key, {"x": ALL3})
+    judgement["behaviours"][0]["present_in"].append({"label": "R2"})
+    with pytest.raises(ValueError, match="label"):
+        ab.aggregate_case("C1", key, judgement)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        {"seed": 1, "repeats": 1, "cases": {"C1": {"R1": "original-1"}}},
+        {"seed": 1, "repeats": 3, "cases": {"C1": ["R1"]}},
+        {"seed": 1, "repeats": 3, "cases": {"C1": {"R1": "elsewhere-1"}}},
+    ],
+)
+def test_a_malformed_key_is_rejected(raw: Dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        ab._load_key(raw)
