@@ -196,3 +196,25 @@ def test_without_requires_python_any_installed_interpreter_serves(
     find = next(c for c, _ in calls if c[1:3] == ["python", "find"])
     assert find == ["/opt/bin/uv", "python", "find"]
     assert record["interpreter"] == "3.12.7" and record["mutation_run"] is True
+
+
+def test_an_unreadable_version_retries_without_naming_one(tmp_path: Path,
+                                                          monkeypatch) -> None:
+    """``interpreter`` holds ``X.Y.Z`` only: a probe that prints no version
+    leaves it unset, and the retry still runs."""
+    _package(tmp_path)
+    calls: list = []
+    stub = _stub_uv(calls)
+
+    def fake_run(cmd, **kwargs):
+        if cmd[0] == _INSTALLED:
+            return subprocess.CompletedProcess(cmd, 1, stdout="", stderr="boom\n")
+        return stub(cmd, **kwargs)
+    monkeypatch.setattr(mutmut3.shutil, "which", lambda t: "/opt/bin/" + t)
+    monkeypatch.setattr(mutmut3.subprocess, "run", fake_run)
+
+    record, rows = mutmut3._run_group(tmp_path, "pkg", ["calc.py"], time.monotonic() + 60)
+
+    assert record["mutation_run"] is True and rows
+    assert "interpreter" not in record
+    assert len(_uv_runs(calls)) == 2

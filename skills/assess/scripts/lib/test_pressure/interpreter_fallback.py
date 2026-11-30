@@ -14,9 +14,11 @@ as ``interpreter``, since results may differ from the pinned version. Not
 found, a note for the stored reason names the pin (the nearest
 ``.python-version`` from the package up to the repository root) and the fix:
 update uv, or install that version. With no budget left there is no search
-and no note, so the reason never claims a search that did not run. Only the
-wording above was observed; a newer uv's wording for the same failure is not
-matched (issue #1761).
+and no note, so the reason never claims a search that did not run. A probe
+that cannot read the version leaves ``interpreter`` unset; the retry still
+runs. Only the wording above was observed; the match is uv's own ``error: No
+interpreter found for Python <digit>...`` line on stderr, so a newer uv that
+words the failure differently gets no retry (issue #1761).
 """
 from __future__ import annotations
 
@@ -94,11 +96,11 @@ def _find_installed(uv: str, spec: str | None, scratch: Path,
     return lines[-1] if lines else None
 
 
-def _version(python: str, scratch: Path, deadline: float) -> str:
-    """The interpreter's ``X.Y.Z``, else its file name."""
+def _version(python: str, scratch: Path, deadline: float) -> str | None:
+    """The interpreter's ``X.Y.Z``, or None when the probe cannot read it."""
     proc = _run([python, "-c", _VERSION_PROBE], scratch, deadline)
     out = (proc.stdout or "").strip() if proc is not None and proc.returncode == 0 else ""
-    return out if re.fullmatch(r"\d+\.\d+\.\d+", out) else Path(python).name
+    return out if re.fullmatch(r"\d+\.\d+\.\d+", out) else None
 
 
 def retry_on_missing_interpreter(
@@ -129,6 +131,7 @@ def retry_on_missing_interpreter(
     remaining = deadline - time.monotonic()
     if remaining <= 0:
         return proc, ""
-    record["interpreter"] = version
+    if version is not None:
+        record["interpreter"] = version
     return rerun((invocation[0], invocation[1], "--python", python, *invocation[2:]),
                  remaining), ""
