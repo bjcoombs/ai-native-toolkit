@@ -474,6 +474,9 @@ def test_skill_md_mutation_scope_jq_matches_the_core() -> None:
     assert "__tests__" not in focus_line
     alternation = "py|tsx?|jsx?|go|rs"
     assert f'select(test("\\\\.({alternation})$"))' in focus_line
+    expanded = {f".{s}" for alt in alternation.split("|")
+                for s in ([alt[:-1], alt[:-2]] if alt.endswith("?") else [alt])}
+    assert expanded == set(MUTABLE_SUFFIXES)
 
 
 def test_mutable_suffixes_match_the_mutation_tool_table() -> None:
@@ -524,8 +527,8 @@ def test_hot_test_file_gives_no_row_and_source_rows_are_unchanged(tmp_path: Path
     assert got == {
         "src/core.py": ("high", "sibling_test_only"),
         "src/helper.py": ("medium", "unsupported"),
-        # The hotspot-page resolver still reads the test-like name as its own test file.
-        "pkg/testing/test_focus.py": ("medium", "sibling_test_only"),
+        # Source, and never its own test: nothing else tests it here.
+        "pkg/testing/test_focus.py": ("medium", "unsupported"),
     }
     assert block["total_focus_targets"] == 3
     # Source rows are the rows the same hotspot list gives with the tests left in place.
@@ -552,3 +555,19 @@ def test_hot_test_file_gives_no_row_without_repo_root() -> None:
     block = compute_test_focus(["tests/test_core.py", "src/core.py", "src/a.test.ts"],
                                None, None)
     assert [(e["path"], e["risk_band"]) for e in block["entries"]] == [("src/core.py", "high")]
+
+
+def test_test_named_helper_that_defines_no_test_is_not_its_own_test(tmp_path: Path) -> None:
+    """#1782 review: a helper named like a test that defines none is source, so it
+    is not credited as its own test file: it reads ``unsupported`` and stays out
+    of the mutation scope (mutating it would give all survivors). A real test of
+    it still credits it."""
+    _write(tmp_path, "src/test_utils.py", "def helper():\n    return 1\n")
+    _write(tmp_path, "lib/test_focus.py", "def rank():\n    pass\n")
+    _write(tmp_path, "lib/test_test_focus.py", "def test_rank():\n    pass\n")
+    block = compute_test_focus(["src/test_utils.py", "lib/test_focus.py"], None, None,
+                               repo_root=tmp_path)
+    by_path = {e["path"]: e["test_signal"] for e in block["entries"]}
+    assert by_path == {"src/test_utils.py": "unsupported",
+                       "lib/test_focus.py": "sibling_test_only"}
+    assert mutation_scope(block) == ["lib/test_focus.py"]

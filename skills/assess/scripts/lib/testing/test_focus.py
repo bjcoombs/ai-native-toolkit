@@ -57,7 +57,10 @@ test that defines none (``lib/testing/test_focus.py``) is source and keeps its
 row; a name only that check does not know (``FooTest.java``, ``__tests__/``)
 falls back to `sibling_tests.is_test_path`. Without ``repo_root`` the name alone
 decides, as ``counts_as_test`` does for an unreadable file. The other rows keep
-the risk band their hotspot position gives.
+the risk band their hotspot position gives. A source file is never credited as
+its own test (``self_credit=False``): a test-named helper that defines no test
+needs a real test to read ``sibling_test_only``, else it reads ``unsupported``
+and stays out of the mutation scope.
 
 Mutation scope: `mutation_scope` takes the paths of the entries that carry test
 evidence (``covered_but_hollow``, ``sibling_test_only``). Mutating a file with no
@@ -298,7 +301,8 @@ def _classify(
     def has_test() -> bool:
         return repo_root is not None and bool(
             has_sibling_test(repo_root, path, shared_names,
-                             get_index() if get_index is not None else None))
+                             get_index() if get_index is not None else None,
+                             self_credit=False))
 
     if not coverage_present or coverage_data is None:
         if repo_root is None:
