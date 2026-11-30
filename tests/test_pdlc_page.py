@@ -114,3 +114,71 @@ def test_the_dial_reads_a_month_and_a_live_count_runs_beside_it() -> None:
     assert "a minute" not in page and "a week</span>" not in page
     assert "const perMonth = s => speedo(s).good / 7 * 4.3;" in page
     assert '<b id="c-shipped">0</b>good shipped' in page
+
+
+def test_the_pile_at_the_person_changes_only_by_arrivals_and_checks() -> None:
+    page = _page()
+    # nothing empties the pile at once: adding a gate raises the person's check rate and the pile drains by it
+    for gone in ("function shorten", "queue.pop()", "target()"):
+        assert gone not in page
+    assert "if (queue.length >= Line.HOLD) wave(it);" in page
+    assert "while (queue.length && serveT >= f.checkTime){ serveT -= f.checkTime; serve(f); }" in page
+    assert "const checked = Math.min(arrive, serve);" in page
+
+
+def test_checked_work_leaves_at_half_the_line_pace() -> None:
+    page = _page()
+    assert "const DOWN = .5;" in page
+    assert "it.a += (it.waved ? v : v*DOWN)*dt;" in page
+
+
+def test_only_checked_work_counts_as_good_shipped() -> None:
+    page = _page()
+    # waved-through work never raises the dial or the live tally; past the speed the person can keep they check
+    # no more than at that speed, so turning the speed up cannot raise the dial
+    assert "if (it.c.kind === 'ok' && !waved) got.good++;" in page
+    assert "return {good: per * e.checkedGood, escaped: per * e.escaped};" in page
+    # a duplicate or finished request built by mistake is closed when it comes back, never shipped as a feature
+    assert "if (it.c.kind === 'wrong' && (it.c.req === 'dup' || it.c.req === 'done')){ it.state = 'drop';" in page
+    assert "serve = arrive * (total > 1 ? FULL : 1) / total;" in page
+
+
+def test_wide_screens_open_details_over_the_gate_cards_not_over_the_line() -> None:
+    page = _page()
+    assert "#stage>#sheet{grid-area:1/1/2/8;" in page
+    stage = page.split('<div id="stage">', 1)[1].split('<div class="in" id="gates">', 1)[0]
+    assert '<div id="sheet" role="dialog" aria-labelledby="sheet-title" hidden></div>' in stage
+
+
+def test_wide_screens_scale_to_fit_the_window_and_redraw_sharp() -> None:
+    page = _page()
+    assert "Math.min(2.5, Math.max(1, Math.min(innerWidth / 1280, innerHeight / 700)))" in page
+    assert "transform:scale(var(--k,1));transform-origin:0 0" in page
+    # the drawing is redrawn at the pixel density times the scale, so it never stretches a smaller bitmap
+    assert "ctx.setTransform(dpr*zoom,0,0,dpr*zoom,0,0);" in page
+
+
+def test_speed_and_what_it_ships_sit_in_one_control_block() -> None:
+    page = _page()
+    block = page.split('<div id="controls">', 1)[1].split('<p id="coach"', 1)[0]
+    for part in ('id="dial"', '<b id="c-shipped">0</b>good shipped', 'id="speed" type="range"'):
+        assert part in block
+    assert page.count('id="speedbox"') == 1
+
+
+def test_the_line_reads_as_a_sequence_of_actors_with_customers_beside_you() -> None:
+    page = _page()
+    assert '<section class="in" id="customers" aria-label="Customers, who get what passes you">' in page
+    assert "#customers{grid-area:1/9/2/10;" in page  # the same row as your card on wide screens
+    assert "function lifelines()" in page
+    for message in ("'1 request'", "'2 change'", "'3 through the gates'", "'4 to you'", "'5 shipped'"):
+        assert message in page
+
+
+def test_reset_sits_in_the_control_block_not_the_page_header() -> None:
+    page = _page()
+    header = page.split("<header>", 1)[1].split("</header>", 1)[0]
+    assert 'id="reset"' not in header
+    block = page.split('<div id="controls">', 1)[1].split('<p id="coach"', 1)[0]
+    assert '<button type="button" id="reset" class="close">Reset</button>' in block
+    assert "min-height:32px;min-width:58px" in page  # big enough to tap
