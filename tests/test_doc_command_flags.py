@@ -46,13 +46,14 @@ JSON_FIELDS = {
                              "name", "startedAt", "state", "workflow"),
 }
 
-# REST check run and job values (GitHub REST API, "Check runs" and "Workflow jobs")
-_REST_CONCLUSIONS = ("success", "failure", "neutral", "cancelled", "skipped", "timed_out",
+# REST check run and job values (GitHub REST API, "Check runs" and "Workflow jobs");
+# gh prints an empty conclusion while a run, job or check is still in progress
+_REST_CONCLUSIONS = ("", "success", "failure", "neutral", "cancelled", "skipped", "timed_out",
                      "action_required", "stale", "startup_failure")
 _REST_STATUSES = ("queued", "in_progress", "completed", "waiting", "requested", "pending")
 # GraphQL enums: CheckConclusionState, CheckStatusState, StatusState,
 # PullRequestReviewState and PullRequestState
-_GQL_CONCLUSIONS = tuple(v.upper() for v in _REST_CONCLUSIONS)
+_GQL_CONCLUSIONS = tuple(v.upper() for v in _REST_CONCLUSIONS)  # keeps ""
 _GQL_STATUSES = tuple(v.upper() for v in _REST_STATUSES)
 _GQL_CONTEXT_STATES = ("ERROR", "EXPECTED", "FAILURE", "PENDING", "SUCCESS")
 _GQL_REVIEW_STATES = ("APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING")
@@ -76,6 +77,8 @@ JSON_VALUES = {
 }
 
 _COMPARISON = re.compile(r"\.(\w+)\s*([!=]=)\s*\"([^\"]*)\"")
+# the first three words of each command on a line: a line start or a shell separator first
+_COMMAND_START = re.compile(r"(?:^|\|\||&&|[|;`]|\$\()\s*([\w.-]+(?:\s+[\w.-]+){0,2})")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _SPLIT = re.compile(r"\|\||&&|[|;`]|\$\(")
 _QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
@@ -131,14 +134,22 @@ def _scan(path: Path) -> list:
 
 
 def _bad_json_values(line: str) -> list:
-    """(command, field, operator, value) for each comparison to a value gh never prints for it."""
-    for cmd in _commands(line):
-        words = cmd.split()
-        for command, fields in JSON_VALUES.items():
-            if tuple(words[:len(command)]) == command:
-                return [(command, f, op, v) for f, op, v in _COMPARISON.findall(line)
-                        if f in fields and v not in fields[f]]
-    return []
+    """(command, field, operator, value) for each comparison to a value gh never prints for it.
+
+    Each comparison belongs to the closest gh command that starts before it on the line,
+    so the jq filter after a pipe belongs to the gh command before it, and a chain of two
+    gh commands checks each filter against its own command's values.
+    """
+    bare = _QUOTED.sub(lambda m: " " * len(m.group()), line)
+    starts = [(m.start(), tuple(m.group(1).split())) for m in _COMMAND_START.finditer(bare)]
+    bad = []
+    for m in _COMPARISON.finditer(line):
+        owners = [cmd for at, cmd in starts if at < m.start() and cmd[0] == "gh"]
+        fields = JSON_VALUES.get(owners[-1][:3], {}) if owners else {}
+        field, op, value = m.groups()
+        if field in fields and value not in fields[field]:
+            bad.append((owners[-1][:3], field, op, value))
+    return bad
 
 
 def _bad_json_fields(words: list) -> list:
@@ -243,6 +254,20 @@ def test_scan_catches_a_value_gh_never_prints(tmp_path, line, hit):
     assert _scan(doc) == [hit]
 
 
+def test_scan_checks_each_chained_command_against_its_own_values(tmp_path):
+    doc = tmp_path / "doc.md"
+    doc.write_text(
+        "```bash\n"
+        "gh run view 9 --json jobs | jq '.jobs[] | select(.conclusion == \"failure\")' && "
+        "gh pr view 5 --json reviews | jq '.reviews[] | select(.state == \"approved\")'\n"
+        "gh pr view 5 --json reviews | jq '.reviews[] | select(.state == \"APPROVED\")' && "
+        "gh api repos/o/r/commits/x/check-runs | jq '.check_runs[] | select(.conclusion == \"success\")'\n"
+        "```\n",
+        encoding="utf-8",
+    )
+    assert _scan(doc) == ['2: gh pr view .state == "approved"']
+
+
 def test_scan_accepts_the_values_gh_prints(tmp_path):
     doc = tmp_path / "doc.md"
     doc.write_text(
@@ -253,6 +278,7 @@ def test_scan_accepts_the_values_gh_prints(tmp_path):
         "gh pr view 5 --json statusCheckRollup | jq '[.statusCheckRollup[] | "
         "select(.conclusion == \"FAILURE\" or .conclusion == \"CANCELLED\")]'\n"
         "jq '.tasks[] | select(.status == \"working\")' track.json\n"
+        "gh run list --json conclusion | jq '.[] | select(.conclusion == \"\")'\n"
         "```\n",
         encoding="utf-8",
     )
