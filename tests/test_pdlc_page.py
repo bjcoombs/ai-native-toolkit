@@ -114,3 +114,19 @@ def test_the_dial_reads_a_month_and_a_live_count_runs_beside_it() -> None:
     assert "a minute" not in page and "a week</span>" not in page
     assert "const perMonth = s => speedo(s).good / 7 * 4.3;" in page
     assert '<b id="c-shipped">0</b>good shipped' in page
+
+
+def test_the_pile_at_the_person_changes_only_by_arrivals_and_checks() -> None:
+    page = _page()
+    # nothing empties the pile at once: adding a gate raises the person's check rate and the pile drains by it
+    for gone in ("function shorten", "queue.pop()", "target()"):
+        assert gone not in page
+    assert "if (queue.length >= Line.HOLD) wave(it);" in page
+    assert "while (queue.length && serveT >= f.checkTime){ serveT -= f.checkTime; serve(f); }" in page
+    assert "const checked = Math.min(arrive, serve);" in page
+
+
+def test_checked_work_leaves_at_half_the_line_pace() -> None:
+    page = _page()
+    assert "const DOWN = .5;" in page
+    assert "it.a += (it.waved ? v : v*DOWN)*dt;" in page

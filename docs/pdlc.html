@@ -247,11 +247,12 @@ const Line = (() => {
   const REQUESTS = ['dup','big','done','vague'];                           // ways a request arrives messy
   const UNCHECKED = ['refine','asked'];                                    // /assess does not check these
   const FIRST = KINDS.slice(0,4), LATER = KINDS.slice(4);
-  // changes arriving by speed 1..8, each step a fifth faster than the last
-  const RATE = Array.from({length:8}, (_,i) => 1.2 ** i);
-  const ARRIVE = .85;            // new requests a second at the first speed
+  // changes arriving by speed 1..8, each step half as fast again as the last
+  const RATE = Array.from({length:8}, (_,i) => 1.5 ** i);
+  const ARRIVE = .35;            // new requests a second at the first speed
   const JUDGE = .6;              // judgement's share of the load once everything else is off the desk
-  const FULL = .95;              // load at the highest sustainable speed; over 1 is overloaded
+  const FULL = .8;               // load at the highest sustainable speed; one step faster is over 1, overloaded
+  const HOLD = 20;               // the most work one person lets pile up; past it, what arrives is waved through
   // fixed mix of requests: 'ok' builds cleanly, a code kind goes wrong in the code, a request kind is messy before any code
   const DECK = ['ok','tests','dup','secret','lint','ok','read','instr','big','ok','tests','ok','done','lint','asked','ok','vague','ok','ok','ok'];
   const fresh = () => ({speed:1, gates:{}, revealed:false, shipped:0, caught:0, escaped:0, wrongPast:0, tidied:0, doubt:0, doubtB:0, owed:0,
@@ -297,24 +298,28 @@ const Line = (() => {
   }
   // share of not-the-right-change problems the person misses when they do look: the fuller the desk, the thinner the attention
   const missJudge = s => Math.min(.9, Math.max(0, load(s).total - 1) * .75);   // quality holds until overloaded
-  // Up to the sustainable speed quality holds and some work waits for the person; each gate or helper lets more through.
-  // Past it, nothing more gets through, a little less with each further step, and some is waved through.
+  // The person is a queue. Work arrives at their desk at one rate and they check it at another;
+  // the pile between the two changes only by the difference, one piece at a time.
+  //   fresh:   new requests a second, set by the speed
+  //   arrive:  pieces reaching the person a second: fresh, less what the backlog drops, plus what loops back
+  //   serve:   pieces the person checks a second; busy for exactly their load, so FULL of the time at the
+  //            highest speed they can keep, and every check a gate takes off the desk raises it one speed step
+  //   checked: what leaves the desk checked, one piece every 1/serve seconds while anything waits
+  //   waved:   what arrives past a full pile (HOLD) and goes through unchecked: overload, a separate effect
   function flow(s){
-    const total = load(s).total, arrive = ARRIVE * rate(s);          // new requests a second
-    const top = sustainable(s), share = .6 + .05 * (top - 1);        // judgement always holds some back
-    const through = ARRIVE * RATE[Math.min(s.speed, top) - 1] * share * (1 - .06 * Math.max(0, s.speed - top));
-    // stacked at the person: what judgement holds back, less with every tool, plus what speed past the sustainable one adds
-    const kept = RATE[Math.min(s.speed, top) - 1];
-    const waiting = 1 + (1 - share) * 20 * kept / RATE[top - 1] + 20 * ARRIVE * (rate(s) - kept);
-    const checkTime = 1 / through;
-    return {arrive, through, waiting, wait: waiting / through + checkTime, perMinute: through * 60,
-      waved: Math.max(0, 1 - 1/total), checkTime};
+    const total = load(s).total, e = expect(s);
+    const fresh = ARRIVE * rate(s), arrive = fresh * e.visits, serve = arrive / total;
+    const checked = Math.min(arrive, serve);
+    // expected pile: full while overloaded, otherwise what uneven arrivals leave waiting (a queue with a fixed check time)
+    const pile = total >= 1 ? HOLD : Math.min(HOLD, total * total / (2 * (1 - total)));
+    return {fresh, arrive, serve, checked, waved: arrive - checked, pile, checkTime: 1 / serve, wait: (pile + 1) / serve};
   }
   const rate = s => RATE[s.speed-1];
+  // the dial comes from the same flows as the live counts: good features reaching customers per minute of animation,
+  // less one for each bad change that escapes
   function speedo(s){
-    const n = 2000, f = forecast(s, n), per = flow(s).perMinute;
-    const features = 1 - DECK.filter(d => d === 'dup' || d === 'done').length / DECK.length;
-    return {good: per * Math.max(0, features - f.escaped / n), escaped: per * f.escaped / n};
+    const e = expect(s), per = flow(s).fresh * 60;
+    return {good: per * Math.max(0, 1 - e.dropped - e.escaped), escaped: per * e.escaped};
   }
   // the scale on screen: good features a month in whole numbers, still a step up with every tool; made up like every other
   const perMonth = s => speedo(s).good / 7 * 4.3;
@@ -368,13 +373,13 @@ const Line = (() => {
   const backTo = c => c.kind === 'wrong' ? 'backlog' : 'writer';
   const fixed = () => ({kind:'ok', slipped:false, again:true});
   const tally = l => ({you: l.you, without: l.ai + l.gate, cust: l.cust});
-  // expected counts over n new requests at the current setting, for the still picture
-  function forecast(s,n){
+  // expected outcomes for each new request at the current setting; waved is the share past a full pile in the long run
+  function expect(s){
     const waved = Math.max(0, 1 - 1/load(s).total), mj = missJudge(s);
     let escaped = 0, caught = 0, wrongPast = 0, tidied = 0, dropped = 0; const l = {ai:0, gate:0, you:0, cust:0};
     for (const kind of DECK){
       if (kind === 'ok') continue;
-      const one = n / DECK.length;
+      const one = 1 / DECK.length;
       if (REQUESTS.includes(kind)) {
         const slip = s.gates.refine ? 1/8 : waved + (1 - waved) * mj;
         const built = one * slip, past = built * (waved + (1 - waved) * mj);
@@ -392,10 +397,16 @@ const Line = (() => {
       escaped += reach * missed; caught += reach * (1 - missed); l.you += reach * (1 - missed);
     }
     l.cust = escaped;
-    for (const k in l) l[k] = Math.round(l[k]);
-    return {shipped: Math.round(n - escaped - dropped), caught: Math.round(caught), escaped: Math.round(escaped), wrongPast: Math.round(wrongPast), tidied: Math.round(tidied), loops: l};
+    // visits to the person: every request not dropped, once more for each one sent back by the person or by customers
+    return {escaped, caught, wrongPast, tidied, dropped, loops: l, visits: 1 - dropped + l.you + l.cust};
   }
-  return {speedo, perMonth, WEEK, flow, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
+  // expected counts over n new requests, for the still picture
+  function forecast(s,n){
+    const e = expect(s), r = x => Math.round(x * n), l = {};
+    for (const k in e.loops) l[k] = r(e.loops[k]);
+    return {shipped: r(1 - e.escaped - e.dropped), caught: r(e.caught), escaped: r(e.escaped), wrongPast: r(e.wrongPast), tidied: r(e.tidied), loops: l};
+  }
+  return {speedo, perMonth, WEEK, flow, expect, HOLD, sustainable, lost, ARRIVE, DUTIES, REQUESTS, UNCHECKED, atBacklog, backTo, KINDS, FIRST, LATER, RATE, fresh, install, remove, owner, held, setSpeed, sendBack, load, missJudge, deal, atGate, atPerson, route, fixed, tally, forecast};
 })();
 if (typeof module !== 'undefined') module.exports = Line;
 </script>
@@ -469,9 +480,8 @@ const PATHS = {}; for (const k in MARKS) PATHS[k] = new Path2D(MARKS[k]);
 const SPEEDS = ['Gentle','Steady','Brisk','Quick','Fast','Faster','Very fast','Top speed'];
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 
-const CAP = 60;
-let owedW = 0, waits = [], fasterT = 0, got = {good:0, bad:0};
-let wide, pace = 1, note = false, S, items, queue, spawnT, serveT, slipMsg, slipT, waveT, colours, geo, opener;
+let waits = [], fasterT = 0, wavedT = 0, got = {good:0, bad:0};
+let wide, note = false, S, items, queue, spawnT, serveT, slipMsg, slipT, waveT, colours, geo, opener;
 const canvas = $('belt'), ctx = canvas.getContext('2d');
 
 $('ticks').innerHTML = Array.from({length:15}, (_,i) => {
@@ -506,12 +516,12 @@ function ui(){
   const now = level();
   wording(now);
   $('you').classList.toggle('over', now === 2);
-  const scale = 100 / 3.4;   // full bar is the most this toy can pile on
+  const scale = 100 / Math.max(3.4, t);   // the bar fills at 3.4 times what one person can hold and stays full beyond
   $('m-judge').style.width = (L.judge * scale) + '%';
   $('m-loop').style.width = (L.loops * scale) + '%';
   $('m-hand').style.width = ((L.hand + L.backlog) * scale) + '%';
   $('m-hand').innerHTML = '<i></i>'.repeat(Line.held(S).length);
-  $('meter').setAttribute('aria-valuenow', Math.round(t*100));
+  $('meter').setAttribute('aria-valuenow', Math.min(340, Math.round(t*100)));
   $('meter').setAttribute('aria-valuetext', `${WORDS[now]}, ${Line.held(S).length} checks and the judgement on you`);
   face(now);
   judgeRow(still.matches ? Line.forecast(S, 20*S.speed).wrongPast : S.wrongPast);
@@ -525,7 +535,8 @@ function ui(){
 const WORDS = ['In flow','Sustainable','Overloaded'];
 const level = () => Line.load(S).total > 1 ? 2 : Line.held(S).length ? 1 : 0;
 function wording(now){
-  $('loadword').textContent = now === 2 ? 'Overloaded: waving through' : WORDS[now];
+  // work is waved through only once the pile is full, and the words hold for two seconds after the last wave
+  $('loadword').textContent = now === 2 ? (queue.length >= Line.HOLD || wavedT > 0 ? 'Overloaded: waving through' : 'Overloaded: work piles up') : WORDS[now];
 }
 // waits on the dial's scale, in working days of a five-day week
 function lasting(t){
@@ -537,11 +548,12 @@ function lasting(t){
 function queues(){
   const f = Line.flow(S);
   const typical = still.matches ? f.wait : waits.length ? waits.reduce((a,b) => a+b, 0) / waits.length : f.checkTime;
-  $('w-count').textContent = queue.length >= CAP ? CAP + '+' : queue.length;
+  $('w-count').textContent = queue.length;
   $('w-time').textContent = lasting(typical);
   dial();
 }
-const DIAL_MAX = 180;
+// the needle's full scale: every tool in at the top speed
+const DIAL_MAX = (() => { const s = Line.fresh(); for (const k of Line.DUTIES) s.gates[k] = true; s.speed = Line.RATE.length; return Line.speedo(s).good; })();
 function dial(){
   const v = Line.speedo(S), share = Math.min(1, v.good / DIAL_MAX);
   $('rate').textContent = Math.round(Line.perMonth(S));
@@ -573,8 +585,8 @@ function coach(){
     : slipT > 0 ? slipMsg
     : L > 1 ? (S.escaped ? 'Overloaded: bad work is being waved through to customers. Add a gate.' : 'Overloaded. Bad work will be waved through. Add a gate.')
     : stacked() ? `${FASTER} A gate takes work off your desk.`
-    : n === 7 ? 'Sustainable: you catch it all, and work waits for you. Add a gate to go faster.'
-    : !S.revealed ? 'Add another gate: a shorter queue, and one more speed you can keep.'
+    : n === 7 ? 'Sustainable: you keep up and catch it all. Add a gate to go faster.'
+    : !S.revealed ? 'Add another gate: one more speed you can keep.'
     : code > 0 ? 'Two more gates can go in: one reads the code, one checks what was asked.'
     : n > 0 ? 'Now the start: requests still need you to sort them.'
     : S.speed < Line.RATE.length ? 'Only judgement is left with you. Turn the speed right up.'
@@ -617,7 +629,6 @@ function say(text){ note = true; slipMsg = text; slipT = 4; coach(); }
 function addGate(k){
   const before = S.revealed, speedWas = S.speed;
   if (!Line.install(S,k)) return false;
-  if (!still.matches) shorten();
   if (S.speed > speedWas) fasterT = 8;
   $('sheet').hidden = true;
   changed(); travel(k, true);
@@ -627,18 +638,9 @@ function addGate(k){
   say(S.revealed && !before ? 'Four moved off your desk. Two new gates are ready to add.'
     : up ? `${moved} Speed is up: you can keep this pace now.`
     : Line.load(S).total > 1 ? `${moved} Still too fast: add a gate or turn the speed down.`
+    : !still.matches && queue.length >= 3 ? `${moved} Your pile now shrinks, one check at a time.`
     : `${moved} Your load fell. Tap the gate to see why.`);
   return true;
-}
-// the new gate or helper takes its share of what is stacked
-const target = () => Math.min(CAP, Math.round(Line.flow(S).waiting));
-function shorten(){
-  waits = [];
-  while (queue.length > target()){
-    const it = queue.pop(), r = Line.atPerson(S, it.c, false);
-    if (Line.route(r) === 'you') sendBack(it, 'you'); else { it.state = 'go'; it.esc = r === 'escaped'; it.d = 0; }
-  }
-  counts();
 }
 function removeGate(k){
   if (!Line.remove(S,k)) return;
@@ -771,6 +773,8 @@ const front = () => slot(Math.min(queue.length, room() - 1)).a;
 const hidden = it => it.state === 'queue' && queue.indexOf(it) >= room();
 // how fast everything that is not the person moves, and how long a gate holds what it checks
 const pxPerSecond = () => (wide ? 110 : 70) * (1 + .45 * (S.speed - 1));
+// work the person has checked leaves at half the line's pace; work waved through keeps the line's pace
+const DOWN = .5;
 const holdFor = () => .3 - .025 * (S.speed - 1);
 const make = (c, a) => ({c, a, d:0, state:'run', next:0, t:0});
 const spawn = () => items.push(make(Line.deal(S), geo.backlog - 14));
@@ -796,10 +800,27 @@ function sort(it){
 }
 // a gate that is in holds its item briefly; then the item carries on or is sent back
 function hold(it, k, then){ it.state = 'hold'; it.a = geo.gates[k]; it.d = 0; it.at = k; it.t = holdFor(); it.then = then; }
+// past a full pile nobody looks: the piece goes straight through, at the line's pace
+function wave(it){
+  const r = Line.atPerson(S, it.c, true);
+  it.state = 'go'; it.esc = r === 'escaped'; it.waved = true; it.d = 0; waveT = .4; wavedT = 2;
+  counts();
+}
+// the person checks the piece at the front of the pile and it leaves, or goes back
+function serve(f){
+  const it = queue.shift(), r = Line.atPerson(S, it.c, false);
+  waits.push(it.waited); if (waits.length > 8) waits.shift();
+  if (Line.route(r) === 'you') sendBack(it, 'you');
+  else { it.state = 'go'; it.esc = r === 'escaped'; it.waved = false; it.d = 0; }
+  if (it.c.kind === 'wrong'){ slipMsg = r === 'escaped' ? 'Wrong thing built: every code gate passed it. It comes back the longest way.' : 'Every code gate passed this one. It was the wrong thing to build.'; slipT = 3.5; note = false; }
+  else if (it.esc && it.c.slipped){ slipMsg = 'A change a gate missed has reached your customers.'; slipT = 4; note = false; }
+  counts();
+}
 function step(dt){
-  const lam = Line.ARRIVE * Line.RATE[S.speed-1], v = pxPerSecond();
+  const f = Line.flow(S), v = pxPerSecond();
+  // new requests arrive at the line's rate, unevenly, as real requests do
   spawnT -= dt;
-  if (spawnT <= 0){ spawn(); spawnT = 1/lam; }
+  while (spawnT <= 0){ spawn(); spawnT += -Math.log(1 - Math.random()) / f.fresh; }
   for (const it of items){
     if (it.state === 'run'){
       it.a += v*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
@@ -815,15 +836,9 @@ function step(dt){
         // a gate that is off stops nothing
         if (S.gates[k]){ hold(it, k, Line.route(r)); break; }
       }
+      // at the person: onto the pile, or past it when the pile is full
       if (it.state === 'run' && it.a >= front()){
-        // a full stack takes no more on screen than the model says is waiting
-        if (queue.length >= target()){
-          // a full stack: overloaded, some of what arrives is waved straight through and counted; the rest waits beyond the screen
-          const f = Line.flow(S);
-          owedW += f.waved;
-          if (owedW >= 1){ owedW -= 1; const r = Line.atPerson(S, it.c, true); it.state = 'go'; it.esc = r === 'escaped'; it.waved = true; it.d = 0; waveT = .4; counts(); }
-          else it.state = 'done';
-        }
+        if (queue.length >= Line.HOLD) wave(it);
         else { it.state = 'queue'; it.waited = 0; queue.push(it); }
       }
     } else if (it.state === 'hold'){
@@ -838,8 +853,7 @@ function step(dt){
       const s = slot(Math.min(queue.indexOf(it), room() - 1));
       toward(it, s.a, s.d, v*dt);
     } else if (it.state === 'go'){
-      const fast = it.waved ? v*1.7 : v;
-      it.a += fast*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
+      it.a += (it.waved ? v : v*DOWN)*dt; it.d += (0 - it.d)*Math.min(1, dt*8);
       if (it.a >= geo.end){ it.a = geo.end; it.waved = false; if (it.esc){ got.bad++; sendBack(it, 'cust'); } else { if (it.c.kind === 'ok') got.good++; it.state = 'done'; } counts(); }
     } else if (it.state === 'drop'){
       it.t += dt; it.d = -16 * Math.min(1, it.t*2.5);   // merged or closed: set aside
@@ -854,30 +868,16 @@ function step(dt){
       if (it.t >= 1) resubmit(it);
     }
   }
-  const f = Line.flow(S);
-  // your gate: one at a time, however many are waiting and however fast the rest goes
-  serveT += dt;
-  // below what the model says is waiting you fill up again, and the last one is not snatched: judgement always takes a while
-  // the gentler fill keeps a stack in view; at a target of one it would cut what the person gets through, so it stops there
-  const ease = target() < 2 ? 1 : queue.length === 1 ? 4 : queue.length < target() ? 1.3 : 1;
-  if (queue.length && serveT >= f.checkTime * pace * ease){
-    serveT = 0; pace = .8 + Math.random()*.4;
-    owedW += f.waved;
-    const waved = owedW >= 1; if (waved) owedW -= 1;
-    const it = queue.shift(), r = Line.atPerson(S, it.c, waved);
-    waits.push(it.waited + f.checkTime); if (waits.length > 8) waits.shift();
-    if (Line.route(r) === 'you') sendBack(it, 'you');
-    else { it.state = 'go'; it.esc = r === 'escaped'; it.waved = waved; it.d = 0; }
-    if (it.c.kind === 'wrong' && !waved){ slipMsg = r === 'escaped' ? 'Wrong thing built: every code gate passed it. It comes back the longest way.' : 'Every code gate passed this one. It was the wrong thing to build.'; slipT = 3.5; note = false; }
-    else if (it.esc && it.c.slipped){ slipMsg = 'A change a gate missed has reached your customers.'; slipT = 4; note = false; }
-    if (waved) waveT = .4;
-    counts();
-  }
-  if (!queue.length) serveT = Math.min(serveT, f.checkTime);
+  // your gate: one check at a time, each taking 1/serve seconds, however many wait and however fast the rest goes;
+  // the pile only ever shrinks by one finished check
+  if (queue.length) serveT += dt;
+  while (queue.length && serveT >= f.checkTime){ serveT -= f.checkTime; serve(f); }
+  if (!queue.length) serveT = 0;   // an idle person starts the next check when it arrives
   wording(level());
   queues();
   items = items.filter(it => it.state !== 'done');
   waveT = Math.max(0, waveT - dt);
+  wavedT = Math.max(0, wavedT - dt);
   fasterT = Math.max(0, fasterT - dt);
   if (slipT > 0) slipT -= dt;
   coach();
@@ -1059,19 +1059,24 @@ function stillFrame(){
   const put = (kind, a, d, more) => { const it = Object.assign(make({kind}, a), {d, state:'run'}, more); items.push(it); return it; };
   // the stack holds what the model says is waiting
   const deck = ['ok','tests','ok','ok','secret','ok','wrong','ok','ok','lint'];
-  for (let i=0;i<target();i++){
+  for (let i=0;i<Math.round(f.pile);i++){
     const s = slot(Math.min(i, room() - 1));
     queue.push(put(S.gates[deck[i % 10]] ? 'ok' : deck[i % 10], s.a, s.d, {state:'queue'}));
   }
+  wording(level());
   judgeRow(t.wrongPast);
   showCounts(t, t.loops);
   queues();
-  // before you: crowded and trailing, more so at speed; after you: only what you get through
-  const before = 4 + S.speed, first = geo.from + 24, span = Math.max(30, slot(room() - 1).a - first - 8);
+  // the same flows as the moving picture, laid out as gaps: before you, pieces as far apart as the line moves between
+  // arrivals, trailing more at speed; after you, checked pieces as far apart as half the line's pace moves in one check,
+  // and anything waved through at the line's pace, ringed
+  const v = pxPerSecond(), first = geo.from + 24, tail = front() - 8, span = Math.max(30, tail - first);
   const top = ['ok','instr','ok','tests','ok','secret','read','lint','ok','asked','ok','tests'];
+  const before = Math.min(top.length, Math.max(2, Math.round(span * f.arrive / v)));
   for (let i=0;i<before;i++) put(S.gates[top[i]] ? 'ok' : top[i], first + span*(i+.5)/before, 0);
-  const after = Math.max(1, Math.round(before * f.through / f.arrive));
-  for (let i=0;i<after;i++) put('ok', geo.desk + 18 + (geo.end - geo.desk - 30) * i / after, 0, {state:'go', waved: load > 1 && i === 0});
+  const out = geo.end - geo.desk - 24, gap = v * DOWN / f.checked;
+  for (let a = 0; a <= out; a += gap) put('ok', geo.desk + 18 + a, 0, {state:'go'});
+  if (f.waved > 0) for (let g = Math.max(v / f.waved, 16), a = g/2; a <= out; a += g) put('ok', geo.desk + 18 + a, 0, {state:'go', waved:true});
   Line.KINDS.slice(1).filter(k => S.gates[k]).forEach(k => put('ok', geo.gates[k], 0, {state:'hold', at:k}));
   // a few marks on each return path that is in use, more where more work loops
   const line = (path, from, kind, n) => { for (let i=0;i<Math.min(3, Math.ceil(n*8/N));i++) put(kind, geo.from + (from-geo.from)*(.2 + .22*i + (path === 'cust' ? .06 : 0)), geo.lane[path], {path, state:'back'}); };
@@ -1100,14 +1105,13 @@ function run(){
   else { counts(); raf = requestAnimationFrame(loop); }
 }
 function start(){
-  S = Line.fresh(); items = []; queue = []; waits = []; owedW = 0; fasterT = 0; got = {good:0, bad:0}; spawnT = 0; serveT = 0; note = false; slipT = 0; waveT = 0;
+  S = Line.fresh(); items = []; queue = []; waits = []; fasterT = 0; wavedT = 0; got = {good:0, bad:0}; spawnT = 0; serveT = 0; note = false; slipT = 0; waveT = 0;
   document.querySelectorAll('.travel').forEach(e => e.remove());
   $('sheet').hidden = true;
   ui(); counts(); measure();
   // a few changes already on the way, so the line is never empty
   for (let i=3;i>0;i--){ spawn(); const it = items[items.length-1]; Object.assign(it, {a: geo.from + i*44, sorted:true}); if (it.c.kind === 'req') it.c = {kind:'ok'}; }
   items.sort((x,y) => y.a - x.a);
-  if (!still.matches) for (let i=0;i<6;i++){ const at = slot(i), it = make({kind: i === 1 ? 'tests' : 'ok', slipped:false}, at.a); Object.assign(it, {state:'queue', sorted:true, next:Line.KINDS.length, d:at.d, waited:2}); items.push(it); queue.push(it); }
   queues();
   run();
 }
