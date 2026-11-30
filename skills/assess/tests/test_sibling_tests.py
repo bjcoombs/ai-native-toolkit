@@ -89,6 +89,30 @@ def test_resolvers_agree_that_a_test_file_is_test_evidence(tmp_path: Path) -> No
         assert block["entries"] == [], test
 
 
+def test_hotspot_page_and_focus_agree_on_a_test_named_library_module(
+    tmp_path: Path,
+) -> None:
+    """#1859: a library module named like a test that defines none is source, so
+    its own name is no test on either page. With no real test the hotspot page
+    reads ``False`` where the focus block reads ``unsupported``; a real test
+    beside it credits it on both."""
+    _touch(tmp_path, "pkg/testing/test_focus.py")
+    (tmp_path / "pkg/testing/test_focus.py").write_text(
+        '"""Ranks test work."""\ndef rank():\n    pass\n', encoding="utf-8")
+    _touch(tmp_path, "lib/test_rank.py")
+    (tmp_path / "lib/test_rank.py").write_text("def rank():\n    pass\n",
+                                               encoding="utf-8")
+    (tmp_path / "lib/test_test_rank.py").write_text(
+        "def test_rank():\n    pass\n", encoding="utf-8")
+    hot = ["pkg/testing/test_focus.py", "lib/test_rank.py"]
+    block = compute_test_focus(hot, None, None, repo_root=tmp_path)
+    focus = {e["path"]: e["test_signal"] for e in block["entries"]}
+    assert focus == {"pkg/testing/test_focus.py": "unsupported",
+                     "lib/test_rank.py": "sibling_test_only"}
+    assert run_wiki._has_sibling_test(tmp_path, hot[0]) is False
+    assert run_wiki._has_sibling_test(tmp_path, hot[1]) is True
+
+
 def test_hotspot_page_and_focus_agree_on_mirrored_and_flat_trees(tmp_path: Path) -> None:
     """Beyond co-location the hotspot page reads the same tree probe as the
     focus signal: a mirrored tests/ tree credits in both, and a flat-tree match
