@@ -173,3 +173,12 @@ def test_the_line_reads_as_a_sequence_of_actors_with_customers_beside_you() -> N
     assert "function lifelines()" in page
     for message in ("'1 request'", "'2 change'", "'3 through the gates'", "'4 to you'", "'5 shipped'"):
         assert message in page
+
+
+def test_reset_sits_in_the_control_block_not_the_page_header() -> None:
+    page = _page()
+    header = page.split("<header>", 1)[1].split("</header>", 1)[0]
+    assert 'id="reset"' not in header
+    block = page.split('<div id="controls">', 1)[1].split('<p id="coach"', 1)[0]
+    assert '<button type="button" id="reset" class="close">Reset</button>' in block
+    assert "min-height:32px;min-width:58px" in page  # big enough to tap

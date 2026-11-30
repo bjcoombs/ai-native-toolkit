@@ -140,7 +140,10 @@ svg.ico{width:13px;height:13px;flex:none}
 #sheet h2{font-family:var(--display);font-size:18px;margin:0 0 6px;text-wrap:balance}
 #sheet p{margin:0 0 6px}
 .close{border:2px solid var(--ink);background:var(--panel);border-radius:999px;padding:4px 12px;font-weight:700;float:right;margin-left:8px}
-#reset{float:none;margin:0;padding:2px 12px;font-size:12px;border-width:1.5px}
+/* reset sits in the control block's top right corner; the dial row keeps a margin, so nothing runs under it */
+#controls{position:relative}
+#reset{position:absolute;top:4px;right:6px;float:none;margin:0;min-height:32px;min-width:58px;padding:2px 12px;font-size:12px;border-width:1.5px}
+#speedo{margin-right:66px}
 .off-line{float:none;margin:0}
 #ghost,.travel{position:fixed;z-index:8;pointer-events:none;background:var(--gate-bg);border:2px solid var(--gate);border-radius:10px;padding:5px 10px;font-weight:700;font-size:12px;white-space:nowrap}
 #ghost{transform:translate(-50%,-130%)}
@@ -214,8 +217,9 @@ svg.ico{width:13px;height:13px;flex:none}
 </head>
 <body>
 <main id="app">
-  <header><h1>PDLC<span>, product development life cycle</span></h1><button type="button" id="reset" class="close">Reset</button></header>
+  <header><h1>PDLC<span>, product development life cycle</span></h1></header>
   <div id="controls">
+    <button type="button" id="reset" class="close">Reset</button>
   <div id="speedo">
     <svg id="dial" viewBox="0 0 100 56" aria-hidden="true"><g id="ticks"></g><path id="needle" d="M50 50L50 14"/><circle cx="50" cy="50" r="4"/></svg>
     <div id="dialtext"><b id="rate">0</b> <span>good features shipped a month</span><small>illustration</small></div>
