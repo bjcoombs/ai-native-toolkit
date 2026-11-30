@@ -29,7 +29,13 @@ svg.radar .ring{fill:none;stroke:var(--rule)}svg.radar .spoke{stroke:var(--rule)
 svg.radar .outline{fill:none;stroke:var(--accent);stroke-width:2}svg.radar .point{fill:var(--accent)}
 table.radar-table caption{text-align:left;color:var(--muted);padding:4px 0}
 .pictures figure{margin:12px 0}.pictures img,.pictures .diagram svg{max-width:100%;height:auto;display:block}
-.pictures a.full{font-size:13px;color:var(--accent)}
+.pictures .actions{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px}.pictures a.full{color:var(--accent)}
+.viewer{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.viewer .box{background:var(--bg);color:var(--fg);border:1px solid var(--rule);border-radius:8px;display:flex;flex-direction:column;max-width:100%;max-height:100%;min-width:0}
+.viewer .head{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--rule)}
+.viewer .head button{font:inherit;font-size:14px}
+.viewer .diagram{overflow:auto;padding:12px;min-height:0}.viewer .diagram:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.viewer .diagram svg{max-width:none;height:auto;display:block}
 .pictures .diagram{overflow:hidden;contain:paint}
 @media (max-width:600px){main{padding:12px}h1{font-size:19px}}
 </style>
@@ -467,11 +473,69 @@ table.radar-table caption{text-align:left;color:var(--muted);padding:4px 0}
   }
   function pictures(bundle) {
     if (!bundle.pictures.length) { return ""; }
-    return "<h2>Fleet pictures</h2><div class=\"pictures\">" + bundle.pictures.map(function (p) {
+    return "<h2>Fleet pictures</h2><div class=\"pictures\">" + bundle.pictures.map(function (p, i) {
+      // an <img> in the viewer would lose the hover details, so only an inlined picture offers it
+      var view = p.svg ? "<button type=\"button\" class=\"link\" data-act=\"view\" data-pic=\"" + i
+        + "\" aria-haspopup=\"dialog\">View full size</button>" : "";
       return "<figure><figcaption><strong>" + esc(p.title) + "</strong>: " + esc(p.question) + "</figcaption>"
         + (p.svg ? "<div class=\"diagram\">" + p.svg + "</div>" : "<img alt=\"" + esc(p.title) + "\" src=\"" + p.src + "\">")
-        + "<a class=\"full\" href=\"" + p.src + "\" download=\"" + esc(p.file) + "\">Save full size</a></figure>";
+        + "<div class=\"actions\">" + view + "<a class=\"full\" href=\"" + p.src + "\" download=\"" + esc(p.file)
+        + "\">Save full size</a></div></figure>";
     }).join("") + "</div>";
+  }
+  function openViewer(app, button) {
+    // The inlined diagram, cloned at its drawn size into a dialog over the page. The tooltip
+    // helper listens on the document, so the clone's parts show their details on hover and tap.
+    var doc = window.document, fig = button.closest("figure"), svg = fig && fig.querySelector(".diagram svg");
+    if (!svg) { return; }
+    if (window.DiagramTooltip) { window.DiagramTooltip.hide(); } // never clone a pinned part's muted title
+    var copy = svg.cloneNode(true);
+    // the clone's url(#...) references reach the original's definitions, so the page keeps one of each id
+    Array.prototype.forEach.call(copy.querySelectorAll("[id]"), function (el) { el.removeAttribute("id"); });
+    var shade = doc.createElement("div"), box = doc.createElement("div"), head = doc.createElement("div");
+    var name = doc.createElement("strong"), close = doc.createElement("button"), body = doc.createElement("div");
+    shade.className = "viewer";
+    box.className = "box";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-label", fig.querySelector("figcaption strong").textContent + ", full size");
+    head.className = "head";
+    name.textContent = fig.querySelector("figcaption strong").textContent;
+    close.type = "button";
+    close.textContent = "Close";
+    body.className = "diagram";
+    body.tabIndex = 0; // arrow keys scroll a diagram larger than the screen
+    body.appendChild(copy);
+    head.appendChild(name);
+    head.appendChild(close);
+    box.appendChild(head);
+    box.appendChild(body);
+    shade.appendChild(box);
+    var overflow = doc.body.style.overflow, pic = button.dataset.pic;
+    function shut() {
+      if (window.DiagramTooltip) { window.DiagramTooltip.hide(); }
+      doc.removeEventListener("keydown", key, true);
+      shade.remove();
+      doc.body.style.overflow = overflow;
+      var back = app.querySelector("button[data-act=\"view\"][data-pic=\"" + pic + "\"]");
+      if (back) { back.focus(); }
+    }
+    function key(ev) {
+      if (ev.key === "Escape") { ev.preventDefault(); shut(); }
+      else if (ev.key === "Tab") {
+        // keep focus inside the dialog: Close and the diagram box
+        var next = doc.activeElement === close ? body : close;
+        if (doc.activeElement !== close && doc.activeElement !== body) { next = ev.shiftKey ? body : close; }
+        ev.preventDefault();
+        next.focus();
+      }
+    }
+    close.addEventListener("click", shut);
+    shade.addEventListener("click", function (ev) { if (ev.target === shade) { shut(); } });
+    doc.addEventListener("keydown", key, true);
+    doc.body.style.overflow = "hidden";
+    doc.body.appendChild(shade);
+    close.focus();
   }
   function movedLine(m) {
     if (!m) { return "This run is the baseline: no earlier run was compared, so no Step moves are counted yet."; }
@@ -591,6 +655,7 @@ table.radar-table caption{text-align:left;color:var(--muted);padding:4px 0}
           state = {view: state.view, unit: state.unit, repo: state.repo, tag: state.tag,
             cond: {row: Number(el.dataset.row), level: Number(el.dataset.level)}};
         }
+        else if (el.dataset.act === "view") { openViewer(app, el); return; }
         else if (el.dataset.act === "pin") { writePin(state); return; }
         else if (el.dataset.act === "set-target" && canSet) {
           source.setTarget(state.view, state.unit, Number(app.querySelector("#target-step").value)); return;

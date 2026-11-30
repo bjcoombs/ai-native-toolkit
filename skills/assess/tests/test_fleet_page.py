@@ -570,6 +570,27 @@ def test_the_page_inlines_every_diagram_with_details_and_keeps_the_detail_free_o
         assert shown.count('download="') == 5
 
 
+def test_each_inlined_diagram_offers_an_in_page_viewer_beside_the_download(tmp_path: Path) -> None:
+    # #1338: an <img> in an overlay would lose the hover details, so only inlined pictures get one.
+    drawn = [{"file": f, "title": f, "question": "Q", "svg": (FIXTURES_DIR / g).read_text(encoding="utf-8")}
+             for f, g in DRAWN.items()]
+    _, pictures = _page_pictures(tmp_path, drawn)
+    page = _root_page({**fx.bundle("counts-only"), "pictures": pictures})
+    figures = re.findall(r"<figure>.*?</figure>", page[page.index("<h2>Fleet pictures</h2>"):], re.S)
+    assert len(figures) == 5
+    for p, fig in zip(pictures, figures):
+        views = re.findall(r'<button type="button" class="link" data-act="view"[^>]*>View full size</button>', fig)
+        assert len(views) == (1 if p["svg"] else 0) and fig.count(">Save full size</a>") == 1
+        if views:
+            assert 'aria-haspopup="dialog"' in views[0] and fig.index("View full size") < fig.index("Save full size")
+
+
+def test_the_viewer_shows_the_diagram_at_its_drawn_size_above_the_page() -> None:
+    page = build_page(fx.bundle("full"))
+    assert ".viewer .diagram svg{max-width:none;height:auto;display:block}" in page
+    assert re.search(r"\.viewer\{position:fixed;inset:0;z-index:\d+", page)
+
+
 def test_a_hostile_svg_is_inlined_without_script_handlers_or_javascript_links(tmp_path: Path) -> None:
     _, pictures = _page_pictures(tmp_path, [{"file": "tag-profile.svg", "title": "T", "question": "Q", "svg": HOSTILE}])
     svg = pictures[0]["svg"]

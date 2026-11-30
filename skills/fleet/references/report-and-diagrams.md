@@ -161,7 +161,9 @@ sections, in order:
    any CSS outside the generators' own shape (`lib/svg_inline.py` lists the cases), so the page still makes no network request. Each
    inlined SVG keeps its generator's style scope and id prefix, or gets `fleet-page-<file>` when
    it has none, so no two diagrams share a style or an id. Each picture has a "Save full size"
-   link to the SVG as drawn (`lib/fleet/fleet_page_assets.py`).
+   link to the SVG as drawn (`lib/fleet/fleet_page_assets.py`). An inlined picture also has a
+   "View full size" button that opens it at its drawn size in a dialog over the page, hover and
+   tap details included; Close, Escape or a click outside the dialog closes it.
 
 Names follow the run's output mode. `--full` names repositories and units by their keys and
 paths and shows an exclusion's reason. A hashed run shows hashed ids. Plain counts-only shows
