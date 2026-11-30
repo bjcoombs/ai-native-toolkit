@@ -81,6 +81,9 @@ repo-wide couplings; `assess_core.py` serialises the Tier 0 + Tier 1 result into
 `keyhole_signals.py` / `assess_core.py` (its orchestrator and serialiser), and its tests
 `tests/test_structure_drift.py` (Tier 0), `tests/test_structure_drift_tier1.py` and
 `tests/test_structure_drift_boundaries.py`. Doc-relative links resolve from their doc (#1231).
+The architecture-doc half of Tier 0 lives in `structure_drift_refs.py`: it drops README prose
+that names no path (slash commands, `.git`, URLs, globs, placeholders, git refs, slugs) and
+lists one row per (doc, pattern), its headers joined in `declared_in` (#1759).
 """
 from __future__ import annotations
 
@@ -93,7 +96,6 @@ from lib.docs.ownership_parser import (
     _extract_path_refs,
     _FENCE_RE,
     _HEADER_RE,
-    _resolve_doc_ref,
     _tracked_rel_paths,
     architecture_boundaries,
     find_empty_globs,
@@ -102,18 +104,12 @@ from lib.docs.ownership_parser import (
     parse_codeowners,
 )
 from lib.history.git_churn import tracked_files
+from lib.keyhole.structure_drift_refs import (
+    EmptyOwnershipPattern as EmptyOwnershipPattern,
+    _empty_architecture_refs,
+)
 from lib.graph.import_graph import ModuleGraph, select_graph
 from lib.run_context_types import CoChangePair, JsonDict
-
-
-class EmptyOwnershipPattern(TypedDict):
-    """A declared boundary (CODEOWNERS glob or architecture-doc path) that
-    matches no tracked file. ``owners`` is always empty today; it keeps the
-    CODEOWNERS and architecture rows one shape."""
-
-    pattern: str
-    declared_in: str
-    owners: list[str]
 
 
 class LegacyEmptyGlob(TypedDict):
@@ -164,85 +160,6 @@ def _empty_codeowners_patterns(repo_root: Path) -> list[EmptyOwnershipPattern]:
     ]
 
 
-def _empty_architecture_refs(repo_root: Path) -> list[EmptyOwnershipPattern]:
-    """Architecture-doc path references that resolve to zero tracked files.
-
-    ``parse_architecture_md`` (task 8) drops references that resolve to nothing -
-    it keeps a declared module's *real* files only - so the stale reference we
-    want to flag is exactly the one it discards. Rather than re-implement that
-    parse, we re-walk the same architecture docs (``_discover_arch_docs``) with
-    the same building blocks (``_FENCE_RE`` strip, ``_HEADER_RE`` sectioning,
-    ``_extract_path_refs``, ``_resolve_doc_ref``) and keep the references whose
-    resolution is empty - a declared boundary the filesystem has left behind (a
-    renamed or deleted directory, a typo'd path).
-
-    The reference text is the ``pattern``; ``declared_in`` is the ``<doc>::<header>``
-    boundary that named it, so two docs declaring the same stale path don't merge.
-    ``owners`` is empty (architecture docs carry no owner tokens). Returns one row
-    per (boundary, reference); a reference repeated within a section is reported
-    once.
-    """
-    docs = _discover_arch_docs(repo_root)
-    if not docs:
-        return []
-
-    tracked = tracked_files(repo_root)
-    rel_paths = set(_tracked_rel_paths(repo_root, tracked))
-
-    out: list[EmptyOwnershipPattern] = []
-    for doc in docs:
-        try:
-            text = doc.read_text(encoding="utf-8", errors="ignore")
-        except OSError:
-            # Best-effort: an unreadable doc is skipped, never aborts the scan
-            # (the same honest-degrade the parser applies).
-            continue
-        doc_rel = doc.relative_to(repo_root).as_posix()
-        out.extend(_empty_refs_in_doc(text, doc_rel, repo_root, rel_paths))
-    return out
-
-
-def _empty_refs_in_doc(
-    text: str, doc_rel: str, repo_root: Path, rel_paths: set[str],
-) -> list[EmptyOwnershipPattern]:
-    """Path references in one architecture doc that resolve to no tracked file.
-
-    Mirrors ``ownership_parser._parse_one_arch_doc``: strip fenced code (a fence
-    is a sample listing, not a boundary), section the body by markdown header, and
-    attribute each reference to its section's ``<doc_rel>::<header>`` boundary.
-    References before the first header belong to the doc itself
-    (``<doc_rel>::<doc>``). A reference is flagged only when ``_resolve_doc_ref``
-    returns an empty set against the tracked file universe.
-    """
-    body = _FENCE_RE.sub("\n", text)
-    current = f"{doc_rel}::{Path(doc_rel).name}"
-    buffer: list[str] = []
-    rows: list[EmptyOwnershipPattern] = []
-
-    def flush(boundary: str, lines: list[str]) -> None:
-        if not lines:
-            return
-        segment = "\n".join(lines)
-        # Sort the references so a section's empty rows emit in a stable order
-        # regardless of set iteration; the caller sorts the whole list again.
-        for ref in sorted(_extract_path_refs(segment)):
-            if not _resolve_doc_ref(ref, doc_rel, repo_root, rel_paths):
-                rows.append({
-                    "pattern": ref, "declared_in": boundary, "owners": [],
-                })
-
-    for line in body.splitlines():
-        m = _HEADER_RE.match(line)
-        if m:
-            flush(current, buffer)
-            buffer = []
-            current = f"{doc_rel}::{m.group(2).strip()}"
-        else:
-            buffer.append(line)
-    flush(current, buffer)
-    return rows
-
-
 def _count_declared_and_matched(repo_root: Path) -> tuple[int, int, int]:
     """(declared, matched, boundary) counts over the patterns/paths a repo declares.
 
@@ -279,9 +196,9 @@ def _declared_refs_in_doc(
 ) -> tuple[int, int, list[str]]:
     """(declared, matched, boundary refs) for one architecture doc.
 
-    Same sectioning as ``_empty_refs_in_doc`` - one declaration per (boundary,
-    distinct reference) - but counts resolution outcomes instead of collecting the
-    empties, so totals and the empty list are derived from the identical walk. The
+    Same sectioning as ``structure_drift_refs._empty_refs_in_doc`` - one
+    declaration per (boundary, distinct reference) - but counts every reference,
+    not only the drift candidates that list keeps (#1759). The
     boundary name is irrelevant to a count, so sectioning here only flushes the
     buffer at each header rather than tracking the current boundary key.
     """

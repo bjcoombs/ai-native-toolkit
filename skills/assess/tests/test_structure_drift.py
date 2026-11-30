@@ -278,3 +278,72 @@ def test_integration_lib_readme_seam_paths_are_not_false_positives() -> None:
         and "doc_graph.py" in e["pattern"]
     ]
     assert offenders == [], offenders
+
+
+# --- 7. README prose that is not a path (#1759) ------------------------------
+
+def _readme_drift(tmp_path: Path, body: str) -> list[dict]:
+    """Tier 0 rows for a seam ``README.md`` holding ``body`` next to ``src/live.py``."""
+    repo = _init_repo(tmp_path)
+    _write(repo, "src/live.py")
+    _write(repo, "README.md", body)
+    _commit_all(repo)
+    return detect_path_existence_drift(repo)["empty_ownership_patterns"]
+
+
+def test_readme_slash_commands_and_dot_git_are_not_patterns(tmp_path: Path) -> None:
+    """The issue's fixture: only the deleted directory is listed, and only once."""
+    body = "\n".join([
+        "Each module owns its folder.",
+        "## Install",
+        "Run `/x:next`, then look in `.git/` for hooks.",
+        "## Usage",
+        "Run `/x:next` again; `.git/` holds the history.",
+        "## Layout",
+        "The old module lived in `src/removed/`.",
+    ]) + "\n"
+    assert _readme_drift(tmp_path, body) == [
+        {"pattern": "src/removed", "declared_in": "README.md::Layout", "owners": []},
+    ]
+
+
+def test_non_path_tokens_are_not_patterns(tmp_path: Path) -> None:
+    """URLs, globs, placeholders, git refs, slugs and excluded trees name no boundary."""
+    tokens = [
+        "https://example.com/a/b", "src/*/gen", "<pkg>/core", "refs/notes/x",
+        "owner/repo", "org/repo", "user/repo", "tests/fixtures", ".git/hooks",
+        "/help", "/review/now", "~/notes/a",
+    ]
+    body = "The core module owns " + ", ".join(f"`{t}`" for t in tokens) + ".\n"
+    assert _readme_drift(tmp_path, body) == []
+
+
+def test_leading_slash_path_under_a_real_top_dir_is_still_drift(tmp_path: Path) -> None:
+    """``/src/gone/`` names a repository path: its first segment exists, so it is checked."""
+    rows = _readme_drift(tmp_path, "The core module owns `/src/gone/` and `/src/live.py`.\n")
+    assert [r["pattern"] for r in rows] == ["/src/gone"]
+
+
+def test_one_row_per_doc_and_pattern_lists_every_header(tmp_path: Path) -> None:
+    """A stale path named under two headers is one row naming both, in document order."""
+    body = "\n".join([
+        "## Core", "The core module owns `src/gone/`.",
+        "## Api", "The api module also owns `src/gone/`.",
+    ]) + "\n"
+    assert _readme_drift(tmp_path, body) == [
+        {"pattern": "src/gone", "declared_in": "README.md::Core, Api", "owners": []},
+    ]
+
+
+def test_deleted_top_level_directory_is_still_drift(tmp_path: Path) -> None:
+    """``removed/`` reaches the filter as ``removed``; a deleted directory stays listed."""
+    rows = _readme_drift(tmp_path, "The core module owns `removed/` and `src/`.\n")
+    assert [r["pattern"] for r in rows] == ["removed"]
+
+
+def test_relative_links_and_wikilinks_are_still_checked(tmp_path: Path) -> None:
+    """A dangling ``../`` link and a wikilink, spaced or not, stay drift candidates."""
+    body = "The core module owns [a](../GONE.md), ../gone-dir, [[gone-note]] and [[Gone Note]].\n"
+    rows = _readme_drift(tmp_path, body)
+    assert sorted(r["pattern"] for r in rows) == [
+        "../GONE.md", "../gone-dir", "Gone Note", "gone-note"]
