@@ -5276,7 +5276,7 @@
     {
       "name": "instruction_map",
       "title": "Instruction-file map readings",
-      "summary": "One record per instruction, rule, skill, agent and reference file: tokens, complexity ratios, recent commits, whether it loads always or on demand, and the skill disclosure rules it breaks.",
+      "summary": "One record per instruction file: its tokens, complexity ratios, recent commits, load mode and skill disclosure breaks.",
       "collector": "core.instruction_map",
       "reads": [
         "repo_root",

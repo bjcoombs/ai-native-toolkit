@@ -956,7 +956,7 @@ Why the signals named here matter:
 
 The code heatmap scores markdown as zero, yet instruction files are the code an agent runs; this joins each file's size, branching, change and load mode so the instruction-file map can show where that code is heavy. A proxy: nothing scores it.
 
-One record per instruction, rule, skill, agent and reference file: tokens, complexity ratios, recent commits, whether it loads always or on demand, and the skill disclosure rules it breaks.
+One record per instruction file: its tokens, complexity ratios, recent commits, load mode and skill disclosure breaks.
 
 - Collector: `core.instruction_map`, reading `repo_root`, `scope`, `excludes`.
 - Network: no.

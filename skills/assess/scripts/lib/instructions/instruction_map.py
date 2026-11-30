@@ -19,7 +19,8 @@ condition, Step, grade or ``levels_version`` reads the block: it is a proxy, not
   resolved ``references/`` files each names (``skill_disclosure.find_references``, depth 1
   and 2; kind ``reference``).
 
-A file found twice keeps the first kind in the order skill or agent, rule or instruction,
+A file keeps the path discovery found it under (a symlinked skill keeps the link's path, as
+in ``skill_disclosure``). A file found twice keeps the first kind in the order skill or agent, rule or instruction,
 reference.
 
 **Load** is ``always`` for the Claude Code launch set (``claude_code_budget``: the root
@@ -54,6 +55,7 @@ Tests: ``tests/test_instruction_map.py``.
 """
 from __future__ import annotations
 
+import posixpath
 from pathlib import Path
 from typing import Final
 
@@ -117,7 +119,7 @@ def _gather(repo: Path, excludes: tuple[set[str], list[str]]
     kinds: dict[str, str] = {}
     skills: dict[str, tuple[Path, str]] = {}
     for path, kind in skill_and_agent_files(repo, None, excludes):
-        rel = path.resolve().relative_to(repo).as_posix()
+        rel = path.relative_to(repo).as_posix()  # as scan_skill_disclosure keys it: a symlink keeps its name
         kinds.setdefault(rel, kind)
         skills.setdefault(rel, (path, kind))
     for cand in candidates:
@@ -130,9 +132,9 @@ def _gather(repo: Path, excludes: tuple[set[str], list[str]]
         if text is None:
             continue
         for ref in find_references(path, text):
-            target = (path.parent / ref["target"]).resolve()
-            if ref["resolved"] and target.is_file() and target.is_relative_to(repo):
-                kinds.setdefault(target.relative_to(repo).as_posix(), "reference")
+            target = posixpath.normpath(posixpath.join(posixpath.dirname(rel), ref["target"]))
+            if ref["resolved"] and (repo / target).is_file():
+                kinds.setdefault(target, "reference")
     kept = {rel: kind for rel, kind in kinds.items()
             if not is_user_excluded(Path(rel), dirs, pats)}
     return kept, always, skills

@@ -6,7 +6,7 @@
 id = "core.instruction_map"
 kind = "collector"
 title = "Instruction-file map readings"
-summary = "One record per instruction, rule, skill, agent and reference file: tokens, complexity ratios, recent commits, whether it loads always or on demand, and the skill disclosure rules it breaks."
+summary = "One record per instruction file: its tokens, complexity ratios, recent commits, load mode and skill disclosure breaks."
 issues = [1896, 1850]
 callable = "lib.instructions.instruction_map:scan_instruction_map"
 publishes = ["instruction_map"]

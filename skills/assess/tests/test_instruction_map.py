@@ -16,7 +16,7 @@ from lib.instructions.instruction_map import MAP_RATIO_FIELDS, scan_instruction_
 from lib.instructions.token_counter import ESTIMATE_FAMILY, count_tokens
 from lib.counts_only.content_free import counts_only_scans
 from lib.run.run_scope import Scope
-from assess_test_support import TOOLKIT_ROOT, quiet_git_maintenance
+from assess_test_support import TOOLKIT_ROOT, quiet_git_maintenance, skip_without_symlinks
 
 SKILL = """---
 name: demo
@@ -203,3 +203,18 @@ def test_counts_only_keeps_every_reading_and_drops_section_headings(repo: Path) 
             k: v for k, v in want.items() if k != "sections"}
         assert [set(s) for s in got["sections"]] == [{"start_line", "ratios"} for _ in want["sections"]]
         assert [s["ratios"] for s in got["sections"]] == [s["ratios"] for s in want["sections"]]
+
+
+def test_a_symlinked_skill_keeps_the_path_skill_disclosure_names(repo: Path) -> None:
+    skip_without_symlinks()
+    real = repo / "shared" / "linked"
+    real.mkdir(parents=True)
+    (real / "SKILL.md").write_text(SKILL.replace("name: demo", "name: linked"), encoding="utf-8")
+    (real / "references").mkdir()
+    (real / "references" / "detail.md").write_text("# Detail\n", encoding="utf-8")
+    (repo / ".claude/skills/linked").symlink_to(real, target_is_directory=True)
+    disclosure = {f["path"] for f in sd.scan_skill_disclosure(repo)["files"]}
+    files = {f["path"]: f["kind"] for f in scan_instruction_map(repo)["files"]}
+    assert ".claude/skills/linked/SKILL.md" in disclosure
+    assert files[".claude/skills/linked/SKILL.md"] == "skill"
+    assert files[".claude/skills/linked/references/detail.md"] == "reference"
