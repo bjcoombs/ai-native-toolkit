@@ -245,7 +245,7 @@ lib path that is not a module, comes back.
   inputs: accretion, promissory markers, structure drift, hidden coupling, understanding,
   archetype and the Dart and JVM capability entries. `promissory_markers` and
   `accretion_ratchet` also run as scripts: run the moved file,
-  `python scripts/lib/keyhole/<stem>.py`. Files: `__init__.py`, `accretion_ratchet.py`, `archetype.py`, `coupling_analysis.py`, `dart_capabilities.py`, `instrumentation_scan.py`, `jvm_capabilities.py`, `keyhole_signals.py`, `liveness_scan.py`, `promissory_markers.py`, `python_regions.py`, `structure_drift.py`, `understanding_analysis.py`.
+  `python scripts/lib/keyhole/<stem>.py`. Files: `__init__.py`, `accretion_ratchet.py`, `archetype.py`, `coupling_analysis.py`, `dart_capabilities.py`, `instrumentation_scan.py`, `jvm_capabilities.py`, `keyhole_signals.py`, `liveness_scan.py`, `promissory_markers.py`, `python_regions.py`, `structure_drift.py`, `structure_drift_refs.py`, `understanding_analysis.py`.
 - **`manifest/`**: the check manifest loader (`checks/core.toml` and its fragments), its
   structured validation errors, and the `why` rules the loader applies to every entry
   (#939). Files: `__init__.py`, `check_manifest.py`, `check_validation.py`, `manifest_whys.py`.
