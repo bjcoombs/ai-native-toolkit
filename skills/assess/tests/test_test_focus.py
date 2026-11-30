@@ -571,3 +571,13 @@ def test_test_named_helper_that_defines_no_test_is_not_its_own_test(tmp_path: Pa
     assert by_path == {"src/test_utils.py": "unsupported",
                        "lib/test_focus.py": "sibling_test_only"}
     assert mutation_scope(block) == ["lib/test_focus.py"]
+
+
+def test_go_test_file_with_no_test_function_gives_no_row(tmp_path: Path) -> None:
+    """#1782 review: Go builds a ``*_test.go`` file only for tests, so an
+    ``export_test.go`` that defines no ``Test`` function is still a test file."""
+    _write(tmp_path, "pkg/export_test.go", "package pkg\n\nvar Exported = internal\n")
+    _write(tmp_path, "pkg/core.go", "package pkg\n")
+    block = compute_test_focus(["pkg/export_test.go", "pkg/core.go"], None, None,
+                               repo_root=tmp_path)
+    assert [e["path"] for e in block["entries"]] == ["pkg/core.go"]
