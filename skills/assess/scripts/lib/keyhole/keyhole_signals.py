@@ -1447,7 +1447,8 @@ def integrate(
     (``promissory_markers.MarkerScan.summary()``); when absent or unreliable the
     ``unactioned_intent`` finding degrades to silent. ``accretion_ratchet`` is the
     serialized ``AccretionScan`` block from ``context_blocks.accretion_block``; when
-    absent or unavailable the ``accretion_ratchet`` finding degrades to silent.
+    absent, unavailable or ``reliable: false`` (degenerate or short history, rename
+    fallback; #1758) the ``accretion_ratchet`` finding degrades to silent.
     ``archetype`` is the run-context archetype block; when its
     ``override_contradicts_signals`` flag is set the ``override_contradicts_signals``
     finding fires against the marker's source file. ``exclude_dirs`` /
@@ -1489,7 +1490,7 @@ def integrate(
     # Accretion ratchet: files in the top complexity/size band that only ever
     # grew - monotonic net additions, almost no deletion pressure. Silent when
     # the block is absent or unavailable (the caller hasn't passed it yet, or
-    # the scan failed). Paths are extracted in worst-first order (descending
+    # the scan failed) or reads reliable: false (#1758). Paths are extracted in worst-first order (descending
     # net additions) by the helper so the finding list is deterministic.
     accreting_paths = _accretion_ratchet_finding(
         {"accretion_ratchet": accretion_ratchet or {}}
