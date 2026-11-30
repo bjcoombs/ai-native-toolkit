@@ -52,7 +52,7 @@ python3 -m pip install --user networkx grimp lizard==1.23.0
 
 **Finding `rg`.** The scans use `RG_PATH` when it names the ripgrep binary,
 else `rg` on `PATH`, else (on Windows) the last `rg.exe` in sorted order under
-`%LOCALAPPDATA%\Microsoft\WinGet\Packages\BurntSushi.ripgrep*`, where
+`%LOCALAPPDATA%/Microsoft/WinGet/Packages/BurntSushi.ripgrep*`, where
 `winget install --scope user BurntSushi.ripgrep.MSVC` puts it even when no
 `PATH` alias is created. A `no_rg` reason names the lookups it tried.
 

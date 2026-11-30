@@ -216,3 +216,88 @@ def test_a_description_on_the_line_below_its_key_is_read_whole(tmp_path: Path) -
     """#1544: the text below an empty ``description:`` lost its first character."""
     _skill(tmp_path, "body\n", frontmatter="name: demo\ndescription:\n  hello there")
     assert _one(tmp_path)["description_chars"] == len("hello there")
+
+
+# --- the authoring rules (#1894) -------------------------------------------------------
+
+
+@pytest.mark.parametrize(("name", "breaks"), [
+    ("a" * 64, []),
+    ("pdf-tools-2", []),
+    ("a" * 65, ["name_format"]),
+    ("My_Skill", ["name_format"]),
+    ("claude-helper", ["name_format"]),
+    ("anthropic-tools", ["name_format"]),
+])
+def test_the_name_is_short_lowercase_and_free_of_reserved_words(tmp_path: Path, name: str,
+                                                                breaks: list[str]) -> None:
+    _skill(tmp_path, "body\n", name=name)
+    assert _one(tmp_path)["breaks"] == breaks
+
+
+@pytest.mark.parametrize(("description", "breaks"), [
+    ("I can help you process Excel files.", ["description_person"]),
+    ("Helps with spreadsheets; we keep your data local.", ["description_person"]),
+    ("I'm a helper for PDFs.", ["description_person"]),
+    ("Processes Excel files and generates reports.", []),
+    ("Use when the user asks for a spreadsheet summary.", []),
+    ("Runs `you-get` and `my_tool` on the input.", []),
+    ("Checks docs. TRIGGER when the user asks 'do our docs disagree?' or 'is the org's README true?'.", []),
+    ("Checks docs. TRIGGER when the user asks 'is it ok?' and your docs drift.", ["description_person"]),
+    ("Reads disk I/O, i.e. throughput.", []),
+])
+def test_the_description_is_written_in_the_third_person(tmp_path: Path, description: str,
+                                                        breaks: list[str]) -> None:
+    _skill(tmp_path, "body\n", description=description)
+    assert _one(tmp_path)["breaks"] == breaks
+
+
+def test_an_agent_is_never_given_the_name_or_person_rules(tmp_path: Path) -> None:
+    agent = tmp_path / "agents" / "helper.md"
+    agent.parent.mkdir()
+    agent.write_text("---\nname: Claude_Helper\ndescription: I help you review code.\n---\nDo things.\n",
+                     encoding="utf-8")
+    (entry,) = sd.scan_skill_disclosure(tmp_path)["files"]
+    assert entry["kind"] == "agent" and entry["breaks"] == []
+
+
+@pytest.mark.parametrize(("body", "breaks"), [
+    ("Run `scripts\\helper.py` on the file.\n", ["windows_path"]),
+    ("Read [the helper](scripts\\helper.py) first.\n", ["windows_path"]),
+    ("Edit `C:\\Users\\name\\notes` by hand.\n", ["windows_path"]),
+    ("Run `scripts/helper.py` on the file.\n", []),
+    ("Match the version with `\\d+` or `\\d+\\.\\d+`.\n", []),
+    ("Escape the dot: `config\\.json`, and split on `\\s+`.\n", []),
+    ("```\nscripts\\helper.py\n```\n", []),
+    ("A plain backslash scripts\\helper.py outside code is prose.\n", []),
+    ("Print `line1\\nline2` to split it.\n", []),
+])
+def test_paths_use_forward_slashes(tmp_path: Path, body: str, breaks: list[str]) -> None:
+    _skill(tmp_path, body)
+    assert _one(tmp_path)["breaks"] == breaks
+
+
+@pytest.mark.parametrize(("body", "breaks"), [
+    ("Before August 2025, use the old API.\n", ["dated_instruction"]),
+    ("Use the v1 endpoint until 2025-08-01. Then switch.\n", ["dated_instruction"]),
+    ("As of Jan 2026 the flag is on by default.\n", ["dated_instruction"]),
+    ("## Old patterns\n\nBefore August 2025, use the old API.\n", []),
+    ("## Deprecated\n\n### v1\n\nBefore August 2025, use the old API.\n", []),
+    ("## Old patterns\n\nOld.\n\n## Current\n\nBefore August 2025, use the old API.\n", ["dated_instruction"]),
+    ("The v2 API shipped in August 2025.\n", []),
+    ("Run the checks before you push.\n", []),
+    ("```\nBefore August 2025, use the old API.\n```\n", []),
+])
+def test_no_dated_instructions_outside_an_old_patterns_section(tmp_path: Path, body: str,
+                                                               breaks: list[str]) -> None:
+    _skill(tmp_path, body)
+    assert _one(tmp_path)["breaks"] == breaks
+
+
+def test_an_agent_is_checked_for_windows_paths_and_dated_instructions(tmp_path: Path) -> None:
+    agent = tmp_path / "agents" / "helper.md"
+    agent.parent.mkdir()
+    agent.write_text("---\nname: helper\ndescription: Reviews code.\n---\n"
+                     "Run `scripts\\lint.py`. Before August 2025, use the old API.\n", encoding="utf-8")
+    (entry,) = sd.scan_skill_disclosure(tmp_path)["files"]
+    assert entry["breaks"] == ["windows_path", "dated_instruction"]

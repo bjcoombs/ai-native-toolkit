@@ -540,7 +540,10 @@ _WORDING: dict[str, Wording] = {
         # #1845: progressive disclosure, not only moving detail out. A split that leaves
         # SKILL.md long can still drop instructions (#1841), so a body over the limit gets a router.
         "In each `SKILL.md` or agent definition the report names, fix the rule it breaks. Give "
-        "each a `name` and a `description` of at most 1024 characters. Link each reference from "
+        "each a `name` and a `description` of at most 1024 characters. Keep a skill's `name` to 64 "
+        "lowercase letters, digits or hyphens. Write its `description` in the third person. "
+        "Write paths with forward slashes. Move an instruction tied to a date under an \"Old "
+        "patterns\" heading. Link each reference from "
         "`SKILL.md` to a file that exists. For a body over the limit, make the file a router: "
         "the steps, decisions, triggers and refusals, and at each step the reference to read. "
         "Move data, tables, examples and long detail into `references/` files linked straight "
@@ -548,7 +551,8 @@ _WORDING: dict[str, Wording] = {
         "tasks several times on the old and new versions, not once.",
         "Every `SKILL.md` and agent definition has a body of 500 lines or fewer and about 5,000 "
         "tokens (20,000 characters) or fewer. Each has a `name` and a `description` of 1024 "
-        "characters or fewer. Every `references/` link resolves straight from it."),
+        "characters or fewer. Every `references/` link resolves straight from it. No path uses a "
+        "backslash and no instruction outside an \"Old patterns\" section is tied to a date."),
     "coverage_gate.configured": _flag(
         "Make the test run exit non-zero when line coverage drops below a floor.",
         "The test command CI runs enforces a coverage threshold (`fail_under` in `pyproject.toml`, "

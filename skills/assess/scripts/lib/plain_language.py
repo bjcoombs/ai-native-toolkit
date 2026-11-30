@@ -12,7 +12,8 @@ names that kind. It returns one ``PlainFinding`` per rule a sentence breaks, wit
 rule gives that kind: ``breach`` must be fixed, ``advice`` may stay. ``breaches`` keeps the first.
 
 Before matching, markdown links read as their text, bold marks go, and each backticked span is
-masked to one word, so a command, a path or an id never counts as prose. Joiners
+masked to one word (``mask_code_spans``, which ``skill_disclosure`` reuses for its
+third-person description check), so a command, a path or an id never counts as prose. Joiners
 (``one-instruction``) and glossary words are matched on the masked text, so a ``;`` or an ``and``
 inside code starts no second instruction. A description's ``;`` list items are measured one at a
 time, as the existing 25-word lint (``lib.plain_english.lint``) splits them. The detection is a heuristic, as the rules file says:
@@ -30,7 +31,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypedDict
 
-__all__ = ["RULES_FILE", "PlainFinding", "breaches", "check", "rules_path", "sentences"]
+__all__ = ["RULES_FILE", "PlainFinding", "breaches", "check", "mask_code_spans", "rules_path", "sentences"]
 
 RULES_FILE = "plain-language-rules.yaml"
 _SKILL = Path(__file__).resolve().parents[2]
@@ -84,8 +85,13 @@ def sentences(text: str, rules: Rules) -> list[str]:
     return out
 
 
+def mask_code_spans(text: str) -> str:
+    """``text`` with each backticked span replaced by one word, so code never reads as prose."""
+    return _CODE.sub(_MASK, text)
+
+
 def _masked(sentence: str) -> str:
-    return _CODE.sub(_MASK, sentence)
+    return mask_code_spans(sentence)
 
 
 def _words(sentence: str) -> list[str]:
