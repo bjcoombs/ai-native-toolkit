@@ -93,7 +93,7 @@ _MAX_VISITS = 2000   # targets read per command; past it the reading is null
 _MAX_CHAIN = 150   # prerequisite depth, well inside Python's recursion limit
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
 # A path that climbs (cd sub/../.., cd ./../x) is not settled either (#1834).
-UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.|\S*/\.\.(?:[/\"'\s;&|)]|$))"
+UNSETTLED_CD = re.compile(r"(?:^|[;&|({)]\s*|\b(?:then|do|else)\s+)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.|\S*/\.\.(?:[/\"'\s;&|)]|$))"
                           r"|\s*(?:$|[;&|)]))")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
 # Long make options that leave what runs as the files say; any other one is not followed.
@@ -126,13 +126,14 @@ def next_cwd(cwd: str | None, words: list[str]) -> str | None:
 def settled_commands(text: str) -> int:
     """How many of ``line_commands(text)`` run before the first ``cd`` the reader cannot settle
     (``make check && cd "$WORKDIR"`` keeps ``make check``, #1834): all of them with no such
-    ``cd``, none inside a loop or function (a later ``cd`` may run first) or when the text before
+    ``cd``, none on a line with a loop, function, ``if``, ``case`` or ``{ }`` group (which
+    command runs after the ``cd`` is not read) or when the text before
     the ``cd`` does not split into the same leading commands."""
     commands = [c.text for c in line_commands(text)]
     match = UNSETTLED_CD.search(text)
     if match is None:
         return len(commands)
-    if re.search(r"(?:^|[;&|(]\s*)(?:for|while|until|select|function)(?:\s|$)|\(\s*\)", text):
+    if re.search(r"(?:^|[;&|(]\s*)(?:for|while|until|select|function|if|case|\{)(?:\s|$)|\(\s*\)", text):
         return 0
     before = [c.text for c in line_commands(text[:match.start()].rstrip(" ;&|("))]
     return len(before) if before == commands[:len(before)] else 0

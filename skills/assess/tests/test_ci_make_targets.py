@@ -694,6 +694,14 @@ def test_a_recipe_script_after_an_unsettled_cd_is_not_followed() -> None:
                           runs=lambda text, test, directory: True)[0] is not True
 
 
+@pytest.mark.parametrize("run", ['if [ -n "$D" ]; then cd "$D"; fi; make check',
+                                 'ruff check . && { cd "$D"; make check; }',
+                                 "case x in a) cd /x;; esac; make check"])
+def test_a_cd_inside_a_compound_is_not_followed(tmp_path: Path, run: str) -> None:
+    files = {"Makefile": _LINT_AND_TEST, "app/Makefile": _LINT_AND_TEST}
+    assert _scan(tmp_path, files, f"run: {run}\n        working-directory: app")["enforced_test_runs"] is None
+
+
 def test_commands_before_a_climbing_cd_are_followed(tmp_path: Path) -> None:
     files = {"Makefile": ".PHONY: check\ncheck:\n\tpytest\n"}
     block = _scan(tmp_path, files, "run: make check && cd sub/../.. && make check")

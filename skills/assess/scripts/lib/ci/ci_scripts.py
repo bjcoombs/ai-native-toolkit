@@ -45,7 +45,7 @@ its shebang, and only when git records the file as executable (mode 100755), sin
 upgrades a name reading: ``./ci.sh`` that ends in ``pytest`` reads true; one it cannot show
 keeps the name's reading (``check_target``, or true for ``./test.sh``).
 
-``ScriptTree.target(text, cwd, exact)`` reads a ``make`` or ``just`` line through the recipe it
+``ScriptTree.target(text, cwd, exact, prefer)`` reads a ``make`` or ``just`` line through the recipe it
 runs (``lib.ci.ci_target_tests``, #1819), cached per line and directory; ``exact`` reads only
 the build file in ``cwd`` (a step's settled ``working-directory:``, kept in ``workdirs`` by
 ``lib.ci.ci_checks`` from ``lib.ci.ci_workdirs``, #1834). A recipe's committed script is read
