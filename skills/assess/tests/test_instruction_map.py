@@ -213,8 +213,34 @@ def test_a_symlinked_skill_keeps_the_path_skill_disclosure_names(repo: Path) -> 
     (real / "references").mkdir()
     (real / "references" / "detail.md").write_text("# Detail\n", encoding="utf-8")
     (repo / ".claude/skills/linked").symlink_to(real, target_is_directory=True)
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "linked skill")
     disclosure = {f["path"] for f in sd.scan_skill_disclosure(repo)["files"]}
     files = {f["path"]: f["kind"] for f in scan_instruction_map(repo)["files"]}
     assert ".claude/skills/linked/SKILL.md" in disclosure
     assert files[".claude/skills/linked/SKILL.md"] == "skill"
     assert files[".claude/skills/linked/references/detail.md"] == "reference"
+
+
+@pytest.mark.parametrize("folder", [".claude", "shared"])
+def test_a_scoped_run_keeps_a_symlinked_skill_where_skill_disclosure_does(repo: Path, folder: str) -> None:
+    skip_without_symlinks()
+    real = repo / "shared" / "linked"
+    real.mkdir(parents=True)
+    (real / "SKILL.md").write_text(SKILL.replace("name: demo", "name: linked"), encoding="utf-8")
+    (repo / ".claude/skills/linked").symlink_to(real, target_is_directory=True)
+    scope = Scope.of(repo, Path(folder))
+    disclosure = sorted(f["path"] for f in sd.scan_skill_disclosure(repo, scope=scope)["files"])
+    mapped = sorted(f["path"] for f in scan_instruction_map(repo, scope=scope)["files"]
+                    if f["kind"] in ("skill", "agent"))
+    assert mapped == disclosure
+
+
+def test_an_untracked_reference_is_left_out(repo: Path) -> None:
+    (repo / ".gitignore").write_text("scratch.md\n", encoding="utf-8")
+    skill = repo / ".claude/skills/demo/SKILL.md"
+    skill.write_text(SKILL + "\nSee [scratch](references/scratch.md).\n", encoding="utf-8")
+    (skill.parent / "references" / "scratch.md").write_text("# Scratch\n", encoding="utf-8")
+    paths = [f["path"] for f in scan_instruction_map(repo)["files"]]
+    assert ".claude/skills/demo/references/scratch.md" not in paths
+    assert ".claude/skills/demo/references/detail.md" in paths

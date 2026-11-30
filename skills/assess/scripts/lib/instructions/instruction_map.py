@@ -16,8 +16,8 @@ condition, Step, grade or ``levels_version`` reads the block: it is a proxy, not
 - the files the root ``CLAUDE.md`` imports (``instruction_budget.claude_code_budget``), kind
   ``instruction``;
 - ``instruction_placement.skill_and_agent_files`` (kind ``skill`` or ``agent``) and the
-  resolved ``references/`` files each names (``skill_disclosure.find_references``, depth 1
-  and 2; kind ``reference``).
+  resolved, tracked ``references/`` files each names (``skill_disclosure.find_references``,
+  depth 1 and 2; kind ``reference``).
 
 A file keeps the path discovery found it under (a symlinked skill keeps the link's path, as
 in ``skill_disclosure``). A file found twice keeps the first kind in the order skill or agent, rule or instruction,
@@ -48,8 +48,9 @@ Block (``instruction_map`` in run-context.json; ``lib.run_context_types_instruct
                 "commits" (int | None), "disclosure_breaks": [rule, ...]}]}
 
 ``scope`` and ``excludes`` apply as in ``skill_disclosure``: discovery starts at the
-repository root and a file is kept when it lies under the scope and outside the configured
-excludes. With no instruction file the block is ``available`` with an empty list, which the
+repository root and a file is kept when ``Scope.contains`` holds for its discovered path
+(which resolves a symlink, so a linked skill follows its target's folder) and it lies outside
+the configured excludes. With no instruction file the block is ``available`` with an empty list, which the
 map reads as nothing to draw; ``token_family`` then names the counter that would have run.
 Tests: ``tests/test_instruction_map.py``.
 """
@@ -133,7 +134,7 @@ def _gather(repo: Path, excludes: tuple[set[str], list[str]]
             continue
         for ref in find_references(path, text):
             target = posixpath.normpath(posixpath.join(posixpath.dirname(rel), ref["target"]))
-            if ref["resolved"] and (repo / target).is_file():
+            if ref["resolved"] and (repo / target).is_file() and is_tracked(repo / target):
                 kinds.setdefault(target, "reference")
     kept = {rel: kind for rel, kind in kinds.items()
             if not is_user_excluded(Path(rel), dirs, pats)}
