@@ -148,9 +148,9 @@ after a ``cd`` the reader cannot settle no recipe is followed."""
     for c in line_commands(line):
         cwd = None if unsettled else c.cwd
         reading = test_verdict(c.text)
-        followed = (present.target(c.text, cwd) if isinstance(present, ScriptTree) and cwd is not None
-                    else None)
-        out.append((c.text, reading if followed is None else followed, followed is not None))
+        followed, replaces = (present.target(c.text, cwd) if isinstance(present, ScriptTree)
+                              and cwd is not None else (None, False))
+        out.append((c.text, followed if replaces else reading, replaces))
     return out
 
 

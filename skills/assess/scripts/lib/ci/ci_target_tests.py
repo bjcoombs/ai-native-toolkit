@@ -8,8 +8,10 @@ turn) runs tests and fails the run when they fail, false when every line runs no
 when it is not followed or not settled. Each recipe line runs in its own shell, so a line is
 read as a script body with errexit off (``lib.script_body.body_runs``): ``pytest`` and
 ``cd tests && pytest`` hold, ``pytest; echo done`` and ``pytest || true`` do not, and a ``-``
-line (its failure ignored) never does. A line read in full whose tests cannot fail it under ``sh -c``
-reads false (null when the file sets the shell or its flags, ``RecipeFile.shell_set``), so ``make test`` whose recipe is ``-pytest`` does not keep its name's credit. A line is classified with
+line (its failure ignored) never does. A line that runs a test ``body_runs`` does not show
+fails it (a masked line, or a shape it does not model such as ``(pytest)``) reads null, never
+false, and that null stands in place of the name reading (``target_reading``), so
+``make test`` whose recipe is ``-pytest`` reads not measured, not held. A line is classified with
 ``lib.ci.ci_test_command.test_verdict``. The reading is null, never false, for:
 
 - a compound line (``for``, ``if``), or a program the reader cannot expand (``$(PYTEST)``
@@ -65,7 +67,7 @@ from lib.command_flags import make_args
 from lib.instructions.command_resolver import command_words
 from lib.script_body import body_runs
 
-__all__ = ["UNSETTLED_CD", "next_cwd", "target_tests"]
+__all__ = ["UNSETTLED_CD", "next_cwd", "target_reading", "target_tests"]
 
 _MAX_CANDIDATES = 16
 _MAX_DEPTH = 8
@@ -75,8 +77,6 @@ _MAX_VISITS = 2000   # targets read per command; past it the reading is null
 _MAX_CHAIN = 150   # prerequisite depth, well inside Python's recursion limit
 # A cd the reader cannot settle (cd /x, cd .., cd "$DIR", a bare cd): later commands are not followed.
 UNSETTLED_CD = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)(?:\s+[\"']?(?:[/~$-]|\.\.)|\s*(?:$|[;&|)]))")
-# What body_runs refuses that is not a compound: exec, eval, trap, a source, a heredoc, a lone &.
-_UNMODELLED = re.compile(r"(?:^|[;&|]\s*)(?:exec|eval|trap|source|\.)\s|<<|(?<![&>])&(?![&>])")
 _COMPOUND = re.compile(r"(?:^|[;&|(]\s*)(?:if|for|while|until|case|select|function|\{|\()(?:\s|$)")
 # Long make options that leave what runs as the files say; any other one is not followed.
 _MAKE_LONG_FOLLOWED = frozenset({
@@ -118,6 +118,7 @@ class _Walk:
     def __init__(self, read: ReadLocal, tracked: frozenset[str]) -> None:
         self.read, self.tracked = read, tracked
         self.visits = 0   # targets walked: a shared-prerequisite graph is read once per target
+        self.masked = False   # a recipe line ran a test that body_runs cannot show fails it
 
     # --- which file ---------------------------------------------------------------------
 
@@ -322,12 +323,13 @@ class _Walk:
         compound = _COMPOUND.search(text) is not None
         if not ignored and not compound and body_runs(text, errexit=False, pipefail=False, test=runs):
             return True
-        if compound:
-            return None
         verdicts = [inner(c.text)[1] for c in line_commands(text)]
-        if None in verdicts or _UNMODELLED.search(text) or file.shell_set:
-            return None   # with errexit or pipefail set, pytest; echo may still fail the line
-        return False   # every program read, and no test can fail the line (-pytest, pytest || true)
+        if True in verdicts:
+            # a test runs, but body_runs does not show it fails the line (-pytest, pytest || true,
+            # a shape it does not model): not measured, and the name reading does not stand
+            self.masked = True
+            return None
+        return False if not compound and verdicts and all(v is False for v in verdicts) else None
 
 
 def _plausible(files: list[RecipeFile | None], targets: list[str], exact: bool) -> list[RecipeFile | None]:
@@ -345,10 +347,20 @@ def _matches(pattern: str, name: str) -> bool:
     return len(name) > len(head) + len(tail) - 1 and name.startswith(head) and name.endswith(tail)
 
 
-def target_tests(text: str, read_local: ReadLocal, tracked: frozenset[str], cwd: str = "") -> Verdict:
-    """The reading of one ``make`` / ``just`` command (module docstring); null when not followed."""
+def target_reading(text: str, read_local: ReadLocal, tracked: frozenset[str],
+                   cwd: str = "") -> tuple[Verdict, bool]:
+    """``(reading, replaces)`` of one ``make`` / ``just`` command: ``replaces`` is true when the
+    reading stands in place of the name reading, a null one too (a test the recipe runs but
+    cannot be shown to fail on)."""
     words = command_words(text)
     if not _runner(words) or is_info_invocation(text) or _ENV_PREFIX.match(text):
-        return None
-    return _Walk(read_local, tracked).invoke(words, cwd, False, frozenset())
+        return None, False
+    walk = _Walk(read_local, tracked)
+    verdict = walk.invoke(words, cwd, False, frozenset())
+    return verdict, verdict is not None or walk.masked
+
+
+def target_tests(text: str, read_local: ReadLocal, tracked: frozenset[str], cwd: str = "") -> Verdict:
+    """The reading of one ``make`` / ``just`` command (module docstring); null when not followed."""
+    return target_reading(text, read_local, tracked, cwd)[0]
 

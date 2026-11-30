@@ -59,7 +59,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from lib.ci.ci_step_paths import SHELL_HEADS, local_reader, read_script, script_path, takes_value
-from lib.ci.ci_target_tests import target_tests
+from lib.ci.ci_target_tests import target_reading
 from lib.instructions.command_index import is_gitignored
 from lib.instructions.command_resolver import command_words
 from lib.docs.doc_graph import is_excluded_path
@@ -86,7 +86,7 @@ class ScriptTree:
     def __init__(self, root: Path, tracked: frozenset[str]) -> None:
         self._root, self._tracked, self._present = root, tracked, present_in(root, tracked)
         self._modes: dict[str, str] | None = None
-        self._targets: dict[tuple[str, str], bool | None] = {}
+        self._targets: dict[tuple[str, str], tuple[bool | None, bool]] = {}
 
     def executable(self, path: str) -> bool:
         """Whether git records ``path`` as executable (mode 100755): ``./x`` of a 100644
@@ -98,13 +98,13 @@ class ScriptTree:
     def __call__(self, path: str) -> bool:
         return self._present(path)
 
-    def target(self, text: str, cwd: str = "") -> bool | None:
+    def target(self, text: str, cwd: str = "") -> tuple[bool | None, bool]:
         """What the Makefile or justfile recipe ``text`` runs says (#1819,
-        ``lib.ci.ci_target_tests``): tests, none, or null when not followed or not settled."""
+        ``lib.ci.ci_target_tests.target_reading``): ``(reading, replaces the name reading)``."""
         key = (text, cwd)
         if key not in self._targets:
-            self._targets[key] = target_tests(text, local_reader(self._root, self._tracked),
-                                              self._tracked, cwd)
+            self._targets[key] = target_reading(text, local_reader(self._root, self._tracked),
+                                                self._tracked, cwd)
         return self._targets[key]
 
     def runs(self, text: str, test: Callable[[str], bool]) -> bool:
