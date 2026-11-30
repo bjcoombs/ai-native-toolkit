@@ -5,7 +5,8 @@ package ctok (MIT, PyPI ``ctok``) imports, the count is ctok's reconstruction of
 tokenizer for the ``CTOK_FAMILY`` family and ``family`` reads ``ctok_v<family>@<package
 version>``. Otherwise, or when ctok's compiled dependency ``regex`` is missing, or ctok raises
 any exception while loading or counting, the count is ``instruction_placement.est_tokens``
-(``ceil(len(text) / 4)``) and ``family`` reads ``estimate_chars_4``. The fallback never raises.
+(``ceil(len(text) / 4)``) and ``family`` reads ``estimate_chars_4``. The fallback never raises. The ctok lookup runs once per
+process.
 
 ctok is an optional import, not a dependency of the deterministic core: the core runs with
 ``networkx`` and ``grimp`` only, and the scripts that render the instruction-file map (#1850)
@@ -18,6 +19,7 @@ Tests: ``tests/test_token_counter.py``.
 
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.metadata
 from types import ModuleType
@@ -43,11 +45,20 @@ def _package_version(module: ModuleType) -> str:
         return str(getattr(module, "__version__", "unknown"))
 
 
+@functools.cache
+def _load_ctok() -> ModuleType | None:
+    """The ctok module, or None when it cannot be imported; looked up once per process, so a
+    missing or failing ctok is not searched for or reloaded on every count."""
+    try:
+        return importlib.import_module("ctok")
+    except Exception:  # ctok or its ``regex`` dependency absent, or ctok fails to load its vocabulary
+        return None
+
+
 def _ctok_reading(text: str) -> TokenReading | None:
     """ctok's count of ``text``, or None when ctok cannot be imported or cannot count it."""
-    try:
-        ctok = importlib.import_module("ctok")
-    except Exception:  # ctok or its ``regex`` dependency absent, or ctok fails to load its vocabulary
+    ctok = _load_ctok()
+    if ctok is None:
         return None
     token_count = getattr(ctok, "token_count", None)
     if not callable(token_count):

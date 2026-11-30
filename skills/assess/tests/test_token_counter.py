@@ -2,9 +2,11 @@
 imports and the 4-characters estimate otherwise, and the module never needs ctok installed."""
 from __future__ import annotations
 
+import importlib.metadata
 import math
 import sys
 import types
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,14 @@ import pytest
 import lib.instructions.token_counter as tc
 from lib.instructions.instruction_placement import est_tokens
 from lib.instructions.token_counter import ESTIMATE_FAMILY, count_tokens
+
+
+@pytest.fixture(autouse=True)
+def _fresh_ctok_lookup() -> Iterator[None]:
+    """The ctok lookup is cached once per process; each test starts and ends with it cleared."""
+    tc._load_ctok.cache_clear()
+    yield
+    tc._load_ctok.cache_clear()
 
 
 def _fake_ctok(monkeypatch: pytest.MonkeyPatch, version: str = "9.9.9") -> list[tuple[str, str]]:
@@ -83,6 +93,19 @@ def test_ctok_failing_to_load_its_vocabulary_falls_back(monkeypatch: pytest.Monk
     assert count_tokens("abcd") == {"tokens": 1, "family": ESTIMATE_FAMILY}
 
 
+def test_ctok_lookup_runs_once_per_process(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+
+    def _broken_import(name: str) -> types.ModuleType:
+        calls.append(name)
+        raise ModuleNotFoundError("No module named 'ctok'", name="ctok")
+
+    monkeypatch.setattr(tc.importlib, "import_module", _broken_import)
+    count_tokens("abcd")
+    count_tokens("efgh")
+    assert calls == ["ctok"]
+
+
 def test_ctok_without_token_count_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "ctok", types.ModuleType("ctok"))
     assert count_tokens("abcd") == {"tokens": 1, "family": ESTIMATE_FAMILY}
@@ -97,7 +120,14 @@ def test_empty_text_reads_zero_tokens(monkeypatch: pytest.MonkeyPatch, present: 
     assert count_tokens("")["tokens"] == 0
 
 
-def test_package_version_reads_dunder_version_when_metadata_is_absent() -> None:
+def test_package_version_reads_dunder_version_when_metadata_is_absent(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def _not_installed(name: str) -> str:
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    # Independent of whether ctok happens to be installed in the test environment.
+    monkeypatch.setattr(tc.importlib.metadata, "version", _not_installed)
     fake = types.ModuleType("ctok_not_installed_1892")
     fake.__version__ = "2.0.0"  # type: ignore[attr-defined]
     assert tc._package_version(fake) == "2.0.0"
