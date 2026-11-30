@@ -21,6 +21,9 @@ from lib.test_pressure import (
 )
 
 
+_CALC_TEST = "from pkg import calc\n\n\ndef test_add():\n    assert calc.add(1, 2) == 3\n"
+
+
 def _write(root: Path, rel: str, text: str) -> None:
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -120,6 +123,7 @@ def test_run_bounded_mutation_mutmut3_runs_in_scratch_copy(
     generated [mutmut] section, reads the .meta results, and leaves the
     assessed tree exactly as it found it."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _write(tmp_path, "setup.cfg", "[metadata]\nname = demo\n")
     _as_mutmut3(monkeypatch)
     seen: dict = {}
@@ -150,6 +154,7 @@ def test_run_bounded_mutation_mutmut3_runs_in_scratch_copy(
 def test_run_bounded_mutation_mutmut3_keeps_existing_config(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _write(tmp_path, "pyproject.toml", "[tool.mutmut]\nsource_paths = ['pkg']\n")
     _as_mutmut3(monkeypatch)
     seen: dict = {}
@@ -163,6 +168,7 @@ def test_run_bounded_mutation_mutmut3_keeps_existing_config(
 def test_run_bounded_mutation_mutmut3_failure_names_the_cause(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
     monkeypatch.setattr(tp.subprocess, "run", _fake_mutmut3(
         None, {}, returncode=1, stderr=_MUTMUT3_TRACEBACK))
@@ -177,6 +183,7 @@ def test_run_bounded_mutation_mutmut3_failure_names_the_cause(
 def test_run_bounded_mutation_mutmut3_timeout_degrades(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
 
     def fake_run(cmd, **kwargs):
@@ -196,6 +203,7 @@ def test_run_bounded_mutation_mutmut3_timeout_keeps_saved_verdicts(
     at the budget reports the mutants it tested (null ones are untested) and
     says the figures are partial, instead of discarding them."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
     meta = {"exit_code_by_key": {"k1": 1, "k2": 1, "s1": 0, "u1": None, "u2": None}}
     inner = _fake_mutmut3(meta, {})
@@ -222,6 +230,7 @@ def test_run_bounded_mutation_mutmut3_timeout_without_focus_verdicts(
     """A stopped run whose saved verdicts are all for files outside the focus
     set is a plain timeout, not "none of them in the focus set"."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
 
     def fake_run(cmd, **kwargs):
@@ -265,6 +274,7 @@ def test_run_bounded_mutation_mutmut3_drops_out_of_scope_files(
     """mutmut 3.0-3.5 ignores ``only_mutate`` and mutates every file under
     ``paths_to_mutate``; results for files outside the scope are dropped."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _write(tmp_path, "pkg/other.py", "def twice(a):\n    return a * 2\n")
     _as_mutmut3(monkeypatch)
     inner = _fake_mutmut3({"exit_code_by_key": {"a": 1, "b": 0}}, {})
@@ -307,6 +317,7 @@ def test_run_bounded_mutation_mutmut3_ci_mention_is_not_config(
     nested pyproject.toml), is not configuration: the generated section and the
     scope filter still apply."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _write(tmp_path, ".github/workflows/ci.yml",
            "jobs:\n  m:\n    steps:\n      - run: mutmut run --paths-to-mutate=pkg\n")
     _write(tmp_path, "sub/pyproject.toml", "[tool.mutmut]\nsource_paths = ['x']\n")
@@ -325,6 +336,7 @@ def test_run_bounded_mutation_mutmut3_repo_config_still_reports_scope_only(
     """Under the repo's own mutmut config the run may cover more files; only
     the focus files are reported, so ``scope`` describes the figures."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _write(tmp_path, "setup.cfg", "[mutmut]\nsource_paths=pkg\n")
     _as_mutmut3(monkeypatch)
     seen: dict = {}
@@ -346,6 +358,7 @@ def test_run_bounded_mutation_mutmut3_repo_config_still_reports_scope_only(
 def test_run_mutmut3_without_scope_rebuilds_it_from_results(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
     monkeypatch.setattr(tp.subprocess, "run", _fake_mutmut3(
         {"exit_code_by_key": {"a": 1}}, {}))
@@ -375,6 +388,7 @@ def test_unreadable_launcher_running_mutmut3_never_touches_the_tree(
     behind it that writes ``mutants/`` into the assessed repo. The --version
     probe recognises 3.x, so the run goes to the scratch copy."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     monkeypatch.setattr(tp.shutil, "which", lambda t: "/nonexistent/bin/" + t)
     seen: dict = {}
     inner = _fake_mutmut3({"exit_code_by_key": {"a": 1}}, seen)
@@ -420,6 +434,7 @@ def test_run_mutmut3_copy_time_spends_the_timeout_budget(
     """The copy and the run share MUTATION_TIMEOUT: a slow copy shortens the
     run's timeout, and a copy that uses the whole budget means no run at all."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     clock = {"now": 1000.0}
     monkeypatch.setattr(mutation.time, "monotonic", lambda: clock["now"])
     timeouts: list = []
@@ -465,6 +480,7 @@ def test_run_mutmut3_names_scope_as_the_cause_when_the_filter_empties_results(
     """mutmut produced records, none for the focus files: the note must not
     blame the tool's output."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _write(tmp_path, "setup.cfg", "[mutmut]\nsource_paths=pkg\n")
     _as_mutmut3(monkeypatch)
 
@@ -485,6 +501,7 @@ def test_run_mutmut3_names_scope_as_the_cause_when_the_filter_empties_results(
 def test_run_mutmut3_reason_carries_no_scratch_directory(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
     seen: dict = {}
 
@@ -531,6 +548,7 @@ def test_run_mutmut3_survives_a_scratch_tree_it_cannot_remove(
     """A read-only directory left in the scratch copy must not raise out of the
     pass: run_bounded_mutation promises never to."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
     locked: list[Path] = []
 
