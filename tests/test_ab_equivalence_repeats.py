@@ -413,3 +413,16 @@ def test_a_non_string_label_is_rejected() -> None:
 def test_a_malformed_key_is_rejected(raw: Dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         ab._load_key(raw)
+
+
+def test_a_scored_run_outside_the_key_is_rejected() -> None:
+    key = _key(3)
+    judgement = _judgement("C1", key, {"x": ALL3})
+    judgement["runs"]["R99"] = {"directness": 3, "notes": ""}
+    with pytest.raises(ValueError, match="R99"):
+        ab.aggregate_case("C1", key, judgement)
+
+
+def test_skill_states_the_residual_noise_rate() -> None:
+    text = (SKILL_DIR / "SKILL.md").read_text(encoding="utf-8")
+    assert "| 3 | 0.026 | 0.083 | 0.133 |" in text

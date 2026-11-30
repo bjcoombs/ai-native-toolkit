@@ -231,6 +231,9 @@ def aggregate_case(case_id: str, key: Key, judgement: Mapping[str, object]) -> C
         raise ValueError(f"{case_id}: not in the key")
     raw_runs = judgement.get("runs")
     runs: Mapping[str, object] = raw_runs if isinstance(raw_runs, dict) else {}
+    unknown = sorted(str(label) for label in runs if label not in labels)
+    if unknown:
+        raise ValueError(f"{case_id}: judge file scores runs not in the key: {', '.join(unknown)}")
     scores: Dict[str, List[int]] = {g: [] for g in GROUPS}
     notes: Dict[str, List[str]] = {g: [] for g in GROUPS}
     for label in sorted(labels, key=lambda s: int(s[1:])):

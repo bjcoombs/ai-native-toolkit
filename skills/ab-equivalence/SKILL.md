@@ -54,6 +54,16 @@ With `k` runs per version, "most" is more than `k/2` and "few" is fewer than `k/
 
 With `k = 3`, a loss needs at least 2 of 3 candidate runs to miss the behaviour and at most 1 of 3 control runs to miss it. With an even `k`, an exact half is neither most nor few, so it never counts.
 
+The rule still lets some noise through. For a behaviour that every version misses at random with probability `p`, the chance it reads `lost` is:
+
+| `k` | `p` = 0.1 | `p` = 0.2 | `p` = 0.3 |
+|-----|-----------|-----------|-----------|
+| 3 | 0.026 | 0.083 | 0.133 |
+| 5 | 0.008 | 0.051 | 0.114 |
+| 7 | 0.003 | 0.031 | 0.096 |
+
+A case with several such behaviours multiplies the chance. Read the counts in `behaviour_delta` before acting on a regression: a loss at "candidate 0/3, control 3/3" is a removed behaviour; one at "candidate 1/3, control 2/3" rests on two runs. Before adding text back for a narrow loss, re-run the candidate and the control at a higher `repeats`; a real loss stays, noise usually does not.
+
 ### Baseline caching (the original and the control are captured once)
 
 The `original` never changes across a multi-round transform loop, so its `k` transcripts per case, and the control's `k`, are **captured once and reused across every round**. Only the candidate's `k` runs are re-run each round; each round blinds and judges the full `3k` set afresh with a new seed, because the judge's behaviour list must cover the new candidate runs. Re-running the original each round wastes runner budget for no gain: the control already measures the original's own variation. The caller passes the cached transcripts back in on rounds >= 2. A budget ceiling on candidate re-runs belongs to the caller's loop, not here.
