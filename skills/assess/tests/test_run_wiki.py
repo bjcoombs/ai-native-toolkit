@@ -658,3 +658,28 @@ def test_hotspot_page_names_worst_function_and_aggregate(tmp_path: Path) -> None
     assert "file max" not in a and "max cyclomatic" not in a
     assert "Worst function" not in b
     assert "aggregate cyclomatic complexity 30, " in b
+
+
+def test_core_briefing_claims_no_refinement(tmp_path: Path) -> None:
+    """The core writes no claim that a model refined the briefing (#1777): finalize
+    fills actions for only some pages, so the claim is false on the rest. The
+    briefing also ends on its last sentence, with no trailing space."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    assess_dir = repo / ".assess"
+    assess_dir.mkdir()
+    (assess_dir / "complexity-stats.json").write_text(json.dumps({
+        "files_scored": 10, "loc": {"p50": 10, "p95": 30, "max": 50},
+        "ccn": {"p50": 1, "p95": 3, "max": 5},
+        "top_hotspots": [
+            {"path": "src/foo.go", "loc": 500, "ccn": 20, "commits": 15},
+        ],
+        "top_complex": [{"path": "src/foo.go", "ccn": 20}],
+        "top_large": [{"path": "src/foo.go", "loc": 500}],
+    }), encoding="utf-8")
+    build_and_publish_run(repo_root=repo, run_date="2026-05-22")
+
+    content = next((assess_dir / "hotspots").iterdir()).read_text(encoding="utf-8")
+    assert "refined" not in content.lower()
+    assert "assess_finalize" not in content
+    assert "15 commits in churn window.\n" in content
