@@ -11,57 +11,68 @@ It is **transform-agnostic**: it judges *behavioural equivalence between two ver
 | `original` | yes | Path to the teacher document - the version whose behaviour is the equivalence target. |
 | `candidate` | yes | Path to the student document - the transformed version under test. |
 | `transfer_set` | yes | Array of cases drawn from the skill-forge test taxonomy (happy / edge / adversarial / composition - see `test-taxonomy.md`). The transfer set *is* the operational definition of the behaviour being preserved, so its breadth bounds the safety of the conclusion. |
+| `repeats` | no | Runs per version per case, `k`. Default 3, minimum 2. The caller sets it: runner cost per case is `3k` on the first round and `k` on later rounds. |
 
 The caller (e.g. `semantic-compress`) owns deriving and confirming the transfer set; this capability consumes it. A thin transfer set yields a weak equivalence claim - the caller is responsible for flagging coverage, and the output records it.
 
 ## Mechanism
 
+A single run per version cannot tell a lost behaviour from runner-to-runner variation: a runner on a long document leaves a different detail out each time, so one original run against one candidate run reads "regressed" even when the two documents are identical. On the #1764 split, an unchanged copy compared with the original that way read `candidate-regressed` in 4 of 6 cases. The method therefore runs each version several times, runs a **control** (a byte-identical copy of the original) the same way, judges blind, and counts a loss only when it outlasts the control's noise.
+
 For each case in the transfer set:
 
-1. Run the **existing** runner (`runner-prompt.md`, unchanged - the same pure-wrapper prompt the forge loop uses) once with `original` as the skill draft, on the case input, producing the **teacher transcript**.
-2. Run the same runner once with `candidate` as the skill draft, on the **identical** case input, producing the **candidate transcript**.
-3. Hand both transcripts to the **equivalence judge** (`equivalence-judge-prompt.md` - a focused compare-two-transcripts judge, separate from the five quality lenses), which emits the per-case verdict and efficiency signal.
+1. **Run each version `k` times.** Run the runner (`runner-prompt.md`, the pure-wrapper prompt) `k` times with `original`, `k` times with `candidate` and `k` times with the **control** - a byte-identical copy of `original` - each run a fresh context on the **identical** case input. Give the three version directories neutral names (for example `v1`, `v2`, `v3` in shuffled order) so no path tells a runner which version it holds. Save the transcripts as `<runs>/<case>/original-<i>.md`, `candidate-<i>.md` and `control-<i>.md`.
+2. **Blind the transcripts.** `python3 ../scripts/ab_aggregate.py blind --runs <runs> --out <blind> --key <key.json> --seed <n>` copies every transcript to a shuffled neutral label (`<blind>/<case>/R1.md` ...) and writes the label-to-run key to a path outside `<blind>`.
+3. **Judge blind.** One judge per case (`equivalence-judge-prompt.md`) reads the case input and the `3k` labelled transcripts in `<blind>/<case>/` - never the key, the runs directory or the documents. It lists every distinct behaviour any transcript shows, marks which transcripts show each one, and scores each transcript's directness. It writes `<judgements>/<case>.json`.
+4. **Aggregate.** `python3 ../scripts/ab_aggregate.py aggregate --key <key.json> --judgements <judgements> --out <report.json>` maps the labels back and applies the decision rule below. The rule is arithmetic, so it lives in the script, not in a judge's reading.
 
-The runner and runner-prompt are reused verbatim; nothing about how a single version is executed changes. The only new component is the equivalence judge, which compares two transcripts rather than scoring one against an intent.
+The judge compares observed behaviour to observed behaviour, never a transcript against what a document *says* it should do. It never learns which transcript came from which version, so its own leanings - towards calling a delta a loss, or towards the familiar - fall on all three versions alike, and the control measures them. The judge prompt is in `equivalence-judge-prompt.md`.
 
-### Baseline caching (the teacher is captured once)
+### The decision rule
 
-The `original` never changes across a multi-round transform loop, so its transcript per case is **captured once and reused across every round**. Only the candidate is re-run each round. This is a hard rule, not an optimization: re-running the teacher each round wastes runner budget and risks introducing teacher-side noise that the judge would mistake for a candidate change. The caller passes the cached teacher transcripts back in on rounds >= 2; this capability re-runs only the candidate. A budget ceiling on candidate re-runs belongs to the caller's loop, not here.
+With `k` runs per version, "most" is more than `k/2` and "few" is fewer than `k/2`. Per behaviour, the script counts the runs of each version that show it:
+
+- A behaviour is in the original's **baseline** when most original runs show it. One that only some original runs show is noise in the original itself and is never a loss.
+- **`lost`** - a baseline behaviour that most candidate runs miss and few control runs miss.
+- **`gained`** - a behaviour outside the baseline that most candidate runs show and few control runs show.
+- **`noisy`** - the candidate or the control departs from the original's majority, but the control does not stay on the original's side. Variation, not a change; it is reported and never counted.
+- **`unchanged`** - otherwise.
+
+With `k = 3`, a loss needs at least 2 of 3 candidate runs to miss the behaviour and at most 1 of 3 control runs to miss it. With an even `k`, an exact half is neither most nor few, so it never counts.
+
+### Baseline caching (the original and the control are captured once)
+
+The `original` never changes across a multi-round transform loop, so its `k` transcripts per case, and the control's `k`, are **captured once and reused across every round**. Only the candidate's `k` runs are re-run each round; each round blinds and judges the full `3k` set afresh with a new seed, because the judge's behaviour list must cover the new candidate runs. Re-running the original each round wastes runner budget for no gain: the control already measures the original's own variation. The caller passes the cached transcripts back in on rounds >= 2. A budget ceiling on candidate re-runs belongs to the caller's loop, not here.
 
 <!-- chat-skip:start -->
-Execution follows the same mode selection as the forge loop (see SKILL.md): the runner pair per case can be spawned as parallel runner subagents (phased mode) or worked sequentially by a single agent (solo mode). The equivalence judge runs as one more focused judge in whatever mode the harness is in. No persistent team is required - the judge holds no across-round memory of its own; the cached teacher transcript is the only state carried between rounds, and the caller owns it.
+Execution follows the mode selection in `../SKILL.md`: the runs per case can be spawned as fresh runner subagents (phased mode) or worked sequentially by a single agent (solo mode, which cannot judge blind). The equivalence judge runs as one more focused judge in whatever mode the harness is in. No persistent team is required - the judge holds no across-round memory of its own; the cached original and control transcripts are the only state carried between rounds, and the caller owns them.
 <!-- chat-skip:end -->
 
 ## Verdict categories
 
-Per case, the judge returns exactly one verdict:
+Per case, the script returns exactly one verdict:
 
-| Verdict | Meaning | What it must cite |
-|---------|---------|-------------------|
-| `equivalent` | The candidate induced every behaviour and discipline the original induced. Incidental wording differences with no behavioural consequence are still `equivalent`. | Nothing required beyond the verdict. |
-| `candidate-regressed` | A behaviour or discipline the original induced is **absent** in the candidate. This is the failing verdict. | The **specific behaviour lost** - the discipline, step, or output the original produced and the candidate did not. |
-| `candidate-diverged` | The candidate behaves **differently** but no behaviour the original induced was lost - a different-but-not-worse change (including incidental improvements). | The **difference** - what the candidate did differently. Not necessarily worse; documented for the caller's judgement. |
+| Verdict | Meaning | What it cites |
+|---------|---------|---------------|
+| `equivalent` | No behaviour is `lost` or `gained`. `noisy` behaviours and incidental wording differences are still `equivalent`. | Nothing beyond the verdict and the noise floor. |
+| `candidate-regressed` | At least one behaviour is `lost`. This is the failing verdict, even alongside a gain elsewhere. | Each **lost behaviour**, with its run counts per version. |
+| `candidate-diverged` | No behaviour is `lost`, at least one is `gained` - a different-but-not-worse change. | Each **gained behaviour**, with its run counts per version. Not necessarily worse; documented for the caller's judgement. |
 
-The regressed-vs-diverged decision rule is the essential distinction and is stated authoritatively in `equivalence-judge-prompt.md`:
-
-- **regressed** = a behaviour or discipline the original induced is **missing** from the candidate (essence lost).
-- **diverged** = the candidate did something **different**, but every behaviour the original induced is **still present** (nothing lost).
-
-When uncertain whether a delta is a loss or merely a difference, the judge defaults to `candidate-regressed` - a false regression costs one add-back round; a false `equivalent` ships a behaviour-losing transform undetected.
+Every verdict carries the case's **noise floor**: the control's miss rate over the baseline behaviours, the candidate's miss rate beside it, and `control_departures`, the number of behaviours where the control itself left the original's majority. A case whose control departs often is too noisy to support a fine-grained claim at that `k`; raise `repeats` or narrow the case.
 
 ## Efficiency signal (alongside every verdict)
 
-Independent of the verdict, the judge records an **efficiency signal** per case - how directly the runner acted on each version versus how much it had to unpack or reinterpret the instruction before acting:
+Independent of the verdict, the judge scores each transcript's **directness** - how directly the runner acted versus how much it had to unpack or reinterpret the instruction before acting - and the script reports the low median per version:
 
 | Field | Type | Meaning |
 |-------|------|---------|
-| `original_directness` | integer 1-5 | How directly the runner acted on the **original**: 5 = acted immediately, no reinterpretation; 1 = had to unpack, infer, or work around the instruction heavily before acting. |
-| `candidate_directness` | integer 1-5 | The same measure for the **candidate**. |
-| `interpretation_notes` | string | What the runner had to unpack or reinterpret on each version - the qualitative evidence behind the two scores. |
+| `original_directness` | integer 1-5 | The low median of the original runs' scores: 5 = acted immediately, no reinterpretation; 1 = had to unpack, infer, or work around the instruction heavily before acting. |
+| `candidate_directness` | integer 1-5 | The same measure over the candidate runs. |
+| `interpretation_notes` | string | The judge's per-run notes for the original and candidate runs - the qualitative evidence behind the two scores. |
 
-The signal is read from the runner self-report (`runner-prompt.md`): *steps followed / skipped*, *ambiguities hit and how resolved*, *improvisation beyond the skill*, and *any point it wanted to deviate but followed literally* all reveal how much interpretive work each version forced.
+The signal is read from the runner self-report (`runner-prompt.md`): *steps followed / skipped*, *ambiguities hit and how resolved*, *improvisation beyond the skill*, and *any point it wanted to deviate but followed literally* all reveal how much interpretive work each version forced. Directness is scored from interpretive work shown, **not** from document length - a shorter document that forced more reinterpretation is *less* direct, not more.
 
-Why it exists: compression's gate is **strict no-regression** (sameness alone). But the optimizer family includes transforms that claim *behaviour-preserving-but-lighter* - the next one, directive-clarity, rewrites instructions the model has to unpack into directives that name the action. Such a transform can only be validated if the harness **measures the lightness, not just the sameness**: its gate is no-regression **and** a measured efficiency gain (`candidate_directness` > `original_directness` with no `candidate-regressed`). Recording the signal here, on every A/B run, is what lets those future transforms prove a measured gain instead of asserting one. Compression ignores the gain and gates on no-regression alone; both read the same signal.
+Why it exists: compression's gate is **strict no-regression** (sameness alone). But the optimizer family includes transforms that claim *behaviour-preserving-but-lighter* - directive-clarity rewrites instructions the model must unpack into directives that name the action. Such a transform can only be validated if the harness **measures the lightness, not just the sameness**: its gate is no-regression **and** a measured efficiency gain (`candidate_directness` > `original_directness` with no `candidate-regressed`). Recording the signal here, on every A/B run, is what lets those transforms prove a measured gain instead of asserting one. This capability records the signal; it never gates on it - whether a gain is required is the calling transform's gate.
 
 ## Output schema
 
@@ -76,24 +87,37 @@ Why it exists: compression's gate is **strict no-regression** (sameness alone). 
         "original_directness": 1,
         "candidate_directness": 1,
         "interpretation_notes": "string"
-      }
+      },
+      "repeats": 3,
+      "noise_floor": {
+        "control_miss_rate": 0.0,
+        "candidate_miss_rate": 0.0,
+        "control_departures": 0
+      },
+      "behaviours": [
+        {"id": "b1", "text": "string", "original": 3, "candidate": 3, "control": 3, "status": "unchanged|lost|gained|noisy"}
+      ]
     }
   ],
   "summary": {
     "pass": true,
     "regressions": 0,
     "divergences": 0,
-    "equivalents": 0
+    "equivalents": 0,
+    "repeats": 3,
+    "control_departures": 0
   }
 }
 ```
 
 - `case_id` - the transfer-set case identifier.
 - `verdict` - one of the three categories above.
-- `behaviour_delta` - for `candidate-regressed`, the specific behaviour lost; for `candidate-diverged`, the difference observed; empty (or `""`) for `equivalent`.
-- `efficiency_signal` - the per-case directness scores and notes described above.
-- `summary.regressions` / `divergences` / `equivalents` - counts of each verdict across `cases`.
-- **`summary.pass` is `true` if and only if zero cases are `candidate-regressed`.** Divergences do not fail the run - they are surfaced for the caller's judgement. This encodes the strict no-regression gate: the candidate is accepted only when it loses nothing.
+- `behaviour_delta` - for `candidate-regressed`, each lost behaviour with its run counts; for `candidate-diverged`, each gained behaviour; empty for `equivalent`.
+- `efficiency_signal` - the per-version directness and notes described above.
+- `noise_floor` - the control's and the candidate's miss rates over the baseline behaviours (misses / (baseline behaviours x `k`)) and the control's departures.
+- `behaviours` - every behaviour the judge listed, with the number of runs of each version that showed it and its status.
+- `summary.regressions` / `divergences` / `equivalents` - counts of each verdict across `cases`; `summary.control_departures` sums the cases'.
+- **`summary.pass` is `true` if and only if zero cases are `candidate-regressed`.** Divergences do not fail the run - they are surfaced for the caller's judgement. This encodes the strict no-regression gate: the candidate is accepted only when it loses nothing that outlasts the control's noise.
 
 ## What this capability does not do
 

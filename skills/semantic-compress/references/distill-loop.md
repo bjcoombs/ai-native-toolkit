@@ -11,7 +11,7 @@ The loop runs on a **confirmed** transfer set (`transfer-set-design.md`) - the o
 For each confirmed case, capture how the **original** document behaves. This is the equivalence target every candidate is measured against.
 
 <!-- chat-skip:start -->
-For each case, spawn a runner using ab-equivalence's exact `runner-prompt.md` template, unchanged - drop in the **original** document as the skill draft and the case `input` as the test-case input. The runner applies the document verbatim and returns its six-field self-report. The runner and runner-prompt are reused exactly as ab-equivalence defines them; nothing about how a single version is executed changes.
+For each case, spawn `k` runners (ab-equivalence's `repeats`, default 3) using ab-equivalence's exact `runner-prompt.md` template, unchanged - drop in the **original** document as the skill draft and the case `input` as the test-case input - and `k` more on the control, a byte-identical copy of the original. Each runner applies the document verbatim and returns its six-field self-report. The runner and runner-prompt are reused exactly as ab-equivalence defines them; nothing about how a single version is executed changes. The `2k` transcripts per case are the cached baseline: one run per version cannot tell a lost behaviour from runner-to-runner variation, and the control measures that variation (`skills/ab-equivalence/references/ab-equivalence.md`, "The decision rule").
 <!-- chat-skip:end -->
 
 Record the runner's full self-report per case - all six required fields - and extract the disciplines the document held the runner to:
@@ -132,7 +132,8 @@ DEFINE   -> confirmed transfer set (transfer-set-design.md); user has signed off
 CAPTURE  -> teacher baseline, once, cached on (document_hash, transfer_set_hash) (Part 1).
 COMPRESS -> regenerate a smaller candidate: core->pointer, de-dup, inert-prose removal (Part 2).
 VALIDATE -> call ab-equivalence (ab-equivalence.md) on (original, candidate, transfer set),
-            passing the cached teacher transcripts so only the candidate is re-run this round.
+            passing the cached original and control transcripts so only the candidate's k runs
+            are re-run this round.
   | on regression (any case candidate-regressed):
   |     the behaviour_delta NAMES the essential behaviour that was lost.
   |     ADD BACK the minimum that restores it (see add-back mechanism), then re-VALIDATE.
@@ -212,11 +213,11 @@ One object per round, for the A/B distillation report.
 
 The runner cost is the loop's dominant cost, and it is predictable:
 
-- **Teacher baseline: `N` runner invocations**, where `N` is the case count - paid once, cached (Part 1).
-- **Each candidate round: `N` runner invocations** - the candidate re-run; the teacher is never re-run (the caching rule). The equivalence judge runs once per case per round but is a judge, not a runner.
-- **Total: `N * (1 + rounds)` runner invocations** - one baseline pass plus one candidate pass per round.
+- **Baseline: `2kN` runner invocations**, where `N` is the case count and `k` is ab-equivalence's `repeats` (default 3) - `k` original runs and `k` control runs per case, paid once, cached (Part 1).
+- **Each candidate round: `kN` runner invocations** - the candidate's `k` runs per case; the original and the control are never re-run (the caching rule). The equivalence judge runs once per case per round but is a judge, not a runner.
+- **Total: `kN * (2 + rounds)` runner invocations** - one baseline pass plus one candidate pass per round.
 
-Report the **estimated** total at the start (`N * (1 + budget_ceiling)`, the worst case at the default 5-round ceiling) and the **actual** total at convergence (`N * (1 + rounds_run)`). A run that converges in 2 rounds costs `N * 3`, well under the `N * 6` worst case - the report states both so the cost is never hidden.
+Report the **estimated** total at the start (`kN * (2 + budget_ceiling)`, the worst case at the default 5-round ceiling) and the **actual** total at convergence (`kN * (2 + rounds_run)`). At `k = 3`, a run that converges in 2 rounds costs `12N`, under the `21N` worst case - the report states both so the cost is never hidden.
 
 ## Distribution-shift guard
 
