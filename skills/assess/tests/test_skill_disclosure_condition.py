@@ -10,15 +10,19 @@ import pytest
 import lib.scoring.level_tally as lt
 import lib.manifest.check_manifest as cm
 import lib.unit_readings as ur
+from lib.manifest.manifest_whys import condition_fixes
+from lib.scoring.next_step_guidance import guidance
 from lib.skill_disclosure import scan_skill_disclosure
 from lib.unit_components import KINDS
 from test_unit_readings import _read, _write
 
 CID = "skill-disclosure.1"
-# The maintainer's approved why on #1045, byte for byte.
-WHY = ("A skill loads its whole SKILL.md every time it triggers, so detail that only one branch needs "
-       "spends an agent's context before work starts; keeping the body small, the description within "
-       "its limit and references one level deep keeps that cost to what the task uses.")
+# The why, byte for byte: #1045's text, with #1845's router point (a split keeps behaviour only
+# when SKILL.md becomes a short router; a long file still drops instructions, #1841).
+WHY = ("A skill loads its whole SKILL.md each time it triggers, so detail only one branch needs "
+       "spends context before work starts. Moving detail out keeps behaviour only when SKILL.md "
+       "becomes a short router that names the reference each step needs; agents still drop "
+       "instructions from a long file.")
 WHY_SOURCE = "https://docs.claude.com/en/docs/agents-and-tools/agent-skills/best-practices"
 
 PLUGIN = {
@@ -61,6 +65,36 @@ def test_the_why_is_the_approved_text_with_its_source() -> None:
     collector = next(c for c in cm.collectors(manifest) if c["id"] == "core.skill_disclosure")
     assert collector.get("whys", {}).get("skill_disclosure") == WHY
 
+
+
+# --- the advice (#1845) ----------------------------------------------------------------
+
+# The four points of progressive disclosure, as the advice words them: a router, references
+# linked straight from SKILL.md, a before-and-after check run several times, and the target.
+# The manifest fix (at most 300 characters) carries the short form; the next-step guidance
+# carries every term.
+FIX_TERMS = ("router", "steps", "decisions", "the reference each step reads", "data, tables and examples",
+             "references/", "one level deep", "several times", "500 lines", "5,000 tokens")
+ADVICE_TERMS = (
+    "router", "steps", "decisions", "triggers", "refusals", "at each step the reference to read",
+    "data, tables, examples and long detail", "references/", "one level deep", "contents list",
+    "several times", "not once", "500 lines", "5,000 tokens",
+)
+
+
+def test_the_advice_for_a_skill_over_the_limit_states_progressive_disclosure(tmp_path: Path) -> None:
+    long_body = "".join(f"Step {n}.\n" for n in range(501))
+    repo = _write(tmp_path / "r", {".claude-plugin/plugin.json": '{"name": "p"}\n',
+                                   "skills/big/SKILL.md": f"---\nname: big\ndescription: Big.\n---\n{long_body}"})
+    block = scan_skill_disclosure(repo)
+    assert block["files"][0]["breaks"] == ["body_lines"]
+    assert _condition(lt.level_result(lt.default_model(), {"skill_disclosure": block}))["state"] == "unmet"
+    fix = condition_fixes(cm.core_manifest())[f"{CID}:skill_disclosure.files_breaking"]
+    words = guidance("skill_disclosure.files_breaking", "eq", 0)
+    assert words is not None
+    for advice, terms in ((fix, FIX_TERMS), (words["change"] + " " + words["done_when"], ADVICE_TERMS)):
+        plain = advice.replace("`", "")
+        assert [t for t in terms if t not in plain] == [], advice
 
 # --- per skill unit --------------------------------------------------------------------
 
