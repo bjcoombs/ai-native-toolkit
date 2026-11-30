@@ -93,6 +93,7 @@ from lib.report.change_controls_report import code_owner_finding
 # The findings section's heading, as lib/keyhole/keyhole_signals.render_findings_markdown writes
 # it; a narrowed run keeps it above its not-run line (#1253).
 FINDINGS_HEADING = "## Cross-Practice Findings (Keyhole Readiness)"
+NO_FINDINGS = "_No cross-practice findings recorded._"
 
 # Caps on rows rendered so a pathological repo can't bloat the frozen report.
 # The structured arrays in run-context.json keep the full lists.
@@ -355,7 +356,7 @@ def render_findings_section(ctx: dict[str, Any]) -> str:
         return f"{FINDINGS_HEADING}\n\n{skipped}"
     markdown: str | None = ctx.get("findings_markdown")
     if not markdown or not markdown.strip():
-        return f"{FINDINGS_HEADING}\n\n_No cross-practice findings recorded._"
+        return f"{FINDINGS_HEADING}\n\n{NO_FINDINGS}"
     return markdown.strip()
 
 
@@ -578,7 +579,9 @@ def render_report(ctx: dict[str, Any], repo_name: str, assess_dir: Path | None =
     findings_section = render_findings_section(ctx)
     code_owners = code_owner_finding(ctx.get("change_controls"))
     if code_owners:  # a branch setting that requires nothing (#1750), above any fold
-        findings_section = f"{findings_section}\n\n{code_owners}"
+        findings_section = (f"{FINDINGS_HEADING}\n\n{code_owners}"
+                            if findings_section == f"{FINDINGS_HEADING}\n\n{NO_FINDINGS}"
+                            else f"{findings_section}\n\n{code_owners}")
     generated = render_generated_disclosure(ctx)
     if generated:
         findings_section = f"{findings_section}\n\n### Excluded as generated\n\n{generated}"

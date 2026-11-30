@@ -78,11 +78,14 @@ Fields: ``pr_required``, ``required_approvals`` (int), ``last_push_approval``,
 Code owners (#1750). ``code_owner_review`` is the rules' ``require_code_owner_review`` or classic
 protection's ``require_code_owner_reviews``, combined as the other flags are.
 ``code_owners_present`` says whether a CODEOWNERS file on the branch names an owner
-(``ownership_parser.names_an_owner``), at any of ``ownership_parser.CODEOWNERS_LOCATIONS``: the
-default branch reads the checkout, a configured branch reads
-``repos/<slug>/contents/<path>?ref=<b>`` uncached (the file names logins), where a 404 is no
-file there, a 404 "No commit found" is ``not_found``, a refusal its code, and a file the read
-does not return as base64 text ``not_reported``. With review required and no owner named,
+(``ownership_parser.names_an_owner``), at any of ``ownership_parser.CODEOWNERS_LOCATIONS``. The
+default branch reads the checkout when ``git branch --show-current`` names it; any other branch,
+or a checkout on another branch, reads ``repos/<slug>/contents/<path>?ref=<b>`` uncached (the
+file names logins), where a 404 or an entry that is not a file is no file there, a 404 "No
+commit found" is ``not_found``, a refusal its code, and a file the read does not return as
+base64 text ``not_reported``. Any file naming an owner counts, though GitHub reads only the
+first it finds: a miss, never an invented finding. The field is read whatever
+``code_owner_review`` says, so an auditor sees the file with or without the setting. With review required and no owner named,
 GitHub has no one to ask, so the rule requires nothing; ``lib/report/change_controls_report.py``
 reports that. GitLab reads both null with ``not_supported``.
 Counts, flags and reason codes: no login, team or app reaches the block, and counts-only output
@@ -93,6 +96,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import subprocess
 from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import Any, Literal, TypedDict, cast
@@ -293,6 +297,17 @@ def _ruleset_bypass(slug: str, ruleset_id: int, cache: dict[int, Reading]) -> Re
     return cache[ruleset_id]
 
 
+def _checkout_branch(repo_root: Path) -> str:
+    """The branch the checkout is on, or ``""`` (detached, not a repository, or no git)."""
+    try:
+        done = subprocess.run(["git", "-C", str(repo_root), "branch", "--show-current"],
+                              capture_output=True, encoding="utf-8", errors="replace",
+                              timeout=20, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return done.stdout.strip() if done.returncode == 0 else ""
+
+
 def _local_codeowners(repo_root: Path) -> Reading:
     """Whether a CODEOWNERS file in the checkout names an owner (the default branch's)."""
     try:
@@ -313,8 +328,8 @@ def _remote_codeowners(slug: str, ref: str) -> Reading:
             if code == "not_found" and "no commit found" not in e.reason.lower():
                 continue  # no file at this place
             return None, code
-        if isinstance(got, list):
-            continue  # a directory, not a file
+        if isinstance(got, list) or (isinstance(got, dict) and got.get("type") != "file"):
+            continue  # a directory, symlink or submodule entry, not a file
         content = got.get("content") if isinstance(got, dict) else None
         if not isinstance(content, str) or got.get("encoding") != "base64":
             return None, NOT_REPORTED
@@ -406,9 +421,10 @@ def _github(repo_root: Path, configured: list[str]) -> ChangeControlsBlock:
     if not isinstance(default, str) or not default:
         raise GhUnavailable("gh_bad_json: the repository read reported no default branch")
     cache: dict[int, Reading] = {}
+    on_default = _checkout_branch(repo_root) == default
     return {"available": True, "provider": "github", "configured": bool(configured),
             "branches": [_github_branch(repo.slug, b, b == default, cache,
-                                        _local_codeowners(repo_root) if b == default
+                                        _local_codeowners(repo_root) if b == default and on_default
                                         else _remote_codeowners(repo.slug, quote(b, safe="")))
                          for b in _branches(default, configured)]}
 

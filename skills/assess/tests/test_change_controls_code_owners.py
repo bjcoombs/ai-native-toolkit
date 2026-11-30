@@ -9,6 +9,7 @@ report line. Every read is stubbed; fixtures are invented.
 from __future__ import annotations
 
 import base64
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -80,7 +81,16 @@ def _main(monkeypatch: pytest.MonkeyPatch, rules: Any, protection: Any = NOT_PRO
                                  PROTECTION: protection, f"{REPO}/rulesets/42": {"bypass_actors": []}})
 
 
+def _on(root: Path, branch: str = "main") -> Path:
+    """Make ``root`` a repository checked out on ``branch``."""
+    subprocess.run(["git", "init", "-q", "-b", branch, str(root)], check=True,
+                   capture_output=True, encoding="utf-8", errors="replace")
+    return root
+
+
 def _codeowners(root: Path, text: str, rel: str = "CODEOWNERS") -> Path:
+    if not (root / ".git").exists():
+        _on(root)
     (root / rel).parent.mkdir(parents=True, exist_ok=True)
     (root / rel).write_text(text, encoding="utf-8")
     return root
@@ -122,7 +132,8 @@ def test_an_unreadable_setting_is_null_never_false(tmp_path: Path, monkeypatch: 
 @pytest.mark.parametrize("text, named", [
     (OWNERS, True), ("docs/ owner@example.com\n", True), ("/src/ @acme/core-team # core\n", True),
     ("", False), ("# nobody yet\n\n", False), ("*\n/docs/\n", False), ("* # @commented-out\n", False),
-    ("/docs/\\#notes @owner-team\n", True), ("\\#draft/ # @commented-out\n", False)])
+    ("/docs/\\#notes @owner-team\n", True), ("\\#draft/ # @commented-out\n", False),
+    ("\\#draft/ @owner-team\n", False)])
 def test_a_codeowners_file_names_an_owner(text: str, named: bool) -> None:
     assert names_an_owner(text) is named
 
@@ -134,6 +145,17 @@ def test_the_default_branch_reads_the_local_file(tmp_path: Path, monkeypatch: py
     [entry] = cc.scan_change_controls(_codeowners(tmp_path, OWNERS, rel))["branches"]
     assert entry["code_owners_present"] is True
     assert not any("/contents/" in c for c in calls)
+
+
+def test_a_checkout_on_another_branch_reads_the_default_through_the_api(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _codeowners(_on(tmp_path, "feature"), "*\n")  # this branch's file says nothing of main
+    calls = _github(monkeypatch, {REPO: {"default_branch": "main"}, RULES: _pull_rule(),
+                                  PROTECTION: NOT_PROTECTED, f"{REPO}/rulesets/42": {"bypass_actors": []},
+                                  _contents(".github/CODEOWNERS", "main"): _file(OWNERS)})
+    [entry] = cc.scan_change_controls(root)["branches"]
+    assert entry["code_owners_present"] is True
+    assert _contents("CODEOWNERS", "main") in calls
 
 
 def test_a_file_naming_no_owner_is_not_present(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -166,6 +188,13 @@ def test_a_configured_branch_with_no_file_is_not_present(tmp_path: Path,
                                                          monkeypatch: pytest.MonkeyPatch) -> None:
     release = _release(monkeypatch, tmp_path, {})
     assert release["code_owners_present"] is False and "code_owners_present_reason" not in release
+
+
+def test_an_entry_that_is_not_a_file_is_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    release = _release(monkeypatch, tmp_path, {
+        _contents(".github/CODEOWNERS"): {"type": "symlink", "target": "../CODEOWNERS"},
+        _contents("docs/CODEOWNERS"): _file(OWNERS)})
+    assert release["code_owners_present"] is True
 
 
 def test_any_file_naming_an_owner_counts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -217,6 +246,8 @@ def test_counts_only_keeps_both_fields(tmp_path: Path, monkeypatch: pytest.Monke
 
 def _finding(monkeypatch: pytest.MonkeyPatch, root: Path, rules: Any) -> str:
     _main(monkeypatch, rules)
+    if not (root / ".git").exists():
+        _on(root)
     return code_owner_finding(cc.scan_change_controls(root))
 
 
@@ -262,3 +293,4 @@ def test_the_deterministic_report_carries_the_finding() -> None:
     report = render_report(ctx, "widget")
     assert code_owner_finding(ctx["change_controls"]) in report
     assert code_owner_finding(ctx["change_controls"]) != ""
+    assert "No cross-practice findings recorded" not in report
