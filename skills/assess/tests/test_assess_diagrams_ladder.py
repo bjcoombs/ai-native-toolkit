@@ -279,3 +279,10 @@ def test_every_gate_line_fits_the_drawing_with_its_longest_state() -> None:
     for gate_id, words in GATE_CHANGE.items():
         line = f"Next gates: {words} ({longest});"
         assert start + GLYPH_PX * len(line) <= ladder.WIDTH, gate_id
+
+
+def test_every_step_sentence_fits_inside_its_rung() -> None:
+    """#1779: the rung sentence comes from the model's ``decides``, so a longer one must still fit the rung."""
+    for s in STEPS:
+        sentence = ladder.meaning(s)
+        assert ladder.RUNG_X + 14 + GLYPH_PX * len(sentence) <= ladder.RUNG_X + ladder.RUNG_W, s["step"]
