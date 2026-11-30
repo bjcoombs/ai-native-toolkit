@@ -26,14 +26,14 @@ noted as an optional accelerator when an Obsidian vault is present, but is never
 required. If ``networkx`` is unavailable the module degrades to an
 ``available=False`` result rather than crashing -- the assessment never blocks.
 
-Link syntax, resolution and the link pass live in ``lib.docs.doc_links``; the
-render-side helpers (radial shells, node classes, ghost grouping) live in
-``lib.docs.doc_graph_layout``. reST and Sphinx docs (``:doc:``, ``:ref:``,
-``.. include::``, toctrees; a Sphinx root's index is an entry) are read by
-``lib.docs.doc_rst``, AsciiDoc and Antora docs (``xref:``, ``include::``; an
-Antora nav is an entry) by ``lib.docs.doc_adoc``; link parents and the directory breakdown live in
-``lib.docs.doc_graph_rows``; Mintlify navigation (an entry) and site routes are
-read by ``lib.docs.doc_mintlify``. Full reference: lib/docs/doc_graph.md.
+Link syntax, resolution and the link pass live in ``lib.docs.doc_links``; the render-side helpers
+(radial shells, node classes, ghost grouping) live in ``lib.docs.doc_graph_layout``. reST and
+Sphinx docs (``:doc:``, ``:ref:``, ``.. include::``, toctrees; a Sphinx root's index is an entry)
+are read by ``lib.docs.doc_rst``, AsciiDoc and Antora docs (``xref:``, ``include::``; an Antora
+nav is an entry) by ``lib.docs.doc_adoc``; link parents and the directory breakdown live in
+``lib.docs.doc_graph_rows``; Mintlify navigation (an entry) and site routes are read by
+``lib.docs.doc_mintlify``; docs a tool loads by path (skill files, PR and issue templates) are
+entries named by ``lib.docs.doc_conventions``. Full reference: lib/docs/doc_graph.md.
 """
 from __future__ import annotations
 
@@ -48,6 +48,7 @@ from pathlib import Path
 from lib.docs.doc_adoc import (
     ADOC_EXTENSIONS, adoc_link_texts, harvest_adoc_links, is_antora_nav, without_adoc,
 )
+from lib.docs.doc_conventions import is_convention_loaded
 from lib.docs.doc_graph_rows import directory_breakdown as _directory_breakdown
 from lib.docs.doc_graph_rows import link_parents as _link_parents
 from lib.docs.doc_links import (
@@ -906,10 +907,8 @@ def _pick_entry_points(
     docs: list[Path], repo_root: Path, pagerank: dict[str, float], rel: RelFn,
     base_hubs: list[str] | None = None,
 ) -> list[str]:
-    """Entry roots for reachability: root-level README/AGENTS/CLAUDE/index, the
-    single highest-PageRank declared MOC, plus any `.base` view hub (a dynamic
-    navigation surface). Falls back to the top doc overall so reachability is
-    always computable."""
+    """Entry roots: root README/AGENTS/CLAUDE/index, the top-PageRank MOC and `.base` hubs, else
+    the top doc; then every convention-loaded doc, which never stands in for that fallback."""
     entries: list[str] = []
     for d in docs:
         r = d.relative_to(repo_root)
@@ -928,7 +927,8 @@ def _pick_entry_points(
             entries.append(hub)
     if not entries and pagerank:
         entries.append(max(pagerank, key=lambda k: pagerank[k]))
-    return entries
+    tool_loaded = [rel(d) for d in docs if is_convention_loaded(d, repo_root)]
+    return entries + [e for e in tool_loaded if e not in entries]
 
 
 def _derive_signals(
