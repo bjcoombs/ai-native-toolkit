@@ -316,6 +316,8 @@ No structural notes, 0 safe zones.
 
 _No cross-practice findings surfaced - no path crossed an axis boundary._
 
+**Opposite rules in instruction files:** none among 0 rules with a code span in 1 file that load together. Rules that disagree in other words, rules with no code span, and documents that disagree with the code need `/doc-contradictions`.
+
 ## Changes Since Last Run
 
 _No prior run to compare against - this is the first recorded snapshot._
@@ -326,9 +328,9 @@ _Deterministic portion of the assessment: headline, metrics, hotspots, and cross
 
 ## How this was measured
 
-In place: over 1 repository, 42 scans were measured everywhere, 25 ran but were not measured everywhere, and 0 were skipped. Every check is described in [docs/what-we-measure.md](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md). A scan that was skipped, or could not read its input, earns nothing and costs nothing.
+In place: over 1 repository, 43 scans were measured everywhere, 25 ran but were not measured everywhere, and 0 were skipped. Every check is described in [docs/what-we-measure.md](https://github.com/bjcoombs/ai-native-toolkit/blob/main/docs/what-we-measure.md). A scan that was skipped, or could not read its input, earns nothing and costs nothing.
 
-### Ran (67)
+### Ran (68)
 
 - `agent_ops`
 - `config_drift`
@@ -354,6 +356,7 @@ In place: over 1 repository, 42 scans were measured everywhere, 25 ran but were 
 - `skill_script_tests`
 - `skill_personal_data`
 - `skill_library`: not measured in 1 of 1 (not_a_git_repository)
+- `instruction_contradictions`
 - `ci_model_jobs`
 - `ci_hazards`
 - `repo_guards`

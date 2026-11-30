@@ -5274,6 +5274,47 @@
       "why_source": ""
     },
     {
+      "name": "instruction_contradictions",
+      "title": "Opposite rules in instruction files",
+      "summary": "Rules in instruction files that load together and state opposite things about one subject: always or must against never, or may against never, on the same backticked code and verb. Informational: no condition reads it.",
+      "collector": "core.instruction_contradictions",
+      "reads": [
+        "repo_root",
+        "instruction_files",
+        "nested_instructions",
+        "skill_disclosure"
+      ],
+      "headless_reads": null,
+      "network": false,
+      "platform": false,
+      "headless": "registered",
+      "privacy": {
+        "written": true,
+        "strings_kept": {
+          "instruction_contradictions.backstop": "token",
+          "instruction_contradictions.pairs.a.modality": "token",
+          "instruction_contradictions.pairs.a.path": "path",
+          "instruction_contradictions.pairs.a.text": "drop",
+          "instruction_contradictions.pairs.b.modality": "token",
+          "instruction_contradictions.pairs.b.path": "path",
+          "instruction_contradictions.pairs.b.text": "drop",
+          "instruction_contradictions.pairs.subject": "drop"
+        }
+      },
+      "used_by": {
+        "rows": [],
+        "conditions": [],
+        "findings": []
+      },
+      "unknown_reasons": [],
+      "evidence": [],
+      "grades": [
+        "unclassified"
+      ],
+      "why": "When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means.",
+      "why_source": ""
+    },
+    {
       "name": "instruction_placement",
       "title": "Instruction placement",
       "summary": "",
@@ -7691,6 +7732,22 @@
       "reads": [
         "repo_root",
         "instruction_files"
+      ],
+      "network": false,
+      "private": false,
+      "offline": "unchanged"
+    },
+    {
+      "name": "instruction_contradictions",
+      "title": "Opposite rules in instruction files",
+      "publishes": [
+        "instruction_contradictions"
+      ],
+      "reads": [
+        "repo_root",
+        "instruction_files",
+        "nested_instructions",
+        "skill_disclosure"
       ],
       "network": false,
       "private": false,

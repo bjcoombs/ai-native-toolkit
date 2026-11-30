@@ -264,6 +264,14 @@
       },
       "revision": 2
     },
+    "core.instruction_contradictions": {
+      "repos": {
+        "grpa/sub/deep/svc2": "b4afddfd3f0803c363c17c4fd7e16fdbffa6db822f4092bf0591fd4685f8b8f1",
+        "grpa/svc1": "b4afddfd3f0803c363c17c4fd7e16fdbffa6db822f4092bf0591fd4685f8b8f1",
+        "grpb/lib1": "863b2a14289e73f9483506bc07ba7f7db8922da7d9b8562a9ad009a9c509d991"
+      },
+      "revision": 1
+    },
     "core.instruction_placement": {
       "repos": {
         "grpa/sub/deep/svc2": "72e39cbb2aef89a688cebca96c8e7a52286a2c12a9e7327f3deb6c534fdf49be",

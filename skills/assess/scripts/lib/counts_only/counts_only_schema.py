@@ -64,6 +64,7 @@ from lib.secrets_guard import SecretsGuardBlock
 from lib.skill_script_tests import SkillScriptTestsBlock
 from lib.skill_personal_data import SkillPersonalDataBlock
 from lib.skill_library import SkillLibraryBlock
+from lib.instructions.instruction_contradictions import InstructionContradictionsBlock
 from lib.ci.ci_model_jobs import CiModelJobsBlock
 from lib.ci.ci_hazards import CiHazardsBlock
 from lib.ci.repo_guards import RepoGuardsBlock
@@ -178,6 +179,7 @@ ROOTS: tuple[tuple[str, Any], ...] = (
     ("skill_script_tests", SkillScriptTestsBlock),
     ("skill_personal_data", SkillPersonalDataBlock),
     ("skill_library", SkillLibraryBlock),
+    ("instruction_contradictions", InstructionContradictionsBlock),
     ("ci_model_jobs", CiModelJobsBlock),
     ("ci_hazards", CiHazardsBlock),
     ("repo_guards", RepoGuardsBlock),

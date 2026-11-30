@@ -952,6 +952,20 @@ Why the signals named here matter:
 
 - `instruction_claims.failed` feeds `layer-0-instructions.2:instruction_claims.failed`: An agent takes its instructions literally. A line saying a script runs in CI, or a version is pinned, that is no longer true sends it the wrong way with full confidence.
 
+### `instruction_contradictions`: Opposite rules in instruction files
+
+When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means.
+
+Rules in instruction files that load together and state opposite things about one subject: always or must against never, or may against never, on the same backticked code and verb. Informational: no condition reads it.
+
+- Collector: `core.instruction_contradictions`, reading `repo_root`, `instruction_files`, `nested_instructions`, `skill_disclosure`.
+- Network: no.
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_contradictions.backstop` token, `instruction_contradictions.pairs.a.modality` token, `instruction_contradictions.pairs.a.path` path, `instruction_contradictions.pairs.a.text` drop, `instruction_contradictions.pairs.b.modality` token, `instruction_contradictions.pairs.b.path` path, `instruction_contradictions.pairs.b.text` drop, `instruction_contradictions.pairs.subject` drop.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when: it cannot read its input; the block says why.
+
 ### `instruction_placement`: Instruction placement
 
 It names the always-loaded sections that are reference for one tool or subtree, so they can move to files an agent reads when needed and leave the always-loaded text for rules.
@@ -1499,6 +1513,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `history_window` | Git history window | `current` | private input | no |
 | `hot_test_index` | Repository test index | `repo_root`, `current` | private input | no |
 | `instruction_claims` | Instruction claims | `repo_root`, `instruction_files` | `instruction_claims` | no |
+| `instruction_contradictions` | Opposite rules in instruction files | `repo_root`, `instruction_files`, `nested_instructions`, `skill_disclosure` | `instruction_contradictions` | no |
 | `instruction_file_size` | Instruction file size | `instruction_files` | `instruction_file_size` | no |
 | `instruction_files` | Graded instruction files | `instruction_grading` | private input | no |
 | `instruction_grading` | Instruction-file grading | `repo_root` | private input | no |

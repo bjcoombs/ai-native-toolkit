@@ -109,6 +109,7 @@ fragments = [
   "skill_script_tests",
   "skill_personal_data",
   "skill_library",
+  "instruction_contradictions",
   "ci_model_jobs",
   "ci_hazards",
   "repo_guards",
