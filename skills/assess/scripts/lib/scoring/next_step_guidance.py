@@ -541,7 +541,7 @@ _WORDING: dict[str, Wording] = {
         # SKILL.md long can still drop instructions (#1841), so a body over the limit gets a router.
         "In each `SKILL.md` or agent definition the report names, fix the rule it breaks. Give "
         "each a `name` and a `description` of at most 1024 characters. Link each reference from "
-        "`SKILL.md` to a file that exists. For a body over the limit, make `SKILL.md` a router: "
+        "`SKILL.md` to a file that exists. For a body over the limit, make the file a router: "
         "the steps, decisions, triggers and refusals, and at each step the reference to read. "
         "Move data, tables, examples and long detail into `references/` files linked straight "
         "from `SKILL.md`, one level deep. Give a long reference a contents list. Then run the same "
