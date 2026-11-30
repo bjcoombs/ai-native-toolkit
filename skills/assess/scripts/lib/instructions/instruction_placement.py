@@ -169,9 +169,10 @@ _ALWAYS_ON_HEADING = re.compile(
     re.IGNORECASE,
 )
 # hard_rules: this share of the section's prose lines (two at least) open with
-# a directive or carry an all-caps one.
+# a directive or carry an all-caps one. Public: the instruction complexity ratios
+# (instruction_complexity, #1893) count directive units with it.
 DIRECTIVE_SHARE = 0.3
-_DIRECTIVE = re.compile(
+DIRECTIVE = re.compile(
     r"^\s*(?:[-*+]|\d+[.)])?\s*(?:\*\*)?(?:never|always|do not|don'?t|must|only)\b"
     r"|(?-i:\b(?:MUST|NEVER|ALWAYS|DO NOT)\b)",
     re.IGNORECASE,
@@ -296,15 +297,22 @@ def fence_mask(lines: list[str] | tuple[str, ...]) -> list[bool]:
     return mask
 
 
-def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
-    """(0-based line, level, text) for each ATX heading outside fences and frontmatter."""
-    out: list[tuple[int, int, str]] = []
-    start = 0
+def frontmatter_end(lines: list[str] | tuple[str, ...]) -> int:
+    """The 0-based index of the first line after a ``---`` frontmatter block, or 0 without one.
+
+    An unclosed block is not frontmatter.
+    """
     if lines and lines[0].strip() == "---":
         for i in range(1, len(lines)):
             if lines[i].strip() == "---":
-                start = i + 1
-                break
+                return i + 1
+    return 0
+
+
+def _headings(lines: list[str]) -> list[tuple[int, int, str]]:
+    """(0-based line, level, text) for each ATX heading outside fences and frontmatter."""
+    out: list[tuple[int, int, str]] = []
+    start = frontmatter_end(lines)
     code = fence_mask(lines[start:])
     for i in range(start, len(lines)):
         match = None if code[i - start] else _HEADING.match(lines[i])
@@ -393,7 +401,7 @@ def always_on_signals(section: Section) -> list[str]:
     if section.heading and _ALWAYS_ON_HEADING.search(section.heading):
         signals.append("identity_or_rules")
     _fenced, prose = _fenced_and_prose(section.lines)
-    directives = sum(1 for line in prose if _DIRECTIVE.search(line))
+    directives = sum(1 for line in prose if DIRECTIVE.search(line))
     if directives >= 2 and directives / max(len(prose), 1) >= DIRECTIVE_SHARE:
         signals.append("hard_rules")
     pointers = sum(1 for line in prose if _LIST_ITEM.match(line) and _POINTER.search(line))

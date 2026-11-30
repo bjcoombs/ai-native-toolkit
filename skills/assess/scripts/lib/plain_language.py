@@ -20,6 +20,9 @@ time, as the existing 25-word lint (``lib.plain_english.lint``) splits them. The
 a participle ending, a word after a preposition. A false breach is fixed in the rules file (its
 word lists), never by a per-string exemption here.
 
+``plain``, ``mask_prose`` and ``split_sentences`` are public so the instruction complexity
+ratios (``lib.instructions.instruction_complexity``, #1893) read prose the same way.
+
 The strings it checks are ``plain_english.rendered_lines()``: the fixed lines (the top card, gate
 words, disclosures), the next-step guidance, the shipped models' ``decides`` and ``blind_to``
 lines and the top card's and fleet page's source prose. Tests: ``tests/test_plain_language.py``.
@@ -31,7 +34,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypedDict
 
-__all__ = ["RULES_FILE", "PlainFinding", "breaches", "check", "mask_code_spans", "rules_path", "sentences"]
+__all__ = [
+    "RULES_FILE", "PlainFinding", "breaches", "check", "mask_code_spans", "mask_prose", "plain",
+    "rules_path", "sentences", "split_sentences",
+]
 
 RULES_FILE = "plain-language-rules.yaml"
 _SKILL = Path(__file__).resolve().parents[2]
@@ -59,14 +65,26 @@ def rules_path(skill_dir: Path = _SKILL) -> Path:
     return bundled if bundled.is_file() else skill_dir.parent / "deslop" / "references" / RULES_FILE
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """``text`` with links read as their text and bold marks removed."""
     return _LINK.sub(r"\1", text).replace("**", "")
 
 
+def mask_prose(text: str) -> str:
+    """``plain(text)`` with each code span masked to one word, so code never reads as prose."""
+    return mask_code_spans(plain(text))
+
+
 def sentences(text: str, rules: Rules) -> list[str]:
     """The sentences of ``text``; an end mark inside a code span ends none."""
-    marks = rules["sentences"]["end_marks"]
+    return split_sentences(text, rules["sentences"]["end_marks"])
+
+
+def split_sentences(text: str, marks: str | list[str] | tuple[str, ...]) -> list[str]:
+    """The sentences of ``text`` split after any of ``marks``; an end mark inside a code span ends none.
+
+    Each sentence is a substring of ``plain(text)``.
+    """
     hidden: dict[str, str] = {}
 
     def hide(m: re.Match[str]) -> str:
@@ -74,7 +92,7 @@ def sentences(text: str, rules: Rules) -> list[str]:
         hidden[key] = m.group(0)
         return key
 
-    masked = _CODE.sub(hide, _plain(text).strip())
+    masked = _CODE.sub(hide, plain(text).strip())
     ends = "".join(re.escape(c) for c in marks)
     out = []
     for part in re.split(rf"(?<=[{ends}])\s+", masked):

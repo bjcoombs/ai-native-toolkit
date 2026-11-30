@@ -239,8 +239,8 @@ lib path that is not a module, comes back.
   content and claim checks, the always-loaded budget, the grader and the per-file records it
   scores, the agent systems a repository configures and the consistency between their files,
   the Claude Code configuration and its documented field sets, the guardrails the files
-  declare, and the commands they name with the per-repo index those commands resolve against, and an offline token count that names its counter.
-  Files: `__init__.py`, `agent_consistency.py`, `agent_instructions_grader.py`, `agent_systems.py`, `claude_config.py`, `claude_config_fields.py`, `command_index.py`, `command_resolver.py`, `guardrails.py`, `instruction_budget.py`, `instruction_claims.py`, `instruction_content.py`, `instruction_discovery.py`, `instruction_files.py`, `instruction_globs.py`, `instruction_placement.py`, `token_counter.py`.
+  declare, and the commands they name with the per-repo index those commands resolve against, an offline token count that names its counter, and the instruction complexity ratios.
+  Files: `__init__.py`, `agent_consistency.py`, `agent_instructions_grader.py`, `agent_systems.py`, `claude_config.py`, `claude_config_fields.py`, `command_index.py`, `command_resolver.py`, `guardrails.py`, `instruction_budget.py`, `instruction_claims.py`, `instruction_complexity.py`, `instruction_content.py`, `instruction_discovery.py`, `instruction_files.py`, `instruction_globs.py`, `instruction_placement.py`, `token_counter.py`.
 - **`keyhole/`** ([README](keyhole/README.md)): the keyhole-readiness signals and findings, and the Layer 1 liveness
   inputs: accretion, promissory markers, structure drift, hidden coupling, understanding,
   archetype and the Dart and JVM capability entries. `promissory_markers` and
