@@ -40,8 +40,9 @@ this run's publish step overwrites any of them:
 - **still open** (#1793): how many entries of that committed ``actions.json`` are not marked
   done (``still_open``), and in ``unflagged`` those this run no longer flags: the condition an
   entry names now holds (``card_facts.holds``: met, or unmet for a hazard, ``hazard_clear``), or the finding it names (this run's
-  ``derived_findings``, a row for it present) names none of its ``files`` (a path equal to one or
-  under it). A finding with no row was not measured this run; an entry
+  ``derived_findings``) names paths and none of its ``files`` (a path equal to one or under it).
+  An empty row is not read: a finding whose input was not measured has one. A scoped run reads
+  no findings here, since they cover its scope and ``actions.json`` the whole repo; an entry
   with nothing read this run to show it stays flagged. Credit stays with ``status: "done"``:
   nothing is marked done or credited, and the line ("Still marked open: N earlier actions, M no
   longer flagged; ...") says so in place of a bare zero. ``None`` on a first run or when the
@@ -339,10 +340,12 @@ def _cleared(entry: Mapping[str, Any], states: Mapping[str, Any], findings: Any)
     if (not isinstance(finding, str) or not isinstance(findings, list) or not isinstance(files, list)
             or not (named := [f for f in files if isinstance(f, str) and f])):
         return None  # nothing read this run to show it: it stays flagged
-    rows = [row for row in findings if isinstance(row, Mapping) and row.get("name") == finding]
-    if not rows:  # every measured finding has a row, empty or not: no row is not measured
+    paths = [p for row in findings if isinstance(row, Mapping) and row.get("name") == finding
+             for p in row.get("paths") or [] if isinstance(p, str)]
+    # every finding has a row, and an input not measured (unreliable markers, a shallow clone,
+    # degenerate churn) leaves it empty: only a row that names paths shows the finding was read
+    if not paths:
         return None
-    paths = [p for row in rows for p in row.get("paths") or [] if isinstance(p, str)]
     return None if any(_names(p, named) for p in paths) else "finding_clear"
 
 
@@ -571,7 +574,10 @@ def since_last_run(level: Any, assess_dir: Path, repo_root: Path, superseded: An
         reason = found
     else:
         closed, unresolved = found
-    opened = None if first else open_actions(repo_root, level, derived_findings)
+    # a scoped run's findings cover its scope only, while actions.json is the whole repo's: there a
+    # finding never clears an action (#1793)
+    whole_repo = assess_dir.resolve() == (repo_root / ".assess").resolve()
+    opened = None if first else open_actions(repo_root, level, derived_findings if whole_repo else None)
     current = level if isinstance(level, Mapping) else {}
     # a hold counts once per measured commit: compare with the commit that wrote the stored
     # ledger (the committed baseline), not the "since" baseline a superseding run inherits

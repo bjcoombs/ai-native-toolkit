@@ -68,7 +68,7 @@ MODEL_READERS: frozenset[str] = frozenset({"level"})
 # unit. Under a plan the roll-up is a not-run marker and the card leaves the hint out; no card
 # fact reads it as zero or unmet. ``since_last_run`` reads this run's findings only to name the
 # earlier actions whose finding no longer names their files (#1793): under a plan the findings are
-# a not-run marker, and every such action stays flagged, never cleared on a guess.
+# a not-run marker, and every such action stays flagged, as it does on an empty finding row.
 OPTIONAL_READS: dict[str, frozenset[str]] = {"headline": frozenset({"unit_rollup"}),
                                              "since_last_run": frozenset({"derived_findings"})}
 

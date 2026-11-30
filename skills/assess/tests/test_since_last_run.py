@@ -546,9 +546,22 @@ def test_a_finding_this_run_has_no_row_for_stays_flagged(repo: Path) -> None:
     rows = [{"name": "hotspot", "paths": ["pkg/big.py"], "action": "y"}]  # no hidden_coupling row
     block = since_last_run(_level("met", "unmet"), repo / ".assess", repo, derived_findings=rows)
     assert block["unflagged"] == []
-    cleared = [{"name": "hidden_coupling", "paths": [], "action": "x"}, *rows]  # a row with no paths: clear
-    block = since_last_run(_level("met", "unmet"), repo / ".assess", repo, derived_findings=cleared)
-    assert [u["finding"] for u in block["unflagged"] or []] == ["hidden_coupling"]
+    # an empty row: the finding's input may not have been measured (a shallow clone, unreliable
+    # markers), so it is not read as cleared
+    empty = [{"name": "hidden_coupling", "paths": [], "action": "x"}, *rows]
+    block = since_last_run(_level("met", "unmet"), repo / ".assess", repo, derived_findings=empty)
+    assert block["unflagged"] == []
+
+
+def test_a_scoped_run_never_clears_an_action_by_its_finding(repo: Path) -> None:
+    """A scoped run's findings cover its scope only; actions.json is the whole repository's."""
+    _finished_but_open(repo)
+    scoped = repo / ".assess" / "pkg-a"
+    scoped.mkdir()
+    (scoped / "prior-level.json").write_text((repo / ".assess" / "prior-level.json").read_text(encoding="utf-8"),
+                                             encoding="utf-8")
+    block = since_last_run(_level("met", "unmet"), scoped, repo, derived_findings=FINDINGS)
+    assert block["still_open"] == 4 and block["unflagged"] == []
 
 
 def test_a_hazard_that_now_reads_unmet_is_worded_as_unmet(repo: Path) -> None:
