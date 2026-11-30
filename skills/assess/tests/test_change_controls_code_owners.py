@@ -121,7 +121,8 @@ def test_an_unreadable_setting_is_null_never_false(tmp_path: Path, monkeypatch: 
 
 @pytest.mark.parametrize("text, named", [
     (OWNERS, True), ("docs/ owner@example.com\n", True), ("/src/ @acme/core-team # core\n", True),
-    ("", False), ("# nobody yet\n\n", False), ("*\n/docs/\n", False), ("* # @commented-out\n", False)])
+    ("", False), ("# nobody yet\n\n", False), ("*\n/docs/\n", False), ("* # @commented-out\n", False),
+    ("/docs/\\#notes @owner-team\n", True), ("\\#draft/ # @commented-out\n", False)])
 def test_a_codeowners_file_names_an_owner(text: str, named: bool) -> None:
     assert names_an_owner(text) is named
 

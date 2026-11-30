@@ -303,9 +303,14 @@ def codeowned(text: str, rel: str) -> bool:
 def names_an_owner(text: str) -> bool:
     """Whether any CODEOWNERS line in ``text`` names an owner: a pattern followed by an
     ``@user``, ``@org/team`` or email token. Comments, blank lines and bare patterns name none,
-    so a file of only those leaves GitHub no one to ask for a code owner review (#1750)."""
-    return any(any("@" in tok for tok in raw.split("#", 1)[0].split()[1:])
+    so a file of only those leaves GitHub no one to ask for a code owner review (#1750). A ``#``
+    starts a comment only where it is unescaped, so ``\\#notes @owner`` names an owner."""
+    return any(any("@" in tok for tok in _OWNER_COMMENT.split(raw, 1)[0].split()[1:])
                for raw in text.splitlines())
+
+
+# An unescaped ``#``: the start of a CODEOWNERS comment (``\#`` is a literal one in a pattern).
+_OWNER_COMMENT = re.compile(r"(?<!\\)#")
 
 
 # A GitLab section header: ``[Name]``, ``^[Name]`` (optional), ``[Name][2] @default-owner``.
