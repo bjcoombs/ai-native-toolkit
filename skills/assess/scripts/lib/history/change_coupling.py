@@ -59,8 +59,8 @@ from pathlib import Path
 from typing import TypedDict
 
 from lib.agent_identity import AI_EMAIL_HINTS as AI_EMAIL_HINTS
-from lib.assess_config import ASSESS_DIR
 from lib.agent_identity import coauthors_have_agent, identity_is_agent
+from lib.assess_config import ASSESS_DIR
 from lib.run_context_types import CoChangePair as CoChangePair
 
 # Cap every git call so a stuck invocation (huge repo, lock contention, a hung
