@@ -35,7 +35,8 @@ read-only and moves writes into a separate job that acts on the agent's output.
 - **Spend cap.** ``max-turns`` / ``max_turns`` or a budget limit in the job: recorded as
   supporting evidence only, never counted.
 - **Trusted-author guard.** A job-level ``if:`` that admits only an OWNER, MEMBER or COLLABORATOR
-  as the starter of the workflow's events (``lib.agents.agent_job_guard``, #1753); a called job inherits its caller's guard, and a job
+  as the starter of the workflow's events (``lib.agents.agent_job_guard``, #1753); an ``if:``
+  that runs onto a second line reads unguarded; a called job inherits its caller's guard, and a job
   read more than once is guarded only when every reading is. It changes the hazard's wording,
   never its count (maintainer decision on #1753).
 
@@ -134,7 +135,9 @@ def _needs(tree: IndentTree, job: int) -> set[str]:
 
 def _guard(tree: IndentTree, job: int, events: list[str] | None) -> bool:
     key = _child(tree, job, "if")
-    return key is not None and trusted_author_guard(tree.lines[key].value, events)
+    # a continuation line folds into the value: a value read in part is unread, so unguarded
+    return (key is not None and not tree.children(key)
+            and trusted_author_guard(tree.lines[key].value, events))
 
 
 def _spend_cap(lines: list[str]) -> bool:

@@ -123,6 +123,15 @@ def test_a_guard_on_the_issue_author_of_a_comment_job_reads_unguarded(git_repo) 
     assert job["trusted_author_guard"] is False
 
 
+@pytest.mark.parametrize("if_line", [
+    "    if: github.event.comment.author_association == 'OWNER'\n      || github.event_name == 'issue_comment'\n",
+    f"    if: >-\n      {GUARD}\n",
+])
+def test_an_if_that_runs_onto_another_line_reads_unguarded(git_repo, if_line: str) -> None:
+    (job,) = scan_agent_ops(_repo(git_repo, {GUARDED: COMMENT_JOB.format(if_line=if_line)}))["agent_jobs"]
+    assert (job["scope"], job["trusted_author_guard"]) == ("write", False)
+
+
 def test_a_guarded_job_still_counts_and_is_counted_apart(git_repo) -> None:
     block = scan_agent_ops(_three(git_repo))
     guards = {(j["path"], j["job"]): j["trusted_author_guard"] for j in block["agent_jobs"]}
