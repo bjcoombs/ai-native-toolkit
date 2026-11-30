@@ -1,0 +1,68 @@
+{
+  "jobs": [
+    {
+      "completedAt": "2026-11-20T10:04:12Z",
+      "conclusion": "success",
+      "databaseId": 1001,
+      "name": "lint",
+      "startedAt": "2026-11-20T10:01:02Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-11-20T10:04:12Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-11-20T10:01:02Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-20T10:04:12Z",
+          "conclusion": "success",
+          "name": "Run lint",
+          "number": 2,
+          "startedAt": "2026-11-20T10:01:02Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/example-org/example-repo/actions/runs/500/job/1001"
+    },
+    {
+      "completedAt": "2026-11-20T10:09:40Z",
+      "conclusion": "failure",
+      "databaseId": 1002,
+      "name": "test 1/2",
+      "startedAt": "2026-11-20T10:01:03Z",
+      "status": "completed",
+      "steps": [
+        {
+          "completedAt": "2026-11-20T10:09:40Z",
+          "conclusion": "success",
+          "name": "Set up job",
+          "number": 1,
+          "startedAt": "2026-11-20T10:01:03Z",
+          "status": "completed"
+        },
+        {
+          "completedAt": "2026-11-20T10:09:40Z",
+          "conclusion": "failure",
+          "name": "Run tests",
+          "number": 2,
+          "startedAt": "2026-11-20T10:01:03Z",
+          "status": "completed"
+        }
+      ],
+      "url": "https://github.com/example-org/example-repo/actions/runs/500/job/1002"
+    },
+    {
+      "completedAt": "2026-11-20T10:01:05Z",
+      "conclusion": "skipped",
+      "databaseId": 1003,
+      "name": "deploy",
+      "startedAt": "2026-11-20T10:01:05Z",
+      "status": "completed",
+      "steps": [],
+      "url": "https://github.com/example-org/example-repo/actions/runs/500/job/1003"
+    }
+  ]
+}

@@ -48,7 +48,7 @@ If the default branch is green, report "$DEFAULT_BRANCH is healthy, nothing to f
 ```bash
 # For each failing run, get the failed jobs and logs
 RUN_ID=<from step 1>
-gh run view $RUN_ID --json jobs | jq '.jobs[] | select(.conclusion == "FAILURE") | {name, conclusion}'
+gh run view $RUN_ID --json jobs | jq '.jobs[] | select(.conclusion == "failure") | {name, conclusion}'
 gh run view $RUN_ID --log-failed 2>&1 | tail -100
 ```
 
@@ -161,6 +161,7 @@ and the positive-jq-filter pitfalls.
 
 - **Minimal fixes only** - fix what's broken, nothing else
 - **Use positive jq filters** - `select(.state == "FAILURE")` not `select(.state != "SUCCESS")`
+- **Match the case gh prints** - `gh run view` and `gh run list` print job and run conclusions in lower case (`failure`); `gh pr checks` and `gh pr view` print check and review states in upper case (`FAILURE`)
 - **Never work in repo-main** - always create a worktree
 - **Max iterations**: 10 (ask for help after that)
 - **If flaky/infrastructure**: Report and STOP - don't create a PR for transient failures

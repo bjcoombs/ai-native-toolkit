@@ -37,4 +37,4 @@ rule in `CLAUDE.md`, this file is usually the one that fails.
 | `test_skill_forge_instruction_files.py` | `/skill-forge` on instruction files such as `CLAUDE.md` and `AGENTS.md` |
 | `test_refine_project.py` | The sweep's project sync (`skills/refine/scripts/refine_project.py`): the Status table, open questions, no-op reruns, dry-run, the write cap and the project-shape check, replaying recorded `gh project` output |
 | `test_refine_adoption_docs.py` | The `uses:` and `include:` examples in `README.md` and `docs/refine.md` against the real workflow and template paths, inputs, secrets and release pin |
-| `fixtures/` | Inputs for the Windows smoke checks and the recorded `gh` output for the refinement script |
+| `fixtures/` | Inputs for the Windows smoke checks, the recorded `gh` output for the refinement script, and the `gh run view --json jobs` shape in `gh_json/` that `test_doc_command_flags.py` runs the `/fix-develop` job filter against |

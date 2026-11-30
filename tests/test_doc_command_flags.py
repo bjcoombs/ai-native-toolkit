@@ -9,6 +9,15 @@ with "unrecognized flag". Limit rg output by piping to `head` instead.
 `Unknown JSON field` (#1833). `conclusion` is a field of check runs in the REST API,
 not of `gh pr checks`; filter on `bucket` instead.
 
+A jq filter that compares a field to a value gh never prints matches nothing, and the
+empty result reads as "nothing failed" (#1872). Job and run fields of `gh run view` and
+`gh run list` come from the REST API in lower case (`failure`); the check and review
+fields of `gh pr checks` and `gh pr view` come from GraphQL in upper case (`FAILURE`).
+The JSON value table names the values gh prints per command and field, and the scan
+fails on a `.field == "value"` (or `!=`) comparison on the same fenced line as the
+command whose value is outside that set. `fixtures/gh_json/run-view-jobs.json` holds the
+shape of a recorded `gh run view --json jobs` payload with invented names.
+
 The table below names each rejected option per tool, and the JSON field table names
 every field a command accepts, as `<command> --help` lists them under JSON FIELDS.
 The scan reads every fenced block in `agents/` and `skills/`, joins
@@ -16,7 +25,10 @@ backslash-continued lines, finds each command that starts with the tool (at a li
 start, or after `|`, `;`, `&&`, `||`, `$(` or a backtick), and fails on any listed
 option, or any JSON field outside the command's set.
 """
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -34,6 +46,36 @@ JSON_FIELDS = {
                              "name", "startedAt", "state", "workflow"),
 }
 
+# REST check run and job values (GitHub REST API, "Check runs" and "Workflow jobs")
+_REST_CONCLUSIONS = ("success", "failure", "neutral", "cancelled", "skipped", "timed_out",
+                     "action_required", "stale", "startup_failure")
+_REST_STATUSES = ("queued", "in_progress", "completed", "waiting", "requested", "pending")
+# GraphQL enums: CheckConclusionState, CheckStatusState, StatusState,
+# PullRequestReviewState and PullRequestState
+_GQL_CONCLUSIONS = tuple(v.upper() for v in _REST_CONCLUSIONS)
+_GQL_STATUSES = tuple(v.upper() for v in _REST_STATUSES)
+_GQL_CONTEXT_STATES = ("ERROR", "EXPECTED", "FAILURE", "PENDING", "SUCCESS")
+_GQL_REVIEW_STATES = ("APPROVED", "CHANGES_REQUESTED", "COMMENTED", "DISMISSED", "PENDING")
+_GQL_PR_STATES = ("OPEN", "CLOSED", "MERGED")
+
+# command -> field -> the values gh prints for that field
+JSON_VALUES = {
+    ("gh", "run", "view"): {"conclusion": _REST_CONCLUSIONS, "status": _REST_STATUSES},
+    ("gh", "run", "list"): {"conclusion": _REST_CONCLUSIONS, "status": _REST_STATUSES},
+    # `state` is the check's conclusion once it completes, else its status
+    ("gh", "pr", "checks"): {
+        "state": _GQL_CONCLUSIONS + _GQL_STATUSES + _GQL_CONTEXT_STATES,
+        "bucket": ("pass", "fail", "pending", "skipping", "cancel"),
+    },
+    # statusCheckRollup entries, reviews and the pull request itself
+    ("gh", "pr", "view"): {
+        "conclusion": _GQL_CONCLUSIONS,
+        "status": _GQL_STATUSES,
+        "state": _GQL_CONTEXT_STATES + _GQL_REVIEW_STATES + _GQL_PR_STATES,
+    },
+}
+
+_COMPARISON = re.compile(r"\.(\w+)\s*([!=]=)\s*\"([^\"]*)\"")
 _FENCE = re.compile(r"^\s*(```|~~~)")
 _SPLIT = re.compile(r"\|\||&&|[|;`]|\$\(")
 _QUOTED = re.compile(r"'[^']*'|\"(?:[^\"\\]|\\.)*\"")
@@ -84,7 +126,19 @@ def _scan(path: Path) -> list:
                 if any(w == flag or w.startswith(flag + "=") for w in words[1:]):
                     hits.append(f"{n}: {tool} {flag}")
             hits += [f"{n}: {' '.join(c)} --json {f}" for c, f in _bad_json_fields(words)]
+        hits += [f"{n}: {' '.join(c)} .{f} {op} \"{v}\"" for c, f, op, v in _bad_json_values(line)]
     return hits
+
+
+def _bad_json_values(line: str) -> list:
+    """(command, field, operator, value) for each comparison to a value gh never prints for it."""
+    for cmd in _commands(line):
+        words = cmd.split()
+        for command, fields in JSON_VALUES.items():
+            if tuple(words[:len(command)]) == command:
+                return [(command, f, op, v) for f, op, v in _COMPARISON.findall(line)
+                        if f in fields and v not in fields[f]]
+    return []
 
 
 def _bad_json_fields(words: list) -> list:
@@ -112,7 +166,7 @@ def test_docs_found():
 
 def test_no_fenced_command_uses_a_rejected_option():
     hits = [f"{p.relative_to(REPO).as_posix()}:{h}" for p in _docs() for h in _scan(p)]
-    assert not hits, "options the tool rejects:\n" + "\n".join(hits)
+    assert not hits, "options the tool rejects, or values gh never prints:\n" + "\n".join(hits)
 
 
 @pytest.mark.parametrize("line", [
@@ -167,3 +221,73 @@ def test_scan_accepts_known_json_fields(tmp_path):
         encoding="utf-8",
     )
     assert _scan(doc) == []
+
+
+@pytest.mark.parametrize("line, hit", [
+    ("gh run view $RUN_ID --json jobs | jq '.jobs[] | select(.conclusion == \"FAILURE\")'",
+     '2: gh run view .conclusion == "FAILURE"'),
+    ("gh run list --json status | jq '.[] | select(.status == \"COMPLETED\")'",
+     '2: gh run list .status == "COMPLETED"'),
+    ("gh pr checks 5 --json state | jq '.[] | select(.state == \"failure\")'",
+     '2: gh pr checks .state == "failure"'),
+    ("gh pr checks 5 --json bucket | jq '.[] | select(.bucket == \"FAIL\")'",
+     '2: gh pr checks .bucket == "FAIL"'),
+    ("gh pr view 5 --json statusCheckRollup | jq '.statusCheckRollup[] | select(.conclusion == \"failure\")'",
+     '2: gh pr view .conclusion == "failure"'),
+    ("gh pr view 5 --json reviews | jq '.reviews[] | select(.state != \"approved\")'",
+     '2: gh pr view .state != "approved"'),
+])
+def test_scan_catches_a_value_gh_never_prints(tmp_path, line, hit):
+    doc = tmp_path / "doc.md"
+    doc.write_text(f"```bash\n{line}\n```\n", encoding="utf-8")
+    assert _scan(doc) == [hit]
+
+
+def test_scan_accepts_the_values_gh_prints(tmp_path):
+    doc = tmp_path / "doc.md"
+    doc.write_text(
+        "```bash\n"
+        "gh run view 9 --json jobs | jq '.jobs[] | select(.conclusion == \"failure\")'\n"
+        "gh pr checks 5 --json state | jq '.[] | select(.state == \"FAILURE\")'\n"
+        "gh pr view 5 --json reviews | jq '.reviews[] | select(.state == \"CHANGES_REQUESTED\")'\n"
+        "gh pr view 5 --json statusCheckRollup | jq '[.statusCheckRollup[] | "
+        "select(.conclusion == \"FAILURE\" or .conclusion == \"CANCELLED\")]'\n"
+        "jq '.tasks[] | select(.status == \"working\")' track.json\n"
+        "```\n",
+        encoding="utf-8",
+    )
+    assert _scan(doc) == []
+
+
+_JOBS = json.loads((REPO / "tests/fixtures/gh_json/run-view-jobs.json").read_text(encoding="utf-8"))
+
+
+def test_recorded_job_values_are_in_the_table():
+    fields = JSON_VALUES[("gh", "run", "view")]
+    for job in _JOBS["jobs"]:
+        for item in [job] + job["steps"]:
+            assert item["conclusion"] in fields["conclusion"]
+            assert item["status"] in fields["status"]
+
+
+def _fix_develop_job_filter() -> str:
+    """The jq program of the fenced `gh run view --json jobs` line in /fix-develop."""
+    doc = REPO / "skills/fix-develop/SKILL.md"
+    for _, line in _fenced_lines(doc):
+        if line.startswith("gh run view") and "--json jobs" in line:
+            return re.search(r"\| jq '([^']*)'", line).group(1)
+    raise AssertionError("no gh run view --json jobs line in skills/fix-develop/SKILL.md")
+
+
+def test_fix_develop_filter_compares_to_the_recorded_value():
+    assert '.conclusion == "failure"' in _fix_develop_job_filter()
+
+
+@pytest.mark.skipif(shutil.which("jq") is None, reason="jq not installed")
+def test_fix_develop_filter_finds_the_failed_job():
+    out = subprocess.run(
+        ["jq", "-c", _fix_develop_job_filter()],
+        input=json.dumps(_JOBS), capture_output=True, encoding="utf-8", errors="replace",
+        check=True,
+    ).stdout.splitlines()
+    assert [json.loads(o) for o in out] == [{"name": "test 1/2", "conclusion": "failure"}]
