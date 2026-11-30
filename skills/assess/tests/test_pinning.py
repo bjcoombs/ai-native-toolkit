@@ -353,3 +353,16 @@ def test_a_folder_named_like_an_example_in_a_file_name_is_counted(tmp_path: Path
     pinning = _pinning(tmp_path, {"example-app/requirements.txt": "requests\n"})
     assert _rows(pinning) == {"example-app/requirements.txt": (False, None, None)}
     assert _condition(pinning) == ("unmet", None)
+
+
+@pytest.mark.parametrize("files, manifest", [
+    pytest.param({"examples/lib/composer.json": json.dumps({"type": "library"})},
+                 "examples/lib/composer.json", id="LIBRARY"),
+    pytest.param({"examples/app/build.gradle.kts": GRADLE_DEPS,
+                  "examples/app/gradle/libs.versions.toml": "[versions]\n"},
+                 "examples/app/build.gradle.kts", id="GRADLE-CATALOG"),
+])
+def test_skipped_example_takes_precedence_over_other_notes(
+        tmp_path: Path, files: dict[str, str], manifest: str) -> None:
+    assert _rows(_pinning(tmp_path, files)) == {manifest: (False, None, "skipped_example")}
+
