@@ -229,3 +229,17 @@ def test_table_row_opening_with_a_directive_is_a_directive() -> None:
     (row,) = split_units("| Never push to main | always |\n")
     assert row.directive
     assert row.text == "| Never push to main | always |"
+
+
+def test_html_comments_are_no_units_and_end_no_paragraph() -> None:
+    text = "# T\n<!-- chat-skip:start -->\nRun it.\n<!-- chat-skip:end -->\n"
+    assert [(u.line, u.text) for u in split_units(text)] == [(3, "Run it.")]
+    multi = "Run it <!-- an\nif comment\n--> now. <!-- a --> Stop <!-- b -->here.\n"
+    assert [u.text for u in split_units(multi)] == ["Run it now.", "Stop here."]
+    assert split_units("<!-- unclosed\nif x\n") == []
+
+
+def test_every_unit_kind_keeps_text_in_plain_form() -> None:
+    text = "See [the docs](./a.md) if **needed**.\n\n- See [the docs](./a.md) `x`.\n\n| [a](b) | c |\n"
+    assert [u.text for u in split_units(text)] == [
+        "See the docs if needed.", "See the docs `x`.", "| a | c |"]

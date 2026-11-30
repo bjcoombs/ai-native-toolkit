@@ -17,10 +17,12 @@ fences (``instruction_placement.fence_mask``), skipping headings and blank lines
   (``plain_language.split_sentences``: an end mark inside a code span ends none);
 - a table row is one unit, its prose read without the outer pipes so a first cell opening
   with a directive counts; a separator row and the header row above it are none;
-- a leading blockquote ``>`` is dropped, and a unit with no word character is no unit.
+- a leading blockquote ``>`` is dropped, HTML comments (one line or several) are dropped
+  without ending a paragraph, and a unit with no word character is no unit.
 
-Each unit keeps its source ``text`` (code spans intact, for a caller that keys on
-them) and its masked ``prose`` (``plain_language.mask_prose``: links read as their
+Each unit keeps its ``text`` in ``plain_language.plain`` form, whatever its kind (links
+read as their text, bold marks gone, whitespace collapsed, code spans intact for a
+caller that keys on them), and its masked ``prose`` (``plain_language.mask_prose``: links read as their
 text, each code span one word), and every reading uses the masked prose, so an ``if``
 in a backticked command or a fence is not a condition.
 
@@ -72,6 +74,8 @@ _ITEM = re.compile(r"^([ \t]*)(?:[-*+]|\d+[.)])\s+(.*)$")
 _HEADING = re.compile(r"^#{1,6}\s")
 _QUOTE = re.compile(r"^\s*(?:>\s?)+")
 _WORD = re.compile(r"\w")
+_COMMENT_OPEN = "<!--"
+_COMMENT_CLOSE = "-->"
 
 
 @dataclass(frozen=True)
@@ -80,7 +84,7 @@ class InstructionUnit:
 
     line: int  # 1-based line the unit starts on
     end_line: int  # 1-based, inclusive
-    text: str  # source text, whitespace collapsed, code spans intact
+    text: str  # plain_language.plain form, whitespace collapsed, code spans intact
     prose: str  # masked: links read as text, each code span one word
     list_item: bool
     parent: int | None  # index of the enclosing list item in the same split, if any
@@ -148,6 +152,7 @@ class _Splitter:
         self.paragraph: list[tuple[int, str]] = []
         self.item: _Raw | None = None
         self.stack: list[tuple[int, int]] = []  # (indent, index in raw) of open list items
+        self.in_comment = False
 
     def flush(self) -> None:
         if self.paragraph:
@@ -164,7 +169,29 @@ class _Splitter:
         self.stack.append((indent, len(self.raw)))
         self.raw.append(self.item)
 
+    def uncomment(self, line: str) -> str:
+        """``line`` without HTML comments, carrying an open comment to the next line."""
+        out = []
+        while line:
+            if self.in_comment:
+                end = line.find(_COMMENT_CLOSE)
+                if end < 0:
+                    return "".join(out)
+                line, self.in_comment = line[end + len(_COMMENT_CLOSE):], False
+                continue
+            start = line.find(_COMMENT_OPEN)
+            if start < 0:
+                out.append(line)
+                break
+            out.append(line[:start])
+            line, self.in_comment = line[start + len(_COMMENT_OPEN):], True
+        return "".join(out)
+
     def line(self, number: int, line: str) -> None:
+        if self.in_comment or _COMMENT_OPEN in line:
+            line = self.uncomment(line)
+            if not line.strip():
+                return  # a comment-only line ends nothing
         line = _QUOTE.sub("", line)
         stripped = line.strip()
         if not stripped:
@@ -216,7 +243,7 @@ def split_units(text: str) -> list[InstructionUnit]:
         if conditions and _conditional_ancestor(units, parent):
             nested += 1
         units.append(InstructionUnit(
-            raw.line, raw.end_line, _collapse(raw.text), prose, raw.list_item, parent,
+            raw.line, raw.end_line, _collapse(plain(raw.text)), prose, raw.list_item, parent,
             conditions, nested, bool(DIRECTIVE.search(prose)),
         ))
     return units
