@@ -30,7 +30,8 @@ from lib.run_context_types import (
 )
 
 from .common import MUTATION_TIMEOUT, _iter_files, _read
-from .mutmut3 import _no_records_reason, _run_mutmut3
+from .failure_reason import _no_records_reason
+from .mutmut3 import _run_mutmut3
 # Re-exported: .github/workflows/mutation.yml scores CI runs with it from here.
 from .mutmut3 import _parse_mutmut3_meta as _parse_mutmut3_meta
 
