@@ -40,6 +40,7 @@ def test_one_pair_cites_both_sides() -> None:
     line = contradictions_line(_block([_pair(3)]))
     assert "1 pair of rules" in line
     assert "run `make check`: `CLAUDE.md:3` (MUST) against `docs/extra.md:4` (MUST NOT)" in line
+    assert "Check whether both rules apply in the same situation" in line
     assert "`/doc-contradictions`" in line
 
 

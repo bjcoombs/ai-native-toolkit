@@ -39,5 +39,6 @@ def contradictions_line(block: Any) -> str:
     more = f"; and {total - SHOWN} more" if total > SHOWN else ""
     noun = "pair" if total == 1 else "pairs"
     return (f"**Opposite rules in instruction files:** {total} {noun} of rules that load "
-            f"together and say opposite things about one subject: {listed}{more}. Keep the rule "
-            f"you mean and remove the other. {BACKSTOP_NOTE}")
+            f"together and say opposite things about one subject: {listed}{more}. Check whether "
+            f"both rules apply in the same situation; if they do, keep the one you mean. "
+            f"{BACKSTOP_NOTE}")
