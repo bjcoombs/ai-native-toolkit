@@ -738,8 +738,8 @@ def write_hotspot_page(
     Test-to-code pairing is a deferred feature; honest reporting beats lying.
 
     ``accretion_data`` is the accretion-ratchet entry for *this* file (the
-    serialized AccretionFile dict plus the scan's ``reliable`` flag), or None
-    when the file isn't accreting. When present, one growth-profile line is
+    AccretionFile dict plus the scan's ``reliable`` and ``unreliable_reason``),
+    or None when the file isn't accreting. When present, one growth-profile line is
     appended to the briefing - no new section header - so the page names the
     monotonic-growth tendency right where an agent is briefed before editing.
     """
