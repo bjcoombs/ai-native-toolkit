@@ -194,7 +194,7 @@ svg.ico{width:13px;height:13px;flex:none}
   #app{position:fixed;left:0;top:0;margin:0;max-width:none;width:calc(100vw / var(--k,1));height:calc(100vh / var(--k,1));
     padding-inline:max(16px,calc((100vw / var(--k,1) - 1800px) / 2));transform:scale(var(--k,1));transform-origin:0 0}
   #ghost,.travel{font-size:calc(12px * var(--k,1));padding:calc(5px * var(--k,1)) calc(10px * var(--k,1))}
-  #stage{flex:0 1 auto}
+  #stage{flex:0 0 auto}   /* never squeezed below what it holds: a window too short scales the whole page down instead */
   #waitline{white-space:normal}
 }
 @media (min-width:900px){
@@ -553,6 +553,7 @@ function ui(){
   wording(now);
   $('you').classList.toggle('over', now === 2);
   const scale = 100 / Math.max(3.4, t);   // the bar fills at 3.4 times what one person can hold and stays full beyond
+  $('limit').style.left = scale + '%';      // the red marker is always at a load of 1, whatever the bar's scale
   $('m-judge').style.width = (L.judge * scale) + '%';
   $('m-loop').style.width = (L.loops * scale) + '%';
   $('m-hand').style.width = ((L.hand + L.backlog) * scale) + '%';
@@ -777,8 +778,20 @@ function toLine(e){
   const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / zoom, y = (e.clientY - r.top) / zoom;
   return wide ? {a:x, d:y - geo.main} : {a:y, d:geo.main - x};
 }
-// wide screens scale the base layout to fit the window, never below 1 and never above 2.5; phones are not scaled
-const fit = () => wide ? Math.min(2.5, Math.max(1, Math.min(innerWidth / 1280, innerHeight / 700))) : 1;
+// wide screens scale the base layout to fit the window, up to 2.5; phones are not scaled. A window too short for the
+// page at full size scales it down until everything fits, never below a half
+function fit(){
+  if (!wide) return 1;
+  let k = Math.min(2.5, Math.max(1, Math.min(innerWidth / 1280, innerHeight / 700)));
+  for (let i = 0; i < 4; i++){
+    document.documentElement.style.setProperty('--k', k);
+    const shown = [...$('app').children].filter(e => !e.hidden).map(e => e.getBoundingClientRect());
+    const need = (Math.max(...shown.map(r => r.bottom)) - Math.min(...shown.map(r => r.top))) / k + 16, room = innerHeight / k;
+    if (need <= room + .5) break;
+    k = Math.max(.5, k * room / need * .99);
+  }
+  return k;
+}
 function measure(){
   wide = matchMedia('(min-width:900px)').matches;
   zoom = fit(); document.documentElement.style.setProperty('--k', zoom);
@@ -804,7 +817,8 @@ function measure(){
     geo.main = band.top + Math.max(38, (band.height - 150)/2 + 26);
   }
   const cs = getComputedStyle(document.documentElement), c = n => cs.getPropertyValue(n).trim();
-  colours = {warn:c('--warn'), ink:c('--ink'), soft:c('--soft'), belt:c('--belt'), gate:c('--gate'), judge:c('--judge'), bad:c('--bad'), panel:c('--panel'), line:c('--line')};
+  // read once here, never in the frame loop: a style read beside the frame's DOM writes forces a recalculation each frame
+  colours = {bg:c('--bg'), warn:c('--warn'), ink:c('--ink'), soft:c('--soft'), belt:c('--belt'), gate:c('--gate'), judge:c('--judge'), bad:c('--bad'), panel:c('--panel'), line:c('--line')};
 }
 // the stack backs up from your gate, several abreast, as far as the last gate before you
 const lanes = () => wide ? [-7, 7, -21, 21] : [0, -12, 12];
@@ -959,7 +973,7 @@ function words(text, a, d, colour){
   ctx.save(); ctx.translate(...xy(a,d)); if (!wide) ctx.rotate(-Math.PI/2);
   ctx.font = `700 ${wide ? 12 : 9.5}px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const w = ctx.measureText(text).width + 6;
-  ctx.fillStyle = getComputedStyle(document.body).backgroundColor; ctx.fillRect(-w/2, -6, w, 12);
+  ctx.fillStyle = colours.bg; ctx.fillRect(-w/2, -6, w, 12);
   ctx.fillStyle = colour; ctx.fillText(text, 0, 0); ctx.restore();
 }
 // line style says who carries the loop: thick solid is you, thin dashes is a gate, round dots is the customers
@@ -1058,7 +1072,7 @@ function lifelines(){
   const said = [['1 request', mid(geo.backlog, geo.from)], ['2 change', mid(geo.from, g.tests)], ['3 through the gates', mid(g.lint, g.read)],
     ['4 to you', mid(g.asked, geo.desk) - 20], ['5 shipped', mid(geo.desk, geo.end)]];
   ctx.font = 'italic 10px "Atkinson Hyperlegible",system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const bg = getComputedStyle(document.body).backgroundColor;
+  const bg = colours.bg;
   for (const [t, a] of said){
     const text = t + ' \u2192', w = ctx.measureText(text).width + 6, [x, y] = xy(a, -24);
     ctx.fillStyle = bg; ctx.fillRect(x - w/2, y - 6, w, 12);   // the message reads over any lifeline behind it
