@@ -15,9 +15,9 @@ class) imports the file when either
 - one of its imports (``import_credit.python_imports``) names the file's module:
   a dotted name that ends the file's module path (``import report`` after a
   ``sys.path`` insert), a one-part name never a standard-library module, and a
-  relative import only when it resolves to the exact module (a one-part name
-  never counts in a package that holds a module of that name: ``import utils``
-  there means its own ``utils.py``); or
+  relative import only when it resolves to the exact module (a name never counts
+  in a package that holds a module ending with it: ``import utils`` or ``from lib
+  import util`` there means its own ``utils.py`` or ``lib/util.py``); or
 - a line names the file by path: its parent directory as a path segment, then
   its file name (``Path(...) / "tools" / "report.py"``, ``"tools/report.py"``),
   the matcher ``skill_script_tests`` uses for scripts tested elsewhere.
@@ -65,7 +65,7 @@ class TestCorpus(NamedTuple):
 
 def load_corpus(repo_root: Path) -> TestCorpus:
     """One walk: the test files (sorted, at most :data:`MAX_TEST_FILES`, each read once)
-    and the module index the one-part import rule reads."""
+    and the module index the own-module rule reads."""
     test_paths: list[str] = []
     modules: dict[str, list[str]] = {}
     for dirpath, dirnames, filenames in os.walk(repo_root):
@@ -95,17 +95,21 @@ def _read(path: Path) -> str | None:
         return None
 
 
-def _own_module(name: str, rel: str, pkg: str, test_rel: str,
+def _own_module(name: tuple[str, ...], rel: str, pkg: str, test_rel: str,
                 modules: dict[str, list[str]]) -> bool:
-    """Whether a bare ``import name`` in the test means a module of its own rather than
-    ``rel``: in a package, any other module called ``name`` inside it; for a root-level
-    test (no package), only one beside the test or at the repository root, since a
-    same-named module in an unrelated directory is no nearer than ``rel``."""
-    if pkg:
-        return any(m != rel and m.startswith(f"{pkg}/") for m in modules.get(name, []))
-    test_dir = PurePosixPath(test_rel).parent
-    return any(m != rel and PurePosixPath(m).parent in (test_dir, PurePosixPath("."))
-               for m in modules.get(name, []))
+    """Whether an ``import`` of the dotted ``name`` in the test means a module of its own
+    rather than ``rel``: in a package, any other module inside it whose module path ends
+    with ``name`` (``from lib import util`` and its ``lib/util.py``); for a root-level test
+    (no package), only one whose import root is beside the test or the repository root,
+    since a same-named module in an unrelated directory is no nearer than ``rel``."""
+    test_dir = PurePosixPath(test_rel).parent.parts
+    for m in modules.get(name[-1], []):
+        parts = module_parts(m)
+        if m == rel or parts[-len(name):] != name:
+            continue
+        if m.startswith(f"{pkg}/") if pkg else parts[:-len(name)] in (test_dir, ()):
+            return True
+    return False
 
 
 def _imports_module(text: str, test_rel: str, rel: str, pkg: str,
@@ -121,8 +125,8 @@ def _imports_module(text: str, test_rel: str, rel: str, pkg: str,
                     return True
             elif not name or module[-len(name):] != name:
                 continue
-            elif len(name) > 1 or not (name[0] in sys.stdlib_module_names
-                                       or _own_module(name[0], rel, pkg, test_rel, modules)):
+            elif not ((len(name) == 1 and name[0] in sys.stdlib_module_names)
+                      or _own_module(name, rel, pkg, test_rel, modules)):
                 return True
     return False
 
@@ -138,7 +142,7 @@ def _path_pattern(rel: str) -> re.Pattern[str] | None:
 def imports_file(text: str, test_rel: str, rel: str, pkg: str = "",
                  modules: dict[str, list[str]] | None = None) -> bool:
     """Whether the test file ``test_rel`` (body ``text``, in package ``pkg``) imports or
-    names ``rel``. A one-part import does not count when ``pkg`` holds a module of that
+    names ``rel``. An import does not count when ``pkg`` holds a module ending with that
     name (``modules``, by stem): ``import utils`` in a package with its own ``utils.py``."""
     if not _DEFINES_TEST.search(text):
         return False

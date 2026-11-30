@@ -1,12 +1,13 @@
-"""A focus file outside any Python package runs under the suite that imports it (#1882).
+"""A focus file outside any Python package is placed by the suite that imports it (#1882).
 
 The fixture is a script directory with no package marker (``tools/report.py``) whose
 tests sit in a sibling package (``suite/``, with a ``pyproject.toml``). Grouped by
 nearest package marker alone, the file fell back to the repository root with a
 generated config, the copied tests could not import their own helpers, and the run
-stored a raw import error. The pass now groups the file under the package whose test
-suite imports it, and records a stated reason when it cannot be measured there or no
-importing suite exists. mutmut itself is faked: these tests read the grouping and the
+stored a raw import error. The pass now keeps the root run when a root-level test
+imports the file; when only a sibling package's tests do, it records a group rooted at
+that package that is not run, with a stated reason; with no importing suite, a root
+group that is not run, with a stated reason. mutmut itself is faked: these tests read the grouping and the
 stored reason, never a real mutation run.
 """
 from __future__ import annotations
@@ -220,3 +221,15 @@ def test_a_backslash_scope_entry_is_read_as_its_posix_path(tmp_path: Path) -> No
         False, mutmut3._mutmut3_reads_config)
 
     assert (runnable, groups) == (["pkg/calc.py"], [])
+
+
+def test_a_dotted_import_of_the_packages_own_module_is_not_the_outside_file(tmp_path: Path) -> None:
+    """``from lib import util`` in a package with its own ``lib/util.py`` is not
+    ``tools/lib/util.py``."""
+    _write(tmp_path, "tools/lib/util.py", "")
+    _write(tmp_path, "pkg/pyproject.toml", "[project]\nname = 'pkg'\n")
+    _write(tmp_path, "pkg/lib/util.py", "")
+    _write(tmp_path, "pkg/tests/test_a.py", "from lib import util\n\n\ndef test_a() -> None:\n    pass\n")
+
+    assert importing_suite.importing_package(
+        tmp_path, "tools/lib/util.py", lambda rel: mutmut3._package_root(tmp_path, rel)) is None
