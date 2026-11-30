@@ -42,6 +42,8 @@ from lib.runner_args import gradle_skips_tests
 
 # A YAML list item with no key (``- mypy``), as opposed to ``- run: ...``.
 _BARE_ITEM = re.compile(r"^\s*-\s+(?![\w.-]+:(?:\s|$))")
+# A cd or pushd whose path climbs (cd sub/../.., cd ./../x), #1834.
+_CD_UP = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)\s+[\"']?(?:\S*/)?\.\.(?:[/\"'\s;&|)]|$)")
 # A GitLab key whose list items are shell lines (``script:``, ``  before_script: &s``).
 _SCRIPT_KEY = re.compile(r"^\s*(?:before_script|after_script|script):\s*(?:&\S+\s*)?(?:#.*)?$")
 
@@ -150,8 +152,11 @@ def _test_readings(line: str, present: Present | None) -> list[tuple[str, bool |
     settled = settled_commands(text)   # cd "$DIR", cd /x: later commands are not followed
     tree = present if isinstance(present, ScriptTree) else None
     workdir = tree.workdirs.get(text) if tree is not None else None
+    # Command.cwd is root-relative and "" once a cd leaves the root (cd sub/../..): under a
+    # settled working directory a cd through .. is not followed
+    upward = workdir is not None and _CD_UP.search(text) is not None
     for i, c in enumerate(line_commands(line)):
-        cwd = (None if i >= settled else c.cwd if workdir is None
+        cwd = (None if i >= settled or upward else c.cwd if workdir is None
                else next_cwd(workdir, ["cd", c.cwd]) if c.cwd else workdir)
         reading = test_verdict(c.text)
         followed, replaces = (tree.target(c.text, cwd, workdir is not None) if tree is not None

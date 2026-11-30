@@ -616,6 +616,12 @@ def test_second_expansion_and_default_rules_are_not_read_as_files(makefile: str)
     assert _target("make check", {"Makefile": makefile}) is None
 
 
+@pytest.mark.parametrize("run", ["cd sub/../.. && make check", "cd ./../x && make check"])
+def test_a_cd_that_climbs_under_a_working_directory_is_not_followed(tmp_path: Path, run: str) -> None:
+    files = {"Makefile": _LINT_ONLY, "app/Makefile": _LINT_AND_TEST, "app/sub/x": ""}
+    assert _scan(tmp_path, files, f"run: {run}\n        working-directory: app")["enforced_test_runs"] is None
+
+
 def test_a_composite_step_does_not_take_the_job_default(tmp_path: Path) -> None:
     """``defaults.run`` does not apply inside a local composite action: its ``make check``
     starts in the workspace root, so the job's ``svc`` default does not settle it."""
