@@ -25,6 +25,15 @@ ${BODY}"
 
 When several PRs share one marathon, the standalone build fires on the **first** version-changing merge. The final merged tree must therefore carry the highest version (have the last-merging PR bump one step higher; see [the version hot file](./marathon.md#the-version-hot-file)), otherwise the published `standalone-skills-v<version>` bundle is missing the later PRs and no further build re-fires for that version.
 
+## What each tag holds
+
+Each version has two tags and two releases, and they hold different things:
+
+- `v<version>`: the plugin release, cut by hand at the end of a marathon. It holds the generated release notes and no assets; the tag marks the full tree at that version, tests included.
+- `standalone-skills-v<version>`: published by `build-standalone-skills.yml` on the version-bump push to `main`. It holds one ZIP per standalone skill and no release notes.
+
+The two tags point at the same commit when the plugin release is cut at the version-bump commit, and at different commits when later PRs merge before the release. To vendor the skills alone, take the ZIPs from `standalone-skills-v<version>`; to vendor the tree with its tests, copy from `v<version>` ([Vendoring the skills](./standalone-skills.md#vendoring-the-skills)).
+
 ## Release notes written by hand
 
 A change a user has to act on (a removed or renamed command) is written up in `docs/release-notes/<version>.md` by the PR that makes it. Prepend that file's text to the GitHub release notes for the version, above the generated list.

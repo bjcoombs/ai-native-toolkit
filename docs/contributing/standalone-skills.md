@@ -35,6 +35,15 @@ HTML comment markers in source `SKILL.md` files flag plugin-only content. `scrip
 
 Users do not browse these directly. The per-marathon plugin release (`v<version>`, marked Latest) links to that version's `standalone-skills-v<version>` bundle in its notes, so the README points at `releases/latest` and the release page hands off to the ZIP tag (see [Releasing](./release.md)).
 
+## Vendoring the skills
+
+Two routes copy the skills into another repository; [Releasing](./release.md#what-each-tag-holds) says what each tag holds.
+
+- **The skills alone:** download the skill's ZIP from the `standalone-skills-v<version>` release and unpack it. The ZIP carries the skill as it runs, without `tests/` or the `skills/assess/src` link, so nothing in it needs a symlink.
+- **The full tree, tests included:** copy it from the `v<version>` tag with a tool that keeps symlinks, either `git clone --branch v<version>` or `git archive --format=tar v<version> skills/assess | tar -x -C <dest>`, on a host that can create symlinks. On Windows that needs the symlink privilege or Developer Mode, and `git clone -c core.symlinks=true`; without them both routes write the link as a file.
+
+The full tree holds one symlink, `skills/assess/src -> scripts`. Only the mutation run reads it: mutmut 3 names a mutant after its file path with only a leading `src.` stripped, so it mutates `scripts/` through the link to match the tests' `lib.<module>` imports (the `[tool.mutmut]` comment in `skills/assess/pyproject.toml` explains). A copy tool that flattens symlinks, such as a Windows account without symlink privilege, writes `src` as a text file holding `scripts`. That breaks two things in the copy. A mutmut run stops before mutating, because the local command in that comment and `.github/workflows/mutation.yml` both check the link first. In a git checkout, `skills/assess/tests/test_symlink_walks.py::test_repo_src_link_points_at_scripts` fails, because it checks the link on disk. No other test reads the committed link.
+
 ## Marker rules
 
 - `<!-- chat-skip:start/end -->` wraps content to remove entirely (plugin path resolution, `$ARGUMENTS`, agent-orchestration infrastructure, namespaced slash commands).
