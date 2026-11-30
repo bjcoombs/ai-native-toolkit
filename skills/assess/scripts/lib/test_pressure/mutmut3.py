@@ -94,6 +94,11 @@ _MAX_REASON_DETAIL = 300        # chars of tool error kept in a stored reason
 # short-summary line for the first failing or erroring test.
 _IMPORT_ERROR_RE = re.compile(r"^(?:E\s+)?((?:ModuleNotFoundError|ImportError): .+)$")
 _PYTEST_FAILURE_RE = re.compile(r"^((?:FAILED|ERROR) \S.*)$")
+# pytest cuts a short-summary line to the terminal width, ending it ``...``
+# (``FAILED <id> - Attribute...``); the traceback's ``E   <Type>: <message>``
+# line keeps the whole exception (issue #1763).
+_CUT_SUMMARY_RE = re.compile(r"^((?:FAILED|ERROR) .+?) - (.*)\.\.\.$")
+_EXCEPTION_LINE_RE = re.compile(r"^E\s+([A-Za-z_][\w.]*: .*)$")
 
 # The mutmut a uv-built scratch environment gets: the version the weekly
 # mutation workflow pins, whose exit codes match the table above.
@@ -139,18 +144,34 @@ def _tool_error_line(proc: subprocess.CompletedProcess[str]) -> str:
     return ""
 
 
-def _likely_cause(proc: subprocess.CompletedProcess[str]) -> str:
-    """The first unresolved import in the tool's output, else the first
-    failing test pytest summarised. mutmut's own stop message ("failed to
-    collect stats") says the baseline run failed, not why."""
+def _likely_cause(proc: subprocess.CompletedProcess[str]) -> tuple[str, str]:
+    """``(cause, where)``: the first unresolved import in the tool's output,
+    else the first failing test pytest summarised. mutmut's own stop message
+    ("failed to collect stats") says the baseline run failed, not why. When
+    pytest cut that summary line short, the cause is the traceback's full
+    ``E   <Type>: <message>`` line that starts with the cut text, and ``where``
+    is the ``FAILED <test id>`` it came from; otherwise ``where`` is empty."""
     lines = [ln.strip() for stream in (proc.stdout, proc.stderr)
              for ln in (stream or "").splitlines()]
-    for pattern in (_IMPORT_ERROR_RE, _PYTEST_FAILURE_RE):
+    for ln in lines:
+        m = _IMPORT_ERROR_RE.match(ln)
+        if m:
+            return m.group(1), ""
+    for ln in lines:
+        m = _PYTEST_FAILURE_RE.match(ln)
+        if m:
+            return _recover_cut_summary(m.group(1), lines)
+    return "", ""
+
+
+def _recover_cut_summary(summary: str, lines: list[str]) -> tuple[str, str]:
+    cut = _CUT_SUMMARY_RE.match(summary)
+    if cut:
         for ln in lines:
-            m = pattern.match(ln)
-            if m:
-                return m.group(1)
-    return ""
+            e = _EXCEPTION_LINE_RE.match(ln)
+            if e and e.group(1).startswith(cut.group(2)):
+                return e.group(1), cut.group(1)
+    return summary, ""
 
 
 def _no_records_reason(tool: str, proc: subprocess.CompletedProcess[str],
@@ -163,18 +184,30 @@ def _no_records_reason(tool: str, proc: subprocess.CompletedProcess[str],
     environment, the assessed package and its venv, the home directory that
     holds uv's cache and tool environments) by a stable label, so no
     home-directory path reaches the report; cut after ``scratch``, longest
-    first."""
+    first. The detail is cut to ``_MAX_REASON_DETAIL`` after the paths, and a
+    recovered exception takes that budget before its test id, which is
+    shortened with ``...`` to what is left."""
+    def scrub(text: str) -> str:
+        if scratch is not None:
+            text = _cut_prefix(text, scratch, None)
+        for path, label in sorted((labels or {}).items(),
+                                  key=lambda kv: len(str(kv[0])), reverse=True):
+            text = _cut_prefix(text, path, label)
+        return text
+
     reason = (f"no mutant records recovered from {tool} "
               f"output (exit code {proc.returncode})")
-    detail = _tool_error_line(proc) if proc.returncode != 0 else ""
-    cause = _likely_cause(proc) if proc.returncode != 0 else ""
+    if proc.returncode == 0:
+        return reason
+    detail = scrub(_tool_error_line(proc))
+    cause, where = (scrub(part) for part in _likely_cause(proc))
     if cause and cause not in detail:
         detail = f"{detail}; first failure: {cause}" if detail else cause
-    if scratch is not None:
-        detail = _cut_prefix(detail, scratch, None)
-    for path, label in sorted((labels or {}).items(),
-                              key=lambda kv: len(str(kv[0])), reverse=True):
-        detail = _cut_prefix(detail, path, label)
+        room = _MAX_REASON_DETAIL - len(detail) - len(" ()")
+        if where and room >= len(where):
+            detail = f"{detail} ({where})"
+        elif where and room > len("..."):
+            detail = f"{detail} ({where[:room - len('...')]}...)"
     detail = detail[:_MAX_REASON_DETAIL]
     return f"{reason}: {detail}" if detail else reason
 
