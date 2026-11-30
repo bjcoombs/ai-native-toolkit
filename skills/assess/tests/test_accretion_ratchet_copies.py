@@ -238,3 +238,66 @@ def test_copy_onto_a_name_used_before_starts_from_the_copied_content(tmp_path: P
     hist = _accumulate_history(str(repo.root), {})
     assert hist["pkg/mod.py"].net_sequence == [10, 0, 200]
     assert (hist["pkg/mod.py"].additions, hist["pkg/mod.py"].deletions) == (210, 10)
+
+
+def test_move_onto_a_live_path_removes_the_lines_it_held(tmp_path: Path) -> None:
+    """A delete-and-overwrite move does not keep the overwritten file's lines.
+
+    ``x.py`` (100 lines) is deleted and ``y.py`` (80 unrelated lines) is
+    overwritten with its content. ``-B -M`` reads one ``x.py => y.py`` row with
+    no plain row for ``y.py``; ``y.py`` holds 100 lines after it, not 180.
+    """
+    repo = _Repo(tmp_path)
+    repo.write("x.py", _lines(100))
+    repo.write("y.py", _lines(80, start=6000))
+    repo.commit("create")
+    repo.remove("x.py")
+    repo.write("y.py", _lines(100))
+    repo.commit("overwrite")
+
+    hist = _accumulate_history(str(repo.root), {})
+    assert hist["y.py"].net_sequence == [80, 100]
+    assert hist["x.py"].net_sequence == [100, 0]
+
+
+def test_swapped_files_each_hold_the_other_s_lines(tmp_path: Path) -> None:
+    """Two files that trade contents end with the right sizes and no double debit."""
+    repo = _Repo(tmp_path)
+    repo.write("x.py", _lines(100))
+    repo.write("y.py", _lines(60, start=6000))
+    repo.commit("create")
+    repo.write("x.py", _lines(60, start=6000))
+    repo.write("y.py", _lines(100))
+    repo.commit("swap")
+
+    hist = _accumulate_history(str(repo.root), {})
+    assert (hist["x.py"].net_sequence, hist["y.py"].net_sequence) == ([100, 60], [60, 100])
+    assert (hist["x.py"].deletions, hist["y.py"].deletions) == (100, 60)
+
+
+def test_copy_that_folds_back_onto_its_old_path_keeps_its_lines(tmp_path: Path) -> None:
+    """A copy whose new path later moves back onto the old one keeps the copied lines.
+
+    ``a.py`` (200 lines) is copied to ``b.py`` and stubbed, the stub is deleted,
+    then ``b.py`` is renamed back to ``a.py``. The shared map folds ``b.py``
+    onto ``a.py``, so the copy row reads ``a.py`` onto itself; the folded path
+    holds the stub plus the copy (201), then 200, not 1 and 0.
+    """
+    repo = _Repo(tmp_path)
+    body = ""
+    for n, start in ((100, 0), (50, 100), (50, 200)):
+        body += _lines(n, start=start)
+        repo.write("a.py", body)
+        repo.commit("grow")
+    repo.write("b.py", body)
+    repo.write("a.py", _STUB)
+    repo.commit("copy and stub")
+    repo.remove("a.py")
+    repo.commit("drop stub")
+    repo.git("mv", "b.py", "a.py")
+    repo.commit("move back")
+
+    renames = cc.build_rename_map(repo.root)
+    assert renames.paths == {"b.py": "a.py"}
+    hist = _accumulate_history(str(repo.root), renames.paths)
+    assert hist["a.py"].net_sequence == [100, 150, 200, 201, 200, 200]

@@ -36,7 +36,9 @@ addition with no history before it (#1776). The walk also reads with ``-B``
 rewritten into a stub - a copy-and-stub move, which ``-M`` alone reads as a new
 file - shows as a copy, and the new path starts from the history the old path
 held before the move (#1870); a rename-shaped row whose old path has a row of its
-own in the same commit is that copy. Only this walk follows copies: the shared
+own in the same commit is that copy. A move that overwrites a path still in the
+tree, which ``-B`` also pairs, takes the lines that path held off it. Only this
+walk follows copies: the shared
 rename map keeps renames, so churn, hotspots and the cross-run diff are
 unchanged. When rename history cannot be read
 the walk falls back to ``--no-renames``, where a rename nets the old path to zero
@@ -333,7 +335,9 @@ def _read_history(
     changes and folds every historical path into its current one. A copy (a
     rename-shaped row whose old path also has a row of its own in that commit)
     gives a new path the old path's history up to the move; a new path that
-    already had a history is rewritten to the copied content instead. ``None`` means rename history
+    already had a history is rewritten to the copied content instead. A move
+    onto a path that still held lines takes those lines off it, unless they
+    leave through a row of their own (a swap). ``None`` means rename history
     is unknown: the walk keeps ``--no-renames``, so no old-name commit is
     credited to a path it cannot be traced to.
     """
@@ -410,14 +414,17 @@ def _commit_credits(
         a0, r0 = merged.get(path, (0, 0))
         merged[path] = (a0 + added, r0 + removed)
 
+    # Paths whose old content leaves through a rename-shaped row of their own.
+    leaving = {source for _a, _r, _p, source in rows if source}
     for added, removed, path, source in rows:
         target = current.get(path, path)
         origin = current.get(source, source) if source else target
-        if origin == target:
-            credit(target, added, removed)
-            continue
         size = _net(histories.get(origin))
-        if source in kept:
+        # Lines the new path held before this commit and gives up to the
+        # incoming content: none when they leave through a row of their own (a
+        # swap) or when the new path folds onto the old one.
+        held = 0 if path in leaving or origin == target else _net(histories.get(target))
+        if source and source in kept:
             # Copy-and-stub: the new path takes the history the old path held
             # before this commit; the old path keeps its own, and its own row
             # records the rewrite.
@@ -425,18 +432,22 @@ def _commit_credits(
                 inherits[target] = origin
                 credit(target, added, removed)
             else:
-                # A new path that already had a history (a name used before)
-                # is rewritten to the copied content, without the old path's
-                # commits.
-                credit(target, max(0, size + added - removed), _net(histories.get(target)))
+                # A new path that already had a history (a name used before),
+                # or one the shared map folds onto the old path, takes the
+                # copied content as one change, without the old path's commits.
+                credit(target, max(0, size + added - removed), held)
             continue
-        # A rename the map does not carry to the same current path (the old
-        # name was reused, so build_rename_map left it out) splits the history
-        # as --no-renames would: the old name gives up every line it held and
-        # the new name starts with the whole file.
+        if origin == target:
+            credit(target, added, removed)
+            continue
+        # A rename the map does not carry to the same current path splits the
+        # history as --no-renames would: the old name gives up every line it
+        # held and the new name takes the whole file. The old name was reused
+        # (build_rename_map left it out), or, under -B, the move overwrote a
+        # path that still had lines, which it gives up.
         if origin in histories:
             credit(origin, 0, size)
-        credit(target, max(0, size + added - removed), 0)
+        credit(target, max(0, size + added - removed), held)
     return merged, inherits
 
 
