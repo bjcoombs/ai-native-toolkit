@@ -268,8 +268,10 @@ def _is_test_file(path: str, root: Path | None) -> bool:
     """True when a hot file is itself a test (#1782). A Go ``*_test.go`` file is a
     test by name: Go builds it only for tests, so ``export_test.go`` with no
     ``Test`` function is still one. Any other name the skill-script-tests check
-    knows is decided by its ``counts_as_test`` (#1781): under a ``tests`` folder it
-    is a test, elsewhere only when it defines one, so a library module such as
+    knows is decided by its ``counts_as_test`` (#1781): any code file under a
+    ``tests``/``test`` folder is a test whatever its name (``tests/helpers.py``, and
+    so also a package named ``test``), elsewhere a test-named file is one only when
+    it defines a test, so a library module such as
     ``lib/testing/test_focus.py`` is source. That check reads a file under a
     ``TEST_DATA_DIRS`` folder (``data/``, ``fixtures/``) as data, but ``data`` is
     also a common package name, so there the body decides: ``app/data/test_loader.py``
