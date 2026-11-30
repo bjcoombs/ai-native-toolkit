@@ -37,6 +37,7 @@ from lib.history.change_coupling import (
 )
 from lib.keyhole.coupling_analysis import (
     StaticModularity, detect_hidden_coupling, find_refactor_boundaries)
+from lib.keyhole.coupling_nesting import crossed_dirs, explained_ancestors
 from lib.docs.doc_complexity_join import _extract_file_ccn, _high_ccn_threshold, analyze_doc_complexity_join
 from lib.complexity.stats_rows import code_band_paths
 from lib.graph.import_graph import is_graph_source
@@ -216,25 +217,6 @@ def _graphed_dirs(commit_sets: list[set[Path]], language: str) -> set[str]:
     return out
 
 
-def _ancestor_dirs(path: str) -> list[str]:
-    """Every proper ancestor directory of a repo-relative ``path``, as posix.
-
-    Derived exactly as `_candidate_dirs` derives the directories it flags -
-    ``Path(path).parents``, each ``.as_posix()``, the root ``.`` dropped - so
-    the names compared here are always the names a finding carries. A pair's
-    paths come from ``str(Path)``, backslash-separated on Windows; splitting
-    them on a literal slash would match nothing there and ship every finding
-    an empty list. ``src/app2/x.py`` gives ``src/app2`` and ``src``, never
-    ``src/app``: a file is inside ``D`` exactly when it begins with ``D + "/"``.
-    """
-    out = []
-    for parent in Path(path).parents:
-        s = parent.as_posix()
-        if s != ".":
-            out.append(s)
-    return out
-
-
 def _attach_coupled_pairs(findings: list[CouplingRow], all_pairs: list[CoChangePair]) -> None:
     """Export each finding's top coupled pairs, in place.
 
@@ -266,7 +248,7 @@ def _attach_coupled_pairs(findings: list[CouplingRow], all_pairs: list[CoChangeP
     for pair in all_pairs:
         # Symmetric difference: the directories holding exactly one of the two
         # files, which are the boundaries this pair crosses.
-        crossed = set(_ancestor_dirs(pair["file_a"])) ^ set(_ancestor_dirs(pair["file_b"]))
+        crossed = crossed_dirs(pair)
         for d in crossed:
             bucket = kept.get(d)
             if bucket is None:
@@ -328,6 +310,10 @@ def build_behaviour_block(
     # The two lists share their record objects, so writing here puts the keys
     # on the hidden-coupling entries of both and on no other disagreement entry.
     _attach_coupled_pairs(hidden, all_pairs)
+    # Report a nested chain once, at its deepest flagged directory (#1756).
+    nested = explained_ancestors(hidden, all_pairs)
+    disagreement = [d for d in disagreement if d["path"] not in nested]
+    hidden = [d for d in hidden if d["path"] not in nested]
     return {
         "available": True,
         "containment_by_dir": containment,

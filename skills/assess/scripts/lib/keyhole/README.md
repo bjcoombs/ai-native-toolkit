@@ -17,7 +17,7 @@ Its long reference is `lib/docs/keyhole_signals.md`.
 | Files that only ever grow | `accretion_ratchet` | - |
 | TODO, deprecation, suppression and disabled-test markers | `promissory_markers`, with `python_regions` for Python strings and comments | `lib/docs/promissory_markers.md` |
 | Declared ownership against where code lives | `structure_drift` | - |
-| Static imports against files that change together | `coupling_analysis` | - |
+| Static imports against files that change together | `coupling_analysis`, with `coupling_nesting` to report a nested chain once | - |
 | Where understanding lives, and how fast code moves | `understanding_analysis` | - |
 | Dead code, tests that run, and runtime legibility | `liveness_scan` | `lib/docs/liveness_scan.md` |
 | Telemetry the repository emits | `instrumentation_scan` | - |
