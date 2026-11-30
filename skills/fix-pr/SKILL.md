@@ -82,7 +82,7 @@ from the project's Marathon Configuration.
 gh pr view --json number,title,statusCheckRollup
 
 # CI failures
-gh pr checks <number> --json name,conclusion | jq '.[] | select(.conclusion == "FAILURE")'
+gh pr checks <number> --json name,bucket | jq '.[] | select(.bucket == "fail")'
 
 # Unresolved threads (GraphQL — most reliable)
 gh api graphql -f query='...'
