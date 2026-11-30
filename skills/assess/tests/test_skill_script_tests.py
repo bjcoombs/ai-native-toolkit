@@ -230,6 +230,8 @@ def test_same_named_scripts_in_one_skill_get_no_credit(tmp_path: Path) -> None:
     ("pkg/test_run.py", "def test_run():\n    assert True\n", True),
     ("pkg/test_run.py", "class TestRun:\n    def test_one(self):\n        pass\n", True),
     ("pkg/test_run.py", "async def test_run():\n    pass\n", True),
+    ("pkg/test_run.py", "class RunTests(TestCase):\n    def testRun(self):\n        pass\n", True),
+    ("pkg/test_paths.py", "def tested_paths():\n    return []\ndef testing_root():\n    pass\n", False),
     ("tests/test_data.py", "ROWS = [1, 2]\n", True),  # under a tests folder the path decides
     ("web/app.test.ts", "it('renders', () => {});\n", True),
     ("web/app.test.ts", "export const fixture = 1;\n", False),

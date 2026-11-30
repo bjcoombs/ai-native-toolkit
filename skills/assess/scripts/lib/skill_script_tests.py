@@ -104,7 +104,7 @@ _READ_MAX_BYTES = 512_000  # a test file larger than this is not read for refere
 # What a test-named file outside a tests folder must hold to count as a test (#1781), by suffix:
 # a pytest or unittest function or method, a Go test, a Jest/Vitest/Mocha block, a Bats case.
 _DEFINES_TEST = {
-    ".py": re.compile(r"^[ \t]*(?:async[ \t]+)?def[ \t]+test", re.MULTILINE),
+    ".py": re.compile(r"^[ \t]*(?:async[ \t]+)?def[ \t]+test(?:_|[A-Z0-9]|[ \t]*\()", re.MULTILINE),
     ".go": re.compile(r"^func[ \t]+(?:Test|Benchmark|Fuzz|Example)", re.MULTILINE),
     ".bats": re.compile(r"^[ \t]*@test\b", re.MULTILINE),
 }
