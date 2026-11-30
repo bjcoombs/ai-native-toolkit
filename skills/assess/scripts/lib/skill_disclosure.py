@@ -41,7 +41,8 @@ The authoring rules (``AUTHORING_BREAKS``, #1894). The first two hold for a skil
   backslash between two path segments (``scripts\\helper.py``). Precision over recall: a
   regex escape (``\\d+``, ``config\\.json``) or a string escape (``line1\\nline2``) is not a
   path, so the run must be a drive path, three segments or more, or end in a file extension.
-- ``dated_instruction``: outside fences and code spans, a sentence pairs ``before``,
+- ``dated_instruction``: outside fences and code spans (the frontmatter included, as for
+  ``windows_path``: the description loads with the skill), a sentence pairs ``before``,
   ``after``, ``until`` or ``as of`` with a month and year (``August 2025``) or an ISO date
   (``2025-08-01``). A heading naming "Old patterns" or "Deprecated" and the lines under it,
   down to the next heading of its level or higher, are exempt.
@@ -141,6 +142,9 @@ _NAME_FORMAT = re.compile(r"[a-z0-9-]+")
 NAME_RESERVED_WORDS = ("anthropic", "claude")
 # First and second person. A capital ``I`` alone (``I``, ``I'm``), not ``i.e.`` or ``I/O``.
 _PERSON = re.compile(r"(?<![\w/.-])I(?![\w/.-])|(?<![\w'’-])(?i:me|my|we|our|you|your)(?![\w-])")
+# A Roman numeral after a numbered noun ("Phase I", "Tier I") is not the pronoun.
+_NUMERAL_I = re.compile(r"\b(?:Phase|Tier|Level|Part|Type|Step|Stage|Class|Grade|Chapter|Volume|Section"
+                        r"|Appendix|Act|Book|Version|Round|Wave|Category)\s+I(?![\w/.-])")
 # A quoted phrase is someone else's words (a TRIGGER clause quotes the user): ``'do our docs
 # disagree?'``. An apostrophe followed by a letter (``org's``) stays inside the quote.
 _QUOTED = re.compile(r"(?<![\w'])'(?:[^']|'(?=\w))*'(?!\w)|\"[^\"]*\"|“[^”]*”")
@@ -327,7 +331,8 @@ def name_breaks_format(name: str) -> bool:
 def description_breaks_person(description: str) -> bool:
     """A first- or second-person pronoun outside code spans and quoted phrases; an imperative
     ("Use when") is fine."""
-    return bool(_PERSON.search(_QUOTED.sub("quote", mask_code_spans(description))))
+    text = _NUMERAL_I.sub("numeral", _QUOTED.sub("quote", mask_code_spans(description)))
+    return bool(_PERSON.search(text))
 
 
 def _windows_path(candidate: str) -> bool:
@@ -351,7 +356,9 @@ def _windows_path(candidate: str) -> bool:
 
 
 def has_windows_path(lines: list[str], fenced: list[bool]) -> bool:
-    """A Markdown link target or a backticked span outside fences holds a backslash path."""
+    """A Markdown link target or a backticked span outside fences holds a backslash path.
+
+    ``lines`` is the whole file, frontmatter included: the description loads with the skill."""
     for line, code in zip(lines, fenced):
         if code:
             continue
@@ -380,7 +387,8 @@ def _exempt(lines: list[str], fenced: list[bool]) -> list[bool]:
 
 def has_dated_instruction(lines: list[str], fenced: list[bool]) -> bool:
     """A sentence outside fences, code spans and an exempt section that pairs ``before``,
-    ``after``, ``until`` or ``as of`` with a month and year or an ISO date."""
+    ``after``, ``until`` or ``as of`` with a month and year or an ISO date. ``lines`` is the
+    whole file, frontmatter included: the description loads with the skill."""
     exempt = _exempt(lines, fenced)
     paragraphs: list[list[str]] = [[]]
     for line, code, old in zip(lines, fenced, exempt):

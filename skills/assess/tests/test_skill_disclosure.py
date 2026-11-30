@@ -245,6 +245,7 @@ def test_the_name_is_short_lowercase_and_free_of_reserved_words(tmp_path: Path, 
     ("Checks docs. TRIGGER when the user asks 'do our docs disagree?' or 'is the org's README true?'.", []),
     ("Checks docs. TRIGGER when the user asks 'is it ok?' and your docs drift.", ["description_person"]),
     ("Reads disk I/O, i.e. throughput.", []),
+    ("Runs the Phase I checks.", []),
 ])
 def test_the_description_is_written_in_the_third_person(tmp_path: Path, description: str,
                                                         breaks: list[str]) -> None:
@@ -301,3 +302,8 @@ def test_an_agent_is_checked_for_windows_paths_and_dated_instructions(tmp_path: 
                      "Run `scripts\\lint.py`. Before August 2025, use the old API.\n", encoding="utf-8")
     (entry,) = sd.scan_skill_disclosure(tmp_path)["files"]
     assert entry["breaks"] == ["windows_path", "dated_instruction"]
+
+
+def test_the_frontmatter_is_read_for_dates_and_paths(tmp_path: Path) -> None:
+    _skill(tmp_path, "body\n", description="Use the v1 API until 2026-01-01. Runs `scripts\\lint.py`.")
+    assert _one(tmp_path)["breaks"] == ["windows_path", "dated_instruction"]
