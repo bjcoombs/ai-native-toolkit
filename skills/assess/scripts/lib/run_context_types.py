@@ -118,11 +118,8 @@ class SourceTree(TypedDict):
 
 
 class DocSignal(TypedDict, total=False):
-    """Per-doc graph signals the raw-source and working-notes classifiers read.
-
-    The raw pass fills the degrees and ``machine_links``; the working-notes
-    pass fills ``in_degree`` and ``inbound_sources``.
-    """
+    """Per-doc graph signals the raw-source and working-notes classifiers read: the raw pass
+    fills the degrees and ``machine_links``, the working-notes pass ``in_degree`` and ``inbound_sources``."""
 
     in_degree: int
     out_degree: int
@@ -163,6 +160,7 @@ class DocGraphBlock(TypedDict):
     working_notes_doc_count: int
     working_notes_orphan_rate: float
     working_notes_broken_links: int
+    working_notes_docs: list[str]  # the docs those trees set apart, for doc_staleness (#1780)
     link_only_orphan_rate: float
     link_only_reachability_pct: float
     directory_breakdown: list[DirectoryBreakdownRow]
