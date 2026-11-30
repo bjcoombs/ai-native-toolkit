@@ -11,6 +11,7 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
+from lib.keyhole.accretion_ratchet import history_caveat
 from lib.report.hotspot_pages import (
     NOT_MEASURED_STATUS as NOT_MEASURED_STATUS,
     RETIRED_EXCLUDED_STATUS as RETIRED_EXCLUDED_STATUS,
@@ -56,7 +57,7 @@ def _growth_profile_line(accretion: JsonDict | None) -> str:
     A file absent from the accretion data (no entry, or None) earns no line -
     growth that wasn't flagged as pure accretion is normal development, not a
     ratchet. An unreliable scan's count is still reported, disclaimed with its
-    ``unreliable_reason`` (a rename fallback, #1871), or as shallow/squashed when it has none.
+    ``unreliable_reason`` through ``history_caveat`` (#1871, short history #1758).
     """
     if not accretion:
         return ""
@@ -69,8 +70,7 @@ def _growth_profile_line(accretion: JsonDict | None) -> str:
         f"months, none a net reduction)."
     )
     if accretion.get("reliable") is False:
-        cause = accretion.get("unreliable_reason") or "shallow/squashed repo"
-        line += f" (history may be incomplete - {cause})"
+        line += f" ({history_caveat(accretion.get('unreliable_reason') or '')})"
     return line
 
 
