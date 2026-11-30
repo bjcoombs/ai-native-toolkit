@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from lib.ci.ci_checks import CiChecksBlock, scan_ci_checks
-from lib.ci.ci_target_tests import target_tests
+from lib.ci.ci_target_tests import target_reading, target_tests
 from lib.ci.ci_test_command import test_verdict as verdict
 from lib.ci.ci_workdirs import step_workdirs, workflow_workdirs
 
@@ -297,7 +297,7 @@ def test_a_just_parameter_shadows_a_variable() -> None:
 
 @pytest.mark.parametrize(("text", "expected"), [
     ("dune runtest", True), ("dune test", True), ("dune build @runtest", True), ("dune build", False),
-    ("dune fmt", False), ("dune exec ./main.exe", None)])
+    ("dune fmt", False), ("dune exec ./main.exe", None), ("dune runtest --build-info", False)])
 def test_dune_is_classified(text: str, expected: bool | None) -> None:
     assert verdict(text) is expected
 
@@ -545,20 +545,25 @@ def test_a_working_directory_with_no_tracked_files_is_not_settled(tmp_path: Path
 
 
 @pytest.mark.parametrize(("workflow", "expected"), [
-    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: ./svc/\n", [("make check", "svc")]),
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: ./svc/\n",
+     [("make check", "svc", False)]),
     ("jobs:\n  a:\n    steps:\n      - working-directory: .\n        run: |\n          make lint\n          make check\n",
-     [("make lint", ""), ("make check", "")]),
+     [("make lint", "", False), ("make check", "", False)]),
     ("defaults:\n  run:\n    working-directory: svc\njobs:\n  a:\n    steps:\n      - run: make check\n",
-     [("make check", "svc")]),
+     [("make check", "svc", False)]),
     ("jobs:\n  a:\n    defaults:\n      run:\n        working-directory: svc\n    steps:\n"
-     "      - run: make check\n        working-directory: lib\n", [("make check", "lib")]),
-    ("jobs:\n  a:\n    steps:\n      - run: make check\n", [("make check", None)]),
+     "      - run: make check\n        working-directory: lib\n", [("make check", "lib", False)]),
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n", [("make check", None, True)]),
+    ("jobs:\n  a:\n    steps:\n      - run: |\n          cd docs\n          make check\n",
+     [("cd docs", None, True), ("make check", None, False)]),
     ("jobs:\n  a:\n    defaults:\n      run:\n        working-directory: svc\n    steps:\n"
-     "      - uses: some/action@v1\n        with:\n          run: make check\n", [("make check", None)]),
-    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: ../up\n", [("make check", None)]),
-    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: /abs\n", [("make check", None)]),
+     "      - uses: some/action@v1\n        with:\n          run: make check\n", [("make check", None, False)]),
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: ../up\n",
+     [("make check", None, False)]),
+    ("jobs:\n  a:\n    steps:\n      - run: make check\n        working-directory: /abs\n",
+     [("make check", None, False)]),
 ])
-def test_step_workdirs(workflow: str, expected: list[tuple[str, str | None]]) -> None:
+def test_step_workdirs(workflow: str, expected: list[tuple[str, str | None, bool]]) -> None:
     assert step_workdirs(workflow) == expected
 
 
@@ -567,16 +572,33 @@ def test_workflow_workdirs_keeps_agreeing_held_directories() -> None:
             "      - run: make lint\n        working-directory: svc\n")
     flows = [(flow, flow)]
     tracked = frozenset({"svc/Makefile"})
-    assert workflow_workdirs(flows, [], tracked) == {"make check": "svc", "make lint": "svc"}
-    assert workflow_workdirs(flows, ["test:\n  script:\n    - make lint\n"], tracked) == {"make check": "svc"}
-    assert workflow_workdirs(flows, [], frozenset({"Makefile"})) == {}
+    assert workflow_workdirs(flows, [], tracked)[0] == {"make check": "svc", "make lint": "svc"}
+    assert workflow_workdirs(flows, ["test:\n  script:\n    - make lint\n"], tracked)[0] == {"make check": "svc"}
+    assert workflow_workdirs(flows, [], frozenset({"Makefile"}))[0] == {}
+    start = "jobs:\n  a:\n    steps:\n      - run: make check\n"
+    assert workflow_workdirs([(start, start)], [], tracked)[1] == {"make check"}
+    assert workflow_workdirs([(start, start)], ["t:\n  script:\n    - make check\n"], tracked)[1] == frozenset()
 
 
-def test_an_explicit_recipe_beats_a_sphinx_catch_all() -> None:
+def _prefer(text: str, files: dict[str, str]) -> bool | None:
+    """A line known to start in the directory it names (``prefer_home``)."""
+    return target_reading(text, _read(files), frozenset(files), prefer_home=True)[0]
+
+
+def test_an_explicit_recipe_beats_a_sphinx_catch_all(tmp_path: Path) -> None:
     files = {"Makefile": "check: lint test\nlint:\n\truff check .\ntest:\n\tpytest\n", "docs/Makefile": _SPHINX}
-    assert _target("make check", files) is True
+    block = _scan(tmp_path, files, "run: make check")
+    assert (block["enforced_test_runs"], block["test_basis"]) == (True, "enforced_test")
+    assert _target("make check", files) is None   # where the line starts is not known
     # the exact-directory file without a recipe for the target keeps the pattern candidate
-    assert _target("make html", {"Makefile": "check:\n\tpytest\n", "docs/Makefile": _SPHINX}) is None
+    assert _prefer("make html", {"Makefile": "check:\n\tpytest\n", "docs/Makefile": _SPHINX}) is None
+
+
+@pytest.mark.parametrize("step", ["run: |\n          cd docs\n          make check",
+                                  "run: make check\n        working-directory: ${{ matrix.dir }}"])
+def test_a_line_that_may_not_start_at_the_root_keeps_the_catch_all(tmp_path: Path, step: str) -> None:
+    files = {"Makefile": ".PHONY: check\ncheck:\n\tpytest\n", "docs/Makefile": _SPHINX}
+    assert _scan(tmp_path, files, step)["enforced_test_runs"] is None
 
 
 @pytest.mark.parametrize(("command", "root", "pkg"), [
@@ -585,13 +607,14 @@ def test_an_explicit_recipe_beats_a_sphinx_catch_all() -> None:
 ])
 def test_a_catch_all_beside_a_root_that_runs_no_test_stays_null(command: str, root: str, pkg: str) -> None:
     """Only a root that reads true drops a pattern-only candidate: unknown never becomes unmet."""
-    assert _target(command, {"Makefile": root, "pkg/Makefile": pkg}) is None
+    assert _prefer(command, {"Makefile": root, "pkg/Makefile": pkg}) is None
 
 
 def test_an_unreadable_candidate_stays_beside_an_explicit_recipe() -> None:
     """A tracked ``svc/Makefile`` the reader cannot read (a symlink out of the checkout)."""
     files: dict[str, str] = {"Makefile": "test:\n\truff check .\n"}
-    assert target_tests("make test", _read(files), frozenset({"Makefile", "svc/Makefile"})) is None
+    tracked = frozenset({"Makefile", "svc/Makefile"})
+    assert target_reading("make test", _read(files), tracked, prefer_home=True)[0] is None
 
 
 def test_an_interpreter_script_in_a_recipe_is_not_measured() -> None:
@@ -662,3 +685,16 @@ def test_commands_before_an_unsettled_cd_are_followed(tmp_path: Path) -> None:
 def test_commands_after_an_unsettled_cd_are_not_followed(tmp_path: Path) -> None:
     block = _scan(tmp_path, {"Makefile": "check:\n\truff check .\n"}, 'run: cd "$WORKDIR" && make check')
     assert block["enforced_test_runs"] is None
+
+
+def test_a_recipe_script_after_an_unsettled_cd_is_not_followed() -> None:
+    files = {"Makefile": ".PHONY: check\ncheck:\n\tcd \"$$DIR\" && bash tools/ci.sh\n",
+             "tools/ci.sh": "set -e\npytest\n"}
+    assert target_reading("make check", _read(files), frozenset(files),
+                          runs=lambda text, test, directory: True)[0] is not True
+
+
+def test_commands_before_a_climbing_cd_are_followed(tmp_path: Path) -> None:
+    files = {"Makefile": ".PHONY: check\ncheck:\n\tpytest\n"}
+    block = _scan(tmp_path, files, "run: make check && cd sub/../.. && make check")
+    assert block["enforced_test_runs"] is True

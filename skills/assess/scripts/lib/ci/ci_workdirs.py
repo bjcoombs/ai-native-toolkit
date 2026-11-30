@@ -74,11 +74,16 @@ def _workdir(tree: IndentTree, run: int) -> tuple[bool, str | None]:
     return True, _directory(tree.lines[found].value)
 
 
-def step_workdirs(text: str) -> list[tuple[str, str | None]]:
-    """``(command line, directory)`` per ``run:`` line of one workflow (module docstring)."""
+Occurrence = tuple[str, str | None, bool]
+
+
+def step_workdirs(text: str) -> list[Occurrence]:
+    """``(command line, directory, from the start)`` per ``run:`` line of one workflow (module
+    docstring). ``from the start`` is true for a run step's line with no ``working-directory:``
+    key or default and no earlier ``cd`` in its block: it starts in the workspace root."""
     lines = text.splitlines()
     tree = IndentTree(parse_lines(lines))
-    out: list[tuple[str, str | None]] = []
+    out: list[Occurrence] = []
     for i, line in enumerate(tree.lines):
         if not line.structural or line.key != "run" or not line.value or i not in tree.mapping_of:
             continue   # defaults: run: (a mapping, no command)
@@ -86,13 +91,13 @@ def step_workdirs(text: str) -> list[tuple[str, str | None]]:
         step = tree.siblings[tree.mapping_of[i]]
         # an action input (with: run:) or a run: beside uses: is not a run step: no directory
         action = _key(tree, step, "uses") is not None or bool(ancestors) and tree.lines[ancestors[0]].key == "with"
-        directory = None if action else _workdir(tree, i)[1]
-        body =[i] if line.value and not line.value.startswith(_BLOCK) else [
+        keyed, directory = (False, None) if action else _workdir(tree, i)
+        body = [i] if line.value and not line.value.startswith(_BLOCK) else [
             j for j in tree.subtree(i) if j != i]
         moved = False   # an earlier block line changed directory: later lines are not settled
         for text in (ci_line_text(lines[j]) for j in body):
             if text:
-                out.append((text, None if moved else directory))
+                out.append((text, None if moved else directory, not (action or keyed or moved)))
                 moved = moved or _CHANGES_DIR.search(text) is not None
     return out
 
@@ -111,24 +116,29 @@ def settled_workdirs(occurrences: Iterable[tuple[str, str | None]]) -> dict[str,
 
 
 def workflow_workdirs(workflows: Iterable[tuple[str, str]], others: Iterable[str],
-                      tracked: frozenset[str]) -> dict[str, str]:
+                      tracked: frozenset[str]) -> tuple[dict[str, str], frozenset[str]]:
     """``settled_workdirs`` over GitHub ``workflows`` and other CI texts (``others``: GitLab
     files, includes, a merged configuration), whose lines name no directory. Each workflow is
     ``(as written, as read)``: the directories come from the file as written, and a ``run:``
     line the reading adds (a local composite action's step copied in, where the job's
     ``defaults.run`` does not apply; a matrix copy) is not settled. A directory that holds no
     ``tracked`` file is not settled: the repository may be checked out under a ``path:``
-    (``working-directory: app`` for a checkout at ``app/``)."""
-    occurrences: list[tuple[str, str | None]] = []
+    (``working-directory: app`` for a checkout at ``app/``). The second part holds the lines
+    whose every occurrence starts from the step start (``step_workdirs``), the only lines
+    ``lib.ci.ci_target_tests`` may read as running in the directory they name."""
+    occurrences: list[Occurrence] = []
     for written, read in workflows:
         own = step_workdirs(join_continued(written))
         occurrences += own
-        added = Counter(t for t, _ in step_workdirs(join_continued(read))) - Counter(t for t, _ in own)
-        occurrences += [(t, None) for t in added]
-    occurrences += [(ci_line_text(line), None) for text in others for line in join_continued(text).splitlines()]
+        added = Counter(t for t, _, _ in step_workdirs(join_continued(read))) - Counter(t for t, _, _ in own)
+        occurrences += [(t, None, False) for t in added]
+    occurrences += [(ci_line_text(line), None, False) for text in others for line in join_continued(text).splitlines()]
+    occurrences = [o for o in occurrences if o[0]]
     dirs = {posixpath.dirname(p) for p in tracked}
     held = {d for p in dirs for d in _parents(p)}
-    return {t: d for t, d in settled_workdirs(o for o in occurrences if o[0]).items() if d in held}
+    settled = {t: d for t, d in settled_workdirs((t, d) for t, d, _ in occurrences).items() if d in held}
+    not_start = {t for t, _, start in occurrences if not start}
+    return settled, frozenset(t for t, _, _ in occurrences if t not in not_start)
 
 
 def _parents(path: str) -> list[str]:

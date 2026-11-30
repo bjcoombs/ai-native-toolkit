@@ -91,8 +91,9 @@ class ScriptTree:
     def __init__(self, root: Path, tracked: frozenset[str]) -> None:
         self._root, self._tracked, self._present = root, tracked, present_in(root, tracked)
         self._modes: dict[str, str] | None = None
-        self._targets: dict[tuple[str, str, bool], tuple[bool | None, bool]] = {}
+        self._targets: dict[tuple[str, str, bool, bool], tuple[bool | None, bool]] = {}
         self.workdirs: dict[str, str] = {}   # a CI line's settled working-directory (#1834)
+        self.starts: frozenset[str] = frozenset()   # CI lines known to start at the step start
 
     def executable(self, path: str) -> bool:
         """Whether git records ``path`` as executable (mode 100755): ``./x`` of a 100644
@@ -104,15 +105,18 @@ class ScriptTree:
     def __call__(self, path: str) -> bool:
         return self._present(path)
 
-    def target(self, text: str, cwd: str = "", exact: bool = False) -> tuple[bool | None, bool]:
+    def target(self, text: str, cwd: str = "", exact: bool = False,
+               prefer: bool = False) -> tuple[bool | None, bool]:
         """What the Makefile or justfile recipe ``text`` runs says (#1819,
         ``lib.ci.ci_target_tests.target_reading``): ``(reading, replaces the name reading)``.
         ``exact`` is true when ``cwd`` is the step's whole working directory (#1834); a
-        recipe's committed script is read through ``runs``."""
-        key = (text, cwd, exact)
+        recipe's committed script is read through ``runs``. ``prefer`` is true when the line is
+        known to run in ``cwd`` (``starts``), so a pattern-only candidate may be left out."""
+        key = (text, cwd, exact, prefer)
         if key not in self._targets:
             self._targets[key] = target_reading(text, local_reader(self._root, self._tracked),
-                                                self._tracked, cwd, runs=self.runs, exact=exact)
+                                                self._tracked, cwd, runs=self.runs, exact=exact,
+                                                prefer_home=prefer)
         return self._targets[key]
 
     def runs(self, text: str, test: Callable[[str], bool], directory: str | None = None) -> bool:

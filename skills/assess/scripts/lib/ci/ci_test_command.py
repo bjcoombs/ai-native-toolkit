@@ -407,6 +407,8 @@ _DUNE_NO_TESTS = frozenset({"build", "fmt", "clean", "install", "uninstall", "pr
 def _dune(words: list[str]) -> bool | None:
     """``dune runtest`` / ``dune test`` and ``dune build @runtest`` run the tests (#1834)."""
     pos = _positionals(words[1:])
+    if "--build-info" in words:
+        return False   # prints build information and exits
     if pos[:1] in (["runtest"], ["test"]) or pos[:1] == ["build"] and any(
             w.lstrip("@").split("/")[-1] == "runtest" for w in pos[1:] if w.startswith("@")):
         return True

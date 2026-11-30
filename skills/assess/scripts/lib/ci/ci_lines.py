@@ -42,8 +42,6 @@ from lib.runner_args import gradle_skips_tests
 
 # A YAML list item with no key (``- mypy``), as opposed to ``- run: ...``.
 _BARE_ITEM = re.compile(r"^\s*-\s+(?![\w.-]+:(?:\s|$))")
-# A cd or pushd whose path climbs (cd sub/../.., cd ./../x), #1834.
-_CD_UP = re.compile(r"(?:^|[;&|(]\s*)(?:cd|pushd)\s+[\"']?(?:\S*/)?\.\.(?:[/\"'\s;&|)]|$)")
 # A GitLab key whose list items are shell lines (``script:``, ``  before_script: &s``).
 _SCRIPT_KEY = re.compile(r"^\s*(?:before_script|after_script|script):\s*(?:&\S+\s*)?(?:#.*)?$")
 
@@ -145,21 +143,21 @@ def _test_readings(line: str, present: Present | None) -> list[tuple[str, bool |
     recipe a ``make`` / ``just`` command runs where ``present`` can read it (#1819,
     ``ScriptTree.target``), from the directory an earlier ``cd`` on the line sets (``Command.cwd``)
     under the step's settled ``working-directory:`` (``ScriptTree.workdirs``, read as the whole
-    directory, #1834); after a ``cd`` the reader cannot settle no recipe is followed
-    (``ci_target_tests.settled_commands``: the commands before it are)."""
+    directory, #1834); after a ``cd`` the reader cannot settle (``cd "$D"``, ``cd sub/../..``) no
+    recipe is followed (``ci_target_tests.settled_commands``: the commands before it are). A
+    line known to start at the step start (``ScriptTree.starts``) may prefer the build file in
+    the directory it names over a pattern-only candidate."""
     out: list[tuple[str, bool | None, bool]] = []
     text = ci_line_text(line)
     settled = settled_commands(text)   # cd "$DIR", cd /x: later commands are not followed
     tree = present if isinstance(present, ScriptTree) else None
     workdir = tree.workdirs.get(text) if tree is not None else None
-    # Command.cwd is root-relative and "" once a cd leaves the root (cd sub/../..): under a
-    # settled working directory a cd through .. is not followed
-    upward = workdir is not None and _CD_UP.search(text) is not None
+    start = tree is not None and workdir is None and text in tree.starts
     for i, c in enumerate(line_commands(line)):
-        cwd = (None if i >= settled or upward else c.cwd if workdir is None
+        cwd = (None if i >= settled else c.cwd if workdir is None
                else next_cwd(workdir, ["cd", c.cwd]) if c.cwd else workdir)
         reading = test_verdict(c.text)
-        followed, replaces = (tree.target(c.text, cwd, workdir is not None) if tree is not None
+        followed, replaces = (tree.target(c.text, cwd, workdir is not None, start) if tree is not None
                               and cwd is not None else (None, False))
         out.append((c.text, followed if replaces else reading, replaces))
     return out
