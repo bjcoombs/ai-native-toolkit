@@ -14,7 +14,7 @@ It takes four inputs as parameters (the ranked hot files, the parsed coverage
 report, the hollow-test heuristics, and an optional ``repo_root``, plus an
 optional prebuilt repository ``index``) and returns a plain dict. It imports no
 orchestrator and never raises. It has two file-system probes, both only when
-``repo_root`` is passed. The test-file check (``_is_test_file``) reads the body of
+``repo_root`` is passed. The test-file check (``hot_file_is_test``) reads the body of
 each test-named top-ten hot file through ``counts_as_test`` or
 ``body_defines_test``, whatever the
 coverage report holds. The sibling-test check in `lib/testing/sibling_tests.py`
@@ -47,9 +47,9 @@ Signal per file (most to least actionable):
 
 Test-file evidence comes from `lib/testing/sibling_tests.has_sibling_test`, the same
 resolver behind the hotspot page's ``Has test file`` row, so the two agree in
-one run, with one exception: a test-named source file is never its own test
-here (``self_credit=False``), so one with no real test reads ``Has test file``
-on its page but ``unsupported`` here. That resolver also reads a skill's script as tested when
+one run. A test-named source file is never its own test (``self_credit=False``
+here; the hotspot page asks ``hot_file_is_test`` first, #1859), so one with no
+real test reads ``unsupported`` here and no test file on its page. That resolver also reads a skill's script as tested when
 a test outside the skill folder names it, by the skill-script-tests check's
 ``tested_elsewhere`` matcher (#1233), so ``tests/test_reposync*.py`` credits
 ``skills/reposync/scripts/reposync.sh`` here as it does there. The evidence is a
@@ -57,7 +57,7 @@ file's existence, so the core never spells it as coverage.
 
 A hot file that is itself a test gives no row (#1782) and stays in the hotspot
 list: nothing tests a test file, so "measure coverage" or "add tests" for it
-cannot be acted on. ``_is_test_file`` decides with
+cannot be acted on. ``hot_file_is_test`` decides with
 `lib.skill_script_tests.counts_as_test` (#1781), so a library module named like a
 test that defines none (``lib/testing/test_focus.py``) is source and keeps its
 row; a name only that check does not know is decided by the same body patterns
@@ -95,8 +95,8 @@ focus list. `compute_test_focus` skips a top-10 hot file that is itself a test
 `covered_clean`, and ranks by risk band then signal severity (less tested ranks
 higher: `no_covering_test` > `covered_but_hollow` > `unsupported` >
 `sibling_test_only`). Test-file evidence comes from `sibling_tests.has_sibling_test`,
-so the focus table and the hotspot pages agree, except that a test-named source
-file is not credited as its own test here. With a `repo_root`, a file with a
+so the focus table and the hotspot pages agree, a test-named source file
+included (#1859). With a `repo_root`, a file with a
 test file but no coverage record - no report at all, or a partial report that
 omits it - is `sibling_test_only` (test file present, coverage unmeasured; never
 a covered bucket); a file with no report and no sibling or parallel-tree test
@@ -174,7 +174,7 @@ _ACTION_BY_SIGNAL = {
 
 # Signals whose file has test evidence - the only entries a mutation pass can
 # say anything about. Kept in ranked order by `mutation_scope`. A hot file that
-# is itself a test never reaches the block (`_is_test_file`), so the scope needs
+# is itself a test never reaches the block (`hot_file_is_test`), so the scope needs
 # no test filter.
 MUTATION_SCOPE_SIGNALS = frozenset({"covered_but_hollow", "sibling_test_only"})
 # Suffixes some mutation tool in ``lib.test_pressure.mutation`` can mutate
@@ -273,7 +273,7 @@ def _hollow_kinds(path: str, cheap_heuristics: dict[str, Any]) -> list[str]:
     return kinds
 
 
-def _is_test_file(path: str, root: Path | None) -> bool:
+def hot_file_is_test(path: str, root: Path | None) -> bool:
     """True when a hot file is itself a test (#1782). A Go ``*_test.go`` file is a
     test by name: Go builds it only for tests, so ``export_test.go`` with no
     ``Test`` function is still one. Any other name the skill-script-tests check
@@ -401,7 +401,7 @@ def compute_test_focus(
         if band is None:
             break  # past the top 10 - no longer a hotspot
         path = _entry_path(item)
-        if path is None or _is_test_file(path, root):
+        if path is None or hot_file_is_test(path, root):
             continue  # a test file is no focus target; it keeps its hotspot band
         signal, kinds = _classify(
             path, coverage_present, coverage_data, heuristics,

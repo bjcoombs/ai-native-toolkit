@@ -28,6 +28,7 @@ from typing import Any
 
 from lib.artifact_schema import ARTIFACT_SCHEMA_VERSION
 from lib.testing.sibling_tests import TestIndex, has_sibling_test, shared_name_keys
+from lib.testing.test_focus import hot_file_is_test
 from lib.complexity.stats_diff import StatsDiff, hotspot_commits
 from lib.report.hotspot_pages import (
     GRADUATED_STATUS,
@@ -72,8 +73,14 @@ def _has_sibling_test(
     adjacent ``__tests__/``, a mirrored ``tests/`` tree, ..., or a test file
     that imports it, as a split test does); ``None`` only when
     the file isn't on disk (a since-deleted path in a stats snapshot).
+
+    A hot file that is itself a test credits itself; one only named like a test
+    (a library module such as ``lib/testing/test_focus.py`` that defines no test)
+    is source and needs a real test, as in the focus table (``hot_file_is_test``,
+    #1859).
     """
-    return has_sibling_test(repo_root, rel_path, shared_names, index)
+    return has_sibling_test(repo_root, rel_path, shared_names, index,
+                            self_credit=hot_file_is_test(rel_path, repo_root))
 
 
 def _marker_debt_sentence(debt: dict[str, Any] | None) -> str:
