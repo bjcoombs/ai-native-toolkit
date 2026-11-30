@@ -6,10 +6,15 @@ the review goes out as structured output. Placeholders (`{REPO}`, `{PR_NUMBER}`,
 `{HEAD_SHA}`, `{REPO_OWNER}`, `{REPO_NAME}`) carry the values the workflow
 prompt supplies.
 
+`gh api` runs only as `gh api repos/{REPO}/...` (unquoted) or
+`gh api graphql ...`. The workflow refuses any other endpoint, a quoted
+endpoint, a URL, `--hostname`, `-R`/`--repo`, a `GH_*` variable, an `@file`
+field and `--input`, so write each call in the forms below.
+
 ## Read a full file at the head commit
 
 ```bash
-gh api "repos/{REPO}/contents/{filepath}?ref={HEAD_SHA}" --jq '.content' | base64 -d
+gh api repos/{REPO}/contents/{filepath} --method GET -f ref={HEAD_SHA} --jq '.content' | base64 -d
 ```
 
 ## Unresolved bot threads (CodeRabbit)
