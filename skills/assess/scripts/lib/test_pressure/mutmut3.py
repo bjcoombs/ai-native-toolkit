@@ -21,7 +21,10 @@ package root:
 Each run uses the assessed package's own environment where one can be had
 (``_resolve_runner``): a package virtualenv that already holds mutmut 3, else
 a scratch environment uv builds from the package's ``pyproject.toml``, else
-the ``mutmut`` on PATH. A suite that imports third-party packages fails
+the ``mutmut`` on PATH. A uv run that fails because uv cannot obtain the
+``.python-version`` interpreter is retried once with an installed one inside
+``requires-python``, recorded as the group's ``interpreter``
+(``interpreter_fallback``). A suite that imports third-party packages fails
 mutmut's baseline run under a mutmut tool environment that lacks them.
 
 The assessed tree is never written to. Every group draws on one
@@ -56,6 +59,7 @@ from .common import MUTATION_TIMEOUT, _read
 from .failure_reason import _MAX_REASON_DETAIL as _MAX_REASON_DETAIL
 from .failure_reason import _no_records_reason as _no_records_reason
 from .failure_reason import _tool_error_line as _tool_error_line
+from .interpreter_fallback import retry_on_missing_interpreter
 from .reason_paths import cut_prefix as _cut_prefix  # noqa: F401
 
 # mutmut 3 exit codes per mutant, read from ``status_by_exit_code`` in
@@ -561,21 +565,31 @@ def _group_record(pkg_rel: str, config: str, scope: list[str]) -> MutationGroupR
 
 
 def _run_mutmut(pkg: Path, pkg_on_disk: Path, config: str, cfg_scope: list[str],
-                tmp: Path, deadline: float,
-                record: MutationGroupRecord) -> subprocess.CompletedProcess[str] | None:
+                tmp: Path, deadline: float, record: MutationGroupRecord,
+                repo_root: Path) -> tuple[subprocess.CompletedProcess[str] | None, str]:
     """Resolve the runner (recorded on ``record``) and run mutmut in ``pkg``
-    with what remains of the budget; None when nothing remains. Raises
+    with what remains of the budget: ``(proc, note)``, proc None when nothing
+    remains. A uv run that lacked the pinned interpreter is retried once
+    (``interpreter_fallback``), whose ``note`` joins the stored reason. Raises
     ``subprocess.TimeoutExpired`` / ``OSError`` like ``subprocess.run``."""
     runner, mutmut = _resolve_runner(pkg_on_disk, deadline)
     record["runner"] = runner
     remaining = deadline - time.monotonic()
     if remaining <= 0:
-        return None
-    return subprocess.run(
-        _mutmut_command(pkg, config, cfg_scope, mutmut), cwd=str(pkg),
-        env=_runner_env(runner, tmp), capture_output=True, text=True,
-        encoding="utf-8", errors="replace",
-        timeout=remaining, check=False)
+        return None, ""
+
+    def run(invocation: tuple[str, ...], timeout: float) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            _mutmut_command(pkg, config, cfg_scope, invocation), cwd=str(pkg),
+            env=_runner_env(runner, tmp), capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=timeout, check=False)
+
+    proc = run(mutmut, remaining)
+    if runner != "uv":
+        return proc, ""
+    return retry_on_missing_interpreter(proc, mutmut, run, scratch=tmp,
+                                        pkg_on_disk=pkg_on_disk, repo_root=repo_root,
+                                        deadline=deadline, record=record)
 
 
 def _run_group(repo_root: Path, pkg_rel: str, rel_scope: list[str],
@@ -607,8 +621,8 @@ def _run_group(repo_root: Path, pkg_rel: str, rel_scope: list[str],
                                  deadline if from_git else None)
             if gap:
                 return {**record, "mutation_run": False, "reason": gap}, []
-            proc = _run_mutmut(pkg, pkg_on_disk, config, cfg_scope, Path(tmp),
-                               deadline, record)
+            proc, note = _run_mutmut(pkg, pkg_on_disk, config, cfg_scope,
+                                     Path(tmp), deadline, record, repo_root)
             if proc is None:
                 return {**record, **timeout_reason}, []
         except subprocess.TimeoutExpired:
@@ -621,6 +635,8 @@ def _run_group(repo_root: Path, pkg_rel: str, rel_scope: list[str],
             "mutmut", proc, scratch=work,
             labels={Path(tmp): "<scratch>", pkg_on_disk: pkg_rel or ".",
                     Path.home(): "~"})
+        if note:
+            no_records = f"{no_records}; {note}"
     return _group_result(record, pkg_rel, cfg_scope, per_file, no_records, back)
 
 

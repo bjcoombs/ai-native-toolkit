@@ -66,7 +66,8 @@ Layer 1 write-side truth pressure. Two tiers:
   `mutants/**/*.meta` using the exit-code table of mutmut 3.6.0, mapped back to
   repo-relative paths. Only the focus files are reported whichever config governed a run,
   so the result's `scope` names the files its figures describe. `groups` records each
-  package's run (`root`, `config` of `repo` or `generated`, `scope`, `runner`, `mutation_run`, a
+  package's run (`root`, `config` of `repo` or `generated`, `scope`, `runner`, `interpreter` when a uv run
+  lacking its `.python-version` interpreter was retried under an installed one, `mutation_run`, a
   `reason` when it could not run, and `unmeasured` focus files when it ran without them), surfaced as `test_pressure.mutation_groups`; the pass
   counts as run when any group recovered records. Every group draws on one `MUTATION_TIMEOUT` budget: the
   snapshot and the run are bounded by what remains, and a copy (not interruptible) is

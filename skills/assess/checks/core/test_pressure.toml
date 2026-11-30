@@ -28,6 +28,7 @@ revision = 1
   "test_pressure.mutation_groups.config" = "token"
   "test_pressure.mutation_groups.scope" = "path"
   "test_pressure.mutation_groups.runner" = "token"
+  "test_pressure.mutation_groups.interpreter" = "token"
   "test_pressure.mutation_groups.unmeasured" = "path"
   "test_pressure.mutation_groups.reason" = "drop"
   "test_pressure.cheap_heuristics.confidence_note" = "drop"

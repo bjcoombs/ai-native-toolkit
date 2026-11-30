@@ -1173,6 +1173,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `test_pressure.mutation_groups.config` | token |
 | `test_pressure.mutation_groups.scope` | path (hashed when hashing is on) |
 | `test_pressure.mutation_groups.runner` | token |
+| `test_pressure.mutation_groups.interpreter` | token |
 | `test_pressure.mutation_groups.unmeasured` | path (hashed when hashing is on) |
 | `test_pressure.mutation_groups.reason` | dropped |
 | `test_pressure.cheap_heuristics.confidence_note` | dropped |
