@@ -36,7 +36,8 @@ words what it finds. Its parts:
   ``openViewer`` clones its SVG, ids removed so the page keeps one of each, at its drawn size into
   a modal dialog over the page, where the document-wide tooltip helper shows each part's details;
   Close, Escape or a click outside the dialog closes it and returns focus to the button, and Tab
-  stays between Close and the scrollable diagram box.
+  wraps through Close, the scrollable diagram box and any link in the diagram. A root with only a
+  ``viewBox`` opens at the viewBox size. Tests: ``tests/test_fleet_page_viewer.py``.
 - **Drill-down tiers** (#1625): unit breadcrumbs, then a unit's repository-by-condition grid,
   then a repository's detail with its truth tags (met and unmet counts, from the bundle), then a
   tag's conditions (from the bundle's ``tags[].conditions``) each with its state as the grid shows
@@ -554,6 +555,12 @@ SCRIPT = r"""
     var copy = svg.cloneNode(true);
     // the clone's url(#...) references reach the original's definitions, so the page keeps one of each id
     Array.prototype.forEach.call(copy.querySelectorAll("[id]"), function (el) { el.removeAttribute("id"); });
+    var vb = (copy.getAttribute("viewBox") || "").trim().split(/[\s,]+/);
+    if (!copy.getAttribute("width") && vb.length === 4) {
+      // a root with only a viewBox would shrink to fit: draw it at the viewBox size instead
+      copy.setAttribute("width", vb[2]);
+      copy.setAttribute("height", vb[3]);
+    }
     var shade = doc.createElement("div"), box = doc.createElement("div"), head = doc.createElement("div");
     var name = doc.createElement("strong"), close = doc.createElement("button"), body = doc.createElement("div");
     shade.className = "viewer";
@@ -585,11 +592,13 @@ SCRIPT = r"""
     function key(ev) {
       if (ev.key === "Escape") { ev.preventDefault(); shut(); }
       else if (ev.key === "Tab") {
-        // keep focus inside the dialog: Close and the diagram box
-        var next = doc.activeElement === close ? body : close;
-        if (doc.activeElement !== close && doc.activeElement !== body) { next = ev.shiftKey ? body : close; }
-        ev.preventDefault();
-        next.focus();
+        // keep focus inside the dialog: Close, the diagram box and any link in the diagram, wrapping
+        var stops = Array.prototype.slice.call(box.querySelectorAll("button, [tabindex], a[href]"));
+        var at = stops.indexOf(doc.activeElement), first = stops[0], last = stops[stops.length - 1];
+        if (at < 0 || (ev.shiftKey && at === 0) || (!ev.shiftKey && at === stops.length - 1)) {
+          ev.preventDefault();
+          (ev.shiftKey ? last : first).focus();
+        }
       }
     }
     close.addEventListener("click", shut);
@@ -727,7 +736,8 @@ SCRIPT = r"""
       draw();
     });
   }
-  var api = {staticSource: staticSource, renderPage: renderPage, cellTitle: cellTitle, SECTIONS: SECTIONS};
+  var api = {staticSource: staticSource, renderPage: renderPage, cellTitle: cellTitle, SECTIONS: SECTIONS,
+    openViewer: openViewer};
   if (typeof window !== "undefined" && window.document) {
     var bundle = JSON.parse(window.document.getElementById("fleet-bundle").textContent);
     start(window.document.getElementById("app"), window.FleetViewSource || staticSource(bundle));
