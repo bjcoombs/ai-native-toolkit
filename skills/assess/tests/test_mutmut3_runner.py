@@ -333,6 +333,19 @@ def test_the_exception_comes_from_the_cited_tests_own_section() -> None:
         "first failure: FAILED tests/test_a.py::TestParse::test_x - Attribute...")
 
 
+def test_a_chained_exception_reports_the_outermost_one() -> None:
+    """pytest prints a chain innermost first; the summary cites the last."""
+    out = ("____ test_x ____\n"
+           "E   ValueError: inner\n"
+           "The above exception was the direct cause of the following exception:\n"
+           "E   ValueError: outer problem here\n"
+           "FAILED tests/test_a.py::test_x - ValueErr...\n"
+           "failed to collect stats. runner returned 1\n")
+    proc = subprocess.CompletedProcess(["mutmut", "run"], 1, stdout=out, stderr="")
+    assert mutmut3._no_records_reason("mutmut", proc).endswith(
+        "first failure: ValueError: outer problem here (FAILED tests/test_a.py::test_x)")
+
+
 def test_reason_does_not_repeat_the_detail() -> None:
     proc = subprocess.CompletedProcess(
         ["mutmut", "run"], 1, stdout="",

@@ -90,19 +90,23 @@ def _recover_cut_summary(summary: str, lines: list[str]) -> tuple[str, str]:
     if not cut:
         return summary, ""
     status, test_id, prefix = cut.groups()
-    inside = False
+    inside, found = False, ""
     for ln in lines:
         header = _SECTION_RE.match(ln)
         if header:
+            if found:
+                break
             inside = _owns_section(header.group(1), status, test_id)
             continue
         if ln.startswith("="):
+            if found:
+                break
             inside = False
             continue
         e = _EXCEPTION_LINE_RE.match(ln) if inside else None
         if e and e.group(1).startswith(prefix):
-            return e.group(1), f"{status} {test_id}"
-    return summary, ""
+            found = e.group(1)  # a chain prints innermost first; keep the last
+    return (found, f"{status} {test_id}") if found else (summary, "")
 
 
 def _no_records_reason(tool: str, proc: subprocess.CompletedProcess[str],
