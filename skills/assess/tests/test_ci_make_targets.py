@@ -478,6 +478,7 @@ def test_a_masked_line_under_a_set_shell_is_unread(command: str, files: dict[str
     ("coverage run -m pytest && coverage report", True), ("go test ./... && go vet ./...", True),
     ("pytest && echo ok", True), ("ruff check . && pytest", True), ("pytest || echo x && echo y", None),
     ("pytest | tee log && echo ok", None), ("pytest && echo ok &", None),
+    ("exit 0; pytest", None), ('test -n "$$SKIP" && exit 0; pytest', None), ("return; pytest && echo ok", None),
 ])
 def test_a_test_joined_by_and_holds(recipe: str, expected: bool | None) -> None:
     assert _target("make check", {"Makefile": f"check:\n\t{recipe}\n"}) is expected

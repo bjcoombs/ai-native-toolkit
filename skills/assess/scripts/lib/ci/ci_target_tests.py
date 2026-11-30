@@ -336,7 +336,7 @@ class _Walk:
         return False if not compound and verdicts and all(v is False for v in verdicts) else None
 
 
-_CHAIN_REFUSED = re.compile(r"<<|(?<![&>])&(?![&>])|(?:^|[;&|]\s*)(?:exec|eval|trap|source|\.)\s")
+_CHAIN_REFUSED = re.compile(r"<<|(?<![&>])&(?![&>])|(?:^|[;&|]\s*)(?:exec|eval|trap|source|exit|return|\.)(?:\s|$|;)")
 
 
 def _and_chain(text: str, runs: Callable[[str], bool]) -> bool:
