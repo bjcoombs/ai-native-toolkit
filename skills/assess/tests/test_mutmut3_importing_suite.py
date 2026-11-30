@@ -197,3 +197,26 @@ def test_a_same_named_module_elsewhere_does_not_hide_a_root_suite(tmp_path: Path
         "", "tests/test_report.py")
     _write(tmp_path, "tests/report.py", "")
     assert importing_suite.importing_package(tmp_path, "tools/report.py", package_of) is None
+
+
+def test_a_root_level_importer_wins_over_a_larger_sibling_suite(tmp_path: Path) -> None:
+    """Only the root run can measure the file, so one root-level importer beats two in
+    a sibling package."""
+    _fixture(tmp_path, _LOADS_BY_PATH)
+    _write(tmp_path, "suite/tests/test_report_more.py", _LOADS_BY_PATH)
+    _write(tmp_path, "tests/test_report.py", _IMPORTS_BY_NAME.replace("parents[2]", "parents[1]"))
+
+    assert importing_suite.importing_package(
+        tmp_path, "tools/report.py", lambda rel: mutmut3._package_root(tmp_path, rel)) == (
+        "", "tests/test_report.py")
+
+
+def test_a_backslash_scope_entry_is_read_as_its_posix_path(tmp_path: Path) -> None:
+    _write(tmp_path, "pkg/setup.py", "")
+    _write(tmp_path, "pkg/calc.py", "")
+
+    runnable, groups = importing_suite.unrunnable_groups(
+        tmp_path, [str(Path("pkg") / "calc.py")], lambda rel: mutmut3._package_root(tmp_path, rel),
+        False, mutmut3._mutmut3_reads_config)
+
+    assert (runnable, groups) == (["pkg/calc.py"], [])

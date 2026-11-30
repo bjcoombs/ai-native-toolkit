@@ -24,7 +24,8 @@ class) imports the file when either
 
 Each importing test counts for the package that holds it (``package_of``, the
 nearest marker; ``""`` for a test outside every package). The package with the
-most importing tests wins, ties to the first in path order, and the first of its
+most importing tests wins (a root-level importer always does, since only the
+root run can measure the file), ties to the first in path order, and the first of its
 tests is named in the group's reason so the claim can be checked; None when no
 test imports the file. The tests are read once per pass (:func:`load_corpus`). The walk skips VCS, environment and tool-state directories
 and test data (``fixtures``), and reads at most :data:`MAX_TEST_FILES` test
@@ -150,7 +151,8 @@ def imports_file(text: str, test_rel: str, rel: str, pkg: str = "",
 def importing_package(repo_root: Path, rel: str, package_of: Callable[[str], str],
                       corpus: TestCorpus | None = None) -> tuple[str, str] | None:
     """The package (repo-relative POSIX root, ``""`` outside every package) whose test
-    files import ``rel`` most often, with the first of those tests in path order; None
+    files import ``rel`` most often (the root, ``""``, whenever a root-level test does),
+    with the first of those tests in path order; None
     when no test file imports it. ``corpus`` (:func:`load_corpus`) is read when absent."""
     corpus = corpus or load_corpus(repo_root)
     found: dict[str, list[str]] = {}
@@ -160,7 +162,9 @@ def importing_package(repo_root: Path, rel: str, package_of: Callable[[str], str
             found.setdefault(pkg, []).append(test_rel)
     if not found:
         return None
-    best = min(found, key=lambda pkg: (-len(found[pkg]), pkg))
+    # a root-level importer wins outright: its root run can measure the file, which a
+    # sibling package's group never does
+    best = "" if "" in found else min(found, key=lambda pkg: (-len(found[pkg]), pkg))
     return best, found[best][0]
 
 
@@ -174,6 +178,7 @@ def unrunnable_groups(repo_root: Path, scope: list[str], package_of: Callable[[s
     imported by no suite (one root group). A file a root-level suite imports stays in
     the runnable list, for the repository-root run. The tests are read once."""
     runnable: list[str] = []
+    scope = [PurePosixPath(Path(f).as_posix()).as_posix() for f in scope]
     outside = [rel for rel in scope if not (root_is_package or package_of(rel))]
     corpus = load_corpus(repo_root) if outside else None
     by_suite: dict[str, list[tuple[str, str]]] = {}
