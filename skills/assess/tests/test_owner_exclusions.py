@@ -271,10 +271,12 @@ def test_assess_applies_a_committed_exclusion_and_the_recount_agrees(estate: Pat
 # Maintainer decision: the exclusion still releases the gate the hazard holds, and the Step is
 # shown with the excluded hazard named beside it, on the summary and on the top card's Step line.
 
-def _skip_label_result(*exclusions: Any) -> lt.LevelResult:
+def _skip_label_result(*exclusions: Any, unread_next: bool = False) -> lt.LevelResult:
     from cumulative_gates_fixture import step3_signals
 
     data = {**step3_signals(), "ci_hazards": {"skip_labels": 1, "test_failures_ignored": 0, "ci_hazard_files": []}}
+    if unread_next:  # the coverage gate's block absent, so Step 4 reads not measured (#1640)
+        del data["coverage_gate"]
     return lt.level_result(lt.default_model(), data, list(exclusions))
 
 
@@ -319,3 +321,10 @@ def test_no_excluded_hazard_leaves_the_step_unannotated():
     held = _skip_label_result()
     assert hl.excluded_hazards_note(held) == ""
     assert "excluded by owner" not in hl.headline(held, lt.default_model())["summary"]
+
+
+def test_the_note_stays_on_the_held_step_when_the_next_step_was_not_measured():
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"), unread_next=True)
+    step, note = released["step"], " (hazard ci-skip-label.1 excluded by owner: false positive)"
+    summary = hl.headline(released, lt.default_model())["summary"]
+    assert summary.startswith(f"Step {step}{note}, Step {step + 1} not measured")

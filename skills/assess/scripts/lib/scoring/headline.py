@@ -88,7 +88,7 @@ from lib.scoring.gate_words import GATE_CHANGE, GATE_NOUN
 from lib.scoring.level_tally import NOT_APPLICABLE_REASONS, default_model, scan_not_applicable
 from lib.scoring.levels import MaturityModel, StepDef, condition_id
 from lib.scoring.next_step_guidance_outside import ELSEWHERE_CONDITIONS, not_found_note
-from lib.scoring.step_reading import first_measured, next_unread, step_reading
+from lib.scoring.step_reading import first_measured, next_unread
 
 # Bumped when the headline block's shape changes. It has no changes/ counter, so a
 # release PR moves it by hand during a version freeze.
@@ -211,7 +211,9 @@ def _summary(level: LevelResult, model: MaturityModel) -> str:
     unread = next_unread(level)
     if unread is not None:  # #1640: every open gate of the next Step was not measured
         words = ", ".join(reason_word(code) for code in unread[2])
-        return f"{step_reading(level)}{excluded_hazards_note(level)}{f' ({words})' if words else ''}{held} · next: {GATE_NOUN.get(gate, gate)}"
+        # #1767: the note stays on the held Step, never on the one not measured
+        reading = f"Step {unread[0]}{excluded_hazards_note(level)}, Step {unread[1]} not measured"
+        return f"{reading}{f' ({words})' if words else ''}{held} · next: {GATE_NOUN.get(gate, gate)}"
     ceiling = one_change_ceiling(level, model.get("steps", []))
     if ceiling is not None:
         return f"{shown}{held} · one change from Step {ceiling}: {GATE_NOUN.get(gate, gate)}"
