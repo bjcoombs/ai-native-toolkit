@@ -27,7 +27,9 @@ caption; the caption reads ``next_step.blockers`` the way the headline's Next li
 the two name the same unlock. ``lib/assess_diagrams.py`` builds the diagram entry and puts it first in the
 report. Rungs carry ``data-step`` and ``data-state`` (``reached``, ``here``, ``ahead``),
 gate bands ``data-gate-to`` and, on the next one, ``data-next``, so tests read the
-picture back. Deterministic: model order, no date, no set iteration.
+picture back. ``gate_conditions`` and ``blocking_gate_conditions`` give the evidence waffle the
+gate squares to border and those of them that still block the next Step (#1766).
+Deterministic: model order, no date, no set iteration.
 Tests: ``tests/test_assess_diagrams_ladder.py``.
 """
 from __future__ import annotations
@@ -246,7 +248,19 @@ def gate_conditions(steps: Sequence[StepDef]) -> list[str]:
     return list(dict.fromkeys(ids))
 
 
-__all__ = ["ALREADY", "LADDER_FILE", "ONE_CHANGE", "LADDER_TITLE", "band_height", "carried_gates", "carried_line",
-           "gate_conditions", "gate_state",
+def blocking_gate_conditions(level: LevelResult, steps: Sequence[StepDef]) -> list[str]:
+    """The square of each gate that still blocks the level result's next Step, once each, in
+    blocker order (#1766): the gates ``next_step.blockers`` names, read by the engine, so a gate
+    a met hazard holds is listed though its squares are met. ``[]`` with no next Step."""
+    upcoming = level.get("next_step")
+    if not upcoming:
+        return []
+    squares = {g["id"]: f"{g['row']}.{g['level']}" for s in steps for g in s.get("gates", [])}
+    ids = [squares[b["gate"]] for b in upcoming["blockers"] if b.get("gate") in squares]
+    return list(dict.fromkeys(ids))
+
+
+__all__ = ["ALREADY", "LADDER_FILE", "ONE_CHANGE", "LADDER_TITLE", "band_height", "blocking_gate_conditions",
+           "carried_gates", "carried_line", "gate_conditions", "gate_state",
            "ladder_caption", "ladder_in_place", "meaning", "new_gates", "render_ladder"]
 

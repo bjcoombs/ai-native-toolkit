@@ -41,7 +41,7 @@ Read the report and show one section per message, quoting its text, then wait fo
 1. **The summary**: the three lines at the top and the **Start here** line. Say what Step 2 means for them: an agent can open pull requests, and a person has to review each one.
 2. **The Step ladder**: the "Where you are on the Steps" section. Give the path of `step-ladder.svg` so they can open it. Point at the "You are here" rung and the highlighted gate above it.
 3. **The next gate**: the Next line, then the sample's `.github/workflows/ci.yml`. Show the line `pytest || true` and say why it holds the sample back: CI reports success even when a test fails, so nobody can leave an agent's pull request unwatched.
-4. **The evidence**: the "Evidence behind the Step" section and the path of `evidence-waffle.svg`. Say that each square is one practice at one level, that the outlined squares are the gates the Steps read, and that a hatched square was not measured and is never read as a zero.
+4. **The evidence**: the "Evidence behind the Step" section and the path of `evidence-waffle.svg`. Say that each square is one practice at one level, that the bordered squares are the gates the Steps read (a gate holds when its square and every square to its left are met, at any grade), that a warn-coloured border marks a gate still blocking the next Step, and that a hatched square was not measured and is never read as a zero.
 
 ## 3. Make the fix
 

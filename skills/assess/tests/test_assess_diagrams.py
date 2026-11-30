@@ -279,9 +279,78 @@ def test_the_step_gate_squares_are_outlined_with_a_key_entry() -> None:
     root = ET.fromstring(content.encode("utf-8"))
     outlined = [r.attrib["data-gate"] for r in root.iter(f"{SVG_NS}rect") if "data-gate" in r.attrib]
     assert outlined == ["layer-0-instructions.1", "layer-5-ci.1"]  # the fixture has no coverage row
-    assert "Outlined: a Step gate" in content
+    assert ad.GATE_KEY in content
     plain = _waffle()
-    assert "data-gate=" not in plain and "Outlined" not in plain
+    assert "data-gate=" not in plain and ad.GATE_KEY not in plain
+
+
+# --- what the border means (#1766) -------------------------------------------------
+
+_GATES = ["layer-0-instructions.2", "layer-5-ci.1"]
+
+
+def _untagged_fills(content: str) -> int:
+    """Legend swatches drawn as a fill state: untagged squares with a paint other than none."""
+    root = ET.fromstring(content.encode("utf-8"))
+    return sum(1 for r in root.iter(f"{SVG_NS}rect")
+               if "data-category" not in r.attrib and r.attrib.get("fill") != "none"
+               and "f-" in r.attrib.get("class", "") + r.attrib.get("fill", "f-"))
+
+
+def test_the_border_is_explained_near_the_top_on_its_own_line() -> None:
+    content = ad.render_waffle(LEVEL, ad._titles(MODEL_ROWS), _GATES)
+    prose = _prose(content)
+    assert "Bordered squares decide your Step." in prose
+    words = " ".join(prose.split())
+    assert ("A gate holds when its square and every square to its left are met, at any grade, "
+            "listed ones too, unless a met hazard blocks it.") in words
+    texts = [t for t in ET.fromstring(content.encode("utf-8")).iter(f"{SVG_NS}text")]
+    headline = next(t for t in texts if t.text == "Bordered squares decide your Step.")
+    first_square = min(float(r.attrib["y"]) for r in _squares(content))
+    assert float(headline.attrib["y"]) < first_square  # above the grid, not in the fill key
+    plain = _prose(_waffle())
+    assert "Bordered" not in plain and "to its left" not in plain
+
+
+def test_the_border_key_swatch_has_no_fill_state() -> None:
+    with_gates = ad.render_waffle(LEVEL, ad._titles(MODEL_ROWS), _GATES)
+    assert _untagged_fills(with_gates) == _untagged_fills(_waffle())  # no extra fill swatch
+    root = ET.fromstring(with_gates.encode("utf-8"))
+    keys = [r for r in root.iter(f"{SVG_NS}rect") if r.attrib.get("data-key") == "gate"]
+    assert len(keys) == 1 and keys[0].attrib["fill"] == "none"
+
+
+def _blocked_level() -> LevelResult:
+    level = copy.deepcopy(LEVEL)
+    level["next_step"] = {"step": 3, "blockers": [
+        {"kind": "gate", "gate": "ci_runs_tests", "condition": "layer-5-ci.1", "state": "met", "polarity": "hazard"},
+        {"kind": "gate", "gate": "review", "condition": "layer-7-review.1", "state": "unmet"}]}
+    return level
+
+
+def test_the_bordered_squares_still_blocking_the_next_step_are_marked() -> None:
+    from lib.assess_diagrams_ladder import blocking_gate_conditions
+    from lib.scoring.level_tally import default_model
+    steps = default_model()["steps"]
+    level = _blocked_level()
+    assert blocking_gate_conditions(level, steps) == ["layer-5-ci.1", "layer-7-review.1"]
+    waffle = _by_file(ad.build_diagrams({"level": level}, MODEL_ROWS))[ad.WAFFLE_FILE]["svg"] or ""
+    root = ET.fromstring(waffle.encode("utf-8"))
+    marks = {r.attrib["data-gate"]: r.attrib.get("data-blocking") for r in root.iter(f"{SVG_NS}rect")
+             if "data-gate" in r.attrib}
+    assert marks == {"layer-0-instructions.2": None, "layer-5-ci.1": "3"}  # the fixture has no review row
+    prose = _prose(waffle)
+    assert "Warn border: still blocks Step 3 (1)" in prose
+    assert "Still blocking Step 3: CI and the agent's local check level 1." in " ".join(prose.split())
+
+
+def test_no_blocking_mark_when_no_gate_square_blocks() -> None:
+    from lib.assess_diagrams_ladder import blocking_gate_conditions
+    level = copy.deepcopy(LEVEL)
+    level["next_step"] = None
+    assert blocking_gate_conditions(level, []) == []
+    waffle = _by_file(ad.build_diagrams({"level": level}, MODEL_ROWS))[ad.WAFFLE_FILE]["svg"] or ""
+    assert "data-blocking" not in waffle and "Warn border" not in waffle and "Still blocking" not in waffle
 
 
 def test_the_shipped_model_gates_are_outlined_in_the_report_waffle() -> None:
