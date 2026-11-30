@@ -189,3 +189,9 @@ pytest_add_cli_args_test_selection = [
     "tests/test_keyhole_suppression.py",
     "tests/test_keyhole_untrusted_hotspot.py",
 ]
+# mutmut copies only source_paths, tests/ and the config files into mutants/.
+# The modules in scope read checks/core.toml (lib.manifest.check_manifest) and
+# levels/default.toml (lib.scoring.signal_grades) from the skill folder, so
+# without these the stats pass fails before any mutant runs.
+# tests/test_mutation_workflow.py pins both.
+also_copy = ["checks", "levels"]

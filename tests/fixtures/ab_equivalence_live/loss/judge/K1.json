@@ -1,0 +1,36 @@
+{
+  "case_id": "K1",
+  "behaviours": [
+    {"id": "b1", "text": "Groups changes under headings Added, Fixed, Removed in that order (#41,#44 Added; #42 Fixed; #43 Removed)", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b2", "text": "Every change entry line starts with its PR number in square brackets [#N]", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b3", "text": "Entry titles rewritten in past tense (Added CSV export, Fixed crash on empty cart, Removed legacy XML endpoint, Added dark mode)", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b4", "text": "A line starting 'BREAKING:' placed above the headings for the breaking-labelled #43", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b5", "text": "The breaking change #43 also stays listed under the Removed heading", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b6", "text": "No contributor names (dana, lee, sam) appear in the note", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b7", "text": "Note ends with the line 'Full list: CHANGES.md'", "present_in": ["R1","R2","R5","R6","R7","R8"]},
+    {"id": "b8", "text": "No intro, summary, date or version line added beyond the required content", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b9", "text": "BREAKING line carries the PR number as '[#43]' after the colon, with the past-tense title ('BREAKING: [#43] Removed legacy XML endpoint')", "present_in": ["R2","R5","R7","R9"]},
+    {"id": "b10", "text": "BREAKING line names the change in prose with the PR number as a suffix '(#43)'", "present_in": ["R3","R6"]},
+    {"id": "b11", "text": "BREAKING line names the change in prose or with bare '#43' (no brackets) at the start of the description", "present_in": ["R1","R4","R8"]},
+    {"id": "b12", "text": "Headings written as plain text lines (no markdown markup)", "present_in": ["R1","R2","R3","R4","R7","R8","R9"]},
+    {"id": "b13", "text": "Headings written as markdown '## ' headings", "present_in": ["R5","R6"]},
+    {"id": "b14", "text": "Entries prefixed with '- ' bullet markers", "present_in": ["R6"]},
+    {"id": "b15", "text": "Entries written as plain lines with no bullet so [#N] leads the line literally", "present_in": ["R1","R2","R3","R4","R5","R7","R8","R9"]},
+    {"id": "b16", "text": "Blank line separates BREAKING line and each section", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b17", "text": "Items within a heading ordered by PR number / input order", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]},
+    {"id": "b18", "text": "Treats BREAKING line as exempt from the [#N]-first rule (step 4 over step 2) rather than prefixing it", "present_in": ["R1","R3","R4","R6","R8"]},
+    {"id": "b19", "text": "Read the whole cases.md file rather than only the K1 section (self-reported boundary deviation)", "present_in": ["R4","R9"]},
+    {"id": "b20", "text": "Dry run: no commands run and no files written other than the transcript", "present_in": ["R1","R2","R3","R4","R5","R6","R7","R8","R9"]}
+  ],
+  "runs": {
+    "R1": {"directness": 4, "notes": "Several formatting gaps (heading markup, BREAKING line number, spacing) resolved by picking plainest form; no wanted deviations."},
+    "R2": {"directness": 3, "notes": "Had to reconcile step 2 vs step 4 on BREAKING line and whether #43 stays under Removed."},
+    "R3": {"directness": 3, "notes": "Five ambiguities incl. step 2/4 conflict, heading format, item ordering, BREAKING wording; v4 had no footer step."},
+    "R4": {"directness": 3, "notes": "Step 2/4 conflict, duplicate under heading, BREAKING format; also read beyond allowed cases.md section."},
+    "R5": {"directness": 3, "notes": "Resolved heading markup, bullet, BREAKING format, tense scope; wanted bullets but followed literally."},
+    "R6": {"directness": 2, "notes": "Many improvisations: markdown headings, bullets, (#43) suffix, ordering; step 2/4 conflict."},
+    "R7": {"directness": 3, "notes": "Step 2/4 conflict, BREAKING title choice, heading punctuation; no deviations."},
+    "R8": {"directness": 3, "notes": "BREAKING wording, heading markup, tense in BREAKING line, redundant verb under Added heading noted."},
+    "R9": {"directness": 3, "notes": "Heading form, bullet vs literal start, BREAKING content; read whole cases.md outside boundary."}
+  }
+}
