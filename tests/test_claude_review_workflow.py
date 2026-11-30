@@ -151,7 +151,9 @@ def _documented_gh_calls() -> List[str]:
     blocks = re.findall(r"```bash\n(.*?)```", COMMANDS.read_text(encoding="utf-8"), re.DOTALL)
     calls = []
     for block in blocks:
-        command = block.strip().split(" | ")[0]
+        # Only the trailing shell pipe comes off: a ` | ` inside a --jq filter stays,
+        # since Claude Code's matcher sees the whole command.
+        command = block.strip().removesuffix(" | base64 -d")
         calls.append(command.replace("{REPO}", "${{ github.repository }}"))
     return calls
 
