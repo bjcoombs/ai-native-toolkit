@@ -19,7 +19,7 @@ This file is the router: each step below says what to do, what decides it and wh
 
 ## The model: truth-pressure, not presence
 
-Score whether each self-description is under **active pressure to stay true**, never whether it exists: a stale-but-present doc scores **at or below absent**. The 9 layers (0-8) run read-side foundation (L0 navigability, L1 liveness), write-side enforcement (L2-L7) and meta (L8 feedback). A detected **knowledge / document base** marks the write-side layers (2-7) **N/A**, never Missing: Missing there is itself a lying verdict. The full model, the three write-side tendencies (accretion, unactioned intent, guardrail erosion) and archetype detection: `references/model.md` (relative to this skill dir). Read it before scoring.
+Score whether each self-description is under **active pressure to stay true**, never whether it exists: a stale-but-present doc scores **at or below absent**. The 9 layers (0-8) run read-side foundation (L0 navigability, L1 liveness), write-side enforcement (L2-L7) and meta (L8 feedback). A detected **knowledge / document base** marks the write-side layers (2-7) **N/A**, never Missing: Missing there is itself a lying verdict, gaps for tests on code the repo does not contain. Detection is the code-file ratio plus a runtime-surface gate (`package.json`, `pyproject.toml`, `go.mod`, `Dockerfile`), so a few helper scripts do not make a KB software; an `assess-archetype:` marker overrides it. The full model, the three write-side tendencies (accretion, unactioned intent, guardrail erosion) and archetype detection: `references/model.md` (relative to this skill dir). Read it before scoring.
 
 <!-- chat-replace:tour-arguments -->
 Arguments: **$ARGUMENTS**. **`--tour` (the guided first run):** when the arguments contain `--tour`, skip every step below. Do not assess the current repository. Follow `references/tour.md` (relative to this skill dir) instead: it builds a small sample repository in a temporary directory, walks the report one section at a time, has the newcomer make one fix and re-runs so they see the Step move.
@@ -34,6 +34,7 @@ mkdir -p "$REPO_ROOT/.assess"
 Set `$REPO_ROOT` to the result; output goes to `$REPO_ROOT/.assess/`.
 - `--fix` or `--starter`: follow `references/fix.md` (relative to this skill dir). They are the only arguments that write starter files into the target, commit to a local `assess/fix-<gate>` branch and never push; only an added `--pr`, which an interactive run asks about first, pushes.
 - A directory argument under the repo root scopes the whole run to it (`--scope` to every script, artefacts under `.assess/<slug>/`): `references/monorepo-scoping.md` (relative to this skill dir).
+- `--offline`: `gh` and `glab` never start; each block that reads GitHub or GitLab (for example `agent_environment.ci_duration`) reads not measured, never unmet (`docs/what-we-measure.md`, "Network use"); the run skips the mutation offer and every write-back offer but uninstall.
 - `--profile NAME`, `--levels FILE`, `--all-scans`, `--offline`, `--pack FILE`, `--period`, `--managed-settings`, and the artefact list: `references/run-options.md` (relative to this skill dir). Pass a profile, levels file or pack to every core run. Never read a block a profile did not run as zero or unmet.
 - **Write-protected repo root?** The scripts write `.assess/` into `$REPO_ROOT` as subprocesses, so a guard on your own writes does not stop them. Create a worktree first and run `/assess` from there.
 
@@ -41,11 +42,11 @@ Set `$REPO_ROOT` to the result; output goes to `$REPO_ROOT/.assess/`.
 
 ### The consent lifecycle (read `references/consent-lifecycle.md`)
 
-Steps 2a/2b/2d and the end-of-run offers share one consent model, **specified in full in `references/consent-lifecycle.md` (relative to this skill dir)** - load it before running the offers. Three phases, each a single batched question: Phase 1 tool installs (2a+2b), Phase 3 the mutation pass (2d), Phase 2 the end-of-run write-back offers. A headless/CI run makes **no AskUserQuestion call in any phase**. Decline markers go through `write_decline_marker`, never a bare `touch`.
+Steps 2a/2b/2d and the end-of-run offers share one consent model, **specified in full in `references/consent-lifecycle.md` (relative to this skill dir)** - load it before running the offers. Three phases, each a single batched question: Phase 1 tool installs (2a+2b), Phase 3 the mutation pass (2d), Phase 2 the end-of-run write-back offers. A headless/CI run makes **no AskUserQuestion call in any phase**. Decline markers go through `write_decline_marker`, never a bare `touch`; an accepted offer writes no marker. After the core runs, read `.interactive` and `.offers` from `run-context.json` before any Phase 2 or 3 question.
 
 ### 2a and 2b: Phase 1 - batched analysis-tool install offer
 
-Detect whether `scc` would help (lizard-sparse repo, not on PATH, not declined) and which dead-code tools fit the languages present, then put every offer into **one AskUserQuestion call** (Install / Skip for now / Skip permanently). Never auto-install; a failed install degrades and never blocks. Headless: ask nothing, install nothing. Credit a tool the build already configures; never re-offer it. For a language not in the table, propose a fitting tool; name what you cannot serve (honest-degrade). The detection commands, the offer table, the question wording and the JVM/Maven `capability_offers` states: `references/tool-offers.md` (relative to this skill dir).
+Detect whether `scc` would help (lizard-sparse repo, not on PATH, not declined) and which dead-code tools fit the languages present, then put every offer into **one AskUserQuestion call** (Install / Skip for now / Skip permanently), the only question before Step 3 unless Step 2d applies. Run the detection commands in every run, headless included; only the question is skipped. Never auto-install; a failed install degrades and never blocks. Headless: ask nothing, install nothing. Credit a tool the build already configures; never re-offer it. For a language not in the table, propose a fitting tool; name what you cannot serve (honest-degrade). The detection commands, the offer table, the question wording and the JVM/Maven `capability_offers` states: `references/tool-offers.md` (relative to this skill dir).
 
 ### 2c: Run the treemap, the doc graph and the deterministic core
 
@@ -72,7 +73,7 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/doc-graph-svg.py" "$REPO_ROOT" -o "$REPO_ROO
 uv run "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
 ```
 
-On a headless/CI run, append `--non-interactive`; never probe stdin. If a script fails, record "could not be generated - <reason>" in the report and continue. How to embed a diagram with its tooltips: `references/embedding-diagrams.md` (relative to this skill dir). What the treemap filters, the dominance warning's three cases (build artifact, source concentration, reference data), custom excludes, generated-doc provenance and raw-source trees: `references/treemap.md` (relative to this skill dir).
+On a headless/CI run, append `--non-interactive`; never probe stdin. Append `--managed-settings`, `--period`, `--pack` or `--offline` only when the user asks for it. If a script fails, record "could not be generated - <reason>" in the report and continue. How to embed a diagram with its tooltips: `references/embedding-diagrams.md` (relative to this skill dir). What the treemap filters, the dominance warning's three cases (build artifact, source concentration, reference data), custom excludes, generated-doc provenance and raw-source trees (after an exclude or provenance change, re-run this whole sequence): `references/treemap.md` (relative to this skill dir).
 
 <!-- chat-skip:start -->
 #### Windows (PowerShell, no uv)
@@ -83,11 +84,11 @@ $REPO_ROOT = git rev-parse --show-toplevel; python "${CLAUDE_SKILL_DIR}/scripts/
 Run each other `uv run` line in this skill as `python` with the same arguments. The full PowerShell sequence and the ripgrep lookup (`RG_PATH`, then `PATH`, then the WinGet package folder): `references/windows.md`. Installs, PATH notes and the make-free commands: the [Windows setup guide](../../docs/windows.md).
 <!-- chat-skip:end -->
 
-Then read `run-context.json` before scoring: the level result and headline (computed by the core, never by you), `plugin_version`, and the blocks the layers read. Before scoring, act on its `capability_offers` (`references/tool-offers.md` (relative to this skill dir)). When `ai_usage.identities_awaiting_confirmation` is above 0 on an interactive run, list the candidates, ask the human, record the answers and re-run the core, following `references/identities.md` (relative to this skill dir); report `ai_usage` from that new run, never assuming the awaiting count is 0. A headless run never asks. Every block and field: `references/run-context.md` (relative to this skill dir); how a Step reads its gates: `references/scoring-model.md` (relative to this skill dir).
+Then read `run-context.json` before scoring: the level result and headline (computed by the core, never by you), `plugin_version`, and the blocks the layers read. Before scoring, act on its `capability_offers` (`references/tool-offers.md` (relative to this skill dir)). When `ai_usage.identities_awaiting_confirmation` is above 0 on an interactive run, list the candidates, ask the human, record the answers (`--confirm` rewrites only the `[identities]` section of `.assess/config.toml`) and re-run the core, following `references/identities.md` (relative to this skill dir); report `ai_usage` from that new run, never assuming the awaiting count is 0. A headless run never asks. Every block and field: `references/run-context.md` (relative to this skill dir); how a Step reads its gates: `references/scoring-model.md` (relative to this skill dir).
 
 ### 2d: Phase 3 - the bounded mutation pass (opt-in, kept separate)
 
-Only when `test_focus.entries` holds an entry with test evidence (`covered_but_hollow` or `sibling_test_only`); otherwise go to Step 3. Ask it as its **own** question, never batched with Phase 1, framing that **it modifies source files** and runs the test suite, time-boxed, then reverts. Skip it on a headless run, on `--offline`, or after a permanent decline unless `reoffer_mutation` is true. On accept, re-run the core with `--opt-in-mutation` and regenerate the heatmap with the survivor overlay. The tool detection, the question, the commands and how the pass runs: `references/mutation-pass.md` (relative to this skill dir).
+Read `jq '.test_focus' "$REPO_ROOT/.assess/run-context.json"`. Only when `test_focus.entries` holds an entry with test evidence (`covered_but_hollow` or `sibling_test_only`); otherwise go to Step 3. Ask it as its **own** question, never batched with Phase 1, framing that **it modifies source files** and runs the test suite, time-boxed, then reverts. Three options, as in Phase 1: **Run mutation analysis**, **Skip for now** (no marker; ask again next run) and **Skip permanently** (`write_decline_marker "$MUT_TOOL"`); a plain "no" is Skip for now. Skip the question on a headless run, on `--offline`, or after a permanent decline unless `reoffer_mutation` is true. When the pass does not run, the report says so and why. On accept, re-run the core with `--opt-in-mutation` and regenerate the heatmap with the survivor overlay. The tool detection, the question, the commands and how the pass runs: `references/mutation-pass.md` (relative to this skill dir).
 
 ## Step 3: Score the Layers
 
@@ -98,7 +99,7 @@ Spawn the `assess-layer-scorer` agent (`subagent_type: "assess-layer-scorer"`), 
 
 ## Step 3.5: Read Cross-Run Context
 
-Read `diff` and `diff_detail`; skip on a first run, and suppress the "What Changed Since Last Run" section when `diff_reliable` is false. The categories and their wording: `references/cross-run.md` (relative to this skill dir).
+Run `jq '.diff, .diff_detail' "$REPO_ROOT/.assess/run-context.json"` before Step 4; skip on a first run, and suppress the "What Changed Since Last Run" section when `diff_reliable` is false. The categories and their wording: `references/cross-run.md` (relative to this skill dir).
 
 ## Step 4: Write the Report
 
@@ -112,14 +113,14 @@ Use the assess-findings skill, handing it the scorecard the layer-scorer returne
 
 ## Step 7.5: Finalize the wiki (required)
 
-Write `finalize-input.json` to `$REPO_ROOT/.assess/.cache/` and run:
+Write `finalize-input.json` to `$REPO_ROOT/.assess/.cache/` - at minimum `run_id` and `top_action`, plus `layer_scores` (Missing 0.0 / Partial 0.5 / Present 1.0), the verified `evidence`, `hotspot_actions` keyed only by `stats_summary.top_hotspots`, and `actions` - and run:
 
 ```bash
 <!-- chat-replace:uv-finalize -->
 uv run "${CLAUDE_SKILL_DIR}/scripts/assess_finalize.py" "$REPO_ROOT"
 ```
 
-Finalize refuses, writing nothing, when the input is not honest: `run_id` not copied verbatim from `run-context.json`, a Layer 6 score above 0.5 under `mutation_not_run_cap`, a hotspot not in `stats_summary.top_hotspots`, a condition id the level result does not list, a layer whose every `evidence` entry is rejected, or a missing `## Decisions that lead` opening under a shipped profile. Relay every `finalize: warning:` line. The `actions` array carries every Top 3 row. The input schema, the badge and the `actions.json` contract: `references/finalize.md` (relative to this skill dir), with the action fields in `references/actions-schema.md` (relative to this skill dir).
+Finalize refuses, writing nothing, when the input is not honest: `run_id` not copied verbatim from `run-context.json`, a Layer 6 score above 0.5 under `mutation_not_run_cap`, a hotspot not in `stats_summary.top_hotspots`, a condition id the level result does not list, a layer whose every `evidence` entry is rejected, or a missing `## Decisions that lead` opening under a shipped profile. Relay every `finalize: warning:` line. The badge (`.assess/badge.json`) is written by `assess_core.py` from `headline.summary`; finalize never rewrites it, and the input has no badge field. The `actions` array carries every Top 3 row, each with `rank`, `action`, `done_when` and `scope_fence` (`finding` sets its execution mode). The input schema, the badge and the `actions.json` contract: `references/finalize.md` (relative to this skill dir), with the action fields in `references/actions-schema.md` (relative to this skill dir).
 
 ## Step 8: End-of-Run Offers
 
