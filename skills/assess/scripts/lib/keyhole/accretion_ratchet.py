@@ -34,7 +34,9 @@ each historical path folds into its current path through the shared rename map
 addition with no history before it (#1776). When rename history cannot be read
 the walk falls back to ``--no-renames``, where a rename nets the old path to zero
 and leaves the new path a single all-additions commit, and the scan reads
-``reliable: False`` with the reason ``rename history unreadable``. ``--no-merges`` keeps
+``reliable: False`` with the reason ``rename history unreadable``. A walk with
+rename detection that times out on every attempt is read again without it,
+with the reason ``rename detection timed out``. ``--no-merges`` keeps
 merge double-counts out of the totals.
 
 Pure subprocess (git) + stdlib. No LLM calls, no heavy dependencies, every git
@@ -55,7 +57,7 @@ file's full numstat history in author-time order (one `git log --no-merges -M -l
 --numstat -z` pass, sorted explicitly by `%at` then SHA so the accumulation order is
 clone-independent, each historical path folded into its current one through
 `build_rename_map`, the run's shared map when the caller passes one; `--no-renames` and
-`reliable: False` when that map is incomplete) and flags a file when its running
+`reliable: False` when that map is incomplete or the walk with renames times out) and flags a file when its running
 net-delta is non-decreasing *and* its deletion fraction (deletions over total
 churn) stays below a threshold - growth with almost no deletion pressure, the
 fingerprint of pure append-only accretion rather than ordinary maintenance. A
@@ -317,7 +319,10 @@ def _accumulate_history(
     histories: dict[str, _FileHistory] = defaultdict(_FileHistory)
     for author_time, _sha, rows in commits:
         # A commit that touched two names of one file (an old-name row folded
-        # onto the current name) counts once.
+        # onto the current name) counts once. A name reused after a rename
+        # (a -> b, then a new a) is left out of the map, so the commits from
+        # before the rename stay under the new a and b starts at the rename:
+        # the same trade-off churn makes.
         merged: dict[str, tuple[int, int]] = {}
         for added, removed, path in rows:
             a0, r0 = merged.get(path, (0, 0))
@@ -408,9 +413,18 @@ def scan_accretion_ratchet(
 
         if rename_map is None:
             rename_map = build_rename_map(Path(repo_top), top=repo_top)
-        histories = _accumulate_history(
-            repo_top, rename_map.paths if rename_map.complete else None,
-        )
+        reason = "" if rename_map.complete else "rename history unreadable"
+        try:
+            histories = _accumulate_history(
+                repo_top, rename_map.paths if rename_map.complete else None,
+            )
+        except GitUnavailable:
+            if not rename_map.complete:
+                raise
+            # Rename detection is the walk's extra cost: on a repository where
+            # it cannot finish, read without it rather than report nothing.
+            histories = _accumulate_history(repo_top, None)
+            reason = "rename detection timed out"
         if not histories:
             return AccretionScan(available=False, reason="no commit history")
 
@@ -420,12 +434,11 @@ def scan_accretion_ratchet(
         # clean bill of health. Same verdict definition as git_churn.
         commit_counts = [h.commit_count for h in histories.values()]
         reliable = not churn_is_degenerate(commit_counts)
-        # Without the rename map, a moved file's history splits at the move:
-        # the result is the --no-renames reading, named rather than passed off
-        # as the full one.
-        reason = ""
-        if not rename_map.complete:
-            reliable, reason = False, "rename history unreadable"
+        # Without renames, a moved file's history splits at the move: the
+        # result is the --no-renames reading, named rather than passed off as
+        # the full one.
+        if reason:
+            reliable = False
 
         files: list[AccretionFile] = []
         for path, hist in histories.items():

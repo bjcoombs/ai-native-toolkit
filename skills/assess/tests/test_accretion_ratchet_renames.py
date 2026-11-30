@@ -222,3 +222,31 @@ def test_run_collector_reuses_the_shared_rename_map(tmp_path: Path, monkeypatch)
     shared = cc.RenameMap({"grow.py": "kept.py"}, complete=True)
     scan = accretion_scan(repo.root, shared)
     assert [(f.path, f.commit_count) for f in scan.files] == [("kept.py", 4)]
+
+
+def test_rename_walk_timeout_reads_again_without_renames(tmp_path: Path, monkeypatch) -> None:
+    """A numstat walk with rename detection that keeps timing out falls back to ``--no-renames``.
+
+    The scan stays available, reads as it did before renames were followed, and
+    names why: ``reliable`` False, reason ``rename detection timed out``.
+    """
+    import lib.keyhole.accretion_ratchet as ar
+
+    repo = _Repo(tmp_path)
+    body = ""
+    for step in range(3):
+        body += _lines(30, start=100 * step)
+        repo.write("grow.py", body)
+        repo.commit("grow")
+    real = subprocess.run
+
+    def run(cmd, *a, **k):
+        if cmd[3] == "log" and "-M" in cmd:
+            raise subprocess.TimeoutExpired(cmd, ar.GIT_TIMEOUT_SECONDS)
+        return real(cmd, *a, **k)
+
+    monkeypatch.setattr(ar.subprocess, "run", run)
+    scan = scan_accretion_ratchet(repo.root)
+    assert scan.available
+    assert (scan.reliable, scan.reason) == (False, "rename detection timed out")
+    assert [f.path for f in scan.files] == ["grow.py"]
