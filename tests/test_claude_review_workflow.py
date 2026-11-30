@@ -5,12 +5,14 @@ release tag in a trailing comment, never a movable tag such as `@v1`
 (issue #1795). Its prompt must not name a newest Claude model family, which
 goes stale and invites the reviewer to flag newer model ids as invalid.
 
-The model never holds a write token (issue #1796). The `claude-review` job
+The model never holds a write token (issue #1796). The `review-model` job
 reads the pull request with a read-only token and returns its review as
-structured output; the `post-review` job, with no model and no model
-credential, applies it through `scripts/claude_review_post.py`. These tests
-pin that split, since the review workflow does not review a pull request
-that edits it.
+structured output; the `claude-review` job, with no model and no model
+credential, applies it through `scripts/claude_review_post.py` and reports
+the verdict. `claude-review` is the check name `merge_gate.py --review-check`
+and `CLAUDE.md` key on, so it must be the job that posts: a green check means
+the review was posted. These tests pin that split, since the review workflow
+does not review a pull request that edits it.
 """
 import json
 import re
@@ -25,6 +27,12 @@ SCHEMA = REPO / ".github" / "claude-review" / "review.schema.json"
 INSTRUCTIONS = REPO / ".github" / "claude-review-instructions.md"
 COMMANDS = REPO / ".github" / "claude-review" / "gh-commands.md"
 ACTION = "anthropics/claude-code-action@"
+MODEL_JOB, POST_JOB = "review-model", "claude-review"
+CLAUDE_MD = REPO / "CLAUDE.md"
+ALLOWED_TOOLS = {
+    "Bash(gh api:*)", "Bash(gh issue view:*)", "Bash(gh search:*)", "Bash(gh issue list:*)",
+    "Bash(gh pr checks:*)", "Bash(gh pr diff:*)", "Bash(gh pr view:*)", "Bash(gh pr list:*)",
+}
 
 
 def _doc() -> Dict[str, Any]:
@@ -72,14 +80,14 @@ def test_the_workflow_grants_no_write_scope_at_the_top() -> None:
 
 
 def test_the_model_job_holds_no_write_scope_and_no_oidc() -> None:
-    perms = _jobs()["claude-review"]["permissions"]
+    perms = _jobs()[MODEL_JOB]["permissions"]
     assert all(v in ("read", "none") for v in perms.values()), perms
     assert "id-token" not in perms, "id-token: write lets the action mint a write-scoped app token"
     assert perms["pull-requests"] == "read"
 
 
 def test_the_model_runs_on_the_read_only_job_token() -> None:
-    (step,) = [s for s in _jobs()["claude-review"]["steps"] if str(s.get("uses", "")).startswith(ACTION)]
+    (step,) = [s for s in _jobs()[MODEL_JOB]["steps"] if str(s.get("uses", "")).startswith(ACTION)]
     assert step["with"]["github_token"] == "${{ github.token }}"
 
 
@@ -88,6 +96,13 @@ def test_the_model_cannot_post() -> None:
     args = step["with"]["claude_args"]
     assert "gh pr comment" not in args and "gh pr review" not in args
     assert "--json-schema" in args, "the review comes back as structured output"
+
+
+def test_the_allowed_tools_are_exactly_the_read_only_set() -> None:
+    (step,) = _action_steps()
+    m = re.search(r'--allowed-tools "([^"]*)"', step["with"]["claude_args"])
+    assert m is not None
+    assert set(m.group(1).split(",")) == ALLOWED_TOOLS
 
 
 def test_the_review_schema_is_loadable_and_safe_to_quote() -> None:
@@ -100,35 +115,70 @@ def test_the_review_schema_is_loadable_and_safe_to_quote() -> None:
     assert schema["properties"]["event"]["enum"] == ["APPROVE", "COMMENT", "REQUEST_CHANGES"]
 
 
-def test_the_final_status_check_stays_on_the_model_job() -> None:
-    names = [s.get("name") for s in _jobs()["claude-review"]["steps"]]
-    assert "Report final status" in names
-    assert all(s.get("name") != "Report final status" for s in _jobs()["post-review"]["steps"])
+def test_the_final_status_is_on_the_posting_job() -> None:
+    post = [s for s in _jobs()[POST_JOB]["steps"] if s.get("name") == "Report final status"]
+    assert len(post) == 1 and post[0]["if"] == "always()"
+    assert post[0] == _jobs()[POST_JOB]["steps"][-1], "the verdict is the last step"
+    assert all(s.get("name") != "Report final status" for s in _jobs()[MODEL_JOB]["steps"])
+    run = post[0]["run"]
+    env = post[0]["env"]
+    assert env["MODEL_RESULT"] == "${{ needs.%s.result }}" % MODEL_JOB
+    assert env["MODEL_REASON"] == "${{ needs.%s.outputs.reason }}" % MODEL_JOB
+    assert env["POSTED"] == "${{ steps.post.outcome }}"
+    for cause in ('"$MODEL_RESULT" != "success"', '-n "$MODEL_REASON"', '"$REVIEW" != "true"', '"$POSTED" != "success"'):
+        assert cause in run, cause
+    assert "exit 1" in run
+
+
+def test_the_posting_job_runs_when_the_model_job_failed() -> None:
+    condition = _jobs()[POST_JOB]["if"]
+    assert "!cancelled()" in condition and "success()" not in condition
+    assert "needs." not in condition, "a failed model run must still reach the verdict"
+
+
+def test_the_gated_check_name_is_the_posting_job() -> None:
+    """merge_gate.py --review-check and CLAUDE.md read the check named claude-review."""
+    assert "Re-review check name: claude-review" in CLAUDE_MD.read_text(encoding="utf-8")
+    post = _jobs()[POST_JOB]
+    assert post.get("name", POST_JOB) == "claude-review"
+    assert post["needs"] == MODEL_JOB
+    assert any("claude_review_post.py" in str(s.get("run", "")) for s in post["steps"])
+    assert all(j.get("name", k) != "claude-review" for k, j in _jobs().items() if k != POST_JOB)
+
+
+def test_the_model_run_verdict_reaches_the_posting_job() -> None:
+    model = _jobs()[MODEL_JOB]
+    (verdict,) = [s for s in model["steps"] if s.get("id") == "verdict"]
+    assert verdict["if"] == "always()" and "exit 1" not in verdict["run"]
+    assert model["outputs"]["reason"] == "${{ steps.verdict.outputs.reason }}"
+    assert "is_error == false" in verdict["run"]
 
 
 def test_the_review_reaches_the_post_job_as_an_artifact() -> None:
-    model = _jobs()["claude-review"]
+    model = _jobs()[MODEL_JOB]
     upload = [s for s in model["steps"] if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
     assert len(upload) == 1
-    post = _jobs()["post-review"]
+    post = _jobs()[POST_JOB]
     download = [s for s in post["steps"] if str(s.get("uses", "")).startswith("actions/download-artifact@")]
     assert len(download) == 1
     assert upload[0]["with"]["name"] == download[0]["with"]["name"]
+    assert "run_attempt" not in upload[0]["with"]["name"], "re-running the posting job finds the review"
+    assert upload[0]["with"]["overwrite"] is True
     assert "review" in model["outputs"]
 
 
 def test_only_the_post_job_writes_and_it_runs_no_model() -> None:
-    post = _jobs()["post-review"]
-    assert post["needs"] == "claude-review"
+    post = _jobs()[POST_JOB]
+    assert post["needs"] == MODEL_JOB
     assert post["permissions"] == {"contents": "read", "pull-requests": "write"}
-    text = _job_text("post-review")
+    text = _job_text(POST_JOB)
     for sign in (ACTION, "secrets.", "claude_code_oauth_token", "ANTHROPIC", "--model", "claude -p"):
         assert sign not in text, sign
     assert "scripts/claude_review_post.py" in text
 
 
 def test_both_jobs_check_out_the_default_branch_without_credentials() -> None:
-    for name in ("claude-review", "post-review"):
+    for name in (MODEL_JOB, POST_JOB):
         checkouts = [s for s in _jobs()[name]["steps"] if str(s.get("uses", "")).startswith("actions/checkout@")]
         assert checkouts, name
         for step in checkouts:

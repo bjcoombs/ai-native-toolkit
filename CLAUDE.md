@@ -119,7 +119,7 @@ Read by `/issues`, `marathon`, `pr-review-merge` and `/fix-pr`. Without it they 
 - Re-reviews on push: no - advisory; never gates merge.
 - Not a required status check. Same rules as CodeRabbit: the review stop rule, fix code, push, resolve its threads via GraphQL. **Never reply in cubic threads.**
 
-**claude-review** (posts as `github-actions[bot]`; `claude[bot]` before #1796; advisory AI review workflow):
+**claude-review** (posts as `github-actions[bot]`; `claude[bot]` before #1796; advisory AI review workflow; the check is the posting job, green only once the review is posted):
 - Re-reviews on push: yes
 - Max wait for re-review: 20m
 - Re-review check name: claude-review

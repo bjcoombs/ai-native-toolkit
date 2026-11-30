@@ -167,10 +167,12 @@ review as your structured output, and a separate job with no model posts it.
 The fields:
 
 - `summary` - the summary comment body below. The posting job keeps one
-  summary comment per PR and edits it in place each run.
+  summary comment per PR, edits it in place each run and stamps the
+  `**Commit**:` line with the head it reviewed, so do not write one.
 - `event` - `APPROVE`, `COMMENT` or `REQUEST_CHANGES` (the outcome above).
   The posting job states it in the summary; it posts `APPROVE` as a
-  `COMMENT` review, because a job token does not approve.
+  `COMMENT` review, because a job token does not approve. On `APPROVE` or
+  `COMMENT` it dismisses the reviewer's own earlier `REQUEST_CHANGES` reviews.
 - `comments` - inline comments, each `path`, `line` and `body`, with
   `start_line` for a range. They are posted as one review with the event
   above. Every line must appear in the diff (`gh pr diff {PR_NUMBER}`); one
@@ -180,12 +182,13 @@ The fields:
 
 ## Summary comment
 
-No HTML comments in it - the posting job adds its own marker. Body:
+No HTML comments and no `**Commit**:` line in it - the posting job adds
+both. Body:
 
 ```markdown
 ## Claude Code Review
 
-**Commit**: `<sha>` | **CI**: passing/running/failing
+**CI**: passing/running/failing
 
 ### Summary
 [what's good, what needs attention]

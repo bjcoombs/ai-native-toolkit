@@ -22,9 +22,9 @@ An advisory AI reviewer; its check is `cubic · AI code reviewer`. Same handling
 
 ### claude-review (`github-actions[bot]`)
 
-The advisory AI review workflow. It re-reviews on push. The 20m max wait exists because the `claude-review` job has `timeout-minutes: 15` and runs of 9-12m are routine, so 20m keeps the timeout an escape hatch rather than the usual outcome. Resolve its threads via GraphQL after addressing the feedback.
+The advisory AI review workflow. It re-reviews on push. The 20m max wait exists because the `review-model` job has `timeout-minutes: 15` (the posting job adds seconds) and runs of 9-12m are routine, so 20m keeps the timeout an escape hatch rather than the usual outcome. Resolve its threads via GraphQL after addressing the feedback.
 
-The workflow has two jobs (#1796). `claude-review` runs the model on a read-only token and returns the review as structured output; its check says whether the model completed. `post-review`, with no model, then posts the summary, the inline review and the thread resolutions as `github-actions[bot]`, seconds later. A red `post-review` check means the review was written but not posted. The posting job never approves: an approval reads as a `COMMENT` review, with the outcome stated in the summary.
+The workflow has two jobs (#1796). `review-model` runs the model on a read-only token and returns the review as structured output. `claude-review`, with no model, posts the summary, the inline review, the dismissal of its own earlier change requests and the thread resolutions as `github-actions[bot]`, then reports the verdict: its check is green only when the model completed and the review was posted, so the check the merge gate reads never completes before the review is on the PR. The summary's `Commit:` line is stamped by the posting job from the head it was given, not written by the model. The posting job never approves: an approval reads as a `COMMENT` review, with the outcome stated in the summary.
 
 The marathon's hold for the AI review before merging is that setting applied through `pr-review-merge` Ready Criterion 6. The `claude-review` check run on the head SHA has four states:
 

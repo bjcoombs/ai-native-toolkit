@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Post the AI pull request review that the read-only model job wrote (issue #1796).
 
-The `post-review` job of `.github/workflows/claude-review.yml` runs this with
+The `claude-review` job of `.github/workflows/claude-review.yml` runs this with
 the only write token in the workflow and no model:
 
     claude_review_post.py --review review.json --repo OWNER/NAME --pr N --head-sha SHA
@@ -11,19 +11,28 @@ The review is the model's structured output (`.github/claude-review/review.schem
 text, so nothing in it is trusted beyond its shape:
 
 - the summary goes into one comment, found by `SUMMARY_MARKER` among this
-  token's own comments and edited in place, or created when none exists;
+  token's own comments and edited in place, or created when none exists. The
+  `**Commit**:` line is stamped here from the validated `--head-sha`, and any
+  the model wrote is dropped. Each off-diff finding is cut to `MAX_CITED`
+  characters and the whole body to `MAX_BODY`, under GitHub's 65536-character
+  limit, each cut marked with `TRUNCATED`;
 - inline comments whose lines are all in the diff go into one review on the
   head commit, each tagged with `FINDING_MARKER`; a comment off the diff
   moves into the summary, so the review is never refused for it;
 - `APPROVE` is posted as `COMMENT`: a job token does not approve, and the
   outcome the model chose is stated in the summary. A `COMMENT` with no
-  inline comment posts no review, since the summary carries it;
+  inline comment posts no review, since the summary carries it. On `APPROVE`
+  or `COMMENT`, this token's own earlier `CHANGES_REQUESTED` reviews (those
+  carrying `REVIEW_MARKER`) are dismissed, so a fixed finding stops blocking;
 - a thread is resolved only when it is open on this pull request and is the
   reviewer's own: opened by `claude[bot]` (the reviewer before this split) or
   by this token with `FINDING_MARKER` in its first comment. Any other id the
   model names is refused and printed.
 
-A malformed review is refused before any write. Every call goes through
+Writes go in this order: the summary, the review, the dismissals, then the
+thread resolutions, so a failure part-way leaves the summary posted and no
+thread resolved on a review that was not posted. A malformed review, or a
+review file that is not JSON, is refused before any write. Every call goes through
 `gh api`. Stdlib only. Tests: `scripts/tests/test_claude_review_post.py`.
 """
 from __future__ import annotations
@@ -38,6 +47,11 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, TypedDict
 
 SUMMARY_MARKER = "<!-- claude-review:summary -->"
 FINDING_MARKER = "<!-- claude-review:finding -->"
+REVIEW_MARKER = "<!-- claude-review:review -->"
+TRUNCATED = "... (truncated)"
+MAX_BODY = 65000  # GitHub refuses a comment body over 65536 characters
+MAX_CITED = 1000
+COMMIT_LINE = re.compile(r"^\*\*Commit\*\*.*$", re.MULTILINE)
 HEADING = "## Claude Code Review"
 # The login `github.token` posts as, and the app the reviewer posted as before #1796.
 BOT = "github-actions[bot]"
@@ -75,6 +89,7 @@ class Outcome(TypedDict):
     off_diff: int
     resolved: int
     refused: List[str]
+    dismissed: int
 
 
 def gh(args: Sequence[str], payload: Optional[str] = None) -> str:
@@ -154,20 +169,26 @@ def _on_diff(c: Comment, files: Dict[str, Set[int]]) -> bool:
     return all(n in lines for n in range(first, c["line"] + 1))
 
 
+def _cut(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit - len(TRUNCATED)] + TRUNCATED
+
+
 def _cite(c: Comment) -> str:
     where = c["path"].replace("`", "'")
     span = "%d-%d" % (c["start_line"], c["line"]) if "start_line" in c else str(c["line"])
-    return "- `%s:%s`: %s" % (where, span, " ".join(c["body"].split()))
+    return "- `%s:%s`: %s" % (where, span, _cut(" ".join(c["body"].split()), MAX_CITED))
 
 
-def summary_body(review: Review, off_diff: List[Comment]) -> str:
-    text = review["summary"].strip()
-    if not text.startswith(HEADING):
-        text = HEADING + "\n\n" + text
-    rows = [SUMMARY_MARKER, text, "", "**Outcome**: %s" % review["event"]]
+def summary_body(review: Review, off_diff: List[Comment], head_sha: str) -> str:
+    """The summary comment: marker, heading, the stamped commit, the model's text, the outcome."""
+    text = COMMIT_LINE.sub("", review["summary"]).strip()
+    if text.startswith(HEADING):
+        text = text[len(HEADING):].strip()
+    rows = [SUMMARY_MARKER, HEADING, "", "**Commit**: `%s`" % head_sha, "", text,
+            "", "**Outcome**: %s" % review["event"]]
     if off_diff:
         rows += ["", "### Findings not on a diff line", ""] + [_cite(c) for c in off_diff]
-    return "\n".join(rows) + "\n"
+    return _cut("\n".join(rows), MAX_BODY) + "\n"
 
 
 def _ours(item: Any) -> bool:
@@ -213,7 +234,8 @@ def _post_review(review: Review, inline: List[Comment], pulls: str, head_sha: st
     event = "COMMENT" if review["event"] == "APPROVE" else review["event"]
     if event == "COMMENT" and not inline:
         return None
-    request: Dict[str, Any] = {"commit_id": head_sha, "event": event, "body": "See the Claude Code Review summary comment."}
+    request: Dict[str, Any] = {"commit_id": head_sha, "event": event,
+                               "body": "See the Claude Code Review summary comment.\n\n" + REVIEW_MARKER}
     if inline:
         request["comments"] = [dict({k: v for k, v in c.items() if k != "body"}, side="RIGHT",
                                     body=c["body"].rstrip() + "\n\n" + FINDING_MARKER) for c in inline]
@@ -221,8 +243,35 @@ def _post_review(review: Review, inline: List[Comment], pulls: str, head_sha: st
     return event
 
 
+def _dismiss(review: Review, pulls: str, run: Runner) -> int:
+    """Dismiss this token's own earlier blocking reviews once the model no longer blocks."""
+    if review["event"] == "REQUEST_CHANGES":
+        return 0
+    dismissed = 0
+    for item in _pages(run(["--paginate", pulls + "/reviews"], None)):
+        if (_ours(item) and item.get("state") == "CHANGES_REQUESTED"
+                and REVIEW_MARKER in str(item.get("body") or "")):
+            run(["--method", "PUT", "%s/reviews/%s/dismissals" % (pulls, item["id"]), "--input", "-"],
+                json.dumps({"message": "Superseded: the latest Claude Code Review no longer requests changes.",
+                            "event": "DISMISS"}))
+            dismissed += 1
+    return dismissed
+
+
+def _upsert_summary(body: str, repo: str, issue: str, run: Runner) -> None:
+    existing = None
+    for item in _pages(run(["--paginate", issue + "/comments"], None)):
+        if _ours(item) and SUMMARY_MARKER in str(item.get("body") or ""):
+            existing = item["id"]
+    payload = json.dumps({"body": body})
+    if existing is None:
+        run(["--method", "POST", issue + "/comments", "--input", "-"], payload)
+    else:
+        run(["--method", "PATCH", "repos/%s/issues/comments/%s" % (repo, existing), "--input", "-"], payload)
+
+
 def post(raw: Any, repo: str, pr: int, head_sha: str, run: Runner = gh) -> Outcome:
-    """Apply the review; returns what was posted, resolved and refused."""
+    """Apply the review: summary, review, dismissals, resolutions, in that order."""
     review = validate(raw)
     pulls = "repos/%s/pulls/%d" % (repo, pr)
     issue = "repos/%s/issues/%d" % (repo, pr)
@@ -231,19 +280,12 @@ def post(raw: Any, repo: str, pr: int, head_sha: str, run: Runner = gh) -> Outco
         files[str(item["filename"])] = diff_lines(str(item.get("patch") or ""))
     inline = [c for c in review["comments"] if _on_diff(c, files)]
     off_diff = [c for c in review["comments"] if not _on_diff(c, files)]
-    resolved, refused = _resolve(review, repo, pr, run)
+    _upsert_summary(summary_body(review, off_diff, head_sha), repo, issue, run)
     event = _post_review(review, inline, pulls, head_sha, run)
-    existing = None
-    for item in _pages(run(["--paginate", issue + "/comments"], None)):
-        if _ours(item) and SUMMARY_MARKER in str(item.get("body") or ""):
-            existing = item["id"]
-    body = json.dumps({"body": summary_body(review, off_diff)})
-    if existing is None:
-        run(["--method", "POST", issue + "/comments", "--input", "-"], body)
-    else:
-        run(["--method", "PATCH", "repos/%s/issues/comments/%s" % (repo, existing), "--input", "-"], body)
+    dismissed = _dismiss(review, pulls, run)
+    resolved, refused = _resolve(review, repo, pr, run)
     return Outcome(review_event=event, inline=len(inline), off_diff=len(off_diff),
-                   resolved=resolved, refused=refused)
+                   resolved=resolved, refused=refused, dismissed=dismissed)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
@@ -255,10 +297,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     args = ap.parse_args(argv)
     if not re.fullmatch(r"[0-9a-f]{40}", args.head_sha):
         raise SystemExit("claude_review_post: --head-sha must be a full commit sha")
-    raw = json.loads(Path(args.review).read_text(encoding="utf-8"))
+    try:
+        raw = json.loads(Path(args.review).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit("claude_review_post: cannot read the review file: %s" % exc)
     out = post(raw, args.repo, args.pr, args.head_sha, run=gh)
-    print("claude-review post: review %s, %d inline, %d moved to the summary, %d thread(s) resolved"
-          % (out["review_event"] or "not needed", out["inline"], out["off_diff"], out["resolved"]))
+    print("claude-review post: review %s, %d inline, %d moved to the summary, %d thread(s) resolved, %d review(s) dismissed"
+          % (out["review_event"] or "not needed", out["inline"], out["off_diff"], out["resolved"], out["dismissed"]))
     for tid in out["refused"]:
         print("::warning::Not resolved: thread %s is not an open thread of this reviewer" % tid)
     return 0

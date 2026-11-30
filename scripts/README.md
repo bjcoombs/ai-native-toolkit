@@ -59,7 +59,7 @@ markers and the vendoring.
 
 | File | What it does |
 |---|---|
-| `claude_review_post.py` | The `post-review` job of `.github/workflows/claude-review.yml` (relative to the repository root): posts the review the read-only model job returned, with the only write token in that workflow and no model |
+| `claude_review_post.py` | The `claude-review` job of `.github/workflows/claude-review.yml` (relative to the repository root): posts the review the read-only `review-model` job returned, with the only write token in that workflow and no model; the job then reports the `claude-review` check verdict |
 
 ## Tests
 
