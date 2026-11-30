@@ -228,7 +228,7 @@ def test_rename_walk_timeout_reads_again_without_renames(tmp_path: Path, monkeyp
     """A numstat walk with rename detection that keeps timing out falls back to ``--no-renames``.
 
     The scan stays available, reads as it did before renames were followed, and
-    names why: ``reliable`` False, reason ``rename detection timed out``.
+    names why: ``reliable`` False, and a reason carrying the git failure.
     """
     import lib.keyhole.accretion_ratchet as ar
 
@@ -248,5 +248,38 @@ def test_rename_walk_timeout_reads_again_without_renames(tmp_path: Path, monkeyp
     monkeypatch.setattr(ar.subprocess, "run", run)
     scan = scan_accretion_ratchet(repo.root)
     assert scan.available
-    assert (scan.reliable, scan.reason) == (False, "rename detection timed out")
+    assert scan.reliable is False
+    assert scan.reason == (
+        f"rename detection unavailable: git log timed out after {ar.GIT_TIMEOUT_SECONDS}s "
+        f"on {ar.GIT_ATTEMPTS} attempts"
+    )
     assert [f.path for f in scan.files] == ["grow.py"]
+
+
+def test_reused_old_name_does_not_keep_the_moved_file_lines(tmp_path: Path) -> None:
+    """A name reused after a rename starts again; the moved lines leave it.
+
+    ``a.py`` grows to 310 lines and moves to ``b.py``; a new ``a.py`` then grows
+    11 -> 21 -> 31. ``build_rename_map`` leaves ``a.py -> b.py`` out because
+    ``a.py`` exists again, so the move splits as ``--no-renames`` reads it:
+    ``a.py`` gives up its 310 lines at the move (net 31 at the end, not 341) and
+    ``b.py`` starts with the whole file in one commit.
+    """
+    repo = _Repo(tmp_path)
+    repo.write("a.py", _lines(300))
+    repo.commit("create")
+    repo.write("a.py", _lines(310))
+    repo.commit("grow")
+    repo.mv("a.py", "b.py")
+    repo.commit("move")
+    for n in (11, 21, 31):
+        repo.write("a.py", _lines(n, start=9000))
+        repo.commit("new a")
+
+    renames = cc.build_rename_map(repo.root)
+    assert renames.paths == {}
+    hist = _accumulate_history(str(repo.root), renames.paths)
+    assert hist["a.py"].additions - hist["a.py"].deletions == 31
+    assert hist["a.py"].net_sequence == [300, 310, 0, 11, 21, 31]
+    assert (hist["b.py"].additions, hist["b.py"].deletions, hist["b.py"].commit_count) == (310, 0, 1)
+    assert scan_accretion_ratchet(repo.root).files == []
