@@ -25,6 +25,7 @@ the staleness line and carries `renamed_children_named`, #822). `attach_liveness
 copy the liveness, coverage, keyhole and exclusion-disclosure blocks into the context.
 `point_at_artifact_dir` points the findings markdown's omission rows at a scoped run's
 `.assess/<slug>/` directory, where its `findings.json` and `run-context.json` live (#1256).
+`doc_to_code_edges` and `working_notes_docs` read the doc graph block for the staleness scan.
 Runs no scan of its own besides Tier 0. Tests: `tests/test_context_blocks.py`.
 """
 
@@ -316,6 +317,13 @@ def doc_to_code_edges(doc_graph: dict[str, Any]) -> list[Any]:
     """The doc graph's doc->code edges, empty when the graph is unavailable."""
     return (doc_graph.get("doc_to_code_edges", [])
             if doc_graph.get("available") else [])
+
+
+def working_notes_docs(doc_graph: dict[str, Any]) -> list[str]:
+    """The docs the doc graph sets apart as working notes, for the staleness scan (#1780);
+    empty when the graph is unavailable or predates the list."""
+    docs = doc_graph.get("working_notes_docs") if doc_graph.get("available") else None
+    return [str(d) for d in docs or [] if isinstance(d, str)]
 
 
 def attach_liveness_blocks(ctx: dict[str, Any], liveness: Any) -> None:

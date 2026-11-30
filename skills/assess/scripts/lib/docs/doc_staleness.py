@@ -40,6 +40,8 @@ provenance, bulk commits and the summary are covered in the full reference. Docs
 are the doc graph's set, reST and Sphinx `.txt` sources included (#840). A doc matched to a
 directory by name alone (`parallel-docs-tree`) reads confidence low, and a page in an old
 version tree carries `old_version` (`lib.docs.doc_versions`), both kept out of `lying_map` (#1754).
+The docs the doc graph sets apart as working notes (`working_notes_docs`) leave the
+rows and are counted in `association.working_notes_set_apart` (#1780).
 Full reference: lib/docs/doc_staleness.md.
 """
 from __future__ import annotations
@@ -146,6 +148,7 @@ class DocAssociation(TypedDict):
     docs_mapping_to_code: int
     pct_docs_mapping_to_code: float
     methods: dict[str, int]
+    working_notes_set_apart: int  # docs under the doc graph's working-notes trees (#1780)
 
 
 class DocStalenessSummary(TypedDict):
@@ -605,6 +608,7 @@ def analyze_doc_staleness(
     extra_exclude_patterns: list[str] | None = None,
     generated_sources: list[tuple[str, list[str]]] | None = None,
     scope: Scope | None = None,
+    working_notes_docs: list[str] | None = None,
 ) -> DocStalenessBlock:
     """Compute the doc-staleness metric and doc->code association summary.
 
@@ -615,6 +619,10 @@ def analyze_doc_staleness(
     ``scope`` (a ``Scope`` of folders under ``repo_root``) restricts both the doc and
     code discovery to them for ``/assess <path>`` monorepo scoping; omit it
     for a whole-repo run.
+
+    ``working_notes_docs`` are the repo-relative docs the doc graph sets apart as
+    working notes (``doc_graph.working_notes_docs``, #1780): they leave the rows and
+    are counted in ``association.working_notes_set_apart``.
     """
     repo_root = repo_root.resolve()
     if generated_sources is None:
@@ -623,6 +631,9 @@ def analyze_doc_staleness(
     docs = _resolve_docs(
         repo_root, doc_files, extra_exclude_dirs, extra_exclude_patterns, scope,
     )
+    notes = set(working_notes_docs or [])
+    kept = [d for d in docs if d.relative_to(repo_root).as_posix() not in notes]
+    set_apart, docs = len(docs) - len(kept), kept
     code_files = discover_code_files(
         repo_root,
         extra_exclude_dirs=extra_exclude_dirs,
@@ -746,6 +757,7 @@ def analyze_doc_staleness(
             "docs_mapping_to_code": docs_mapping_to_code,
             "pct_docs_mapping_to_code": round(pct_docs_mapping, 3),
             "methods": method_counts,
+            "working_notes_set_apart": set_apart,
         },
         "modularity": modularity_block(
             code_files, base_doc_dirs, code_dirs, pct_code_under_base,

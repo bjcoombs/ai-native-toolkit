@@ -399,6 +399,7 @@ def _tree_match(repo_root: Path, rel_dir: Path, names: list[str]) -> str | None:
 
 def sibling_test_match(
     repo_root: Path, rel_path: str, index: TestIndex | None = None,
+    *, self_credit: bool = True,
 ) -> str | None:
     """How a conventionally named test for ``rel_path`` was found, or ``None``.
 
@@ -414,12 +415,14 @@ def sibling_test_match(
     names (:func:`lib.skill_script_tests.script_tested_elsewhere`, #1233),
     tried before the flat result is returned. A source
     not on disk (a stale stats entry for a deleted file) is never credited.
+    ``self_credit=False`` skips the "is itself a test" credit, for a caller that
+    has already read a test-named file as source (``test_focus``, #1782).
     Never raises."""
     try:
         source = repo_root / rel_path
         if not source.is_file():
             return None
-        if is_test_path(rel_path):
+        if self_credit and is_test_path(rel_path):
             return MATCH_DIRECT
         if find_colocated_test(repo_root, rel_path) is not None:
             return MATCH_DIRECT
@@ -445,19 +448,20 @@ def sibling_test_match(
 
 def has_sibling_test(
     repo_root: Path, rel_path: str, shared_names: frozenset[str] = frozenset(),
-    index: TestIndex | None = None,
+    index: TestIndex | None = None, *, self_credit: bool = True,
 ) -> bool | None:
     """Does this file have a test file? ``None`` when the file is not on disk
     (honestly unknown), ``True`` for a direct, basename, import or skill-elsewhere
     match or a flat match on a name no other considered file shares, otherwise
     ``False``. Callers probing several files pass one ``index`` from
-    :func:`build_test_index`."""
+    :func:`build_test_index`. ``self_credit`` is passed to
+    :func:`sibling_test_match`."""
     try:
         if not (repo_root / rel_path).is_file():
             return None
     except (OSError, ValueError):
         return None
-    match = sibling_test_match(repo_root, rel_path, index)
+    match = sibling_test_match(repo_root, rel_path, index, self_credit=self_credit)
     if match in (MATCH_DIRECT, MATCH_BASENAME, MATCH_IMPORT, MATCH_ELSEWHERE):
         return True
     return match == MATCH_FLAT and _flat_keys(rel_path).isdisjoint(shared_names)

@@ -13,6 +13,10 @@ the verdict. `claude-review` is the check name `merge_gate.py --review-check`
 and `CLAUDE.md` key on, so it must be the job that posts: a green check means
 the review was posted. These tests pin that split, since the review workflow
 does not review a pull request that edits it.
+
+The model's `gh api` reaches this repository's REST paths and GraphQL only
+(issue #1849): the allow and deny rules are pinned, and every call that
+`.github/claude-review/gh-commands.md` documents must pass them.
 """
 import json
 import re
@@ -29,10 +33,19 @@ COMMANDS = REPO / ".github" / "claude-review" / "gh-commands.md"
 ACTION = "anthropics/claude-code-action@"
 MODEL_JOB, POST_JOB = "review-model", "claude-review"
 CLAUDE_MD = REPO / "CLAUDE.md"
-ALLOWED_TOOLS = {
-    "Bash(gh api:*)", "Bash(gh issue view:*)", "Bash(gh search:*)", "Bash(gh issue list:*)",
-    "Bash(gh pr checks:*)", "Bash(gh pr diff:*)", "Bash(gh pr view:*)", "Bash(gh pr list:*)",
-}
+# `gh api` reaches this repository's REST paths and GraphQL only (issue #1849).
+ALLOWED_TOOLS_ARG = (
+    "Bash(gh api repos/${{ github.repository }}/*),Bash(gh api graphql *),"
+    "Bash(gh issue view:*),Bash(gh search:*),Bash(gh issue list:*),"
+    "Bash(gh pr checks:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*)"
+)
+ALLOWED_TOOLS = set(ALLOWED_TOOLS_ARG.split(","))
+# Deny rules win over allow rules: no other host, no local file in a request,
+# no file edits, no web access.
+DISALLOWED_TOOLS_ARG = (
+    "Bash(*--hostname*),Bash(*://*),Bash(*--repo*),Bash(* -R*),Bash(*GH_*),"
+    "Bash(*=@*),Bash(*--input*),Edit,Write,NotebookEdit,WebFetch,WebSearch"
+)
 
 
 def _doc() -> Dict[str, Any]:
@@ -98,11 +111,79 @@ def test_the_model_cannot_post() -> None:
     assert "--json-schema" in args, "the review comes back as structured output"
 
 
-def test_the_allowed_tools_are_exactly_the_read_only_set() -> None:
+def _tools_arg(flag: str) -> str:
     (step,) = _action_steps()
-    m = re.search(r'--allowed-tools "([^"]*)"', step["with"]["claude_args"])
-    assert m is not None
-    assert set(m.group(1).split(",")) == ALLOWED_TOOLS
+    m = re.search(r'%s "([^"]*)"' % re.escape(flag), step["with"]["claude_args"])
+    assert m is not None, flag
+    return m.group(1)
+
+
+def test_the_allowed_tools_are_exactly_the_read_only_set() -> None:
+    assert _tools_arg("--allowed-tools") == ALLOWED_TOOLS_ARG
+
+
+def test_no_gh_api_rule_reaches_beyond_this_repository_or_graphql() -> None:
+    """A wildcard `gh api` rule lets the model call any endpoint on any host (#1849)."""
+    rules = _tools_arg("--allowed-tools").split(",")
+    api = [r for r in rules if r.startswith("Bash(gh api")]
+    assert api == ["Bash(gh api repos/${{ github.repository }}/*)", "Bash(gh api graphql *)"]
+    assert not any(r.startswith("Bash(*") or r in ("Bash", "Bash(*)") for r in rules)
+
+
+def test_the_disallowed_tools_shut_other_hosts_uploads_and_edits() -> None:
+    assert _tools_arg("--disallowed-tools") == DISALLOWED_TOOLS_ARG
+    deny = set(DISALLOWED_TOOLS_ARG.split(","))
+    assert {"Bash(*--hostname*)", "Bash(*=@*)", "Bash(*--input*)"} <= deny
+    assert {"Edit", "Write", "WebFetch"} <= deny
+
+
+def _matches(rule: str, command: str) -> bool:
+    """A `Bash(...)` rule's wildcard: `*` matches any run of characters, `:*` a word-bounded rest."""
+    body = rule[len("Bash("):-1]
+    if body.endswith(":*"):
+        prefix = body[:-2]
+        return command == prefix or command.startswith(prefix + " ")
+    pattern = ".*".join(re.escape(part) for part in body.split("*"))
+    return re.fullmatch(pattern, command, re.DOTALL) is not None
+
+
+def _documented_gh_calls() -> List[str]:
+    blocks = re.findall(r"```bash\n(.*?)```", COMMANDS.read_text(encoding="utf-8"), re.DOTALL)
+    calls = []
+    for block in blocks:
+        # Only the trailing shell pipe comes off: a ` | ` inside a --jq filter stays,
+        # since Claude Code's matcher sees the whole command.
+        command = block.strip().removesuffix(" | base64 -d")
+        calls.append(command.replace("{REPO}", "${{ github.repository }}"))
+    return calls
+
+
+def test_every_documented_gh_call_is_allowed_and_not_denied() -> None:
+    allow = [r for r in ALLOWED_TOOLS if r.startswith("Bash(")]
+    deny = [r for r in DISALLOWED_TOOLS_ARG.split(",") if r.startswith("Bash(")]
+    calls = _documented_gh_calls()
+    assert len(calls) >= 4
+    for call in calls:
+        assert any(_matches(r, call) for r in allow), call
+        assert not any(_matches(r, call) for r in deny), call
+
+
+def test_the_deny_rules_refuse_the_exfiltration_shapes() -> None:
+    allow = [r for r in ALLOWED_TOOLS if r.startswith("Bash(")]
+    deny = [r for r in DISALLOWED_TOOLS_ARG.split(",") if r.startswith("Bash(")]
+    repo = "repos/${{ github.repository }}"
+    for call in (
+        f"gh api {repo}/pulls/1 --hostname example.invalid",
+        "gh api graphql -F query=@secrets.txt",
+        f"gh api {repo}/pulls/1 --input secrets.txt",
+        "gh pr view 1 -R example.invalid/o/r",
+        "gh pr view 1 --repo=example.invalid/o/r",
+        "gh issue view https://example.invalid/o/r/issues/1",
+        "GH_HOST=example.invalid gh pr view 1",
+    ):
+        assert any(_matches(r, call) for r in deny), call
+    for call in ("gh api repos/other-owner/other-repo/pulls/1", "gh api https://example.invalid/x", "gh api user"):
+        assert not any(_matches(r, call) for r in allow), call
 
 
 def test_the_review_schema_is_loadable_and_safe_to_quote() -> None:

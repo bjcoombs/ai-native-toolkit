@@ -30,6 +30,8 @@ Diagrams:
   it to measure (``doc_staleness_scale.nothing_beside``, #822) is left out, as the summary leaves it. A truncated or degenerate
   history draws nothing and says why, as the summary's counts read null there. Each bar
   carries ``data-path``, ``data-ratio`` and ``data-behind`` beside its ``<title>`` (#1360).
+  The caption names the working notes the doc graph sets apart, which the scan left out
+  (``association.working_notes_set_apart``, #1780).
 - **Review strip** (``review-strip.svg``): one tick per sampled merged change from
   ``review_reality.sequence`` (``lib/hosting/review_reality.py``), oldest merge first, in three
   states: approved, reviewed and merged without review; an ``unknown`` change (GitLab notes
@@ -186,10 +188,21 @@ def _subject_label(bar: DriftBar) -> str:
     return f"describes {svg.truncate(bar['subject'], LABEL_CHARS - 10 - len(more), keep_tail=True)}{more}"
 
 
-def drift_caption(baseline: int) -> str:
+def notes_set_apart(block: Mapping[str, Any]) -> int:
+    """The docs under the doc graph's working-notes trees the scan left out (#1780), 0 on
+    a block written before the count."""
+    association = block.get("association")
+    count = association.get("working_notes_set_apart") if isinstance(association, Mapping) else 0
+    return count if isinstance(count, int) else 0
+
+
+def drift_caption(baseline: int, set_apart: int = 0) -> str:
     """The one-line caption: what to take from the drift map."""
     counted = (f" {_plural(baseline, 'doc')} measured against the whole repository "
                f"{'is' if baseline == 1 else 'are'} counted here, not drawn." if baseline else "")
+    if set_apart:
+        counted += (f" {_plural(set_apart, 'working note')} the doc graph sets apart "
+                    f"{'is' if set_apart == 1 else 'are'} left out.")
     return ("The longest bars are the docs whose code has moved most since the doc last changed, "
             f"so they are the first to read again before an agent leans on them.{counted}")
 
@@ -253,7 +266,7 @@ def render_drift(block: Mapping[str, Any]) -> str:
          "Keeping pace with its code"),
     ])
     body += key
-    caption = drift_caption(baseline)
+    caption = drift_caption(baseline, notes_set_apart(block))
     y = _caption(body, caption, width, y + 8 + key_h)
     return svg.document(width, y + PAD, HEADINGS[DRIFT_FILE], f"{drift_in_place(block)} {caption}",
                         body, scope=SCOPES["doc-drift"], style=_style())
@@ -280,7 +293,7 @@ def _drift(ctx: Mapping[str, Any]) -> AssessDiagram:
     else:
         baseline = len(block.get("docs") or []) - len(mapped_docs(block))
         entry["in_place"] = drift_in_place(block)
-        entry["caption"] = drift_caption(baseline)
+        entry["caption"] = drift_caption(baseline, notes_set_apart(block))
         entry["svg"] = render_drift(block)
     return entry
 

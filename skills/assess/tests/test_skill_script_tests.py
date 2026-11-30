@@ -299,3 +299,15 @@ def test_one_script_named_only_by_a_library_module_has_no_test_elsewhere(tmp_pat
     repo = _plugin(tmp_path, {**REPOSYNC, "pkg/test_focus.py": LIBRARY})
     sst._test_index.cache_clear()
     assert sst.script_tested_elsewhere(repo, "skills/reposync/scripts/reposync.sh") is False
+
+
+def test_body_defines_test_reads_the_counts_as_test_patterns(tmp_path: Path) -> None:
+    """#1782: the body check alone, ``None`` where no pattern covers the suffix or the
+    file cannot be read, so the caller keeps its name's verdict."""
+    cases = {"a.py": ("def test_a():\n    pass\n", True), "b.py": ("def b():\n    pass\n", False),
+             "c.ts": ("it('c', () => {})\n", True), "d.ts": ("export const d = 1\n", False),
+             "E.java": ("class E {}\n", None)}
+    for name, (text, want) in cases.items():
+        (tmp_path / name).write_text(text, encoding="utf-8")
+        assert sst.body_defines_test(tmp_path / name, PurePosixPath(name)) is want, name
+    assert sst.body_defines_test(tmp_path / "missing.py", PurePosixPath("missing.py")) is None

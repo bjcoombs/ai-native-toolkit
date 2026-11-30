@@ -4871,7 +4871,8 @@
           "doc_graph.orphans": "path",
           "doc_graph.reason": "drop",
           "doc_graph.unparsed_doc_formats": "token",
-          "doc_graph.unreachable": "path"
+          "doc_graph.unreachable": "path",
+          "doc_graph.working_notes_docs": "path"
         }
       },
       "used_by": {

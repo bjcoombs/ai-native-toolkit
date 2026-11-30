@@ -674,7 +674,8 @@ def main() -> int:
     staleness_block = analyze_doc_staleness(
         root, doc_to_code_edges=result.doc_to_code_edges,
         extra_exclude_dirs=extra_dirs,
-        extra_exclude_patterns=extra_patterns)
+        extra_exclude_patterns=extra_patterns,
+        working_notes_docs=result.working_notes_docs)
     staleness = {d["path"]: d for d in staleness_block.get("docs", [])}
 
     out = args.out or Path(f"doc-graph-{root.name}.svg")

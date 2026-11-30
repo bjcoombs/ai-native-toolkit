@@ -13,11 +13,15 @@ the mutation offer both read - the contract is here, not duplicated downstream.
 It takes four inputs as parameters (the ranked hot files, the parsed coverage
 report, the hollow-test heuristics, and an optional ``repo_root``, plus an
 optional prebuilt repository ``index``) and returns a plain dict. It imports no
-orchestrator and never raises. Its one file-system probe is the sibling-test
-check in `lib/testing/sibling_tests.py`, run only when ``repo_root`` is passed and a hot
-file lacks a coverage record: one repository index (``build_test_index``, built
-on first use when not passed) plus existence checks for at most ten hot files at a fixed ancestor depth; without
-``repo_root`` it does no file I/O at all.
+orchestrator and never raises. It has two file-system probes, both only when
+``repo_root`` is passed. The test-file check (``_is_test_file``) reads the body of
+each test-named top-ten hot file through ``counts_as_test`` or
+``body_defines_test``, whatever the
+coverage report holds. The sibling-test check in `lib/testing/sibling_tests.py`
+runs when a hot file lacks a coverage record: one repository index
+(``build_test_index``, built on first use when not passed) plus existence checks
+for at most ten hot files at a fixed ancestor depth. Without ``repo_root`` it
+does no file I/O at all.
 
 Signal per file (most to least actionable):
   - ``no_covering_test``      - a coverage report exists and it records this file
@@ -42,39 +46,57 @@ Signal per file (most to least actionable):
                                 filtered out of the output.
 
 Test-file evidence comes from `lib/testing/sibling_tests.has_sibling_test`, the same
-resolver behind the hotspot page's ``Has test file`` row, so the two never
-disagree in one run. That resolver also reads a skill's script as tested when
+resolver behind the hotspot page's ``Has test file`` row, so the two agree in
+one run, with one exception: a test-named source file is never its own test
+here (``self_credit=False``), so one with no real test reads ``Has test file``
+on its page but ``unsupported`` here. That resolver also reads a skill's script as tested when
 a test outside the skill folder names it, by the skill-script-tests check's
 ``tested_elsewhere`` matcher (#1233), so ``tests/test_reposync*.py`` credits
 ``skills/reposync/scripts/reposync.sh`` here as it does there. The evidence is a
 file's existence, so the core never spells it as coverage.
 
+A hot file that is itself a test gives no row (#1782) and stays in the hotspot
+list: nothing tests a test file, so "measure coverage" or "add tests" for it
+cannot be acted on. ``_is_test_file`` decides with
+`lib.skill_script_tests.counts_as_test` (#1781), so a library module named like a
+test that defines none (``lib/testing/test_focus.py``) is source and keeps its
+row; a name only that check does not know is decided by the same body patterns
+(``body_defines_test``) when its suffix has one (``test_utils.ts``,
+``ABTest.py``), else by `sibling_tests.is_test_path` (``FooTest.java``,
+``baz_spec.rb``, anything under ``__tests__/``). Without ``repo_root`` the name alone
+decides, as ``counts_as_test`` does for an unreadable file. The other rows keep
+the risk band their hotspot position gives. A source file is never credited as
+its own test (``self_credit=False``): a test-named helper that defines no test
+needs a real test to read ``sibling_test_only``, else it reads ``unsupported``
+and stays out of the mutation scope.
+
 Mutation scope: `mutation_scope` takes the paths of the entries that carry test
 evidence (``covered_but_hollow``, ``sibling_test_only``). Mutating a file with no
 test yields all survivors and measures the missing test, not an existing one's
 strength, so ``unsupported`` / ``no_covering_test`` / ``unknown_no_coverage``
-entries stay in the table but out of the mutation pass. A hot file that is
-itself a test (`sibling_tests.is_test_path`) keeps its ``sibling_test_only`` row
-but never enters the scope: nothing tests a test file, so mutating it measures
-nothing and would come back as an ``untrusted_hotspot``.
+entries stay in the table but out of the mutation pass. The block holds no test
+file, so the scope needs no test filter of its own.
 
 Honest degradation is the hard contract: ``coverage_data is None`` never yields
 ``covered_clean`` for an untested file and records ``coverage_present: False``.
 A risky file we know nothing about is surfaced, not silently blessed as clean.
 
-Inward-only imports: stdlib and `lib.testing.sibling_tests`; imported by the orchestrator
+Inward-only imports: stdlib, `lib.testing.sibling_tests` and
+`lib.skill_script_tests`; imported by the orchestrator
 (`assess_core.py`), never importing one itself.
 
 Cross-joins four inputs - the hotspot risk band (position in
 `complexity_stats.top_hotspots`), the parsed coverage report, the
 `test_pressure` cheap heuristics, and an optional `repo_root` - into one ranked
-focus list. `compute_test_focus` classifies each top-10 hot file
+focus list. `compute_test_focus` skips a top-10 hot file that is itself a test
+(#1782) and classifies each other
 (`no_covering_test` / `covered_but_hollow` / `covered_clean` /
 `unknown_no_coverage` / `unsupported` / `sibling_test_only`), filters out
 `covered_clean`, and ranks by risk band then signal severity (less tested ranks
 higher: `no_covering_test` > `covered_but_hollow` > `unsupported` >
 `sibling_test_only`). Test-file evidence comes from `sibling_tests.has_sibling_test`,
-so the focus table and the hotspot pages agree. With a `repo_root`, a file with a
+so the focus table and the hotspot pages agree, except that a test-named source
+file is not credited as its own test here. With a `repo_root`, a file with a
 test file but no coverage record - no report at all, or a partial report that
 omits it - is `sibling_test_only` (test file present, coverage unmeasured; never
 a covered bucket); a file with no report and no sibling or parallel-tree test
@@ -82,15 +104,14 @@ file is `unsupported`; both
 carry action `measure_coverage`. A report that records a 0 rate, or omits a file
 with no test file, gives `no_covering_test`. Without `repo_root` a no-report file
 is `unknown_no_coverage`. It never raises and records `coverage_present`. The
-only file I/O is the sibling-test probe (one repository index plus existence
-checks), and only under `repo_root`; the index is built on first use, or passed
+only file I/O is under `repo_root`: the body read of each test-named hot file
+and the sibling-test probe (one repository index plus existence checks); the index is built on first use, or passed
 in as `index` (`assess_core` hands over the one its hotspot pages built); imports no
 orchestrator. This block is the SINGLE source both the report focus table and
 the mutation offer consume. The mutation scope is `mutation_scope(block)`: the
 entries with test evidence (`covered_but_hollow`, `sibling_test_only`) in ranked
-order, minus any hot file that is itself a test (`sibling_tests.is_test_path`),
-so neither a file with no test nor a test file heads the mutation pass and comes
-back as an `untrusted_hotspot` for tests that do not exist, and limited to
+order, so a file with no test never heads the mutation pass and comes back as an
+`untrusted_hotspot` for tests that do not exist, and limited to
 `MUTABLE_SUFFIXES` (the suffixes a mutation tool handles), so a credited `.sh`
 does not push a mutable file out of the capped pass; `assess_core --opt-in-mutation`
 and the SKILL.md Step 2d `jq` both apply it. Add cases in
@@ -101,9 +122,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
+from lib.skill_script_tests import body_defines_test, counts_as_test, is_test_file
 from lib.testing.sibling_tests import (
     TestIndex,
     build_test_index,
@@ -151,10 +173,9 @@ _ACTION_BY_SIGNAL = {
 }
 
 # Signals whose file has test evidence - the only entries a mutation pass can
-# say anything about. Kept in ranked order by `mutation_scope`, which also drops
-# any hot file that is itself a test: it counts as its own test (so it reads
-# ``sibling_test_only``, never ``unsupported``), but no test exercises it, so
-# mutating it measures nothing.
+# say anything about. Kept in ranked order by `mutation_scope`. A hot file that
+# is itself a test never reaches the block (`_is_test_file`), so the scope needs
+# no test filter.
 MUTATION_SCOPE_SIGNALS = frozenset({"covered_but_hollow", "sibling_test_only"})
 # Suffixes some mutation tool in ``lib.test_pressure.mutation`` can mutate
 # (stryker, mutmut, gremlins, cargo-mutants). A credited file in another
@@ -252,6 +273,34 @@ def _hollow_kinds(path: str, cheap_heuristics: dict[str, Any]) -> list[str]:
     return kinds
 
 
+def _is_test_file(path: str, root: Path | None) -> bool:
+    """True when a hot file is itself a test (#1782). A Go ``*_test.go`` file is a
+    test by name: Go builds it only for tests, so ``export_test.go`` with no
+    ``Test`` function is still one. Any other name the skill-script-tests check
+    knows is decided by its ``counts_as_test`` (#1781): any code file under a
+    ``tests``/``test`` folder is a test whatever its name (``tests/helpers.py``, and
+    so also a package named ``test``), elsewhere a test-named file is one only when
+    it defines a test, so a library module such as
+    ``lib/testing/test_focus.py`` is source. Any other name ``is_test_path`` reads
+    as a test (``test_utils.ts``, ``foo_spec.ts``, ``ABTest.py``, a test name under
+    a ``data/`` package, which that check reads as test data) is decided by the
+    same body patterns (``body_defines_test``) when its suffix has one, so a helper
+    that defines no test is source in every language. Spellings with no body
+    pattern (``FooTest.java``, ``baz_spec.rb``) are tests by
+    name, as is any file under ``__tests__/``. Without ``root`` the name decides and nothing is read."""
+    rel = PurePosixPath(path)
+    if rel.name.endswith("_test.go"):
+        return True
+    if is_test_file(rel):
+        return root is None or counts_as_test(root / path, rel)
+    if not is_test_path(path):
+        return False
+    if root is None or "__tests__" in rel.parts[:-1]:
+        return True  # no file to read, or a test folder by convention
+    defines = body_defines_test(root / path, rel)
+    return True if defines is None else defines
+
+
 def _classify(
     path: str,
     coverage_present: bool,
@@ -276,7 +325,8 @@ def _classify(
     def has_test() -> bool:
         return repo_root is not None and bool(
             has_sibling_test(repo_root, path, shared_names,
-                             get_index() if get_index is not None else None))
+                             get_index() if get_index is not None else None,
+                             self_credit=False))
 
     if not coverage_present or coverage_data is None:
         if repo_root is None:
@@ -351,8 +401,8 @@ def compute_test_focus(
         if band is None:
             break  # past the top 10 - no longer a hotspot
         path = _entry_path(item)
-        if path is None:
-            continue
+        if path is None or _is_test_file(path, root):
+            continue  # a test file is no focus target; it keeps its hotspot band
         signal, kinds = _classify(
             path, coverage_present, coverage_data, heuristics,
             root, shared_names, get_index,
@@ -387,7 +437,7 @@ def compute_test_focus(
 def mutation_scope(test_focus: Any) -> list[str]:
     """Paths the bounded mutation pass should mutate, in ranked order: the
     ``test_focus`` entries whose signal is in ``MUTATION_SCOPE_SIGNALS`` (the
-    file has test evidence), minus any path that is itself a test file. Accepts
+    file has test evidence). The block carries no test file. Accepts
     the block dict or its ``entries`` list; anything malformed yields ``[]``.
     Only paths with a :data:`MUTABLE_SUFFIXES` suffix are kept."""
     entries = test_focus.get("entries") if isinstance(test_focus, dict) else test_focus
@@ -397,6 +447,5 @@ def mutation_scope(test_focus: Any) -> list[str]:
         e["path"] for e in entries
         if isinstance(e, dict) and isinstance(e.get("path"), str) and e["path"]
         and e.get("test_signal") in MUTATION_SCOPE_SIGNALS
-        and not is_test_path(e["path"])
         and Path(e["path"]).suffix in MUTABLE_SUFFIXES
     ]

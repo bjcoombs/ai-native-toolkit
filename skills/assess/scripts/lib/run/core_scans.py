@@ -50,6 +50,7 @@ from lib.run.context_blocks import (
     dict_or,
     doc_to_code_edges,
     excluded_generated,
+    working_notes_docs,
 )
 from lib.testing.coverage_report import detect_coverage_report, load_coverage_data
 from lib.run.run_scope import ResolvedScope, Scope
@@ -139,6 +140,7 @@ def doc_staleness(
     return apply_kept_true(analyze_doc_staleness(
         repo_root, doc_to_code_edges=doc_to_code_edges(doc_graph_block),
         extra_exclude_dirs=dirs, extra_exclude_patterns=patterns, scope=scope,
+        working_notes_docs=working_notes_docs(doc_graph_block),
     ), kept_true_or_unknown(repo_root))   # docs CI keeps true read fresh (#852)
 
 

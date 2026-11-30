@@ -192,10 +192,11 @@ class DocGraphResult:
     curated_doc_count: int = 0          # docs in the curated layer (== doc_count)
     raw_source_orphan_rate: float = 0.0  # orphan rate within the raw layer
     raw_source_broken_links: int = 0     # broken links originating in the raw layer
-    # Working-notes exclusion (issue #366): pattern-named notes hung off one or
-    # two index files (plans, session logs, tickets) leave the headline the
-    # same way, named with a file count, with the notes layer's own figures.
+    # Working-notes exclusion (issue #366): pattern-named notes hung off one or two index files
+    # (plans, session logs, tickets) leave the headline the same way, named with a file count, with
+    # the notes layer's own figures; `working_notes_docs` lists them for doc_staleness (#1780).
     excluded_working_notes_trees: list[ExcludedTree] = field(default_factory=list)
+    working_notes_docs: list[str] = field(default_factory=list)
     working_notes_doc_count: int = 0
     working_notes_orphan_rate: float = 0.0
     working_notes_broken_links: int = 0
@@ -270,6 +271,7 @@ class DocGraphResult:
             "working_notes_doc_count": self.working_notes_doc_count,
             "working_notes_orphan_rate": round(self.working_notes_orphan_rate, 3),
             "working_notes_broken_links": self.working_notes_broken_links,
+            "working_notes_docs": self.working_notes_docs,
             "link_only_orphan_rate": round(self.link_only_orphan_rate, 3),
             "link_only_reachability_pct": round(self.link_only_reachability_pct, 3),
             "directory_breakdown": self.directory_breakdown,
@@ -714,12 +716,11 @@ def build_doc_graph(
     # Excluded-layer figures, reported separately so the exclusion stays legible.
     result.curated_doc_count = result.doc_count
     result.unparsed_doc_formats = unparsed
-    (result.excluded_raw_trees, result.raw_source_doc_count,
-     result.raw_source_orphan_rate, result.raw_source_broken_links,
-     ) = _layer_figures(graph, harvest.broken, raw_docs, raw_trees)
-    (result.excluded_working_notes_trees, result.working_notes_doc_count,
-     result.working_notes_orphan_rate, result.working_notes_broken_links,
-     ) = _layer_figures(graph, harvest.broken, notes_docs, notes_trees)
+    (result.excluded_raw_trees, result.raw_source_doc_count, result.raw_source_orphan_rate,
+     result.raw_source_broken_links) = _layer_figures(graph, harvest.broken, raw_docs, raw_trees)
+    (result.excluded_working_notes_trees, result.working_notes_doc_count, result.working_notes_orphan_rate,
+     result.working_notes_broken_links) = _layer_figures(graph, harvest.broken, notes_docs, notes_trees)
+    result.working_notes_docs = sorted(notes_docs)
     return result
 
 
@@ -733,8 +734,7 @@ def _layer_figures(
     orphans = sum(1 for r in layer_docs if in_deg.get(r, 0) == 0)
     return (
         [{"path": t["path"], "file_count": t["file_count"]} for t in trees],
-        n,
-        (orphans / n) if n else 0.0,
+        n, (orphans / n) if n else 0.0,
         sum(1 for b in broken if b.get("from") in layer_docs),
     )
 
