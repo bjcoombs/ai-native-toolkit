@@ -188,7 +188,7 @@ def _subject_label(bar: DriftBar) -> str:
     return f"describes {svg.truncate(bar['subject'], LABEL_CHARS - 10 - len(more), keep_tail=True)}{more}"
 
 
-def set_apart(block: Mapping[str, Any]) -> int:
+def notes_set_apart(block: Mapping[str, Any]) -> int:
     """The docs under the doc graph's working-notes trees the scan left out (#1780), 0 on
     a block written before the count."""
     association = block.get("association")
@@ -266,7 +266,7 @@ def render_drift(block: Mapping[str, Any]) -> str:
          "Keeping pace with its code"),
     ])
     body += key
-    caption = drift_caption(baseline, set_apart(block))
+    caption = drift_caption(baseline, notes_set_apart(block))
     y = _caption(body, caption, width, y + 8 + key_h)
     return svg.document(width, y + PAD, HEADINGS[DRIFT_FILE], f"{drift_in_place(block)} {caption}",
                         body, scope=SCOPES["doc-drift"], style=_style())
@@ -293,7 +293,7 @@ def _drift(ctx: Mapping[str, Any]) -> AssessDiagram:
     else:
         baseline = len(block.get("docs") or []) - len(mapped_docs(block))
         entry["in_place"] = drift_in_place(block)
-        entry["caption"] = drift_caption(baseline, set_apart(block))
+        entry["caption"] = drift_caption(baseline, notes_set_apart(block))
         entry["svg"] = render_drift(block)
     return entry
 
