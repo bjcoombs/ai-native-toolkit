@@ -58,6 +58,20 @@ def test_unfinalized_hotspot_page_uses_neutral_pointer_not_placeholder(tmp_path:
         assert marker not in page
 
 
+def _background_history(repo: Path, commit) -> None:
+    """30 small doc commits from 90 to 61 days ago, before any other commit.
+
+    Takes the walk past the accretion ratchet's short-history minimums (30 days
+    and 30 commits, #1758) so the scan reads reliable and its finding is ranked.
+    A markdown file is never flagged as accretion.
+    """
+    log = repo / "docs" / "log.md"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    for i in range(30):
+        log.write_text(f"entry {i}\n", encoding="utf-8")
+        commit(f"log {i}", days_ago=90 - i)
+
+
 def test_hotspot_page_carries_growth_profile_when_file_accretes(git_repo) -> None:
     """A top-hotspot file that the accretion scan flags (monotonic growth, low
     deletion across several commits) gets the growth-profile line wired into its
@@ -65,6 +79,7 @@ def test_hotspot_page_carries_growth_profile_when_file_accretes(git_repo) -> Non
     from lib.report.wiki_writer import slug_for_path
 
     repo, commit = git_repo
+    _background_history(repo, commit)
     src = repo / "src"
     src.mkdir()
     grower = src / "grower.go"

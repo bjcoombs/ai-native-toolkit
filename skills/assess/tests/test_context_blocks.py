@@ -238,6 +238,20 @@ def test_coverage_report_block_absent_shape(tmp_path: Path) -> None:
 # Accretion ratchet block (files that only ever grow)
 # --------------------------------------------------------------------------
 
+def _background_history(repo: Path, commit) -> None:
+    """30 small doc commits from 90 to 61 days ago, before any other commit.
+
+    Takes the walk past the accretion ratchet's short-history minimums (30 days
+    and 30 commits, #1758) so the scan reads reliable and its finding is ranked.
+    A markdown file is never flagged as accretion.
+    """
+    log = repo / "docs" / "log.md"
+    log.parent.mkdir(parents=True, exist_ok=True)
+    for i in range(30):
+        log.write_text(f"entry {i}\n", encoding="utf-8")
+        commit(f"log {i}", days_ago=90 - i)
+
+
 def _accreting_history(repo: Path, commit, rel_path: str, *, commits: int = 5) -> None:
     """Grow ``rel_path`` monotonically across ``commits`` commits, never deleting.
 
@@ -359,6 +373,7 @@ def test_accretion_skips_documentation_and_archive_paths_excluded_end_to_end(git
     repo, commit = git_repo
     assess_dir = repo / ".assess"
     assess_dir.mkdir()
+    _background_history(repo, commit)
     _accreting_history(repo, commit, "notes/PLAN.md")
     _accreting_history(repo, commit, "src/big.py")
     _accreting_history(repo, commit, "tools/archive/legacy.py")

@@ -34,7 +34,12 @@ each historical path folds into its current path through the shared rename map
 addition with no history before it (#1776). When rename history cannot be read
 the walk falls back to ``--no-renames``, where a rename nets the old path to zero
 and leaves the new path a single all-additions commit, and the scan reads
-``reliable: False`` with the reason ``rename history unreadable``. A walk with
+``reliable: False`` with the reason ``rename history unreadable``. A history
+that spans fewer than ``MIN_HISTORY_DAYS`` days or holds fewer than
+``MIN_HISTORY_COMMITS`` non-merge commits reads ``reliable: False`` with the
+reason ``short_history: <commits> over <days>, ...`` (#1758; both minimums
+uncalibrated), since a few snapshots that touch the same files pass the
+degenerate check. A walk with
 rename detection that times out on every attempt is read again without it,
 with the reason ``rename detection unavailable: <the git failure>``. A rename
 whose old name is reused later is left out of the map; the walk splits that
@@ -69,7 +74,8 @@ multi-commit gate drops single-touch files; binary files (numstat
 `.rst`, `.adoc`; not `.txt`, which covers `CMakeLists.txt` and `requirements.txt`) are never
 flagged, since an appended-to document carries no change risk. Compensates the *Accretion* contributor tendency named in the
 repo goal statement. Degrades to `available: False` on git failure and
-`reliable: False` on degenerate history (same verdict as `git_churn`); a git
+`reliable: False` on degenerate history (same verdict as `git_churn`) and on a
+history under 30 days or 30 commits (`short_history`, #1758); a git
 call that times out or cannot start is retried once, then degrades with a reason
 naming it (`GitUnavailable`), so load never reads as an empty history. Reuses
 `git_churn`'s `GIT_TIMEOUT_SECONDS` and `churn_is_degenerate`; imports no
@@ -124,6 +130,16 @@ DOC_SUFFIXES = frozenset({".md", ".markdown", ".mdx", ".rst", ".adoc"})
 # Average days per month for the time-span readout (Gregorian mean).
 DAYS_PER_MONTH = 30.44
 
+# A history shorter than either minimum reads ``reliable: False`` with the
+# ``short_history`` reason (#1758): a few release snapshots over a few days touch
+# the same files in every commit, so they pass ``churn_is_degenerate``, yet every
+# file only extended between snapshots reads as a ratchet. A span alone or a count
+# alone still passes a long series of bundled snapshots, so both are required.
+# Neither value is calibrated; the reason says so.
+MIN_HISTORY_DAYS = 30
+MIN_HISTORY_COMMITS = 30
+SHORT_HISTORY = "short_history"
+
 # A git call that times out or cannot start is made again before the scan
 # degrades: a loaded machine, not the repository, caused the failure (#1686).
 GIT_ATTEMPTS = 2
@@ -166,7 +182,9 @@ class AccretionScan:
     ``available`` is False when the directory is not a git repo or git is
     unreachable. ``reliable`` is False on degenerate history (shallow clone,
     squashed import) where the per-file commit distribution carries no signal -
-    same verdict definition as every other churn consumer. ``files`` holds the
+    same verdict definition as every other churn consumer - on a rename fallback,
+    and on a short history (``short_history``, #1758); ``reason`` names the cause
+    except on degenerate history. ``files`` holds the
     flagged ``AccretionFile`` records, sorted by net additions descending.
     """
 
@@ -270,7 +288,17 @@ def _numstat_rows(body: str) -> list[tuple[int, int, str, str]]:
 def _accumulate_history(
     repo_top: str, renames: Mapping[str, str] | None = None,
 ) -> dict[str, _FileHistory]:
+    """Per-file growth from :func:`_read_history`, without the commit times."""
+    return _read_history(repo_top, renames)[0]
+
+
+def _read_history(
+    repo_top: str, renames: Mapping[str, str] | None = None,
+) -> tuple[dict[str, _FileHistory], list[int]]:
     """Walk the full numstat history and accumulate per-file growth.
+
+    Returns the per-file histories and the author time of every non-merge commit
+    walked, sorted, which the short-history check reads (#1758).
 
     Returns ``{repo-relative-path: _FileHistory}``. Each commit contributes its
     author time (``%at``) plus the numstat rows that follow it. The history is
@@ -296,7 +324,7 @@ def _accumulate_history(
     ]
     raw = _run_git(cmd)
     if raw is None:
-        return {}
+        return {}, []
     current = renames or {}
 
     # Parse into (author_time, sha, [(added, removed, path), ...]) per commit,
@@ -353,7 +381,36 @@ def _accumulate_history(
                 hist.first_time = author_time
             hist.last_time = author_time
             hist.net_sequence.append(hist.additions - hist.deletions)
-    return histories
+    return histories, [c[0] for c in commits]
+
+
+def history_caveat(reason: str) -> str:
+    """The hotspot page's disclaimer for an unreliable scan, from the scan's reason.
+
+    A ``short_history`` reason reads "history too short to judge - <detail>";
+    any other reason reads "history may be incomplete - <reason>", and an empty
+    one (degenerate history) names a shallow or squashed repo (#1871, #1758).
+    """
+    code, _, detail = reason.partition(": ")
+    if code == SHORT_HISTORY and detail:
+        return f"history too short to judge - {detail}"
+    return f"history may be incomplete - {reason or 'shallow/squashed repo'}"
+
+
+def _short_history_reason(times: list[int]) -> str:
+    """The ``short_history`` reason when the walk is under either minimum, else "".
+
+    ``times`` is the sorted author time of every non-merge commit walked.
+    """
+    days = (times[-1] - times[0]) / 86400 if times else 0.0
+    if days >= MIN_HISTORY_DAYS and len(times) >= MIN_HISTORY_COMMITS:
+        return ""
+    whole = int(days)
+    return (
+        f"{SHORT_HISTORY}: {len(times)} commit{'s' if len(times) != 1 else ''} over "
+        f"{whole} day{'s' if whole != 1 else ''}, under the {MIN_HISTORY_COMMITS} commits "
+        f"and {MIN_HISTORY_DAYS} days a reliable reading needs; both minimums are uncalibrated"
+    )
 
 
 def _is_monotonic_nondecreasing(sequence: list[int]) -> bool:
@@ -419,7 +476,7 @@ def scan_accretion_ratchet(
 
     Returns an :class:`AccretionScan`. ``available`` is False when ``repo_root``
     is not inside a git repo or git is unreachable; ``reliable`` is False on
-    degenerate history. Flagged files are sorted by net additions descending,
+    degenerate or short history. Flagged files are sorted by net additions descending,
     then by path for a stable tie-break. ``rename_map`` is the run's shared
     :class:`RenameMap`; without one the scan builds its own.
     """
@@ -432,7 +489,7 @@ def scan_accretion_ratchet(
             rename_map = build_rename_map(Path(repo_top), top=repo_top)
         reason = "" if rename_map.complete else "rename history unreadable"
         try:
-            histories = _accumulate_history(
+            histories, times = _read_history(
                 repo_top, rename_map.paths if rename_map.complete else None,
             )
         except GitUnavailable as exc:
@@ -440,7 +497,7 @@ def scan_accretion_ratchet(
                 raise
             # Rename detection is the walk's extra cost: on a repository where
             # it cannot finish, read without it rather than report nothing.
-            histories = _accumulate_history(repo_top, None)
+            histories, times = _read_history(repo_top, None)
             reason = f"rename detection unavailable: {exc}"
         if not histories:
             return AccretionScan(available=False, reason="no commit history")
@@ -456,6 +513,13 @@ def scan_accretion_ratchet(
         # the full one.
         if reason:
             reliable = False
+        # A short history passes the degenerate check yet carries too few
+        # snapshots to tell a ratchet from ordinary early growth (#1758). A
+        # rename fallback reason, already set, keeps its place.
+        short = _short_history_reason(times)
+        if short:
+            reliable = False
+            reason = reason or short
 
         files: list[AccretionFile] = []
         for path, hist in histories.items():
@@ -502,7 +566,10 @@ def main() -> int:
     if not scan.available:
         print(f"unavailable: {scan.reason}")
         return 1
-    reliability = "reliable" if scan.reliable else "UNRELIABLE (degenerate history)"
+    reliability = (
+        "reliable" if scan.reliable
+        else f"UNRELIABLE ({scan.reason or 'degenerate history'})"
+    )
     print(
         f"scanned in {elapsed:.2f}s  threshold={scan.deletion_fraction_threshold} "
         f"deletion-fraction  {reliability}"

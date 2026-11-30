@@ -755,14 +755,17 @@ def _accretion_ratchet_finding(run_context: JsonDict) -> list[str]:
     """Derive the accretion_ratchet finding paths from the run-context block.
 
     Reads ``run_context["accretion_ratchet"]``; returns an empty list when the
-    block is absent, unavailable, or carries no flagged files - so the finding
-    degrades to silent rather than manufacturing paths. The returned list is
+    block is absent, unavailable, reads ``reliable: false`` (degenerate or short
+    history, or a rename fallback: no attention rows and no Top 3 action, #1758)
+    or carries no flagged files - so the finding degrades to silent rather than
+    manufacturing paths. The hotspot pages still show each file's growth line,
+    disclaimed with the scan's reason. The returned list is
     sorted by net additions descending (worst first), then by path for a stable
     tie-break, matching the serialization order in the block. Determinism is
     non-negotiable: no set iteration, no dict-order dependency.
     """
     block = run_context.get("accretion_ratchet") or {}
-    if not block.get("available"):
+    if not block.get("available") or block.get("reliable") is False:
         return []
     files = block.get("files") or []
     if not files:
