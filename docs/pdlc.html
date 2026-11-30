@@ -968,7 +968,9 @@ function paths(){
                   : {gate:(g.tests + g.lint)/2, you:(g.secret + g.read)/2, cust:(g.secret + g.read)/2};
   const text = wide ? {gate:'a gate sends it back', you:'you find it and send it back', cust:'customers send it back: the longest way round'}
                     : {gate:'gate', you:'through you', cust:'from customers'};
-  for (const p in at) if (live[p]) words(text[p], at[p], geo.lane[p] - (wide ? 13 : 0), colours[STYLE[p].c]);
+  // on a wide screen each label sits just above its path, except the gates' one: it sits just below, clear of the
+  // dashed drops from each gate that is in
+  for (const p in at) if (live[p]) words(text[p], at[p], geo.lane[p] + (wide ? (p === 'gate' ? 13 : -13) : 0), colours[STYLE[p].c]);
 }
 // a gate that is in is a closed bar across the line; one that is out is two open posts with nothing between
 function station(a, on, held, colour){
@@ -983,8 +985,9 @@ function station(a, on, held, colour){
     ctx.setLineDash([]);
   }
   if (wide && colour !== colours.judge){
-    ctx.fillStyle = on ? colours.ink : colours.soft; ctx.font = `${on ? 700 : 400} 10px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(on ? 'on' : 'off', ...xy(a, 26));
+    // beside the station, not under it: a loop path can run straight down from the station's centre
+    ctx.fillStyle = on ? colours.ink : colours.soft; ctx.font = `${on ? 700 : 400} 10px "Atkinson Hyperlegible",system-ui`; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(on ? 'on' : 'off', ...xy(a + 6, 25));
   }
 }
 // moving work trails behind it, longer the faster the line runs
