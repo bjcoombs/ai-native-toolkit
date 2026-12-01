@@ -316,8 +316,6 @@ No structural notes, 0 safe zones.
 
 _No cross-practice findings surfaced - no path crossed an axis boundary._
 
-**Opposite rules in instruction files:** none among 0 rules with a code span in 1 file that load together. Rules that disagree in other words, rules with no code span, and documents that disagree with the code need `/doc-contradictions`.
-
 ## Changes Since Last Run
 
 _No prior run to compare against - this is the first recorded snapshot._

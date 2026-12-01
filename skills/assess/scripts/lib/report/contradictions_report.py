@@ -1,7 +1,8 @@
 """The report line the ``instruction_contradictions`` block gives (#1895, part of #1850).
 
 ``contradictions_line(block)`` returns one line for an available block, ``""`` for an
-unavailable or absent one. With pairs it names each pair (up to ``SHOWN``, then how many
+unavailable or absent one, and for one that compared nothing (no file read or no rule
+tagged), so an empty run never reads as "none found". With pairs it names each pair (up to ``SHOWN``, then how many
 more) as the subject and both sides as ``path:line``; with none it says how many rules in
 how many files were compared. Either way it names ``/doc-contradictions`` as the pass for
 what this one cannot see: paraphrase, rules with no code span, and a document against the
@@ -29,8 +30,10 @@ def contradictions_line(block: Any) -> str:
              and isinstance(p.get("a"), dict) and isinstance(p.get("b"), dict)]
     total = block.get("pairs_total")
     total = total if isinstance(total, int) and total >= len(pairs) else len(pairs)
+    rules, files = block.get("rules_tagged", 0), block.get("files_considered", 0)
+    if not pairs and (not rules or not files):
+        return ""  # nothing was compared, so "none" would misread an empty run
     if not pairs:
-        rules, files = block.get("rules_tagged", 0), block.get("files_considered", 0)
         return (f"**Opposite rules in instruction files:** none among {rules} "
                 f"{'rule' if rules == 1 else 'rules'} with a code span in {files} "
                 f"{'file' if files == 1 else 'files'} that load together. {BACKSTOP_NOTE}")

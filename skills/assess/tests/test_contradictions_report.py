@@ -25,6 +25,11 @@ def test_an_absent_or_unavailable_block_gives_no_line(block: object) -> None:
     assert contradictions_line(block) == ""
 
 
+@pytest.mark.parametrize(("rules", "files"), [(0, 0), (0, 3), (2, 0)])
+def test_a_run_that_compared_nothing_gives_no_line(rules: int, files: int) -> None:
+    assert contradictions_line({**_block([]), "rules_tagged": rules, "files_considered": files}) == ""
+
+
 def test_no_pairs_says_what_was_compared_and_names_the_backstop() -> None:
     line = contradictions_line(_block([]))
     assert "none among 4 rules with a code span in 2 files" in line
