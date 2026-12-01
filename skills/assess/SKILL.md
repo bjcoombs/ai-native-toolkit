@@ -307,7 +307,7 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/doc-graph-svg.py" "$REPO_ROOT" -o "$REPO_ROO
 # diff, wiki files, run-context.json)
 # On a headless/CI run (as in Phase 1), append `--non-interactive` so every consent offer records as skipped; a normal interactive /assess omits the flag.
 <!-- chat-replace:uv-core -->
-uv run "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
+uv run --with "ctok==1.4.0; python_version >= '3.12'" "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
 # Then render the instruction-file map from run-context.json (a proxy, holds no Step): references/instruction-map.md (relative to this skill dir)
 ```
 
@@ -376,7 +376,7 @@ REOFFER_MUT=$(jq -r '.reoffer_mutation // false' "$REPO_ROOT/.assess/run-context
 ```bash
 # 1. Re-run the test-pressure scan with the bounded mutation pass enabled
 <!-- chat-replace:uv-core-mutation -->
-uv run "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT" --opt-in-mutation  # plus the run's --profile NAME or --levels FILE and every --pack FILE, if it had them
+uv run --with "ctok==1.4.0; python_version >= '3.12'" "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT" --opt-in-mutation  # plus the run's --profile NAME or --levels FILE and every --pack FILE, if it had them
 
 # 2. Regenerate the heatmap with the survivor overlay so covered-but-unpinned
 #    files get hatched and stop reading as safe green

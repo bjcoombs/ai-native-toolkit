@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import math
+import re
 import sys
 import types
 from collections.abc import Iterator
@@ -71,7 +72,8 @@ def test_regex_missing_inside_ctok_falls_back_without_raising(monkeypatch: pytes
         raise ModuleNotFoundError("No module named 'regex'", name="regex")
 
     monkeypatch.setattr(tc.importlib, "import_module", _broken_import)
-    assert count_tokens("abcdefgh") == {"tokens": 2, "family": ESTIMATE_FAMILY}
+    # ctok is installed but cannot load: the family records it, unlike an absent ctok.
+    assert count_tokens("abcdefgh") == {"tokens": 2, "family": f"{ESTIMATE_FAMILY}:ctok_import_error"}
 
 
 @pytest.mark.parametrize("error", [TypeError, ValueError, KeyError, RuntimeError])
@@ -82,7 +84,7 @@ def test_ctok_raising_at_count_time_falls_back(monkeypatch: pytest.MonkeyPatch, 
         raise error("ctok failed")
 
     monkeypatch.setattr(sys.modules["ctok"], "token_count", _raises)
-    assert count_tokens("abcd") == {"tokens": 1, "family": ESTIMATE_FAMILY}
+    assert count_tokens("abcd") == {"tokens": 1, "family": f"{ESTIMATE_FAMILY}:ctok_count_error"}
 
 
 def test_ctok_failing_to_load_its_vocabulary_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -90,7 +92,7 @@ def test_ctok_failing_to_load_its_vocabulary_falls_back(monkeypatch: pytest.Monk
         raise OSError("vocabulary file missing")
 
     monkeypatch.setattr(tc.importlib, "import_module", _broken_import)
-    assert count_tokens("abcd") == {"tokens": 1, "family": ESTIMATE_FAMILY}
+    assert count_tokens("abcd") == {"tokens": 1, "family": f"{ESTIMATE_FAMILY}:ctok_import_error"}
 
 
 def test_ctok_lookup_runs_once_per_process(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -107,8 +109,47 @@ def test_ctok_lookup_runs_once_per_process(monkeypatch: pytest.MonkeyPatch) -> N
 
 
 def test_ctok_without_token_count_falls_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A ctok whose API moved (#1910): the family names it rather than falling back silently.
     monkeypatch.setitem(sys.modules, "ctok", types.ModuleType("ctok"))
-    assert count_tokens("abcd") == {"tokens": 1, "family": ESTIMATE_FAMILY}
+    assert count_tokens("abcd") == {"tokens": 1, "family": f"{ESTIMATE_FAMILY}:ctok_api_missing"}
+
+
+def test_ctok_rejecting_the_call_signature_names_the_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A signature change (the family argument dropped) raises TypeError at the call.
+    fake = types.ModuleType("ctok")
+    fake.token_count = lambda text: len(text)  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "ctok", fake)
+    assert count_tokens("abcd") == {"tokens": 1, "family": f"{ESTIMATE_FAMILY}:ctok_count_error"}
+
+
+@pytest.mark.parametrize("family", [
+    f"{ESTIMATE_FAMILY}:ctok_import_error", f"{ESTIMATE_FAMILY}:ctok_api_missing",
+    f"{ESTIMATE_FAMILY}:ctok_count_error",
+])
+def test_failure_families_survive_counts_only(family: str) -> None:
+    # token_family is a counts-only ``token``: a family the slug rule drops would hide the failure.
+    from lib.counts_only.counts_only_rules import TOKEN_RE
+    assert TOKEN_RE.match(family)
+
+
+def test_empty_text_carries_the_failure_family(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "ctok", types.ModuleType("ctok"))
+    assert count_tokens("") == {"tokens": 0, "family": f"{ESTIMATE_FAMILY}:ctok_api_missing"}
+
+
+def test_ctok_requirement_pins_an_exact_version_for_its_python_floor() -> None:
+    # ctok needs Python 3.12; the marker keeps a 3.11 core run resolvable (it reads the estimate).
+    assert re.fullmatch(r"ctok==\d+\.\d+\.\d+; python_version >= '3\.12'", tc.CTOK_REQUIREMENT)
+
+
+@pytest.mark.parametrize("marker", ["uv-core", "uv-core-mutation"])
+def test_skill_core_runs_declare_ctok(marker: str) -> None:
+    # The map's readings are taken by assess_core.py; the /assess core runs opt in to ctok with
+    # ``--with`` so the Assess Gate action and other core callers do not download it (#1910).
+    lines = (Path(tc.__file__).resolve().parents[3] / "SKILL.md").read_text(encoding="utf-8").splitlines()
+    command = lines[lines.index(f"<!-- chat-replace:{marker} -->") + 1]
+    assert command.startswith(f'uv run --with "{tc.CTOK_REQUIREMENT}" ')
+    assert "scripts/assess_core.py" in command
 
 
 @pytest.mark.parametrize("present", [True, False])

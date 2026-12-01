@@ -31,8 +31,8 @@ memory files, their imports and the root rules with no ``paths``), the Codex roo
 agents, references, path-scoped rules and nested files, is ``on_demand``.
 
 **Readings per file.** ``tokens`` and ``token_family`` from ``token_counter.count_tokens``
-(ctok when it imports, else the 4-characters estimate: a missing ctok changes the family,
-never the block). ``ratios`` and ``sections`` (``heading``, ``start_line``, ``ratios``) from
+(ctok when it imports, else the 4-characters estimate: a missing or failing ctok changes the
+family, never the block; the /assess skill's core runs declare ctok, #1910). ``ratios`` and ``sections`` (``heading``, ``start_line``, ``ratios``) from
 ``instruction_complexity.file_complexity``, keeping ``MAP_RATIO_FIELDS``. ``commits`` from
 ``git_churn.pick_churn_window`` over the listed files, as the code heatmap's hotspot view
 reads it; ``churn_window`` names the window chosen (``"last 12mo"`` ... ``"all-time"``), and
