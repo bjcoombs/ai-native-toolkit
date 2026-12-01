@@ -11,7 +11,8 @@ numpy and squarify:
   ramp (``BAND_COLOURS``; ``band_of``). A file with no units has a ``null`` share and is drawn
   ``NULL_GREY``, outside the ramp, never as band 0.
 - **Saturation** is the file's ``commits`` in ``churn_window``: the renderer blends the band
-  colour toward grey as the code heatmap does (``treemap_render.blend_to_grey``).
+  colour toward grey as the code heatmap does (``treemap_render.blend_to_grey``), with a floor
+  so a file with no recent commits keeps its band hue.
 - **Markers.** A file loaded every session (``load == "always"``) carries a blue inner border;
   a file with any ``disclosure_breaks`` carries a dark corner triangle. Each is a shape, so it
   reads without colour.
@@ -218,7 +219,7 @@ def render_svg(placed: Sequence[Placed], block: InstructionMapBlock) -> str:
     total = sum(f["tokens"] for f in files)
     head = [
         text(_PAD, 26, TITLE, size=17, cls="fg", weight="bold"),
-        text(_PAD, 48, f"{len(files)} instruction files, {total:,} tokens "
+        text(_PAD, 48, f"{len(files)} instruction {'file' if len(files) == 1 else 'files'}, {total:,} tokens "
              f"({block['token_family']})", size=12, cls="muted"),
     ]
     body = [*head]

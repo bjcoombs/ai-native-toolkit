@@ -255,3 +255,19 @@ def test_the_map_renders_every_skill_of_this_repository(script: types.ModuleType
     blocks = _blocks((tmp_path / "instruction-map.svg").read_text(encoding="utf-8"))
     skills = {p.relative_to(TOOLKIT_ROOT).as_posix() for p in (TOOLKIT_ROOT / "skills").glob("*/SKILL.md")}
     assert skills and skills <= set(blocks)
+
+
+def test_zero_commits_keeps_the_band_hue_and_one_file_reads_singular(
+        script: types.ModuleType, tmp_path: Path) -> None:
+    files = [_file("a.md", 50, 0.5), _file("b.md", 50, 0.5)]
+    files[0]["commits"], files[1]["commits"] = 0, 4
+    fills = script.fills(files)
+    assert fills["a.md"] != fills["b.md"]
+    r, g, b = (int(fills["a.md"][i:i + 2], 16) for i in (1, 3, 5))
+    assert max(r, g, b) - min(r, g, b) > 20  # still a hue, not the churn grey
+    ctx = tmp_path / "run-context.json"
+    ctx.write_text(json.dumps({"instruction_map": {
+        "available": True, "proxy": True, "token_family": "estimate_chars_4",
+        "churn_window": "last 12mo", "files": files[:1]}}), encoding="utf-8")
+    assert script.main([str(ctx)]) == 0
+    assert "1 instruction file," in (tmp_path / "instruction-map.svg").read_text(encoding="utf-8")

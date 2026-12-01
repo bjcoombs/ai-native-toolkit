@@ -16,7 +16,8 @@ code heatmap scores Markdown as zero; this map draws instruction files as the co
   - **Hue** = ``conditional_share`` in the OrRd bands of ``lib.instructions.instruction_map_view``
     (grey for a file with no instruction units).
   - **Saturation** = recent commits, blended toward grey as the code heatmap does
-    (``treemap_render.blend_to_grey`` over an ``adaptive_cap``).
+    (``treemap_render.blend_to_grey`` over an ``adaptive_cap``), floored at ``CHURN_FLOOR`` so a
+    file with no commits in the window keeps its band hue.
   - **Markers** = a blue border on a file loaded every session, a dark corner on a file that
     breaks a skill disclosure rule.
 
@@ -54,6 +55,7 @@ from lib.instructions.instruction_map_view import (
 )
 from lib.run_context_types_instruction_map import InstructionMapBlock, InstructionMapFile
 
+CHURN_FLOOR = 0.35  # the share of the band colour kept at zero commits
 _ROOT = Path("repo")  # a virtual root: build_tree groups the repo-relative paths under it
 
 
@@ -75,7 +77,10 @@ def fills(files: Sequence[InstructionMapFile]) -> dict[str, str]:
             continue
         base = _rgb(BAND_COLOURS[band])
         commits = f["commits"]
-        colour = base if commits is None else blend_to_grey(base, commits / cap)
+        # Floored, unlike the code heatmap: hue is this map's main reading, so a file with no
+        # commits in the window keeps a readable band rather than turning plain grey.
+        colour = (base if commits is None
+                  else blend_to_grey(base, CHURN_FLOOR + (1 - CHURN_FLOOR) * commits / cap))
         out[f["path"]] = rgba_to_hex(colour)
     return out
 
@@ -92,7 +97,7 @@ def place(files: Sequence[InstructionMapFile]) -> list[Placed]:
     rects: list[Rect] = []
     layout(tree, 0.0, MAP_TOP, W, MAP_H, rects)
     return [Placed(x, y, w, h, by_path[node.rel_path], fill[node.rel_path])
-            for x, y, w, h, node in rects]
+            for x, y, w, h, node in rects if node.rel_path in by_path]
 
 
 def _block(run_context: Path) -> InstructionMapBlock | None:

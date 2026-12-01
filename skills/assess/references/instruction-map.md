@@ -6,7 +6,7 @@ The code heatmap scores Markdown as zero, so a 20,000-token `SKILL.md` looks as 
 |---|---|
 | Size | `tokens`; the legend names the counter (`token_family`: ctok's family when it is installed, else `estimate_chars_4`) |
 | Hue | `conditional_share`, the share of instruction units with `if`, `when` or `unless`, in five OrRd bands (`<5%`, `5-15%`, `15-25%`, `25-40%`, `40%+`); grey for a file with no instruction units |
-| Saturation | commits in the block's `churn_window`, blended toward grey as the code heatmap does |
+| Saturation | commits in the block's `churn_window`, blended toward grey as the code heatmap does, but floored so a file with no recent commits keeps its band hue |
 | Blue border | loaded every session (`load: always`) |
 | Dark corner | breaks a skill disclosure rule (`disclosure_breaks`) |
 
