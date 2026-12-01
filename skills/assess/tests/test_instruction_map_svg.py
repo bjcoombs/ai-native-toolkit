@@ -297,3 +297,20 @@ def test_a_mirror_is_named_in_the_title_and_data() -> None:
     assert view.block_values(f)["mirrors"] == "CLAUDE.md"  # type: ignore[arg-type]
     f["mirrors"] = []
     assert view.block_values(f)["mirrors"] is None  # type: ignore[arg-type]
+
+
+def test_the_too_small_line_fits_the_width_and_counts_the_rest() -> None:
+    files = [_file(f".cursor/rules/backend-conventions-{i}.mdc", 1, 0.0) for i in range(6)]
+    for f in files:
+        f["load"] = "always"
+    placed = [view.Placed(16, 64, 0.3, 500, f, view.BAND_COLOURS[0]) for f in files]  # type: ignore[arg-type]
+    line = view._unmarked(placed)
+    assert line is not None and len(line) * 6.6 <= view.W - 32
+    shown = line.count(".mdc")
+    assert 1 <= shown < 6 and line.endswith(f"and {6 - shown} more")
+    one = view._unmarked(placed[:1] + [view.Placed(16, 64, 0.3, 500, {**files[0], "path": "x/" * 80 + "AGENTS.md"},  # type: ignore[arg-type,dict-item]
+                                                   view.BAND_COLOURS[0])])
+    assert one is not None and len(one) * 6.6 <= view.W - 32 and one.endswith("and 1 more")
+    long = view._unmarked([view.Placed(16, 64, 0.3, 500, {**files[0], "path": "x/" * 80 + "AGENTS.md"},  # type: ignore[arg-type,dict-item]
+                                       view.BAND_COLOURS[0])])
+    assert long is not None and len(long) * 6.6 <= view.W - 32 and long.endswith("x/AGENTS.md")

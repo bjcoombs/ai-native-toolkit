@@ -59,6 +59,7 @@ NULL_GREY: Final = "#8c8c8c"  # no instruction units: outside the ramp and the c
 ALWAYS_RING: Final = "#0072B2"  # Okabe-Ito blue
 BREAK_MARK: Final = "#1a1a1a"
 WIDE_BAND_SHARE: Final = 0.8
+_CHAR_W: Final = 6.6  # a 12px legend character's width, to fit a line to the canvas
 RING_MIN: Final = 4.0  # a block this size or under is named in the legend, not bordered
 
 W: Final = 720.0
@@ -167,9 +168,16 @@ def _unmarked(placed: Sequence[Placed]) -> str | None:
                    if p.file["load"] == "always" and not _ring_fits(p))
     if not paths:
         return None
-    shown, rest = paths[:4], len(paths) - 4
-    tail = f" and {rest} more" if rest > 0 else ""
-    return "Loaded every session, too small to show the border: " + ", ".join(shown) + tail
+    lead = "Loaded every session, too small to show the border: "
+    room = int((W - 2 * _PAD) / _CHAR_W)
+    for shown in range(len(paths), 0, -1):
+        rest = len(paths) - shown
+        tail = f" and {rest} more" if rest else ""
+        line = lead + ", ".join(paths[:shown]) + tail
+        if len(line) <= room:
+            return line
+    keep = max(1, room - len(lead) - len(tail) - 1)  # one path that alone overflows: cut its start
+    return lead + "…" + paths[0][-keep:] + tail
 
 
 def _block(p: Placed, churn_window: str | None) -> list[str]:

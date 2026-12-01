@@ -304,3 +304,13 @@ def test_a_claude_md_that_differs_from_agents_md_is_listed_apart(repo: Path) -> 
     _mirror_repo(repo, "# Pkg\n\nRun the pkg tests.\n", "# Pkg\n\nRun the pkg linter.\n")
     files = {f["path"]: f for f in scan_instruction_map(repo)["files"]}
     assert files["pkg/CLAUDE.md"]["mirrors"] == [] and files["pkg/AGENTS.md"]["mirrors"] == []
+
+
+def test_an_import_without_a_markdown_suffix_stays(repo: Path) -> None:
+    """The prose filter is for references; Claude Code loads any file the root imports."""
+    (repo / "CLAUDE.md").write_text(ROOT + "@docs/conventions.txt\n", encoding="utf-8")
+    (repo / "docs" / "conventions.txt").write_text("Use tabs.\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "import")
+    files = {f["path"]: f for f in scan_instruction_map(repo)["files"]}
+    assert files["docs/conventions.txt"]["load"] == "always"

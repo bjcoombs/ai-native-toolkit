@@ -10,7 +10,7 @@ The code heatmap scores Markdown as zero, so a 20,000-token `SKILL.md` looks as 
 | Blue border | loaded every session (`load: always`); a block 4px or under on a side has no room for it, so the legend names those files instead |
 | Dark corner | breaks a skill disclosure rule (`disclosure_breaks`) |
 
-**Which files.** Instruction and rules files found by discovery, the files the root `CLAUDE.md` imports, skills, agents and the `references/` files each skill names, in prose formats only: a JSON schema or YAML data file under `references/` is left out. A `CLAUDE.md` that mirrors the `AGENTS.md` in its folder (a symlink, or a copy with the same lines below the header) is listed once, under the `AGENTS.md`, and its tooltip and `data-mirrors` name the mirror.
+**Which files.** Instruction and rules files found by discovery, the files the root `CLAUDE.md` imports, skills, agents and the `references/` files each skill names, with references in prose formats only: a JSON schema or YAML data file under `references/` is left out, while an import loads whatever its name and stays. A `CLAUDE.md` that mirrors the `AGENTS.md` in its folder (a symlink, or a copy with the same lines below the header) is listed once, under the `AGENTS.md`, and its tooltip and `data-mirrors` name the mirror.
 
 **A proxy, not a grade.** The ratios read instruction shape, not quality: a high conditional share says a file branches often, not that it is wrong. No Step, condition or grade reads the map, and the report never cites it as evidence for one. Its title and legend say so; keep that wording when describing it.
 

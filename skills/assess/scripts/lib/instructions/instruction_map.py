@@ -23,10 +23,10 @@ A file keeps the path discovery found it under (a symlinked skill keeps the link
 in ``skill_disclosure``). A file found twice keeps the first kind in the order skill or agent, rule or instruction,
 reference.
 
-**Prose only** (#1907). An import or a reference is kept only in a prose format
+**Prose references only** (#1907). A skill reference is kept only in a prose format
 (``PROSE_SUFFIXES``: Markdown and ``.mdc``), so a JSON schema or a YAML data file a skill names
-under ``references/`` is left out; a discovered rules file (``.cursorrules``) stays whatever its
-name. **Mirrors.** A ``CLAUDE.md`` that mirrors the ``AGENTS.md`` in its folder (the sibling or
+under ``references/`` is left out. A discovered rules file (``.cursorrules``) and a file the
+root ``CLAUDE.md`` imports (``@docs/conventions.txt``) stay whatever their name: they load. **Mirrors.** A ``CLAUDE.md`` that mirrors the ``AGENTS.md`` in its folder (the sibling or
 ``.claude/CLAUDE.md``: a symlink either way, or a copy with the same lines below the header,
 ``instruction_discovery.mirror_pair``) is listed once, under the ``AGENTS.md``, whose
 ``mirrors`` names it; the entry is ``always`` when either file is.
@@ -98,8 +98,8 @@ _RULE_KINDS: Final = frozenset({
     "claude_rule", "copilot_instructions", "cursor_rule", "windsurf_rule", "cline_rule",
     "amazon_q_rule", "kiro_steering", "continue_rule"})
 _COPILOT_ROOT: Final = ".github/copilot-instructions.md"
-# Prose formats an import or a skill reference must have to count as an instruction file; a
-# discovered rules file (``.cursorrules``, ``.windsurfrules``) counts whatever its name (#1907).
+# Prose formats a skill reference must have to count as an instruction file; a discovered
+# rules file and an import Claude Code loads count whatever their name (#1907).
 PROSE_SUFFIXES: Final = frozenset({".md", ".markdown", ".mdx", ".mdc"})
 
 
@@ -150,10 +150,9 @@ def _gather(repo: Path, excludes: tuple[set[str], list[str]]
             target = posixpath.normpath(posixpath.join(posixpath.dirname(rel), ref["target"]))
             if ref["resolved"] and (repo / target).is_file() and is_tracked(repo / target):
                 kinds.setdefault(target, "reference")
-    discovered = {c.rel for c in candidates}
     kept = {rel: kind for rel, kind in kinds.items()
             if not is_user_excluded(Path(rel), dirs, pats)
-            and (rel in discovered or PurePosixPath(rel).suffix.lower() in PROSE_SUFFIXES)}
+            and (kind != "reference" or PurePosixPath(rel).suffix.lower() in PROSE_SUFFIXES)}
     return kept, always, skills
 
 
