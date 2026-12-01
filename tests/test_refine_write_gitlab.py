@@ -5,11 +5,12 @@
 (`refine_gitlab_env.py`) and asserts which writes reached `glab`.
 """
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
 import pytest
-from refine_gitlab_env import P, PROJECT, FakeGlab
+from refine_gitlab_env import NOW, P, PROJECT, FakeGlab
 
 import refine_apply  # noqa: E402  (refine_gitlab_env put the scripts on sys.path)
 import refine_write  # noqa: E402
@@ -33,7 +34,7 @@ def env(tmp: Path, live: bool = True, **extra: str) -> Dict[str, str]:
 
 def writer(tmp: Path, routes: Dict[str, str], **kw: Any) -> "tuple[refine_write_gitlab.GitLabWriter, FakeGlab]":
     fake = FakeGlab(routes)
-    w = refine_write.make_writer(refine_write.Settings(env(tmp, **kw)), fake)
+    w = refine_write.make_writer(refine_write.Settings(env(tmp, **kw)), fake, NOW)
     assert isinstance(w, refine_write_gitlab.GitLabWriter)
     return w, fake
 
@@ -112,6 +113,21 @@ def test_close_cap_reached_refuses(tmp_path: Path) -> None:
     with pytest.raises(Refused, match="close cap"):
         w.close_duplicate(3, 1, verdict())
     assert fake.writes == []
+
+
+def test_close_window_reads_the_pinned_clock_not_the_real_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The dated fixtures still count in 2031: the writer reads `NOW`, not the wall clock (#1906)."""
+    class LateClock(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> "LateClock":
+            return cls(2031, 6, 1, tzinfo=timezone.utc)
+
+    monkeypatch.setattr(refine_write, "datetime", LateClock)
+    w, _ = writer(tmp_path, {**ISSUE_1, **ISSUE_3, "P/events": "project_events_2_closes.json"})
+    assert w.now == NOW and w.bot_closes_in_window() == 2
+    w, _ = writer(tmp_path, {**ISSUE_1, **ISSUE_3, "P/events": "project_events_10_closes.json"})
+    with pytest.raises(Refused, match="close cap"):
+        w.close_duplicate(3, 1, verdict())
 
 
 def test_a_reopened_issue_is_not_closed_again(tmp_path: Path) -> None:
