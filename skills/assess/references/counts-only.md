@@ -650,6 +650,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `instruction_map.files.token_family` | token |
 | `instruction_map.files.sections.heading` | dropped |
 | `instruction_map.files.disclosure_breaks` | token |
+| `instruction_map.files.mirrors` | path (hashed when hashing is on) |
 
 ## instruction_placement
 

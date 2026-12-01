@@ -5341,6 +5341,7 @@
           "instruction_map.files.disclosure_breaks": "token",
           "instruction_map.files.kind": "token",
           "instruction_map.files.load": "token",
+          "instruction_map.files.mirrors": "path",
           "instruction_map.files.path": "path",
           "instruction_map.files.sections.heading": "drop",
           "instruction_map.files.token_family": "token",

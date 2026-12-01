@@ -976,7 +976,7 @@ One record per instruction file: its tokens, complexity ratios, recent commits, 
 - Collector: `core.instruction_map`, reading `repo_root`, `scope`, `excludes`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
-- Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_map.churn_window` token, `instruction_map.files.disclosure_breaks` token, `instruction_map.files.kind` token, `instruction_map.files.load` token, `instruction_map.files.path` path, `instruction_map.files.sections.heading` drop, `instruction_map.files.token_family` token, `instruction_map.token_family` token.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_map.churn_window` token, `instruction_map.files.disclosure_breaks` token, `instruction_map.files.kind` token, `instruction_map.files.load` token, `instruction_map.files.mirrors` path, `instruction_map.files.path` path, `instruction_map.files.sections.heading` drop, `instruction_map.files.token_family` token, `instruction_map.token_family` token.
 - Used by: no row or finding yet.
 - Evidence: `unclassified`.
 - Not measured when: it cannot read its input; the block says why.

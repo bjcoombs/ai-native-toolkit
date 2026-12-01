@@ -34,6 +34,7 @@ class InstructionMapFile(TypedDict):
     sections: list[InstructionMapSection]
     commits: int | None  # commits in churn_window; None when git history cannot be read
     disclosure_breaks: list[str]  # skill_disclosure rules a skill or agent file breaks
+    mirrors: list[str]  # CLAUDE.md paths that mirror this AGENTS.md and are not listed apart (#1907)
 
 
 class InstructionMapBlock(TypedDict):

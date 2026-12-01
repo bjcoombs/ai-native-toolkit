@@ -15,7 +15,10 @@ numpy and squarify:
   so a file with no recent commits keeps its band hue.
 - **Markers.** A file loaded every session (``load == "always"``) carries a blue inner border;
   a file with any ``disclosure_breaks`` carries a dark corner triangle. Each is a shape, so it
-  reads without colour.
+  reads without colour. A block ``RING_MIN`` px or under in either side has no room for the
+  border, so the legend names such always-loaded files instead (``_unmarked``, #1907).
+- **Mirrors.** A file whose ``mirrors`` lists a mirrored ``CLAUDE.md`` names it in the title
+  and in ``data-mirrors``.
 
 Every block ``<rect>`` carries its readings as ``data-*`` attributes (``block_values``) and in
 its ``<title>`` (``block_title``): the token count and family, the three ratios and the nested
@@ -43,7 +46,7 @@ from lib.svg_scope import SCOPES
 
 __all__ = [
     "BAND_COLOURS", "BAND_EDGES", "MAP_H", "MAP_TOP", "NULL_GREY", "PROXY_NOTE", "TITLE", "W",
-    "WIDE_BAND_SHARE", "Placed", "band_label", "band_of", "block_title", "block_values",
+    "RING_MIN", "WIDE_BAND_SHARE", "Placed", "band_label", "band_of", "block_title", "block_values",
     "calibration_lines", "render_svg",
 ]
 
@@ -56,6 +59,8 @@ NULL_GREY: Final = "#8c8c8c"  # no instruction units: outside the ramp and the c
 ALWAYS_RING: Final = "#0072B2"  # Okabe-Ito blue
 BREAK_MARK: Final = "#1a1a1a"
 WIDE_BAND_SHARE: Final = 0.8
+_CHAR_W: Final = 6.6  # a 12px legend character's width, to fit a line to the canvas
+RING_MIN: Final = 4.0  # a block this size or under is named in the legend, not bordered
 
 W: Final = 720.0
 MAP_TOP: Final = 64.0
@@ -118,6 +123,8 @@ def block_values(f: InstructionMapFile) -> dict[str, str | int | None]:
         "band": "none" if band is None else band,
         "commits": f["commits"],
         "disclosure-breaks": ",".join(f["disclosure_breaks"]) or None,
+        # .get: a run-context.json written before #1907 has no mirrors key and still renders.
+        "mirrors": ",".join(f.get("mirrors", [])) or None,
     }
 
 
@@ -140,6 +147,8 @@ def block_title(f: InstructionMapFile, churn_window: str | None) -> str:
         lines.append(f"{f['commits']} commits ({churn_window or 'history'})")
     if f["disclosure_breaks"]:
         lines.append("breaks: " + ", ".join(f["disclosure_breaks"]))
+    if f.get("mirrors"):  # absent in a run-context.json written before #1907
+        lines.append("mirrored by " + ", ".join(f["mirrors"]) + " (listed once)")
     return "\n".join(lines)
 
 
@@ -149,12 +158,35 @@ def _ink(fill: str) -> str:
     return "#1a1a1a" if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 else "#ffffff"
 
 
+def _ring_fits(p: Placed) -> bool:
+    """Whether the block is wide and tall enough to draw the loaded-every-session border."""
+    return p.w > RING_MIN and p.h > RING_MIN
+
+
+def _unmarked(placed: Sequence[Placed]) -> str | None:
+    """The legend line naming always-loaded files whose block is too small for the border."""
+    paths = sorted(p.file["path"] for p in placed
+                   if p.file["load"] == "always" and not _ring_fits(p))
+    if not paths:
+        return None
+    lead = "Loaded every session, too small to show the border: "
+    room = int((W - 2 * _PAD) / _CHAR_W)
+    for shown in range(len(paths), 0, -1):
+        rest = len(paths) - shown
+        tail = f" and {rest} more" if rest else ""
+        line = lead + ", ".join(paths[:shown]) + tail
+        if len(line) <= room:
+            return line
+    keep = max(1, room - len(lead) - len(tail) - 1)  # one path that alone overflows: cut its start
+    return lead + "…" + paths[0][-keep:] + tail
+
+
 def _block(p: Placed, churn_window: str | None) -> list[str]:
     attrs = data_attrs(block_values(p.file))
     parts = [f'<rect class="blk" x="{p.x:.2f}" y="{p.y:.2f}" width="{p.w:.2f}" '
              f'height="{p.h:.2f}" fill="{p.fill}" stroke="#ffffff" stroke-width="0.6"{attrs}>'
              f"<title>{esc(block_title(p.file, churn_window))}</title></rect>"]
-    if p.file["load"] == "always" and p.w > 4 and p.h > 4:
+    if p.file["load"] == "always" and _ring_fits(p):
         parts.append(f'<rect x="{p.x + 1.5:.2f}" y="{p.y + 1.5:.2f}" width="{p.w - 3:.2f}" '
                      f'height="{p.h - 3:.2f}" fill="none" stroke="{ALWAYS_RING}" '
                      f'stroke-width="3" pointer-events="none" data-marker="always" '
@@ -178,7 +210,7 @@ def _block(p: Placed, churn_window: str | None) -> list[str]:
     return parts
 
 
-def _legend(block: InstructionMapBlock, top: float) -> list[str]:
+def _legend(block: InstructionMapBlock, top: float, unmarked: str | None = None) -> list[str]:
     parts = [f'<line x1="0" y1="{top:.1f}" x2="{W:.0f}" y2="{top:.1f}" class="s-rule"/>']
     y = top + 22
     parts.append(text(_PAD, y, "Hue: share of instruction units with a condition "
@@ -208,7 +240,10 @@ def _legend(block: InstructionMapBlock, top: float) -> list[str]:
     parts.append(f'<path d="M{mx + 4:.1f},{y:.1f} L{mx + 16:.1f},{y:.1f} L{mx + 16:.1f},'
                  f'{y + 12:.1f} Z" fill="{BREAK_MARK}" stroke="#ffffff" stroke-width="0.6"/>')
     parts.append(text(mx + 22, y + 12.5, "breaks a skill disclosure rule", size=12, cls="fg"))
-    y += 40
+    y += 34
+    if unmarked:
+        parts.append(text(_PAD, y, unmarked, size=12, cls="fg"))
+    y += 20
     parts.append(text(_PAD, y, PROXY_NOTE, size=12, cls="muted"))
     return parts
 
@@ -225,7 +260,7 @@ def render_svg(placed: Sequence[Placed], block: InstructionMapBlock) -> str:
     body = [*head]
     for p in placed:
         body.extend(_block(p, block["churn_window"]))
-    body.extend(_legend(block, MAP_TOP + MAP_H + 8))
+    body.extend(_legend(block, MAP_TOP + MAP_H + 8, _unmarked(placed)))
     style = theme_style().replace(
         "</style>", "rect.blk:hover{stroke:#000000;stroke-width:1.5}</style>")
     height = MAP_TOP + MAP_H + 8 + _LEGEND_H

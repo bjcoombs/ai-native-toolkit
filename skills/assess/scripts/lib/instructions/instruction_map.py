@@ -23,6 +23,14 @@ A file keeps the path discovery found it under (a symlinked skill keeps the link
 in ``skill_disclosure``). A file found twice keeps the first kind in the order skill or agent, rule or instruction,
 reference.
 
+**Prose references only** (#1907). A skill reference is kept only in a prose format
+(``PROSE_SUFFIXES``: Markdown and ``.mdc``), so a JSON schema or a YAML data file a skill names
+under ``references/`` is left out. A discovered rules file (``.cursorrules``) and a file the
+root ``CLAUDE.md`` imports (``@docs/conventions.txt``) stay whatever their name: they load. **Mirrors.** A ``CLAUDE.md`` that mirrors the ``AGENTS.md`` in its folder (the sibling or
+``.claude/CLAUDE.md``: a symlink either way, or a copy with the same lines below the header,
+``instruction_discovery.mirror_pair``) is listed once, under the ``AGENTS.md``, whose
+``mirrors`` names it; the entry is ``always`` when either file is.
+
 **Load** is ``always`` for the Claude Code launch set (``claude_code_budget``: the root
 memory files, their imports and the root rules with no ``paths``), the Codex root chain
 (``codex_budget``), and any discovered file whose own system loads it every session (its
@@ -48,7 +56,8 @@ Block (``instruction_map`` in run-context.json; ``lib.run_context_types_instruct
      "files": [{"path", "kind", "load", "tokens", "token_family",
                 "ratios": {conditional_share, nested_conditions, nested_per_unit, directive_density},
                 "sections": [{"heading", "start_line", "ratios"}],
-                "commits" (int | None), "disclosure_breaks": [rule, ...]}]}
+                "commits" (int | None), "disclosure_breaks": [rule, ...],
+                "mirrors": [path, ...]}]}
 
 ``scope`` and ``excludes`` apply as in ``skill_disclosure``: discovery starts at the
 repository root and a file is kept when ``Scope.contains`` holds for its discovered path
@@ -60,14 +69,16 @@ Tests: ``tests/test_instruction_map.py``.
 from __future__ import annotations
 
 import posixpath
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Final
 
 from lib.assess_config import is_user_excluded
 from lib.history.git_churn import CHURN_WINDOWS, pick_churn_window, tracked_files
 from lib.instructions.instruction_budget import claude_code_budget, codex_budget
 from lib.instructions.instruction_complexity import ComplexityRatios, file_complexity
-from lib.instructions.instruction_discovery import budget_inputs, collect_instruction_files
+from lib.instructions.instruction_discovery import (
+    budget_inputs, collect_instruction_files, mirror_pair,
+)
 from lib.instructions.instruction_placement import skill_and_agent_files
 from lib.instructions.token_counter import count_tokens
 from lib.docs.doc_graph import is_repo_file
@@ -79,7 +90,7 @@ from lib.run_context_types_instruction_map import (
 )
 from lib.skill_disclosure import find_references, measure
 
-__all__ = ["KINDS", "MAP_RATIO_FIELDS", "MIXED_FAMILY", "scan_instruction_map"]
+__all__ = ["KINDS", "MAP_RATIO_FIELDS", "MIXED_FAMILY", "PROSE_SUFFIXES", "scan_instruction_map"]
 
 # The block's ``token_family`` when the files were counted by different counters (#1910).
 MIXED_FAMILY = "mixed"
@@ -93,6 +104,9 @@ _RULE_KINDS: Final = frozenset({
     "claude_rule", "copilot_instructions", "cursor_rule", "windsurf_rule", "cline_rule",
     "amazon_q_rule", "kiro_steering", "continue_rule"})
 _COPILOT_ROOT: Final = ".github/copilot-instructions.md"
+# Prose formats a skill reference must have to count as an instruction file; a discovered
+# rules file and an import Claude Code loads count whatever their name (#1907).
+PROSE_SUFFIXES: Final = frozenset({".md", ".markdown", ".mdx", ".mdc"})
 
 
 def _map_ratios(r: ComplexityRatios) -> MapRatios:
@@ -143,8 +157,29 @@ def _gather(repo: Path, excludes: tuple[set[str], list[str]]
             if ref["resolved"] and (repo / target).is_file() and is_tracked(repo / target):
                 kinds.setdefault(target, "reference")
     kept = {rel: kind for rel, kind in kinds.items()
-            if not is_user_excluded(Path(rel), dirs, pats)}
+            if not is_user_excluded(Path(rel), dirs, pats)
+            and (kind != "reference" or PurePosixPath(rel).suffix.lower() in PROSE_SUFFIXES)}
     return kept, always, skills
+
+
+def _mirrors(repo: Path, texts: dict[str, str]) -> dict[str, str]:
+    """Each ``CLAUDE.md`` that mirrors an ``AGENTS.md`` in its folder (the sibling or the
+    folder's ``.claude/CLAUDE.md``), mapped to that ``AGENTS.md``: a symlink either way, or a
+    copy that ``mirror_pair`` reads as the same lines below the header."""
+    out: dict[str, str] = {}
+    for agents in sorted(texts):
+        if PurePosixPath(agents).name != "AGENTS.md":
+            continue
+        folder = posixpath.dirname(agents)
+        for name in ("CLAUDE.md", ".claude/CLAUDE.md"):
+            claude = posixpath.join(folder, name) if folder else name
+            if claude not in texts or claude in out:
+                continue
+            same_file = (repo / claude).resolve() == (repo / agents).resolve()
+            c_lines, a_lines, _notes = mirror_pair(texts[claude], texts[agents])
+            if same_file or (c_lines == a_lines and c_lines):
+                out[claude] = agents
+    return out
 
 
 def _churn(repo: Path, paths: list[Path]) -> tuple[dict[Path, int] | None, str | None]:
@@ -173,8 +208,13 @@ def scan_instruction_map(
             texts[rel] = text
     counts, window = _churn(repo, [(repo / rel).resolve() for rel in texts])
 
+    mirrored = _mirrors(repo, texts)
     files: list[InstructionMapFile] = []
     for rel, text in texts.items():
+        if rel in mirrored:
+            continue
+        copies = sorted(c for c, a in mirrored.items() if a == rel)
+        loaded = rel in always or any(c in always for c in copies)
         reading = count_tokens(text)
         complexity = file_complexity(text)
         breaks: list[str] = []
@@ -182,13 +222,13 @@ def scan_instruction_map(
             path, kind = skills[rel]
             breaks = measure(path, rel, kind, text)["breaks"]
         files.append(InstructionMapFile(
-            path=rel, kind=kinds[rel], load="always" if rel in always else "on_demand",
+            path=rel, kind=kinds[rel], load="always" if loaded else "on_demand",
             tokens=reading["tokens"], token_family=reading["family"],
             ratios=_map_ratios(complexity["ratios"]),
             sections=[{"heading": s["heading"], "start_line": s["start_line"],
                        "ratios": _map_ratios(s["ratios"])} for s in complexity["sections"]],
             commits=counts.get((repo / rel).resolve(), 0) if counts is not None else None,
-            disclosure_breaks=breaks))
+            disclosure_breaks=breaks, mirrors=copies))
     families = {f["token_family"] for f in files}
     family = (families.pop() if len(families) == 1 else MIXED_FAMILY) if files else count_tokens("")["family"]
     return InstructionMapBlock(available=True, proxy=True, token_family=family,
