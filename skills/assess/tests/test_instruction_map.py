@@ -244,3 +244,63 @@ def test_an_untracked_reference_is_left_out(repo: Path) -> None:
     paths = [f["path"] for f in scan_instruction_map(repo)["files"]]
     assert ".claude/skills/demo/references/scratch.md" not in paths
     assert ".claude/skills/demo/references/detail.md" in paths
+
+
+def test_only_prose_formats_are_listed(repo: Path) -> None:
+    """A schema or data file a skill names under references/ is not an instruction file (#1907)."""
+    skill = repo / ".claude/skills/demo/SKILL.md"
+    skill.write_text(SKILL + "\nValidate with [the schema](references/out.schema.json) and "
+                     "[the terms](references/terms.yaml).\n", encoding="utf-8")
+    refs = skill.parent / "references"
+    (refs / "out.schema.json").write_text('{"type": "object"}\n', encoding="utf-8")
+    (refs / "terms.yaml").write_text("terms: [a, b]\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "schema")
+    paths = [f["path"] for f in scan_instruction_map(repo)["files"]]
+    assert ".claude/skills/demo/references/out.schema.json" not in paths
+    assert ".claude/skills/demo/references/terms.yaml" not in paths
+    assert ".claude/skills/demo/references/detail.md" in paths
+    assert ".cursor/rules/always.mdc" in paths
+
+
+def test_a_known_rules_file_without_a_markdown_suffix_stays(repo: Path) -> None:
+    (repo / ".cursorrules").write_text("Use tabs.\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "rules")
+    assert ".cursorrules" in [f["path"] for f in scan_instruction_map(repo)["files"]]
+
+
+def _mirror_repo(repo: Path, claude: str, agents: str) -> None:
+    (repo / "pkg").mkdir()
+    (repo / "pkg" / "AGENTS.md").write_text(agents, encoding="utf-8")
+    (repo / "pkg" / "CLAUDE.md").write_text(claude, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "pkg")
+
+
+def test_a_mirrored_claude_md_is_listed_once_with_the_mirror_noted(repo: Path) -> None:
+    body = "# Pkg\n\nRun the pkg tests. If they fail, stop.\n"
+    _mirror_repo(repo, "<!-- read by Claude Code -->\n" + body, "<!-- read by Codex -->\n" + body)
+    files = {f["path"]: f for f in scan_instruction_map(repo)["files"]}
+    assert "pkg/CLAUDE.md" not in files
+    assert files["pkg/AGENTS.md"]["mirrors"] == ["pkg/CLAUDE.md"]
+    assert all(f["mirrors"] == [] for p, f in files.items() if p != "pkg/AGENTS.md")
+
+
+def test_a_symlinked_claude_md_is_listed_once_with_the_mirror_noted(repo: Path) -> None:
+    skip_without_symlinks()
+    (repo / "AGENTS.md").write_text("# Project\n\nRun the tests.\n", encoding="utf-8")
+    (repo / "CLAUDE.md").unlink()
+    (repo / "CLAUDE.md").symlink_to("AGENTS.md")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "link")
+    files = {f["path"]: f for f in scan_instruction_map(repo)["files"]}
+    assert "CLAUDE.md" not in files
+    assert files["AGENTS.md"]["mirrors"] == ["CLAUDE.md"]
+    assert files["AGENTS.md"]["load"] == "always"
+
+
+def test_a_claude_md_that_differs_from_agents_md_is_listed_apart(repo: Path) -> None:
+    _mirror_repo(repo, "# Pkg\n\nRun the pkg tests.\n", "# Pkg\n\nRun the pkg linter.\n")
+    files = {f["path"]: f for f in scan_instruction_map(repo)["files"]}
+    assert files["pkg/CLAUDE.md"]["mirrors"] == [] and files["pkg/AGENTS.md"]["mirrors"] == []

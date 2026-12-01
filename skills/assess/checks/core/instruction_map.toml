@@ -7,7 +7,7 @@ id = "core.instruction_map"
 kind = "collector"
 title = "Instruction-file map readings"
 summary = "One record per instruction file: its tokens, complexity ratios, recent commits, load mode and skill disclosure breaks."
-issues = [1896, 1850]
+issues = [1896, 1850, 1907]
 callable = "lib.instructions.instruction_map:scan_instruction_map"
 publishes = ["instruction_map"]
 reads = ["repo_root", "scope", "excludes"]
@@ -17,7 +17,7 @@ whys.instruction_map = "The code heatmap scores markdown as zero, yet instructio
 shapes = [
   { path = "instruction_map", type = "lib.run_context_types_instruction_map:InstructionMapBlock" },
 ]
-revision = 1
+revision = 2
   [entries.privacy]
   "instruction_map.token_family" = "token"
   "instruction_map.churn_window" = "token"
@@ -27,3 +27,4 @@ revision = 1
   "instruction_map.files.token_family" = "token"
   "instruction_map.files.sections.heading" = "drop"
   "instruction_map.files.disclosure_breaks" = "token"
+  "instruction_map.files.mirrors" = "path"

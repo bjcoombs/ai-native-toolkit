@@ -221,7 +221,7 @@ def _file(path: str, tokens: int, share: float | None) -> dict[str, object]:
             "ratios": {"conditional_share": share, "nested_conditions": 0,
                        "nested_per_unit": None if share is None else 0.0,
                        "directive_density": None if share is None else 0.0},
-            "sections": [], "commits": 1, "disclosure_breaks": []}
+            "sections": [], "commits": 1, "disclosure_breaks": [], "mirrors": []}
 
 
 def test_calibration_names_a_band_that_holds_most_files() -> None:
@@ -271,3 +271,29 @@ def test_zero_commits_keeps_the_band_hue_and_one_file_reads_singular(
         "churn_window": "last 12mo", "files": files[:1]}}), encoding="utf-8")
     assert script.main([str(ctx)]) == 0
     assert "1 instruction file," in (tmp_path / "instruction-map.svg").read_text(encoding="utf-8")
+
+
+def test_a_block_too_small_for_the_border_is_named_in_the_legend() -> None:
+    """An always-loaded file under the border's 4px floor is listed in the legend (#1907)."""
+    tiny = _file("AGENTS.md", 1, 0.0)
+    big = _file("CLAUDE.md", 5000, 0.5)
+    tiny["load"] = big["load"] = "always"
+    block = {"available": True, "proxy": True, "token_family": "estimate_chars_4",
+             "churn_window": None, "files": [big, tiny]}
+    placed = [view.Placed(16, 64, 680, 500, big, view.BAND_COLOURS[3]),  # type: ignore[arg-type]
+              view.Placed(696, 64, 0.31, 500, tiny, view.BAND_COLOURS[0])]  # type: ignore[arg-type]
+    svg = view.render_svg(placed, block)  # type: ignore[arg-type]
+    assert _markers(svg, "always") == {"CLAUDE.md"}
+    texts = [t.text or "" for t in ET.fromstring(svg).iter(f"{_SVG}text")]
+    assert any("too small" in t and "AGENTS.md" in t and "CLAUDE.md" not in t for t in texts)
+    roomy = view.render_svg(placed[:1], {**block, "files": [big]})  # type: ignore[arg-type,typeddict-item]
+    assert not any("too small" in t for t in (e.text or "" for e in ET.fromstring(roomy).iter(f"{_SVG}text")))
+
+
+def test_a_mirror_is_named_in_the_title_and_data() -> None:
+    f = _file("AGENTS.md", 100, 0.2)
+    f["mirrors"] = ["CLAUDE.md"]
+    assert "mirrored by CLAUDE.md" in view.block_title(f, None)  # type: ignore[arg-type]
+    assert view.block_values(f)["mirrors"] == "CLAUDE.md"  # type: ignore[arg-type]
+    f["mirrors"] = []
+    assert view.block_values(f)["mirrors"] is None  # type: ignore[arg-type]
