@@ -35,7 +35,7 @@ def contradictions_line(block: Any) -> str:
         return ""  # nothing was compared, so "none" would misread an empty run
     if not pairs:
         return (f"**Opposite rules in instruction files:** none among {rules} "
-                f"{'rule' if rules == 1 else 'rules'} with a code span in {files} "
+                f"bare {'rule' if rules == 1 else 'rules'} (no qualifier, a code span) in {files} "
                 f"{'file' if files == 1 else 'files'} that load together. {BACKSTOP_NOTE}")
     listed = "; ".join(f"{p.get('subject')}: {_side(p['a'])} against {_side(p['b'])}"
                        for p in pairs[:SHOWN])

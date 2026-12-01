@@ -32,13 +32,13 @@ def test_a_run_that_compared_nothing_gives_no_line(rules: int, files: int) -> No
 
 def test_no_pairs_says_what_was_compared_and_names_the_backstop() -> None:
     line = contradictions_line(_block([]))
-    assert "none among 4 rules with a code span in 2 files" in line
+    assert "none among 4 bare rules (no qualifier, a code span) in 2 files" in line
     assert line.endswith(BACKSTOP_NOTE) and "`/doc-contradictions`" in line
 
 
 def test_one_rule_in_one_file_reads_singular() -> None:
     block = {**_block([]), "rules_tagged": 1, "files_considered": 1}
-    assert "none among 1 rule with a code span in 1 file that" in contradictions_line(block)
+    assert "none among 1 bare rule (no qualifier, a code span) in 1 file that" in contradictions_line(block)
 
 
 def test_one_pair_cites_both_sides() -> None:
