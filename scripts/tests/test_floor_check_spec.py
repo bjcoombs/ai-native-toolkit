@@ -182,15 +182,6 @@ def test_tokens_removing_a_token_is_a_floor_change_that_goes_red(floor_repo):
     assert "FLOOR.md" in out.splitlines()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "floor-core finding (#898, FLOOR.md Tokens): removed_tokens compares raw "
-        "substring counts, so a gate name inside a longer name (restart_gate.py for "
-        "start_gate.py) still counts as naming the gate"
-    ),
-)
 @pytest.mark.parametrize("gate", INVOCATIONS)
 def test_tokens_a_gate_renamed_inside_a_longer_name_is_no_longer_named(floor_repo, gate):
     """Tokens: "the rest are the gate invocations a marked file must keep naming".
@@ -318,22 +309,19 @@ def test_markers_a_moved_component_is_followed_to_its_new_path(floor_repo):
     assert f"ok   {destination}" in out and "moved from" in out
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "floor-core finding (#899): cmd_markers follows a move only to a "
-        "component path (skills/<x>/SKILL.md, plugins/<p>/skills/<x>/SKILL.md, "
-        "commands/<x>.md) and reads any other move as a deletion; FLOOR.md's "
-        "Markers section states no such restriction"
-    ),
-)
-def test_markers_a_moved_marked_file_outside_a_component_path_is_followed(floor_repo):
-    """Markers: "a marked file that moves is followed to its new path rather than
-    read as a deletion" - the sentence names any marked file."""
+def test_markers_a_moved_marked_file_outside_a_component_path_is_read_as_a_deletion(floor_repo):
+    """Markers: a marked file that moves to a path a component can live at "is
+    followed to its new path"; "any other move is read as a deletion and fails
+    closed". The component shapes come from the Markers section itself."""
+    shapes = re.findall(r"`([^`]+)`", _section("Markers").split("is followed to")[0])
+    assert shapes[-3:] == [
+        "skills/<x>/SKILL.md", "plugins/<p>/skills/<x>/SKILL.md", "commands/<x>.md"
+    ], shapes
     _write(floor_repo, "docs/runbook.md", _marked_body())
     _commit(floor_repo, "a marked runbook outside the component shapes")
     (floor_repo / "docs" / "ops").mkdir()
     _git(floor_repo, "mv", "docs/runbook.md", "docs/ops/runbook.md")
     rc, out = _floor_check(floor_repo, "markers", "--base", "HEAD")
-    assert rc == 0, out
+    assert rc == 1, out
+    failed = [line for line in out.splitlines() if line.startswith("FAIL docs/runbook.md:")]
+    assert len(failed) == 1 and "deleted" in failed[0], out

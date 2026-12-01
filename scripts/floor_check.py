@@ -10,11 +10,11 @@ workflow (``.github/workflows/floor.yml``) and pytest both drive:
     the merge-base and the PR head. "Weakened" is two complementary signals, not
     a bare "absent from the whole file" test:
 
-    1. **Count decrease.** A token whose total occurrences drop base -> head is
-       flagged. This is stricter than presence-anywhere: removing the one
-       load-bearing anchor line still trips the check even when an *incidental*
-       mention of the same string survives elsewhere in the file (e.g. a prose
-       or documentation reference to the marker).
+    1. **Count decrease.** A token whose occurrences at a name boundary drop
+       base -> head is flagged (``reprobe_gate.py`` never names ``probe_gate.py``).
+       Stricter than presence-anywhere: removing the one load-bearing anchor
+       line still trips the check even when an *incidental* mention of the same
+       string survives elsewhere in the file (e.g. a prose reference).
     2. **Anchor-line loss** (marker only). The cold-verify marker is load-bearing
        only as a *standalone line*; a backtick-wrapped mention inside prose is
        documentation, not the obligation. So if the base carried at least one
@@ -325,7 +325,7 @@ def removed_tokens(
 
     A token is flagged when either signal fires (see the module docstring):
 
-    * its total occurrence count decreased base -> head, or
+    * its count at a name boundary decreased base -> head, or
     * (marker only) the base carried a standalone anchor line and the head
       carries none -- catching an anchor deletion masked by a fresh prose
       mention that keeps the raw count constant.
@@ -339,15 +339,15 @@ def removed_tokens(
     head = head_text or ""
     removed = []
     for token in tokens:
-        base_count = base_text.count(token)
+        named = re.compile(rf"(?<![\w.-]){re.escape(token)}(?![\w-]|\.\w)")  # not in a longer name
+        base_count = len(named.findall(base_text))
         if base_count == 0:
             continue  # not carried on base -> nothing to remove
-        if head.count(token) < base_count:
+        if len(named.findall(head)) < base_count:
             removed.append(token)
             continue
-        # Count held constant: for the anchor marker, still require a standalone
-        # anchor line to survive, so deleting the anchor and adding a prose
-        # mention to mask the count is caught.
+        # Count held constant: the marker still needs a standalone anchor line,
+        # so deleting the anchor and masking the count with prose is caught.
         if token == MARKER and standalone_anchor_count(base_text) > 0 \
                 and standalone_anchor_count(head) == 0:
             removed.append(token)

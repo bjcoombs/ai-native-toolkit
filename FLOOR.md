@@ -86,8 +86,10 @@ Each discovered file is checked against the tokens above, and
 `.github/workflows/floor.yml` fails any pull request that removes one of them
 from a file that previously carried it (base-vs-head removal detection). So a
 retro that guts the instructions while leaving the marker comment intact still
-goes red, and a marked file that moves is followed to its new path rather than
-read as a deletion.
+goes red. A marked file that moves to a path a component can live at
+(`skills/<x>/SKILL.md`, `plugins/<p>/skills/<x>/SKILL.md` or `commands/<x>.md`)
+is followed to its new path rather than read as a deletion. Any other move is
+read as a deletion and fails closed, as the Retired section below also says.
 
 ## Retired
 
