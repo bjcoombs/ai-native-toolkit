@@ -7,6 +7,7 @@ project path is written `P`), and records every write (`glab api -X ...`)
 without running it.
 """
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Sequence
 
@@ -15,6 +16,8 @@ SCRIPTS = REPO / "skills" / "refine" / "scripts"
 FIXTURES = REPO / "tests" / "fixtures" / "refine_gitlab"
 PROJECT = "acme/widgets"
 P = "projects/acme%2Fwidgets"
+# The writer's clock in these tests, so the dated fixtures never age out of the 7-day close window (#1906).
+NOW = datetime(2026, 11, 25, 12, 0, 0, tzinfo=timezone.utc)
 
 if str(SCRIPTS) not in sys.path:
     sys.path.insert(0, str(SCRIPTS))
