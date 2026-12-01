@@ -103,7 +103,8 @@ def test_every_golden_pattern_finds_a_file() -> None:
 def test_scopes_are_distinct_and_every_generator_is_checked() -> None:
     assert len(set(SCOPES.values())) == len(SCOPES)
     checked = {*GOLDENS.values(), SCOPES["radar"], SCOPES["complexity-heatmap"],
-               SCOPES["doc-graph"]}  # the doc graph: tests/test_golden_svg_render.py
+               SCOPES["doc-graph"],  # the doc graph: tests/test_golden_svg_render.py
+               SCOPES["instruction-map"]}  # tests/test_instruction_map_svg.py
     assert checked == set(SCOPES.values())
 
 

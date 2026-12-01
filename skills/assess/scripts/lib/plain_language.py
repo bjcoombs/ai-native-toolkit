@@ -12,12 +12,16 @@ names that kind. It returns one ``PlainFinding`` per rule a sentence breaks, wit
 rule gives that kind: ``breach`` must be fixed, ``advice`` may stay. ``breaches`` keeps the first.
 
 Before matching, markdown links read as their text, bold marks go, and each backticked span is
-masked to one word, so a command, a path or an id never counts as prose. Joiners
+masked to one word (``mask_code_spans``, which ``skill_disclosure`` reuses for its
+third-person description check), so a command, a path or an id never counts as prose. Joiners
 (``one-instruction``) and glossary words are matched on the masked text, so a ``;`` or an ``and``
 inside code starts no second instruction. A description's ``;`` list items are measured one at a
 time, as the existing 25-word lint (``lib.plain_english.lint``) splits them. The detection is a heuristic, as the rules file says:
 a participle ending, a word after a preposition. A false breach is fixed in the rules file (its
 word lists), never by a per-string exemption here.
+
+``plain``, ``mask_prose`` and ``split_sentences`` are public so the instruction complexity
+ratios (``lib.instructions.instruction_complexity``, #1893) read prose the same way.
 
 The strings it checks are ``plain_english.rendered_lines()``: the fixed lines (the top card, gate
 words, disclosures), the next-step guidance, the shipped models' ``decides`` and ``blind_to``
@@ -30,7 +34,10 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, TypedDict
 
-__all__ = ["RULES_FILE", "PlainFinding", "breaches", "check", "rules_path", "sentences"]
+__all__ = [
+    "RULES_FILE", "PlainFinding", "breaches", "check", "mask_code_spans", "mask_prose", "plain",
+    "rules_path", "sentences", "split_sentences",
+]
 
 RULES_FILE = "plain-language-rules.yaml"
 _SKILL = Path(__file__).resolve().parents[2]
@@ -58,14 +65,26 @@ def rules_path(skill_dir: Path = _SKILL) -> Path:
     return bundled if bundled.is_file() else skill_dir.parent / "deslop" / "references" / RULES_FILE
 
 
-def _plain(text: str) -> str:
+def plain(text: str) -> str:
     """``text`` with links read as their text and bold marks removed."""
     return _LINK.sub(r"\1", text).replace("**", "")
 
 
+def mask_prose(text: str) -> str:
+    """``plain(text)`` with each code span masked to one word, so code never reads as prose."""
+    return mask_code_spans(plain(text))
+
+
 def sentences(text: str, rules: Rules) -> list[str]:
     """The sentences of ``text``; an end mark inside a code span ends none."""
-    marks = rules["sentences"]["end_marks"]
+    return split_sentences(text, rules["sentences"]["end_marks"])
+
+
+def split_sentences(text: str, marks: str | list[str] | tuple[str, ...]) -> list[str]:
+    """The sentences of ``text`` split after any of ``marks``; an end mark inside a code span ends none.
+
+    Each sentence is a substring of ``plain(text)``.
+    """
     hidden: dict[str, str] = {}
 
     def hide(m: re.Match[str]) -> str:
@@ -73,7 +92,7 @@ def sentences(text: str, rules: Rules) -> list[str]:
         hidden[key] = m.group(0)
         return key
 
-    masked = _CODE.sub(hide, _plain(text).strip())
+    masked = _CODE.sub(hide, plain(text).strip())
     ends = "".join(re.escape(c) for c in marks)
     out = []
     for part in re.split(rf"(?<=[{ends}])\s+", masked):
@@ -84,8 +103,13 @@ def sentences(text: str, rules: Rules) -> list[str]:
     return out
 
 
+def mask_code_spans(text: str) -> str:
+    """``text`` with each backticked span replaced by one word, so code never reads as prose."""
+    return _CODE.sub(_MASK, text)
+
+
 def _masked(sentence: str) -> str:
-    return _CODE.sub(_MASK, sentence)
+    return mask_code_spans(sentence)
 
 
 def _words(sentence: str) -> list[str]:

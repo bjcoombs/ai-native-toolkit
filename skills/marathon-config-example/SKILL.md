@@ -1,7 +1,7 @@
 ---
 name: marathon-config-example
 disable-model-invocation: true
-description: "Example Marathon Configuration for CLAUDE.md - copy the section below into your project's CLAUDE.md"
+description: "Example Marathon Configuration for CLAUDE.md - copy the section below into a project's CLAUDE.md"
 ---
 
 # Marathon Configuration Example

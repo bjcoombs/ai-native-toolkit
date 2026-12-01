@@ -48,7 +48,7 @@ The rules are generic plain-language rules written for this toolkit. They copy n
 
 ## The high-frequency tells
 
-As of October 2026 the source names the commonest signs in newly generated text: Markdown in a non-Markdown target (tell 12), change-description narration (checklist D6), hedging and corrective disclaimers (tell 15), vague connection (tell 3) and "sources identify X as" phrasing (tell 6). Check those first on recent text.
+The pinned source revision names the commonest signs in newly generated text: Markdown in a non-Markdown target (tell 12), change-description narration (checklist D6), hedging and corrective disclaimers (tell 15), vague connection (tell 3) and "sources identify X as" phrasing (tell 6). Check those first on recent text.
 
 ### 1. Puffery: inflated significance
 
@@ -180,7 +180,7 @@ Distinct from a required composition pointer the reader must actually follow ("c
 
 ### 15. Hedging and corrective disclaimers
 
-The model fills a gap in its material by pointing at the gap, or tells the reader how a claim ought to be read. The source lists this among the commonest signs in current output and dates the corrective form to mid-2026, about when GPT-5.6 shipped in July 2026: before then it was close to unheard of, so on older text it is weak evidence.
+The model fills a gap in its material by pointing at the gap, or tells the reader how a claim ought to be read. The source lists this among the commonest signs in current output and dates the corrective form to mid-2026, about when GPT-5.6 shipped in July 2026. Older text rarely shows it, so there it is weak evidence.
 
 - **Corrective framing with "rather than":** "describes the systems as undergoing testing and evaluation, rather than validated production systems"; "[claim] should be treated/presented as X rather than Y."
 - **Non-establishment:** "this does not by itself establish," "the available record does not confirm."

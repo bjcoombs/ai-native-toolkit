@@ -625,6 +625,33 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `instruction_claims.failures.version` | dropped |
 | `instruction_claims.failures.reason` | dropped |
 
+## instruction_contradictions
+
+| Field | Kept as |
+|---|---|
+| `instruction_contradictions.backstop` | token |
+| `instruction_contradictions.pairs.subject` | dropped |
+| `instruction_contradictions.pairs.a.path` | path (hashed when hashing is on) |
+| `instruction_contradictions.pairs.a.modality` | token |
+| `instruction_contradictions.pairs.a.text` | dropped |
+| `instruction_contradictions.pairs.b.path` | path (hashed when hashing is on) |
+| `instruction_contradictions.pairs.b.modality` | token |
+| `instruction_contradictions.pairs.b.text` | dropped |
+
+## instruction_map
+
+| Field | Kept as |
+|---|---|
+| `instruction_map.token_family` | token |
+| `instruction_map.churn_window` | token |
+| `instruction_map.files.path` | path (hashed when hashing is on) |
+| `instruction_map.files.kind` | token |
+| `instruction_map.files.load` | token |
+| `instruction_map.files.token_family` | token |
+| `instruction_map.files.sections.heading` | dropped |
+| `instruction_map.files.disclosure_breaks` | token |
+| `instruction_map.files.mirrors` | path (hashed when hashing is on) |
+
 ## instruction_placement
 
 | Field | Kept as |

@@ -31,7 +31,16 @@ the walk detects renames with ``-M`` and the file limit pinned on the command
 line (``RENAME_ARGS``), so a rename credits only the lines it really changed, and
 each historical path folds into its current path through the shared rename map
 (``build_rename_map``, as churn does), so a moved file is not read as one large
-addition with no history before it (#1776). When rename history cannot be read
+addition with no history before it (#1776). The walk also reads with ``-B``
+(``COPY_MOVE_ARGS``), so a module copied to a new path while its old path is
+rewritten into a stub - a copy-and-stub move, which ``-M`` alone reads as a new
+file - shows as a copy, and the new path starts from the history the old path
+held before the move (#1870); a rename-shaped row whose old path has a row of its
+own in the same commit is that copy. A move that overwrites a path still in the
+tree, which ``-B`` also pairs, takes the lines that path held off it. Only this
+walk follows copies: the shared
+rename map keeps renames, so churn, hotspots and the cross-run diff are
+unchanged. When rename history cannot be read
 the walk falls back to ``--no-renames``, where a rename nets the old path to zero
 and leaves the new path a single all-additions commit, and the scan reads
 ``reliable: False`` with the reason ``rename history unreadable``. A history
@@ -61,10 +70,11 @@ CLI (standalone use)::
     uv run accretion_ratchet.py <repo_root> [--deletion-threshold 0.15] [--json OUT]
 
 Write-side accretion instrument: detects files that only ever grow. Walks each
-file's full numstat history in author-time order (one `git log --no-merges -M -l1000
+file's full numstat history in author-time order (one `git log --no-merges -B -M -l1000
 --numstat -z` pass, sorted explicitly by `%at` then SHA so the accumulation order is
 clone-independent, each historical path folded into its current one through
-`build_rename_map`, the run's shared map when the caller passes one; `--no-renames` and
+`build_rename_map`, the run's shared map when the caller passes one, and a copy-and-stub
+move's new path starting from the old path's history; `--no-renames` and
 `reliable: False` when that map is incomplete or the walk with renames times out) and flags a file when its running
 net-delta is non-decreasing *and* its deletion fraction (deletions over total
 churn) stays below a threshold - growth with almost no deletion pressure, the
@@ -94,7 +104,7 @@ import subprocess
 import sys
 from collections import defaultdict
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -105,6 +115,14 @@ except ImportError:  # standalone CLI: script dir is lib/keyhole/, put scripts/ 
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from lib.history.change_coupling import RENAME_ARGS, RenameMap, build_rename_map
     from lib.history.git_churn import GIT_TIMEOUT_SECONDS, churn_is_degenerate
+
+# The walk's own rename detection: the shared RENAME_ARGS plus ``-B``, which
+# breaks a rewritten file into a delete and an add, so a module copied to a new
+# path while its old path is rewritten into a stub (a copy-and-stub move) reads
+# as a copy of the old path rather than an all-additions file (#1870). Only this
+# walk reads with it: build_rename_map, and so churn, hotspots and the cross-run
+# diff, keep plain renames.
+COPY_MOVE_ARGS = ("-B", *RENAME_ARGS)
 
 # A file is flagged only when deletions are below this share of its total churn:
 # deletions / (additions + deletions). 0.15 means "fewer than ~1 deleted line
@@ -312,15 +330,20 @@ def _read_history(
     are skipped: they carry no line-count signal.
 
     ``renames`` is the historical-path to current-path map
-    (``build_rename_map(...).paths``). Given it, the walk detects renames
-    (``RENAME_ARGS``), credits a rename only its real line changes and folds
-    every historical path into its current one. ``None`` means rename history
+    (``build_rename_map(...).paths``). Given it, the walk detects renames and
+    copy-and-stub moves (``COPY_MOVE_ARGS``), credits a rename only its real line
+    changes and folds every historical path into its current one. A copy (a
+    rename-shaped row whose old path also has a row of its own in that commit)
+    gives a new path the old path's history up to the move; a new path that
+    already had a history is rewritten to the copied content instead. A move
+    onto a path that still held lines takes those lines off it, unless they
+    leave through a row of their own (a swap). ``None`` means rename history
     is unknown: the walk keeps ``--no-renames``, so no old-name commit is
     credited to a path it cannot be traced to.
     """
     # \x1e (RS) opens each commit record; the header is "<author_time> <sha>",
     # then a newline and the NUL-separated numstat fields.
-    rename_mode = ["--no-renames"] if renames is None else list(RENAME_ARGS)
+    rename_mode = ["--no-renames"] if renames is None else list(COPY_MOVE_ARGS)
     cmd = [
         "git", "-C", repo_top, "log",
         "--no-merges", *rename_mode, "--numstat", "-z",
@@ -353,29 +376,9 @@ def _read_history(
 
     histories: dict[str, _FileHistory] = defaultdict(_FileHistory)
     for author_time, _sha, rows in commits:
-        # A commit that touched two names of one file (an old-name row folded
-        # onto the current name) counts once.
-        merged: dict[str, tuple[int, int]] = {}
-
-        def credit(path: str, added: int, removed: int) -> None:
-            a0, r0 = merged.get(path, (0, 0))
-            merged[path] = (a0 + added, r0 + removed)
-
-        for added, removed, path, source in rows:
-            target = current.get(path, path)
-            origin = current.get(source, source) if source else target
-            if origin == target:
-                credit(target, added, removed)
-                continue
-            # A rename the map does not carry to the same current path (the
-            # old name was reused, so build_rename_map left it out) splits the
-            # history as --no-renames would: the old name gives up every line
-            # it held and the new name starts with the whole file.
-            before = histories.get(origin)
-            size = 0 if before is None else before.additions - before.deletions
-            if before is not None:
-                credit(origin, 0, size)
-            credit(target, max(0, size + added - removed), 0)
+        merged, inherits = _commit_credits(rows, histories, current)
+        for path, origin in inherits.items():
+            histories[path] = _inherited(histories[origin])
         for path, (added, removed) in merged.items():
             hist = histories[path]
             hist.additions += added
@@ -386,6 +389,76 @@ def _read_history(
             hist.last_time = author_time
             hist.net_sequence.append(hist.additions - hist.deletions)
     return histories, [c[0] for c in commits]
+
+
+def _commit_credits(
+    rows: list[tuple[int, int, str, str]],
+    histories: Mapping[str, _FileHistory],
+    current: Mapping[str, str],
+) -> tuple[dict[str, tuple[int, int]], dict[str, str]]:
+    """One commit's ``(added, removed)`` per current path, and its copy inheritances.
+
+    ``histories`` is the state before the commit. The second map names each new
+    path of a copy-and-stub move and the old path whose history it starts from.
+    """
+    # A commit that touched two names of one file (an old-name row folded onto
+    # the current name) counts once.
+    merged: dict[str, tuple[int, int]] = {}
+    # Paths with a plain row of their own this commit. Under ``-B``, a
+    # rename-shaped row whose source is one of them is a copy: the old path was
+    # rewritten (a stub) and its old content moved on (#1870).
+    kept = {path for _a, _r, path, source in rows if not source}
+    inherits: dict[str, str] = {}
+
+    def credit(path: str, added: int, removed: int) -> None:
+        a0, r0 = merged.get(path, (0, 0))
+        merged[path] = (a0 + added, r0 + removed)
+
+    # Paths whose old content leaves through a rename-shaped row of their own.
+    leaving = {source for _a, _r, _p, source in rows if source}
+    for added, removed, path, source in rows:
+        target = current.get(path, path)
+        origin = current.get(source, source) if source else target
+        size = _net(histories.get(origin))
+        # Lines the new path held before this commit and gives up to the
+        # incoming content: none when they leave through a row of their own (a
+        # swap) or when the new path folds onto the old one.
+        held = 0 if path in leaving or origin == target else _net(histories.get(target))
+        if source and source in kept:
+            # Copy-and-stub: the new path takes the history the old path held
+            # before this commit; the old path keeps its own, and its own row
+            # records the rewrite.
+            if target not in histories and origin in histories:
+                inherits[target] = origin
+                credit(target, added, removed)
+            else:
+                # A new path that already had a history (a name used before),
+                # or one the shared map folds onto the old path, takes the
+                # copied content as one change, without the old path's commits.
+                credit(target, max(0, size + added - removed), held)
+            continue
+        if origin == target:
+            credit(target, added, removed)
+            continue
+        # A rename the map does not carry to the same current path splits the
+        # history as --no-renames would: the old name gives up every line it
+        # held and the new name takes the whole file. The old name was reused
+        # (build_rename_map left it out), or, under -B, the move overwrote a
+        # path that still had lines, which it gives up.
+        if origin in histories:
+            credit(origin, 0, size)
+        credit(target, max(0, size + added - removed), held)
+    return merged, inherits
+
+
+def _net(hist: _FileHistory | None) -> int:
+    """Lines a history holds now: additions minus deletions, 0 for none."""
+    return 0 if hist is None else hist.additions - hist.deletions
+
+
+def _inherited(hist: _FileHistory) -> _FileHistory:
+    """A copy of ``hist`` for the new path of a copy-and-stub move (#1870)."""
+    return replace(hist, net_sequence=list(hist.net_sequence))
 
 
 def history_caveat(reason: str) -> str:

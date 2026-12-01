@@ -10,11 +10,11 @@ workflow (``.github/workflows/floor.yml``) and pytest both drive:
     the merge-base and the PR head. "Weakened" is two complementary signals, not
     a bare "absent from the whole file" test:
 
-    1. **Count decrease.** A token whose total occurrences drop base -> head is
-       flagged. This is stricter than presence-anywhere: removing the one
-       load-bearing anchor line still trips the check even when an *incidental*
-       mention of the same string survives elsewhere in the file (e.g. a prose
-       or documentation reference to the marker).
+    1. **Count decrease.** A token whose occurrences at a name boundary drop
+       base -> head is flagged (``reprobe_gate.py`` never names ``probe_gate.py``).
+       Stricter than presence-anywhere: removing the one load-bearing anchor
+       line still trips the check even when an *incidental* mention of the same
+       string survives elsewhere in the file (e.g. a prose reference).
     2. **Anchor-line loss** (marker only). The cold-verify marker is load-bearing
        only as a *standalone line*; a backtick-wrapped mention inside prose is
        documentation, not the obligation. So if the base carried at least one
@@ -55,7 +55,7 @@ workflow (``.github/workflows/floor.yml``) and pytest both drive:
     in the ``floor-retired`` block of the head side's ``FLOOR.md``, which is
     floor core, so the entry carries the maintainer's sign-off. Entries stay
     verifiable (``parse_retired_block``, ``_retired_for_run``): a plain path,
-    absent from the head side, and when new, marked at the base.
+    absent from the head side, and marked at the base only when new.
 
 ``protected``
     Directory-*role* classification of a changed-path list -- the basis of
@@ -279,9 +279,9 @@ def parse_retired_block(floor_text: str | None) -> list[str]:
     """Paths ``FLOOR.md`` declares retired; empty when it has no such block.
 
     Each entry is a plain repository-relative path, listed once: no glob, no
-    empty, ``.`` or ``..`` segment, no leading ``/``, no backslash, never
-    ``FLOOR.md`` itself. Anything else raises ``FloorTokenError``, so an entry
-    can only ever name one exact file.
+    empty, ``.`` or ``..`` segment, no leading or trailing ``/``, no backslash,
+    never ``FLOOR.md`` itself. Anything else raises ``FloorTokenError``, so an
+    entry can only ever name one exact file.
     """
     entries = _fenced_block(floor_text or "", RETIRED_BLOCK_FENCE) or []
     for entry in entries:
@@ -325,7 +325,7 @@ def removed_tokens(
 
     A token is flagged when either signal fires (see the module docstring):
 
-    * its total occurrence count decreased base -> head, or
+    * its count at a name boundary decreased base -> head, or
     * (marker only) the base carried a standalone anchor line and the head
       carries none -- catching an anchor deletion masked by a fresh prose
       mention that keeps the raw count constant.
@@ -339,15 +339,15 @@ def removed_tokens(
     head = head_text or ""
     removed = []
     for token in tokens:
-        base_count = base_text.count(token)
+        named = re.compile(rf"(?<![\w.-]){re.escape(token)}(?![\w-]|\.\w)")  # not in a longer name
+        base_count = len(named.findall(base_text))
         if base_count == 0:
             continue  # not carried on base -> nothing to remove
-        if head.count(token) < base_count:
+        if len(named.findall(head)) < base_count:
             removed.append(token)
             continue
-        # Count held constant: for the anchor marker, still require a standalone
-        # anchor line to survive, so deleting the anchor and adding a prose
-        # mention to mask the count is caught.
+        # Count held constant: the marker still needs a standalone anchor line,
+        # so deleting the anchor and masking the count with prose is caught.
         if token == MARKER and standalone_anchor_count(base_text) > 0 \
                 and standalone_anchor_count(head) == 0:
             removed.append(token)
@@ -748,8 +748,8 @@ def _retired_for_run(base: str, marked_at_base: list[str]) -> set[str]:
 
     A listed path must be absent from the head side (a dangling symlink counts
     as present), and an entry the head adds to the base's list must name a file
-    marked at ``base``, so the list never retires a live file or one nobody
-    marked. Raises ``FloorTokenError``.
+    marked at ``base`` while a kept one must not, so the list never retires a
+    live file or one nobody signed off. Raises ``FloorTokenError``.
     """
     retired = parse_retired_block(_read_head(FLOOR_FILE))
     try:
@@ -762,10 +762,10 @@ def _retired_for_run(base: str, marked_at_base: list[str]) -> set[str]:
                 f"{RETIRED_BLOCK_FENCE[3:]} lists {path}, which exists on the head "
                 f"side; remove the entry or the file"
             )
-        if path not in kept and path not in marked_at_base:
+        if (path in kept) == (path in marked_at_base):
             raise FloorTokenError(
-                f"{RETIRED_BLOCK_FENCE[3:]} adds {path}, which is not a marked "
-                f"file at {base}"
+                f"{RETIRED_BLOCK_FENCE[3:]} {'keeps' if path in kept else 'adds'} "
+                f"{path}, which is {'a' if path in kept else 'not a'} marked file at {base}"
             )
     return set(retired)
 

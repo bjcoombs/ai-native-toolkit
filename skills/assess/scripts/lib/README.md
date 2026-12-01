@@ -239,8 +239,8 @@ lib path that is not a module, comes back.
   content and claim checks, the always-loaded budget, the grader and the per-file records it
   scores, the agent systems a repository configures and the consistency between their files,
   the Claude Code configuration and its documented field sets, the guardrails the files
-  declare, and the commands they name with the per-repo index those commands resolve against.
-  Files: `__init__.py`, `agent_consistency.py`, `agent_instructions_grader.py`, `agent_systems.py`, `claude_config.py`, `claude_config_fields.py`, `command_index.py`, `command_resolver.py`, `guardrails.py`, `instruction_budget.py`, `instruction_claims.py`, `instruction_content.py`, `instruction_discovery.py`, `instruction_files.py`, `instruction_globs.py`, `instruction_placement.py`.
+  declare, and the commands they name with the per-repo index those commands resolve against, an offline token count that names its counter, the instruction complexity ratios, and the rules that load together and state opposite things on one subject.
+  Files: `__init__.py`, `agent_consistency.py`, `agent_instructions_grader.py`, `agent_systems.py`, `claude_config.py`, `claude_config_fields.py`, `command_index.py`, `command_resolver.py`, `guardrails.py`, `instruction_budget.py`, `instruction_claims.py`, `instruction_complexity.py`, `instruction_contradictions.py`, `instruction_content.py`, `instruction_discovery.py`, `instruction_files.py`, `instruction_globs.py`, `instruction_map.py`, `instruction_map_view.py`, `instruction_placement.py`, `token_counter.py`.
 - **`keyhole/`** ([README](keyhole/README.md)): the keyhole-readiness signals and findings, and the Layer 1 liveness
   inputs: accretion, promissory markers, structure drift, hidden coupling, understanding,
   archetype and the Dart and JVM capability entries. `promissory_markers` and
@@ -256,7 +256,7 @@ lib path that is not a module, comes back.
   Actions cost estimate, and the measures catalog with its Markdown, HTML, configure and
   truth-tag views. `wiki_writer` and `ci_workflow` locate `templates/` from their own path
   (`parents[3]`). `evidence_check` also runs as a script: run the moved file,
-  `python scripts/lib/report/evidence_check.py`. Files: `__init__.py`, `action_identity.py`, `action_scope.py`, `anomaly_detector.py`, `backlog_items.py`, `backlog_reconcile.py`, `backlog_schedule.py`, `backlog_wip.py`, `badge.py`, `blocker_actions.py`, `capability_section.py`, `catalog.py`, `catalog_configure.py`, `catalog_html.py`, `catalog_md.py`, `catalog_tags.py`, `change_controls_report.py`, `ci_workflow.py`, `evidence_check.py`, `evidence_header.py`, `findings_snapshot.py`, `gap_actions.py`, `gate_cost.py`, `hotspot_pages.py`, `lead_opening.py`, `measured_appendix.py`, `reviewed_findings.py`, `run_wiki.py`, `structure_drift_report.py`, `wiki_state.py`, `wiki_writer.py`.
+  `python scripts/lib/report/evidence_check.py`. Files: `__init__.py`, `action_identity.py`, `action_scope.py`, `anomaly_detector.py`, `backlog_items.py`, `backlog_reconcile.py`, `backlog_schedule.py`, `backlog_wip.py`, `badge.py`, `blocker_actions.py`, `capability_section.py`, `catalog.py`, `catalog_configure.py`, `catalog_html.py`, `catalog_md.py`, `catalog_tags.py`, `change_controls_report.py`, `ci_workflow.py`, `contradictions_report.py`, `evidence_check.py`, `evidence_header.py`, `findings_snapshot.py`, `gap_actions.py`, `gate_cost.py`, `hotspot_pages.py`, `lead_opening.py`, `measured_appendix.py`, `reviewed_findings.py`, `run_wiki.py`, `structure_drift_report.py`, `wiki_state.py`, `wiki_writer.py`.
 - **`run/`**: the scan table and the run around it, the `run` group (#1398): the declared
   scan registry, the scan plan a `--profile` or `--levels` run executes, the bounded scan
   pool and the per-scan timings, the setup and read-side adapters and the publish step, the
@@ -277,7 +277,7 @@ lib path that is not a module, comes back.
   conditions and the next-step guidance. `signal_grades` locates `levels/default.toml` from
   its own path (`parents[3]`). Files: `__init__.py`, `action_conditions.py`, `condition_evidence.py`, `decision_lines.py`, `evidence_classes.py`, `gate_words.py`, `hazard_sources.py`, `headline.py`, `instruction_gaps.py`, `layer_grades.py`, `lead_decisions.py`, `level_result_types.py`, `level_signals.py`, `level_tags.py`, `level_tally.py`, `levels.py`, `levels_fields.py`, `levels_hints.py`, `levels_starter.py`, `next_step_guidance.py`, `next_step_guidance_backlog.py`, `next_step_guidance_contracts.py`, `next_step_guidance_guards.py`, `next_step_guidance_hooks.py`, `next_step_guidance_includes.py`, `next_step_guidance_measure.py`, `next_step_guidance_outside.py`, `signal_grades.py`, `step_reading.py`.
 - **`test_pressure/`** (predates #917): write-side truth pressure, with a facade
-  `__init__.py` that re-exports the package's names. Files: `__init__.py`, `aggregate.py`, `budget.py`, `common.py`, `failure_reason.py`, `heuristics.py`, `interpreter_fallback.py`, `mutation.py`, `mutmut3.py`, `reason_paths.py`.
+  `__init__.py` that re-exports the package's names. Files: `__init__.py`, `aggregate.py`, `budget.py`, `common.py`, `failure_reason.py`, `heuristics.py`, `importing_suite.py`, `interpreter_fallback.py`, `mutation.py`, `mutmut3.py`, `reason_paths.py`.
 - **`testing/`** ([README](testing/README.md)): the Layer 6 test signals outside `test_pressure/`: the coverage gate and
   the readings it combines (coverage activation, CI coverage runs, the root coverage.py
   config), the coverage report, test focus, sibling tests, import credit, the mutation cap

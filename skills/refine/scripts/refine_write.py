@@ -738,14 +738,18 @@ def dispatch(args: argparse.Namespace, w: Writer) -> None:
         w.reopen(args.issue, args.commenter)
 
 
-def make_writer(settings: Settings, runner: Optional[Runner] = None) -> Writer:
-    """The writer for `settings.platform`: GitHub through `gh`, GitLab through `glab` (#1327)."""
+def make_writer(settings: Settings, runner: Optional[Runner] = None,
+                now: Optional[datetime] = None) -> Writer:
+    """The writer for `settings.platform`: GitHub through `gh`, GitLab through `glab` (#1327).
+
+    `now` pins the clock the 7-day close window reads; the default is the wall clock (#1906).
+    """
     if settings.platform == "gitlab":
         from refine_write_gitlab import GitLabWriter, glab_runner
-        return GitLabWriter(settings, runner or glab_runner)
+        return GitLabWriter(settings, runner or glab_runner, now)
     if settings.platform != "github":
         raise ValueError(f"REFINE_PLATFORM must be github or gitlab, not {settings.platform!r}")
-    return Writer(settings, runner or gh_runner)
+    return Writer(settings, runner or gh_runner, now)
 
 
 def main(argv: Optional[Sequence[str]] = None, runner: Optional[Runner] = None) -> int:

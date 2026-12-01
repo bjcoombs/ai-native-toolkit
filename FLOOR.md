@@ -86,8 +86,10 @@ Each discovered file is checked against the tokens above, and
 `.github/workflows/floor.yml` fails any pull request that removes one of them
 from a file that previously carried it (base-vs-head removal detection). So a
 retro that guts the instructions while leaving the marker comment intact still
-goes red, and a marked file that moves is followed to its new path rather than
-read as a deletion.
+goes red. A marked file that moves to a path a component can live at
+(`skills/<x>/SKILL.md`, `plugins/<p>/skills/<x>/SKILL.md` or `commands/<x>.md`)
+is followed to its new path rather than read as a deletion. Any other move is
+read as a deletion and fails closed, as the Retired section below also says.
 
 ## Retired
 
@@ -109,8 +111,9 @@ authorises the retirement.
 Each entry stays verifiable. An entry is a plain path (no glob, no empty, `.`
 or `..` segment, no leading or trailing `/`, no backslash, never this file,
 listed once), a listed path must not exist on the head side (a dangling
-symlink counts as present), and an entry the pull request adds must name a file that was marked at
-the base. A file brought back to a retired path therefore fails until its
+symlink counts as present), an entry the pull request adds must name a file
+that was marked at the base, and an entry kept from the base must name a file
+that was not. A file brought back to a retired path therefore fails until its
 entry is removed, so an old entry never retires a file nobody signed off.
 
 ## The merge queue

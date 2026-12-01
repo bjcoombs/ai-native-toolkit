@@ -1,0 +1,31 @@
+# Check manifest fragment: the instruction_contradictions collector and the signals, conditions and
+# findings it owns. Layout and merge order: skills/assess/checks/core.toml.
+
+[[entries]]
+id = "core.instruction_contradictions"
+kind = "collector"
+title = "Opposite rules in instruction files"
+summary = "Rules that load together and say opposite things about one subject. A subject is a verb and the code in backticks. Always or may against never pairs. No condition reads it."
+issues = [1895]
+callable = "lib.instructions.instruction_contradictions:scan_instruction_contradictions"
+publishes = ["instruction_contradictions"]
+reads = ["repo_root", "instruction_files", "nested_instructions", "skill_disclosure"]
+stage = "post_offers"
+headless = { instruction_contradictions = "registered" }
+whys.instruction_contradictions = "When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means."
+unknown_reasons = [
+  { code = "input_unread", means = "The nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read.", next_step = "Nothing to change in the repository; re-run the scan, and report the failure if it repeats." },
+]
+shapes = [
+  { path = "instruction_contradictions", type = "lib.instructions.instruction_contradictions:InstructionContradictionsBlock" },
+]
+revision = 1
+  [entries.privacy]
+  "instruction_contradictions.backstop" = "token"
+  "instruction_contradictions.pairs.subject" = "drop"
+  "instruction_contradictions.pairs.a.path" = "path"
+  "instruction_contradictions.pairs.a.modality" = "token"
+  "instruction_contradictions.pairs.a.text" = "drop"
+  "instruction_contradictions.pairs.b.path" = "path"
+  "instruction_contradictions.pairs.b.modality" = "token"
+  "instruction_contradictions.pairs.b.text" = "drop"

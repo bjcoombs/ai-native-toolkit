@@ -70,7 +70,8 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/doc-graph-svg.py" "$REPO_ROOT" -o "$REPO_ROO
 # diff, wiki files, run-context.json)
 # On a headless/CI run (as in Phase 1), append `--non-interactive` so every consent offer records as skipped; a normal interactive /assess omits the flag.
 <!-- chat-replace:uv-core -->
-uv run "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
+uv run --with "ctok==1.4.0; python_version >= '3.12'" "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
+# Then render the instruction-file map from run-context.json (a proxy, holds no Step): references/instruction-map.md (relative to this skill dir)
 ```
 
 On a headless/CI run, append `--non-interactive`; never probe stdin. Append `--managed-settings`, `--period`, `--pack` or `--offline` only when the user asks for it. If a script fails, record "could not be generated - <reason>" in the report and continue. How to embed a diagram with its tooltips: `references/embedding-diagrams.md` (relative to this skill dir). What the treemap filters, the dominance warning's three cases (build artifact, source concentration, reference data), custom excludes, generated-doc provenance and raw-source trees (after an exclude or provenance change, re-run this whole sequence): `references/treemap.md` (relative to this skill dir).
@@ -81,7 +82,7 @@ On a headless/CI run, append `--non-interactive`; never probe stdin. Append `--m
 python -m pip install --user networkx grimp lizard==1.23.0 squarify matplotlib numpy  # once, no uv
 $REPO_ROOT = git rev-parse --show-toplevel; python "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
 ```
-Run each other `uv run` line in this skill as `python` with the same arguments. The full PowerShell sequence and the ripgrep lookup (`RG_PATH`, then `PATH`, then the WinGet package folder): `references/windows.md`. Installs, PATH notes and the make-free commands: the [Windows setup guide](../../docs/windows.md).
+Run each other `uv run` line in this skill as `python` with the same arguments, dropping any `--with` option and its requirement (the map's tokens then read `estimate_chars_4`). The full PowerShell sequence and the ripgrep lookup (`RG_PATH`, then `PATH`, then the WinGet package folder): `references/windows.md`. Installs, PATH notes and the make-free commands: the [Windows setup guide](../../docs/windows.md).
 <!-- chat-skip:end -->
 
 Then read `run-context.json` before scoring: the level result and headline (computed by the core, never by you), `plugin_version`, and the blocks the layers read. Before scoring, act on its `capability_offers` (`references/tool-offers.md` (relative to this skill dir)). When `ai_usage.identities_awaiting_confirmation` is above 0 on an interactive run, list the candidates, ask the human, record the answers (`--confirm` rewrites only the `[identities]` section of `.assess/config.toml`) and re-run the core, following `references/identities.md` (relative to this skill dir); report `ai_usage` from that new run, never assuming the awaiting count is 0. A headless run never asks. Every block and field: `references/run-context.md` (relative to this skill dir); how a Step reads its gates: `references/scoring-model.md` (relative to this skill dir).
