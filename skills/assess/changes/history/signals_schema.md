@@ -6,6 +6,40 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+6 (5.1.0 release): eight changes since 5.
+- issue #1750, each `change_controls.branches` entry gains `code_owner_review` (the branch
+  requires a code owner's approval, from the rules or classic protection) and
+  `code_owners_present` (a CODEOWNERS file on the branch names an owner), each true, false or
+  null with a `_reason` code; GitLab reads both null with `not_supported`. Counts-only keeps
+  both flags and their reason codes.
+- issue #1753, the headless `agent_ops` block gains `agent_jobs[].trusted_author_guard` and
+  `summary.agent_job_write_access_guarded` (with its `_reason`), both kept in counts-only
+  output. `agent_job_write_access` keeps its meaning: a guarded job still counts.
+- issue #1781, `skill_script_tests.skills` entries gain `tested_elsewhere_cut` (a count, kept
+  in counts-only output). `skill_script_tests.skills_untested` changes meaning: a test-named
+  file outside a `tests`/`test` folder that defines no test is now a script, not a test, so a
+  skill can move between tested and untested.
+- issue #1790, the headless `ci_hazards` block gains `skip_label_files` and
+  `test_failure_files` (repo-relative paths, hashed when hashing is on), splitting
+  `ci_hazard_files` by hazard. No signal changes meaning.
+- issue #1895, the headless document gains the `instruction_contradictions` scan block (the
+  same block as run-context.json: `available`, `files_considered`, `rules_tagged`, `pairs`,
+  `pairs_total`, `backstop`). Counts-only keeps the counts, each side's path, line and
+  modality, and drops each pair's subject and text. Informational: no condition reads it.
+- The headless signals document gains the `instruction_map` block (issue #1896): one record
+  per instruction file with its token count and counter, complexity ratios, commits in the
+  churn window, load mode and skill disclosure breaks. In counts-only output section headings
+  are dropped. Adds a block; no existing signal changes meaning.
+- `instruction_map.files` gains `mirrors` (issue #1907), and a mirrored `CLAUDE.md` is listed
+  once under its `AGENTS.md`; JSON and YAML files under `references/` are no longer listed.
+  In counts-only output `mirrors` is a path list. No existing signal changes meaning.
+- The `instruction_map` block's `token_family` (issue #1910) can read
+  `estimate_chars_4:ctok_import_error`, `estimate_chars_4:ctok_api_missing` or
+  `estimate_chars_4:ctok_count_error` when ctok is installed but could not count, and
+  `mixed` at block level when the files were counted by different counters. A ctok reading
+  is `ctok_v4.8:<version>`, which counts-only output now keeps. The token counts keep their
+  meaning; no existing signal changes meaning.
+
 5 (5.0.0 release): 46 changes since 4.
 - the `agent_ops` block gains `agent_workflows` and `agent_workflows_unread`, and its summary
   `scheduled_agent_workflows`, `event_agent_workflows`, `agent_work_present` and

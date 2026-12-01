@@ -6,7 +6,7 @@
   "type": "object",
   "properties": {
     "level_result_version": {
-      "const": 5
+      "const": 6
     },
     "levels_version": {
       "type": "string"
@@ -141,7 +141,7 @@
       "type": "object",
       "properties": {
         "level_result_version": {
-          "const": 5
+          "const": 6
         },
         "levels_version": {
           "type": "string"

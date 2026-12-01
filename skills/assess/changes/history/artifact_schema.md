@@ -6,6 +6,69 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+1.46.0 (5.1.0 release): 13 changes since 1.45.0.
+- issue #1750, each `change_controls.branches` entry gains `code_owner_review` and
+  `code_owners_present` (bool or null, with `code_owner_review_reason` and
+  `code_owners_present_reason` when null).
+- issue #1753, each run-context.json `agent_ops.agent_jobs` entry gains `trusted_author_guard`:
+  a job-level `if:` admits only an OWNER, MEMBER or COLLABORATOR as the person who started
+  the event (the commenter on a comment event, not the issue's author). `agent_ops.summary` gains
+  `agent_job_write_access_guarded`, how many of the `agent_job_write_access` jobs carry the
+  guard, null with `agent_job_write_access_guarded_reason` whenever the hazard is null. Additive.
+- run-context.json doc_staleness rows gain old_version (issue #1754): true on a page in an
+  old version tree of a versioned docs tree (`lib.docs.doc_versions`), absent otherwise.
+  Additive: no existing key moves, and complexity-stats.json is unchanged.
+- agent_environment.pinning.manifests[].note gains the value skipped_example
+  (issue #1755): a manifest under an example folder, listed but left out of
+  manifests_total and unlocked_total. Additive: no existing key moves, and
+  complexity-stats.json is unchanged.
+- issue #1761, each `test_pressure.mutation_groups` entry can carry `interpreter`: the Python
+  version (`X.Y.Z`) a uv-runner group was retried under after uv could not obtain the
+  `.python-version` interpreter. Counts-only keeps it as a token.
+- run-context.json doc_graph gains working_notes_docs (issue #1780): the docs the working-notes
+  trees set apart from the headline, sorted; counts-only hashes them as paths. doc_staleness.association
+  gains working_notes_set_apart: those docs, left out of doc_staleness.docs. Additive: no existing
+  key moves, and complexity-stats.json is unchanged.
+- issue #1781, each `skill_script_tests.skills` entry gains `tested_elsewhere_cut`: how many
+  outside test files matched beyond the three listed in `tested_elsewhere`. Counts-only keeps it.
+- run-context.json `ci_hazards` gains `skip_label_files` and `test_failure_files` (issue #1790),
+  the workflows behind `skip_labels` and the files behind `test_failures_ignored`, sorted;
+  `ci_hazard_files` is unchanged. `level.hazards[]` entries gain `where` (see the level result
+  notes). Additive: no existing key moves.
+- run-context.json since_last_run gains still_open and unflagged (issue #1793): how many entries
+  of the committed actions.json are not marked done, and those this run no longer flags, each
+  with its action text, the condition or finding it names and a reason (condition_met,
+  hazard_clear, finding_clear). Counts-only keeps the count, the ids and the reason and drops the text.
+  Additive: no existing key moves. The since_last_run collector also reads derived_findings.
+- issue #1895, run-context.json gains `instruction_contradictions`: rules in instruction files
+  that load together (one file, the Claude Code always-loaded set, or one skill with its
+  references) and state opposite things about one subject (`MUST` or `MAY` against
+  `MUST NOT`, keyed on the unit's backticked spans and the first verb after the modal word):
+  `available`, `files_considered`, `rules_tagged`, `pairs` (`subject`, `a` and `b` with
+  `path`, `line`, `modality` and `text`, at most 50), `pairs_total` and `backstop`
+  (`doc-contradictions`). Counts-only keeps the counts, paths, lines and modalities and drops
+  the subject and text. Additive: no existing key moves.
+- run-context.json gains the `instruction_map` block (issue #1896): `available`, `proxy`
+  (always true), `token_family`, `churn_window` and `files`, one record per instruction,
+  rule, skill, agent and reference file with `kind`, `load` (`always` or `on_demand`),
+  `tokens`, `token_family`, `ratios` (`conditional_share`, `nested_conditions`,
+  `nested_per_unit`, `directive_density`), `sections` (`heading`, `start_line`, `ratios`),
+  `commits` and `disclosure_breaks`. No condition, Step or grade reads it.
+- `instruction_map.files` gains `mirrors` (issue #1907): the `CLAUDE.md` paths that mirror
+  this `AGENTS.md` (a symlink, or a copy with the same lines below the header), now listed
+  once under the `AGENTS.md`. The block also leaves out skill references that are
+  not prose (a JSON schema or YAML file under `references/`).
+- `instruction_map.token_family` and each file's `token_family` (issue #1910) can read
+  `estimate_chars_4:ctok_import_error`, `estimate_chars_4:ctok_api_missing` or
+  `estimate_chars_4:ctok_count_error`: ctok is installed but could not count, and the
+  4-characters estimate stands in. `estimate_chars_4` alone still means ctok is not
+  installed. A ctok reading is now `ctok_v4.8:<version>` (was `@<version>`, which the
+  counts-only `token` rule dropped). The block's `token_family` reads `mixed` when its
+  files were counted by different counters. The /assess skill's `uv run` core commands now
+  declare ctok, so on Python 3.12 or later, when ctok loads and counts, the family reads
+  `ctok_v4.8:1.4.0`; a run through plain `python` reads the estimate. No field is added or
+  removed.
+
 1.45.0 (5.0.0 release): 63 changes since 1.44.0.
 - `agent_ops` gains `agent_workflows` (one entry per agent workflow: `path`, `triggers`,
   `signs`, `via`, `scheduled`, `event`) and `agent_workflows_unread`, and its `summary` gains

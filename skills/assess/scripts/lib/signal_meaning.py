@@ -54,6 +54,11 @@ MEANING_CHANGES: Mapping[int, tuple[str, ...]] = {
         "coverage_gate.enforced_meets_minimum", "guardrails.enforced", "guardrails.stated_pct",
         "review_reality.self_merged_share", "review_reality.self_merged_unapproved_count",
         "delivery.self_merged_share", "instruction_claims.failed", "api_compat.present"),
+    # 5.1.0: #1781 a test-named file outside a tests folder that defines no test is a script,
+    # so a skill can gain scripts or move between tested and untested. #1750, #1753 and #1790
+    # add fields; #1895, #1896, #1907 and #1910 touch blocks new in this release.
+    6: ("skill_script_tests.skills_untested", "skill_script_tests.skills_with_scripts",
+        "skill_script_tests.skills"),
 }
 
 

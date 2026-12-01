@@ -28,4 +28,4 @@ from lib.assess_method import ASSESS_METHOD_VERSION as ASSESS_METHOD_VERSION
 # Bumped when the cross-artifact provenance schema changes shape in a way a
 # consumer must adapt to.
 # History: skills/assess/changes/history/artifact_schema.md, newest entry first.
-ARTIFACT_SCHEMA_VERSION = "1.45.0"
+ARTIFACT_SCHEMA_VERSION = "1.46.0"
