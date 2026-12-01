@@ -264,7 +264,10 @@
 # - Skill disclosure reads skill_disclosure.files_breaking (lib/skill_disclosure.py,
 #   #1045): every SKILL.md and agent definition has a body of 500 lines or fewer, 5000
 #   estimated tokens or fewer, a name and a description of 1024 characters or fewer, and
-#   references that resolve one level deep. A repository with no such file has nothing to
+#   references that resolve one level deep. Since #1894 a skill's name is 64 lowercase
+#   letters, digits or hyphens without anthropic or claude, its description is in the third
+#   person, and no skill or agent file has a backslash path or an instruction tied to a date
+#   outside an "Old patterns" section. A repository with no such file has nothing to
 #   measure: the row is unknown (no_skill_files), never met. Read per skill unit only
 #   (unit_kinds = ["skill"]); it gates no Step. Graded measured: it reads the files'
 #   structure at the commit.

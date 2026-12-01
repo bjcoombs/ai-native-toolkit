@@ -513,7 +513,7 @@ def test_scan_degrades_when_accumulate_raises(tmp_path: Path, monkeypatch) -> No
     """An unexpected error inside the pipeline degrades to available=False.
 
     The pipeline is wrapped so the deterministic core never crashes its caller.
-    Forcing ``_accumulate_history`` to raise must surface as a degraded scan with
+    Forcing ``_read_history`` to raise must surface as a degraded scan with
     the exception type in the reason, not a propagated traceback.
     """
     repo = _init_repo(tmp_path)
@@ -523,7 +523,7 @@ def test_scan_degrades_when_accumulate_raises(tmp_path: Path, monkeypatch) -> No
     def boom(_repo_top: str, _renames: object = None) -> dict:
         raise RuntimeError("synthetic failure")
 
-    monkeypatch.setattr(ar, "_accumulate_history", boom)
+    monkeypatch.setattr(ar, "_read_history", boom)
     scan = scan_accretion_ratchet(repo)
     assert scan.available is False
     assert "RuntimeError" in scan.reason

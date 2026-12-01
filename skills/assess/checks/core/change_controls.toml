@@ -5,7 +5,7 @@
 id = "core.change_controls"
 kind = "collector"
 title = "Branch change controls"
-summary = "Per branch, the review, status check, force-push and bypass settings, read through gh or glab."
+summary = "Per branch, the review, status check, force-push, bypass and code owner settings, read through gh or glab."
 issues = [1665]
 callable = "lib.hosting.change_controls:scan_change_controls"
 publishes = ["change_controls"]
@@ -36,3 +36,5 @@ unknown_reasons = [
   "change_controls.branches.enforce_admins_reason" = "token"
   "change_controls.branches.bypass_defined_reason" = "token"
   "change_controls.branches.bypass_actor_count_reason" = "token"
+  "change_controls.branches.code_owner_review_reason" = "token"
+  "change_controls.branches.code_owners_present_reason" = "token"

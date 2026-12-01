@@ -60,10 +60,12 @@ from lib.report.gap_actions import GapAction
 from lib.instructions.guardrails import GuardrailsBlock
 from lib.instructions.instruction_placement import InstructionPlacementBlock
 from lib.skill_disclosure import SkillDisclosureBlock
+from lib.run_context_types_instruction_map import InstructionMapBlock
 from lib.secrets_guard import SecretsGuardBlock
 from lib.skill_script_tests import SkillScriptTestsBlock
 from lib.skill_personal_data import SkillPersonalDataBlock
 from lib.skill_library import SkillLibraryBlock
+from lib.instructions.instruction_contradictions import InstructionContradictionsBlock
 from lib.ci.ci_model_jobs import CiModelJobsBlock
 from lib.ci.ci_hazards import CiHazardsBlock
 from lib.ci.repo_guards import RepoGuardsBlock
@@ -174,10 +176,12 @@ ROOTS: tuple[tuple[str, Any], ...] = (
     ("agent_outcome", AgentOutcomeBlock),
     ("concurrency", ConcurrencyBlock),
     ("skill_disclosure", SkillDisclosureBlock),
+    ("instruction_map", InstructionMapBlock),
     ("secrets_guard", SecretsGuardBlock),
     ("skill_script_tests", SkillScriptTestsBlock),
     ("skill_personal_data", SkillPersonalDataBlock),
     ("skill_library", SkillLibraryBlock),
+    ("instruction_contradictions", InstructionContradictionsBlock),
     ("ci_model_jobs", CiModelJobsBlock),
     ("ci_hazards", CiHazardsBlock),
     ("repo_guards", RepoGuardsBlock),

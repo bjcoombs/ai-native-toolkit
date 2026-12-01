@@ -14,6 +14,9 @@ mutmut once per group, each in its own scratch copy of the repository, from the
 package root:
 
 - a package whose config mutmut 3 can read runs under that config unchanged;
+- a focus file outside any package goes to the package whose suite imports
+  it (``importing_suite``): kept for the root run when a root-level suite
+  does, else a group that states why it was not run;
 - any other package gets a generated ``[mutmut]`` section whose ``also_copy``
   mirrors the rest of the repository around ``mutants/``, so a test that climbs
   from its own file to a repository file still finds it.
@@ -68,6 +71,7 @@ from .common import MUTATION_TIMEOUT, _read
 from .failure_reason import _MAX_REASON_DETAIL as _MAX_REASON_DETAIL
 from .failure_reason import _no_records_reason as _no_records_reason
 from .failure_reason import _tool_error_line as _tool_error_line
+from .importing_suite import unrunnable_groups
 from .interpreter_fallback import missing_interpreter, retry_on_missing_interpreter
 from .reason_paths import cut_prefix as _cut_prefix  # noqa: F401
 
@@ -721,10 +725,14 @@ def _run_mutmut3(repo_root: Path, scope: list[str],
     as run when any group recovered mutant records, and when none did its
     ``reason`` names each group's cause. Same result shape and the same
     no-records-no-run rule as ``run_bounded_mutation``. Every group spends one
-    ``budget_seconds`` budget."""
+    ``budget_seconds`` budget. A focus file outside any package goes to the
+    package whose suite imports it, or gets a stated reason
+    (``importing_suite``, #1882)."""
     deadline = time.monotonic() + budget_seconds
-    grouped = _group_scope(repo_root, scope) if scope else {"": []}
-    groups: list[MutationGroup] = []
+    runnable, groups = unrunnable_groups(
+        repo_root, scope, lambda rel: _package_root(repo_root, rel),
+        any((repo_root / m).is_file() for m in _PACKAGE_MARKERS), _mutmut3_reads_config)
+    grouped = _group_scope(repo_root, runnable) if runnable else {} if scope else {"": []}
     per_file: list[MutationFileResult] = []
     for pkg_rel, files in grouped.items():
         rel_scope = [_to_package(pkg_rel, f) for f in files]

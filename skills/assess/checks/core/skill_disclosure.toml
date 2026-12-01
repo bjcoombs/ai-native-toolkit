@@ -5,8 +5,8 @@
 id = "core.skill_disclosure"
 kind = "collector"
 title = "Skill disclosure"
-summary = "Each SKILL.md and agent definition against Anthropic's skill authoring guidance: body lines, size in tokens, name and description, and references that resolve one level deep."
-issues = [1045]
+summary = "Each SKILL.md and agent definition against Anthropic's skill authoring rules: size, name, description, paths, dates and references one level deep."
+issues = [1045, 1894]
 callable = "lib.skill_disclosure:scan_skill_disclosure"
 publishes = ["skill_disclosure"]
 reads = ["repo_root", "scope", "excludes"]
@@ -19,7 +19,7 @@ why_sources.skill_disclosure = "https://docs.claude.com/en/docs/agents-and-tools
 shapes = [
   { path = "skill_disclosure", type = "lib.skill_disclosure:SkillDisclosureBlock" },
 ]
-revision = 1
+revision = 2
   [entries.privacy]
   "skill_disclosure.files.path" = "path"
   "skill_disclosure.files.kind" = "token"

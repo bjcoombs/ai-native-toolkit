@@ -5,7 +5,8 @@
 
 - true: a test program (``pytest``, ``jest``, ``rspec``, ``ctest``, ``phpunit``, ``tox``,
   ``nox``), a toolchain's test command (``go test``, ``cargo test``, ``mvn verify``,
-  ``./gradlew check``, ``dotnet test``), or a target, package script or committed script
+  ``./gradlew check``, ``dotnet test``, ``dune runtest`` / ``dune test`` / ``dune build @runtest``,
+  #1834), or a target, package script or committed script
   named for tests (``make test``, ``npm test``, ``./scripts/test.sh``), read through the
   wrappers ``check_command`` knows plus ``coverage run``, ``sudo``, ``env``, ``time`` and
   ``nice``;
@@ -399,8 +400,23 @@ def _composer(words: list[str]) -> bool | None:
     return None if named & (_TEST_WORDS | _CHECKISH) else False
 
 
+_DUNE_NO_TESTS = frozenset({"build", "fmt", "clean", "install", "uninstall", "promote", "doc",
+                            "init", "describe", "rules", "external-lib-deps", "installed-libraries"})
+
+
+def _dune(words: list[str]) -> bool | None:
+    """``dune runtest`` / ``dune test`` and ``dune build @runtest`` run the tests (#1834)."""
+    pos = _positionals(words[1:])
+    if "--build-info" in words:
+        return False   # prints build information and exits
+    if pos[:1] in (["runtest"], ["test"]) or pos[:1] == ["build"] and any(
+            w.lstrip("@").split("/")[-1] == "runtest" for w in pos[1:] if w.startswith("@")):
+        return True
+    return False if pos[:1] and pos[0] in _DUNE_NO_TESTS else None
+
+
 _BY_NAME: dict[str, Callable[[list[str]], bool | None]] = {
-    "mvn": _maven, "mvnw": _maven, "cargo": _cargo, "go": _go, "composer": _composer}
+    "mvn": _maven, "mvnw": _maven, "cargo": _cargo, "go": _go, "composer": _composer, "dune": _dune}
 
 
 # Arguments that list, configure, dry-run or only compile the tests, by program: none runs one.

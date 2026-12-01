@@ -143,7 +143,7 @@ That an agent can see the system it changes run, and confirm a change there, not
 | Condition | Producer | Criterion | Grade | Counts | Step gate | Polarity | Links | Exit review | Why it matters | Next step |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `agent-evals.1` Agent eval suites run in CI with a baseline (shared with Behaviour) | `ci_model_jobs` | An agent eval suite runs in CI against a committed baseline: is true (`ci_model_jobs.agent_evals.present eq true`) | `measured` | yes | - | positive | - | - | A prompt or model change can make an agent worse while every unit test still passes. Eval cases run in CI against a committed baseline turn that drop into a red check, and the baseline in the tree says what passing means. | Keep the agent's eval cases in an evals/ folder and commit a baseline beside them: a snapshot, recorded model responses or a tool-budget file. Run the folder from a CI job, gated to prompt and model changes if it costs money. |
-| `agent-job-write-access.1` An agent job holds write access (shared with Governance) | `agent_ops` | Agent jobs with a write scope and no separate writer job: is above 0 (`agent_ops.summary.agent_job_write_access gt 0`) | `measured` | no, listed | - | hazard | - | - | An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of text an outsider wrote, with nothing between the prompt and the write. | Drop the write scopes from the agent job's `permissions:` and do the writes in a job that `needs:` it, or in gh-aw `safe-outputs:`. A turn or budget cap limits cost, not what the token can do. |
+| `agent-job-write-access.1` An agent job holds write access (shared with Governance) | `agent_ops` | Agent jobs with a write scope and no separate writer job: is above 0 (`agent_ops.summary.agent_job_write_access gt 0`) | `measured` | no, listed | - | hazard | - | - | An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of any text in its prompt. A trusted-author guard (an `if:` admitting only OWNER, MEMBER or COLLABORATOR) keeps outsiders from starting it, but a member can still run it on an outsider's issue. | Drop the write scopes from the agent job's `permissions:` and do the writes in a job that `needs:` it, or in gh-aw `safe-outputs:`. A turn or budget cap limits cost, not what the token can do. |
 | `agent-least-privilege.1` Agent jobs run with least privilege (shared with Governance) | `agent_ops` | Every agent job runs with a read-only token: is true (`agent_ops.summary.agent_jobs_least_privilege eq true`) | `measured` | yes | - | positive | - | - | An agent acts on whatever text reaches its prompt, an issue body or a pull request included. A read-only token keeps a misled agent from pushing, merging or editing issues itself; a separate job that acts on its output does the writing, where a reviewer can see each write. | Give each job that runs an agent `permissions:` with no write scope, such as `contents: read` or `read-all`. Move writes into a separate job that `needs:` the agent job, or into gh-aw `safe-outputs:`. A job-level `permissions:` replaces the workflow's, so check the agent job's own block. |
 | `layer-1-liveness.1` Some runtime telemetry is committed | `observability` | Observability rung: is at least 1 (`observability.rung gte 1`) | `declared` | no, listed | - | positive | - | - | Telemetry in the code is what any view of the running system is built on. Without it, there is nothing for an agent or a person to read when checking how a change behaves in use. | Add a telemetry dependency, a runbook or an OBSERVABILITY.md so an agent can see the system run. |
 | `layer-1-liveness.2` Runtime telemetry reaches rung 3 | `observability` | Observability rung: is at least 3 (`observability.rung gte 3`) | `declared` | no, listed | - | positive | - | - | When an agent can query logs or metrics itself, it can check a change against the running system instead of handing that back to a person. | Give agents a way to read logs or metrics, such as a logs or metrics MCP server or skill. |
@@ -323,7 +323,7 @@ Why the signals named here matter:
 
 It reads what an agent needs to work like CI does: the check command its instructions name, the committed setup and a lockfile for each dependency manifest.
 
-Committed agent setup, the check command an instruction file names, lockfiles per manifest, and the CI cap. The CI-duration probe is off in headless runs. A manifest row's note is skipped_library or direct_pins_only. skipped_library is a library whose ecosystem commits no lock: it is listed, and not counted in manifests_total or unlocked_total. direct_pins_only is a Gradle version catalog or NuGet central package management with no lock: it counts as unlocked.
+Committed agent setup, the check command an instruction file names, lockfiles per manifest, and the CI cap. The CI-duration probe is off in headless runs. A manifest row's note is skipped_library, skipped_example or direct_pins_only. skipped_library is a library whose ecosystem commits no lock: it is listed, and not counted in manifests_total or unlocked_total. skipped_example is a manifest under an example, sample or demo folder: it is listed, and not counted either. direct_pins_only is a Gradle version catalog or NuGet central package management with no lock: it counts as unlocked.
 
 - Collector: `core.agent_environment`, reading `repo_root`, `instruction_files`, `agent_harness`, `excludes`.
 - Network: yes, GitHub or GitLab.
@@ -359,7 +359,7 @@ Committed permission allowlists, hooks, sandbox rules and routines. Claude Code,
 - Collector: `core.agent_ops`, reading `repo_root`, `managed_settings`.
 - Network: no.
 - Headless: reported by headless and fleet runs.
-- Counts-only: numbers, booleans and nulls kept; strings by field: `agent_ops.agent_instruction_rewrite_files` path, `agent_ops.agent_instruction_rewrite_unread_files` path, `agent_ops.agent_jobs.job` drop, `agent_ops.agent_jobs.path` path, `agent_ops.agent_jobs.scope` token, `agent_ops.agent_jobs.write_scopes` token, `agent_ops.agent_workflows.path` path, `agent_ops.agent_workflows.signs` token, `agent_ops.agent_workflows.triggers` token, `agent_ops.agent_workflows.via` path, `agent_ops.managed.reason` token, `agent_ops.managed.sources.kind` token, `agent_ops.managed.state` token, `agent_ops.settings.default_mode` token, `agent_ops.settings.tool` token, `agent_ops.summary.agent_instruction_rewrite_reason` token, `agent_ops.summary.agent_job_write_access_reason` token, `agent_ops.summary.agent_jobs_least_privilege_reason` token, `agent_ops.summary.agent_work_present_reason` token, `agent_ops.summary.permissions_encoded_reason` token, `agent_ops.summary.permissions_source` token.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `agent_ops.agent_instruction_rewrite_files` path, `agent_ops.agent_instruction_rewrite_unread_files` path, `agent_ops.agent_jobs.job` drop, `agent_ops.agent_jobs.path` path, `agent_ops.agent_jobs.scope` token, `agent_ops.agent_jobs.write_scopes` token, `agent_ops.agent_workflows.path` path, `agent_ops.agent_workflows.signs` token, `agent_ops.agent_workflows.triggers` token, `agent_ops.agent_workflows.via` path, `agent_ops.managed.reason` token, `agent_ops.managed.sources.kind` token, `agent_ops.managed.state` token, `agent_ops.settings.default_mode` token, `agent_ops.settings.tool` token, `agent_ops.summary.agent_instruction_rewrite_reason` token, `agent_ops.summary.agent_job_write_access_guarded_reason` token, `agent_ops.summary.agent_job_write_access_reason` token, `agent_ops.summary.agent_jobs_least_privilege_reason` token, `agent_ops.summary.agent_work_present_reason` token, `agent_ops.summary.permissions_encoded_reason` token, `agent_ops.summary.permissions_source` token.
 - Used by: row `agent-job-write-access`, row `agent-least-privilege`, row `agent-rewrites-instructions`, row `layer-8-agent-ops`.
 - Evidence: `agent_ops.summary.agent_instruction_rewrite` head_structure (measured), `agent_ops.summary.agent_job_write_access` head_structure (measured), `agent_ops.summary.agent_jobs_least_privilege` head_structure (measured), `agent_ops.summary.agent_work_present` head_text (declared), `agent_ops.summary.hooks_present` config_text (config_only), `agent_ops.summary.permissions_encoded` config_text (config_only).
 - Not measured when:
@@ -369,7 +369,7 @@ Committed permission allowlists, hooks, sandbox rules and routines. Claude Code,
 
 Why the signals named here matter:
 
-- `agent_ops.summary.agent_job_write_access` feeds `agent-job-write-access.1:agent_ops.summary.agent_job_write_access`: An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of text an outsider wrote, with nothing between the prompt and the write.
+- `agent_ops.summary.agent_job_write_access` feeds `agent-job-write-access.1:agent_ops.summary.agent_job_write_access`: An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of any text in its prompt. A trusted-author guard (an `if:` admitting only OWNER, MEMBER or COLLABORATOR) keeps outsiders from starting it, but a member can still run it on an outsider's issue.
 - `agent_ops.summary.agent_jobs_least_privilege` feeds `agent-least-privilege.1:agent_ops.summary.agent_jobs_least_privilege`: An agent acts on whatever text reaches its prompt, an issue body or a pull request included. A read-only token keeps a misled agent from pushing, merging or editing issues itself; a separate job that acts on its output does the writing, where a reviewer can see each write.
 - `agent_ops.summary.agent_instruction_rewrite` feeds `agent-rewrites-instructions.1:agent_ops.summary.agent_instruction_rewrite`: An agent job that can push files can change AGENTS.md, CLAUDE.md or its own workflow, so the next run follows instructions no reviewer approved. CI then checks changes against rules the agent wrote for itself.
 - `agent_ops.summary.permissions_encoded` feeds `layer-8-agent-ops.1:agent_ops.summary.permissions_encoded`: Deny rules and hooks keep an agent inside its limits in every permission mode, auto mode included. Committed to the repository or set in managed settings, they apply the same way to everyone and are reviewed like code.
@@ -556,12 +556,12 @@ Every change merged in an absolute --period: whether the read was complete, how 
 
 A review rule a merge can skip, or a branch anyone may force-push to, makes every reviewed change unprovable; this reads the settings that make review the only way in.
 
-Per branch, the review, status check, force-push and bypass settings, read through gh or glab.
+Per branch, the review, status check, force-push, bypass and code owner settings, read through gh or glab.
 
 - Collector: `core.change_controls`, reading `repo_root`.
 - Network: yes, GitHub or GitLab (with --platform).
 - Headless: reported by headless and fleet runs.
-- Counts-only: numbers, booleans and nulls kept; strings by field: `change_controls.branches.bypass_actor_count_reason` token, `change_controls.branches.bypass_defined_reason` token, `change_controls.branches.deletion_blocked_reason` token, `change_controls.branches.dismiss_stale_reviews_reason` token, `change_controls.branches.enforce_admins_reason` token, `change_controls.branches.force_push_blocked_reason` token, `change_controls.branches.last_push_approval_reason` token, `change_controls.branches.name` drop, `change_controls.branches.pr_required_reason` token, `change_controls.branches.required_approvals_reason` token, `change_controls.branches.required_status_checks_reason` token, `change_controls.provider` token, `change_controls.reason` reason.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `change_controls.branches.bypass_actor_count_reason` token, `change_controls.branches.bypass_defined_reason` token, `change_controls.branches.code_owner_review_reason` token, `change_controls.branches.code_owners_present_reason` token, `change_controls.branches.deletion_blocked_reason` token, `change_controls.branches.dismiss_stale_reviews_reason` token, `change_controls.branches.enforce_admins_reason` token, `change_controls.branches.force_push_blocked_reason` token, `change_controls.branches.last_push_approval_reason` token, `change_controls.branches.name` drop, `change_controls.branches.pr_required_reason` token, `change_controls.branches.required_approvals_reason` token, `change_controls.branches.required_status_checks_reason` token, `change_controls.provider` token, `change_controls.reason` reason.
 - Used by: no row or finding yet.
 - Evidence: `unclassified`.
 - Not measured when:
@@ -952,6 +952,35 @@ Why the signals named here matter:
 
 - `instruction_claims.failed` feeds `layer-0-instructions.2:instruction_claims.failed`: An agent takes its instructions literally. A line saying a script runs in CI, or a version is pinned, that is no longer true sends it the wrong way with full confidence.
 
+### `instruction_contradictions`: Opposite rules in instruction files
+
+When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means.
+
+Rules that load together and say opposite things about one subject. A subject is a verb and the code in backticks. Always or may against never pairs. No condition reads it.
+
+- Collector: `core.instruction_contradictions`, reading `repo_root`, `instruction_files`, `nested_instructions`, `skill_disclosure`.
+- Network: no.
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_contradictions.backstop` token, `instruction_contradictions.pairs.a.modality` token, `instruction_contradictions.pairs.a.path` path, `instruction_contradictions.pairs.a.text` drop, `instruction_contradictions.pairs.b.modality` token, `instruction_contradictions.pairs.b.path` path, `instruction_contradictions.pairs.b.text` drop, `instruction_contradictions.pairs.subject` drop.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when:
+  - `input_unread`: The nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read. Nothing to change in the repository; re-run the scan, and report the failure if it repeats.
+
+### `instruction_map`: Instruction-file map readings
+
+The code heatmap scores markdown as zero, yet instruction files are the code an agent runs; this joins each file's size, branching, change and load mode so the instruction-file map can show where that code is heavy. A proxy: nothing scores it.
+
+One record per instruction file: its tokens, complexity ratios, recent commits, load mode and skill disclosure breaks.
+
+- Collector: `core.instruction_map`, reading `repo_root`, `scope`, `excludes`.
+- Network: no.
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_map.churn_window` token, `instruction_map.files.disclosure_breaks` token, `instruction_map.files.kind` token, `instruction_map.files.load` token, `instruction_map.files.mirrors` path, `instruction_map.files.path` path, `instruction_map.files.sections.heading` drop, `instruction_map.files.token_family` token, `instruction_map.token_family` token.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when: it cannot read its input; the block says why.
+
 ### `instruction_placement`: Instruction placement
 
 It names the always-loaded sections that are reference for one tool or subtree, so they can move to files an agent reads when needed and leave the always-loaded text for rules.
@@ -1203,7 +1232,7 @@ Run plumbing: no row or finding reads this scan.
 
 A skill loads its whole SKILL.md each time it triggers, so detail only one branch needs spends context before work starts. A split works best when SKILL.md becomes a short router that names the reference each step needs; agents can still drop instructions from a long file.
 
-Each SKILL.md and agent definition against Anthropic's skill authoring guidance: body lines, size in tokens, name and description, and references that resolve one level deep.
+Each SKILL.md and agent definition against Anthropic's skill authoring rules: size, name, description, paths, dates and references one level deep.
 
 - Collector: `core.skill_disclosure`, reading `repo_root`, `scope`, `excludes`.
 - Network: no.
@@ -1499,9 +1528,11 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `history_window` | Git history window | `current` | private input | no |
 | `hot_test_index` | Repository test index | `repo_root`, `current` | private input | no |
 | `instruction_claims` | Instruction claims | `repo_root`, `instruction_files` | `instruction_claims` | no |
+| `instruction_contradictions` | Opposite rules in instruction files | `repo_root`, `instruction_files`, `nested_instructions`, `skill_disclosure` | `instruction_contradictions` | no |
 | `instruction_file_size` | Instruction file size | `instruction_files` | `instruction_file_size` | no |
 | `instruction_files` | Graded instruction files | `instruction_grading` | private input | no |
 | `instruction_grading` | Instruction-file grading | `repo_root` | private input | no |
+| `instruction_map` | Instruction-file map readings | `repo_root`, `scope`, `excludes` | `instruction_map` | no |
 | `instruction_placement` | Instruction placement | `repo_root`, `instruction_files`, `nested_instructions`, `scope`, `excludes` | `instruction_placement` | no |
 | `keyhole` | Keyhole integration | `repo_root`, `current`, `doc_staleness`, `liveness_blocks`, `structure_scan`, `test_pressure`, `promissory`, `accretion_ratchet`, `archetype`, `excludes`, `scope`, `rename_map`, `doc_join` | private input | no |
 | `keyhole_blocks` | Keyhole blocks | `keyhole`, `run_scope` | `structure`, `behaviour`, `documentation`, `understanding`, `runtime`, `derived_findings`, `attention`, `attention_low_signal`, `findings_markdown`, `keyhole_summary`, `prescribed_actions` | no |

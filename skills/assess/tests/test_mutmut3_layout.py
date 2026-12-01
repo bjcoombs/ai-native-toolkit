@@ -32,6 +32,9 @@ _DEPRECATION = ("mutmut/configuration.py:143: UserWarning: The config "
                 '  warnings.warn("The config paths_to_mutate is deprecated.")\n')
 
 
+_CALC_TEST = "from pkg import calc\n\n\ndef test_add():\n    assert calc.add(1, 2) == 3\n"
+
+
 def _write(root: Path, rel: str, text: str = "") -> None:
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -191,6 +194,7 @@ def test_root_package_copies_the_rest_of_the_repo_into_mutants(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, ".config/settings.json", "{}")
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _write(tmp_path, "tests/test_x.py", "")
     _as_mutmut3(monkeypatch)
     monkeypatch.setattr(tp.subprocess, "run", _fake_mutmut(
@@ -205,6 +209,7 @@ def test_scratch_copy_is_a_git_repository_at_the_copied_tree(
     """A test that asks git about HEAD finds the copied files there."""
     _write(tmp_path, "FLOOR.md", "floor")
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _git_repo(tmp_path)
     _as_mutmut3(monkeypatch)
 
@@ -466,6 +471,7 @@ def test_root_config_and_suite_never_shadow_a_setup_cfg_package(
     _write(tmp_path, "lib/x.py", "")
     _write(tmp_path, "pkg/setup.py", "")
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
     runs: list[Path] = []
 

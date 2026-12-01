@@ -18,6 +18,9 @@ from lib.test_pressure import budget, mutation, mutmut3, run_bounded_mutation
 from lib.test_pressure.aggregate import scan_test_pressure
 
 
+_CALC_TEST = "from pkg import calc\n\n\ndef test_add():\n    assert calc.add(1, 2) == 3\n"
+
+
 def _write(root: Path, rel: str, text: str) -> None:
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -102,7 +105,11 @@ def test_run_outlasting_a_short_budget_during_stats_names_the_stage(
     """The synthetic fixture the issue asks for: a stubbed mutmut run that
     outlasts a short budget while it collects stats."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
+    # A clock reading at which (now + 30) - now rounds to 30.000000000000057,
+    # the value a Windows shard once handed the subprocess timeout (#1890).
+    _clocked(monkeypatch)["now"] = 497.2
     timeouts: list[float] = []
 
     def fake_run(cmd, **kwargs):
@@ -117,7 +124,7 @@ def test_run_outlasting_a_short_budget_during_stats_names_the_stage(
     r = run_bounded_mutation(tmp_path, hot_files=["pkg/calc.py"], opt_in=True,
                              budget_seconds=30)
     assert r["mutation_run"] is False
-    assert len(timeouts) == 1 and 0 < timeouts[0] <= 30
+    assert timeouts == [pytest.approx(30)]
     assert r["groups"][0]["reason"] == budget.budget_reason(30, "baseline stats")
     assert r["reason"] == r["groups"][0]["reason"]
 
@@ -125,6 +132,7 @@ def test_run_outlasting_a_short_budget_during_stats_names_the_stage(
 def test_uv_run_silent_at_the_budget_was_building_its_environment(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch, runner="uv")
 
     def fake_run(cmd, **kwargs):
@@ -139,6 +147,7 @@ def test_uv_run_silent_at_the_budget_was_building_its_environment(
 
 def test_partial_stop_names_the_stage_and_setting(tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
 
     def fake_run(cmd, **kwargs):
@@ -169,6 +178,7 @@ def _clocked(monkeypatch) -> dict[str, float]:
 def test_copy_that_spends_the_budget_names_the_repository_copy(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     clock = _clocked(monkeypatch)
     ran: list = []
     monkeypatch.setattr(tp.subprocess, "run", lambda cmd, **k: ran.append(cmd))
@@ -187,6 +197,7 @@ def test_copy_that_spends_the_budget_names_the_repository_copy(
 def test_snapshot_that_spends_the_budget_names_the_git_snapshot(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     clock = _clocked(monkeypatch)
     ran: list = []
     monkeypatch.setattr(tp.subprocess, "run", lambda cmd, **k: ran.append(cmd))
@@ -261,6 +272,7 @@ def test_mirror_that_spends_the_budget_names_the_repository_copy(
         tmp_path: Path, monkeypatch) -> None:
     """Mirroring the ancestors is copy work too, checked after it ends."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     clock = _clocked(monkeypatch)
     snapshots: list = []
     monkeypatch.setattr(mutmut3, "_copy_repo",
@@ -279,6 +291,7 @@ def test_mirror_that_spends_the_budget_names_the_repository_copy(
 def test_no_time_left_once_a_path_runner_is_chosen_reads_start_up(
         tmp_path: Path, monkeypatch) -> None:
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch)
     clock = _clocked(monkeypatch)
     monkeypatch.setattr(tp.subprocess, "run", lambda cmd, **k: subprocess.CompletedProcess(
@@ -298,6 +311,7 @@ def test_interpreter_search_that_spends_the_budget_names_the_environment_build(
     """uv lacked the pinned interpreter and the search for an installed one
     used what was left: the reason is the budget, not uv's error."""
     _write(tmp_path, "pkg/calc.py", "def add(a, b):\n    return a + b\n")
+    _write(tmp_path, "tests/test_calc.py", _CALC_TEST)  # the importing suite (#1882)
     _as_mutmut3(monkeypatch, runner="uv")
     clock = _clocked(monkeypatch)
 

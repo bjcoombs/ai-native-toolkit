@@ -195,6 +195,7 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `agent_ops.agent_jobs.write_scopes` | token |
 | `agent_ops.summary.agent_jobs_least_privilege_reason` | token |
 | `agent_ops.summary.agent_job_write_access_reason` | token |
+| `agent_ops.summary.agent_job_write_access_guarded_reason` | token |
 | `agent_ops.summary.agent_instruction_rewrite_reason` | token |
 | `agent_ops.agent_instruction_rewrite_files` | path (hashed when hashing is on) |
 | `agent_ops.agent_instruction_rewrite_unread_files` | path (hashed when hashing is on) |
@@ -337,6 +338,8 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `change_controls.branches.enforce_admins_reason` | token |
 | `change_controls.branches.bypass_defined_reason` | token |
 | `change_controls.branches.bypass_actor_count_reason` | token |
+| `change_controls.branches.code_owner_review_reason` | token |
+| `change_controls.branches.code_owners_present_reason` | token |
 
 ## ci_checks
 
@@ -621,6 +624,33 @@ field name, so a map keyed by a login, a function or a directory is dropped.
 | `instruction_claims.failures.kind` | token |
 | `instruction_claims.failures.version` | dropped |
 | `instruction_claims.failures.reason` | dropped |
+
+## instruction_contradictions
+
+| Field | Kept as |
+|---|---|
+| `instruction_contradictions.backstop` | token |
+| `instruction_contradictions.pairs.subject` | dropped |
+| `instruction_contradictions.pairs.a.path` | path (hashed when hashing is on) |
+| `instruction_contradictions.pairs.a.modality` | token |
+| `instruction_contradictions.pairs.a.text` | dropped |
+| `instruction_contradictions.pairs.b.path` | path (hashed when hashing is on) |
+| `instruction_contradictions.pairs.b.modality` | token |
+| `instruction_contradictions.pairs.b.text` | dropped |
+
+## instruction_map
+
+| Field | Kept as |
+|---|---|
+| `instruction_map.token_family` | token |
+| `instruction_map.churn_window` | token |
+| `instruction_map.files.path` | path (hashed when hashing is on) |
+| `instruction_map.files.kind` | token |
+| `instruction_map.files.load` | token |
+| `instruction_map.files.token_family` | token |
+| `instruction_map.files.sections.heading` | dropped |
+| `instruction_map.files.disclosure_breaks` | token |
+| `instruction_map.files.mirrors` | path (hashed when hashing is on) |
 
 ## instruction_placement
 

@@ -36,7 +36,8 @@ keeping only references that resolve to real files. `find_empty_globs` flags the
 patterns that match zero tracked files - the cheapest drift, a boundary the filesystem has
 left behind - `codeowned(text, rel)` says whether the last CODEOWNERS line matching a path
 names an owner (the agent instruction-rewrite hazard's guard, #858), `codeowners_owners(text, rel)`
-names those owners, GitLab sections read too (where a filed action goes, #1648, tests in
+names those owners, `names_an_owner(text)` says whether any line names one at all (code owner
+review in `change_controls`, #1750), GitLab sections read too (where a filed action goes, #1648, tests in
 `tests/test_action_scope.py`), and `parse_ownership` runs both with the module-shape degradation contract
 (`available: False`, reason `"no ownership map"` when neither map exists).
 `is_boundary_pattern(pattern, files)` says whether a CODEOWNERS line or an architecture-doc
@@ -297,6 +298,23 @@ def codeowned(text: str, rel: str) -> bool:
         if parts and _codeowners_regex(parts[0]).fullmatch(rel):
             owners = parts[1:]
     return bool(owners)
+
+
+def names_an_owner(text: str) -> bool:
+    """Whether any CODEOWNERS line in ``text`` names an owner: a pattern followed by an
+    ``@user``, ``@org/team`` or email token. Comments, blank lines and bare patterns name none,
+    so a file of only those leaves GitHub no one to ask for a code owner review (#1750). A ``#``
+    starts a comment only where it is unescaped, so ``/docs/\\#notes @owner`` names an owner; GitHub
+    does not support escaping a leading ``#``, so a line opening ``\\#`` names none."""
+    for raw in text.splitlines():
+        tokens = _OWNER_COMMENT.split(raw, 1)[0].split()
+        if tokens and not tokens[0].startswith("\\#") and any("@" in t for t in tokens[1:]):
+            return True
+    return False
+
+
+# An unescaped ``#``: the start of a CODEOWNERS comment (``\#`` is a literal one in a pattern).
+_OWNER_COMMENT = re.compile(r"(?<!\\)#")
 
 
 # A GitLab section header: ``[Name]``, ``^[Name]`` (optional), ``[Name][2] @default-owner``.

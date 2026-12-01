@@ -858,6 +858,28 @@
                       "bypass_actor_count_reason": {
                         "type": "string",
                         "description": "Why bypass_actor_count is null (a reason code)."
+                      },
+                      "code_owner_review": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ],
+                        "description": "A change needs a code owner's approval (the rules' require_code_owner_review or classic protection's require_code_owner_reviews; GitHub only, null with not_supported on GitLab)."
+                      },
+                      "code_owner_review_reason": {
+                        "type": "string",
+                        "description": "Why code_owner_review is null (a reason code)."
+                      },
+                      "code_owners_present": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ],
+                        "description": "A CODEOWNERS file on the branch (root, .github/ or docs/) names an owner, read through the contents API for every branch, never from the checkout; false when none does, so a required code owner review has no one to ask (GitHub only, null with not_supported on GitLab)."
+                      },
+                      "code_owners_present_reason": {
+                        "type": "string",
+                        "description": "Why code_owners_present is null (a reason code)."
                       }
                     }
                   },
@@ -2298,6 +2320,30 @@
                   "reason": {
                     "type": "string",
                     "description": "'code: sentence'. The codes name the missing piece: settings_not_readable (only a repository admin, organization owner or security manager can read GitHub's secret scanning and push protection settings). A counts-only document keeps only the leading code, or unavailable when the reason has no code."
+                  }
+                },
+                "required": [
+                  "reason"
+                ]
+              }
+            },
+            "instruction_contradictions": {
+              "type": "object",
+              "if": {
+                "properties": {
+                  "available": {
+                    "const": false
+                  }
+                },
+                "required": [
+                  "available"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "description": "'code: sentence'. The codes name the missing piece: input_unread (the nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read). A counts-only document keeps only the leading code, or unavailable when the reason has no code."
                   }
                 },
                 "required": [

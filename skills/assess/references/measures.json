@@ -208,7 +208,7 @@
               "text": "Agent jobs with a write scope and no separate writer job: is above 0",
               "title": "An agent job holds write access",
               "fix": "Drop the write scopes from the agent job's `permissions:` and do the writes in a job that `needs:` it, or in gh-aw `safe-outputs:`. A turn or budget cap limits cost, not what the token can do.",
-              "why": "An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of text an outsider wrote, with nothing between the prompt and the write.",
+              "why": "An agent job with a write scope and no separate writer job can push, merge or edit issues on the strength of any text in its prompt. A trusted-author guard (an `if:` admitting only OWNER, MEMBER or COLLABORATOR) keeps outsiders from starting it, but a member can still run it on an outsider's issue.",
               "why_source": "https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions",
               "input_class": "head_structure",
               "grade": "measured",
@@ -3028,7 +3028,7 @@
     {
       "name": "agent_environment",
       "title": "Agent working environment",
-      "summary": "Committed agent setup, the check command an instruction file names, lockfiles per manifest, and the CI cap. The CI-duration probe is off in headless runs. A manifest row's note is skipped_library or direct_pins_only. skipped_library is a library whose ecosystem commits no lock: it is listed, and not counted in manifests_total or unlocked_total. direct_pins_only is a Gradle version catalog or NuGet central package management with no lock: it counts as unlocked.",
+      "summary": "Committed agent setup, the check command an instruction file names, lockfiles per manifest, and the CI cap. The CI-duration probe is off in headless runs. A manifest row's note is skipped_library, skipped_example or direct_pins_only. skipped_library is a library whose ecosystem commits no lock: it is listed, and not counted in manifests_total or unlocked_total. skipped_example is a manifest under an example, sample or demo folder: it is listed, and not counted either. direct_pins_only is a Gradle version catalog or NuGet central package management with no lock: it counts as unlocked.",
       "collector": "core.agent_environment",
       "reads": [
         "repo_root",
@@ -3170,6 +3170,7 @@
           "agent_ops.settings.default_mode": "token",
           "agent_ops.settings.tool": "token",
           "agent_ops.summary.agent_instruction_rewrite_reason": "token",
+          "agent_ops.summary.agent_job_write_access_guarded_reason": "token",
           "agent_ops.summary.agent_job_write_access_reason": "token",
           "agent_ops.summary.agent_jobs_least_privilege_reason": "token",
           "agent_ops.summary.agent_work_present_reason": "token",
@@ -3874,7 +3875,7 @@
     {
       "name": "change_controls",
       "title": "Branch change controls",
-      "summary": "Per branch, the review, status check, force-push and bypass settings, read through gh or glab.",
+      "summary": "Per branch, the review, status check, force-push, bypass and code owner settings, read through gh or glab.",
       "collector": "core.change_controls",
       "reads": [
         "repo_root"
@@ -3888,6 +3889,8 @@
         "strings_kept": {
           "change_controls.branches.bypass_actor_count_reason": "token",
           "change_controls.branches.bypass_defined_reason": "token",
+          "change_controls.branches.code_owner_review_reason": "token",
+          "change_controls.branches.code_owners_present_reason": "token",
           "change_controls.branches.deletion_blocked_reason": "token",
           "change_controls.branches.dismiss_stale_reviews_reason": "token",
           "change_controls.branches.enforce_admins_reason": "token",
@@ -5271,6 +5274,94 @@
       "why_source": ""
     },
     {
+      "name": "instruction_contradictions",
+      "title": "Opposite rules in instruction files",
+      "summary": "Rules that load together and say opposite things about one subject. A subject is a verb and the code in backticks. Always or may against never pairs. No condition reads it.",
+      "collector": "core.instruction_contradictions",
+      "reads": [
+        "repo_root",
+        "instruction_files",
+        "nested_instructions",
+        "skill_disclosure"
+      ],
+      "headless_reads": null,
+      "network": false,
+      "platform": false,
+      "headless": "registered",
+      "privacy": {
+        "written": true,
+        "strings_kept": {
+          "instruction_contradictions.backstop": "token",
+          "instruction_contradictions.pairs.a.modality": "token",
+          "instruction_contradictions.pairs.a.path": "path",
+          "instruction_contradictions.pairs.a.text": "drop",
+          "instruction_contradictions.pairs.b.modality": "token",
+          "instruction_contradictions.pairs.b.path": "path",
+          "instruction_contradictions.pairs.b.text": "drop",
+          "instruction_contradictions.pairs.subject": "drop"
+        }
+      },
+      "used_by": {
+        "rows": [],
+        "conditions": [],
+        "findings": []
+      },
+      "unknown_reasons": [
+        {
+          "code": "input_unread",
+          "means": "The nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read.",
+          "next_step": "Nothing to change in the repository; re-run the scan, and report the failure if it repeats."
+        }
+      ],
+      "evidence": [],
+      "grades": [
+        "unclassified"
+      ],
+      "why": "When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means.",
+      "why_source": ""
+    },
+    {
+      "name": "instruction_map",
+      "title": "Instruction-file map readings",
+      "summary": "One record per instruction file: its tokens, complexity ratios, recent commits, load mode and skill disclosure breaks.",
+      "collector": "core.instruction_map",
+      "reads": [
+        "repo_root",
+        "scope",
+        "excludes"
+      ],
+      "headless_reads": null,
+      "network": false,
+      "platform": false,
+      "headless": "registered",
+      "privacy": {
+        "written": true,
+        "strings_kept": {
+          "instruction_map.churn_window": "token",
+          "instruction_map.files.disclosure_breaks": "token",
+          "instruction_map.files.kind": "token",
+          "instruction_map.files.load": "token",
+          "instruction_map.files.mirrors": "path",
+          "instruction_map.files.path": "path",
+          "instruction_map.files.sections.heading": "drop",
+          "instruction_map.files.token_family": "token",
+          "instruction_map.token_family": "token"
+        }
+      },
+      "used_by": {
+        "rows": [],
+        "conditions": [],
+        "findings": []
+      },
+      "unknown_reasons": [],
+      "evidence": [],
+      "grades": [
+        "unclassified"
+      ],
+      "why": "The code heatmap scores markdown as zero, yet instruction files are the code an agent runs; this joins each file's size, branching, change and load mode so the instruction-file map can show where that code is heavy. A proxy: nothing scores it.",
+      "why_source": ""
+    },
+    {
       "name": "instruction_placement",
       "title": "Instruction placement",
       "summary": "",
@@ -6061,7 +6152,7 @@
     {
       "name": "skill_disclosure",
       "title": "Skill disclosure",
-      "summary": "Each SKILL.md and agent definition against Anthropic's skill authoring guidance: body lines, size in tokens, name and description, and references that resolve one level deep.",
+      "summary": "Each SKILL.md and agent definition against Anthropic's skill authoring rules: size, name, description, paths, dates and references one level deep.",
       "collector": "core.skill_disclosure",
       "reads": [
         "repo_root",
@@ -7694,6 +7785,22 @@
       "offline": "unchanged"
     },
     {
+      "name": "instruction_contradictions",
+      "title": "Opposite rules in instruction files",
+      "publishes": [
+        "instruction_contradictions"
+      ],
+      "reads": [
+        "repo_root",
+        "instruction_files",
+        "nested_instructions",
+        "skill_disclosure"
+      ],
+      "network": false,
+      "private": false,
+      "offline": "unchanged"
+    },
+    {
       "name": "instruction_file_size",
       "title": "Instruction file size",
       "publishes": [
@@ -7726,6 +7833,21 @@
       ],
       "network": false,
       "private": true,
+      "offline": "unchanged"
+    },
+    {
+      "name": "instruction_map",
+      "title": "Instruction-file map readings",
+      "publishes": [
+        "instruction_map"
+      ],
+      "reads": [
+        "repo_root",
+        "scope",
+        "excludes"
+      ],
+      "network": false,
+      "private": false,
       "offline": "unchanged"
     },
     {

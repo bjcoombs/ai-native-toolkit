@@ -61,6 +61,8 @@ def _github(monkeypatch: pytest.MonkeyPatch, pages: dict[str, Any]) -> list[str]
         return got
     for module in (cc, review_reality, config_drift):
         monkeypatch.setattr(module, "gh_api", api)
+    # The CODEOWNERS read of a configured branch (#1750) goes through gh_json, uncached.
+    monkeypatch.setattr(cc, "gh_json", lambda args, timeout=20, cache=True: api(args[1]))
     return calls
 
 

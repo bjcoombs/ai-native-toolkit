@@ -755,14 +755,17 @@ def _accretion_ratchet_finding(run_context: JsonDict) -> list[str]:
     """Derive the accretion_ratchet finding paths from the run-context block.
 
     Reads ``run_context["accretion_ratchet"]``; returns an empty list when the
-    block is absent, unavailable, or carries no flagged files - so the finding
-    degrades to silent rather than manufacturing paths. The returned list is
+    block is absent, unavailable, reads ``reliable: false`` (degenerate or short
+    history, or a rename fallback: no attention rows and no Top 3 action, #1758)
+    or carries no flagged files - so the finding degrades to silent rather than
+    manufacturing paths. The hotspot pages still show each file's growth line,
+    disclaimed with the scan's reason. The returned list is
     sorted by net additions descending (worst first), then by path for a stable
     tie-break, matching the serialization order in the block. Determinism is
     non-negotiable: no set iteration, no dict-order dependency.
     """
     block = run_context.get("accretion_ratchet") or {}
-    if not block.get("available"):
+    if not block.get("available") or block.get("reliable") is False:
         return []
     files = block.get("files") or []
     if not files:
@@ -1444,7 +1447,8 @@ def integrate(
     (``promissory_markers.MarkerScan.summary()``); when absent or unreliable the
     ``unactioned_intent`` finding degrades to silent. ``accretion_ratchet`` is the
     serialized ``AccretionScan`` block from ``context_blocks.accretion_block``; when
-    absent or unavailable the ``accretion_ratchet`` finding degrades to silent.
+    absent, unavailable or ``reliable: false`` (degenerate or short history, rename
+    fallback; #1758) the ``accretion_ratchet`` finding degrades to silent.
     ``archetype`` is the run-context archetype block; when its
     ``override_contradicts_signals`` flag is set the ``override_contradicts_signals``
     finding fires against the marker's source file. ``exclude_dirs`` /
@@ -1486,7 +1490,7 @@ def integrate(
     # Accretion ratchet: files in the top complexity/size band that only ever
     # grew - monotonic net additions, almost no deletion pressure. Silent when
     # the block is absent or unavailable (the caller hasn't passed it yet, or
-    # the scan failed). Paths are extracted in worst-first order (descending
+    # the scan failed) or reads reliable: false (#1758). Paths are extracted in worst-first order (descending
     # net additions) by the helper so the finding list is deterministic.
     accreting_paths = _accretion_ratchet_finding(
         {"accretion_ratchet": accretion_ratchet or {}}

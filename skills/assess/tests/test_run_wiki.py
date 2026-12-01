@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from accretion_helpers import background_history
 from assess_core import build_and_publish_run
 from lib.report import run_wiki
 from lib.report.wiki_writer import (
@@ -58,6 +59,7 @@ def test_unfinalized_hotspot_page_uses_neutral_pointer_not_placeholder(tmp_path:
         assert marker not in page
 
 
+
 def test_hotspot_page_carries_growth_profile_when_file_accretes(git_repo) -> None:
     """A top-hotspot file that the accretion scan flags (monotonic growth, low
     deletion across several commits) gets the growth-profile line wired into its
@@ -65,6 +67,7 @@ def test_hotspot_page_carries_growth_profile_when_file_accretes(git_repo) -> Non
     from lib.report.wiki_writer import slug_for_path
 
     repo, commit = git_repo
+    background_history(repo, commit)
     src = repo / "src"
     src.mkdir()
     grower = src / "grower.go"

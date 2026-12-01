@@ -265,3 +265,85 @@ def test_assess_applies_a_committed_exclusion_and_the_recount_agrees(estate: Pat
     assert ctx["owner_exclusions"]["disclosures"] == [f"`{target}` excluded by owner: Owner reason. (measured elsewhere)"]
     on_disk = json.loads((assess / "run-context.json").read_text(encoding="utf-8"))
     assert lt.run_context_level(on_disk) == on_disk["level"] == level
+
+
+# --- an excluded hazard (#1767) ---------------------------------------------------------------
+# Maintainer decision: the exclusion still releases the gate the hazard holds, and the Step is
+# shown with the excluded hazard named beside it, on the summary and on the top card's Step line.
+
+def _skip_label_result(*exclusions: Any, unread_next: bool = False, top: bool = False) -> lt.LevelResult:
+    from cumulative_gates_fixture import step3_signals
+
+    data = {**step3_signals(), "ci_hazards": {"skip_labels": 1, "test_failures_ignored": 0, "ci_hazard_files": []}}
+    if top:  # every Step 4 gate held as well
+        data.update({"coverage_gate": {"enforced_meets_minimum": True, "enforced_basis": "required_check"},
+                     "review_reality": {"reviewed_share": 0.9, "approved_share": 0.7},
+                     "agent_ops": {"summary": {"permissions_encoded": True}},
+                     "structure_drift": {"tier_0": {"boundary_patterns": 3}}})
+    if unread_next:  # the coverage gate's block absent, so Step 4 reads not measured (#1640)
+        del data["coverage_gate"]
+    return lt.level_result(lt.default_model(), data, list(exclusions))
+
+
+def test_an_excluded_hazard_still_releases_the_gate_it_holds():
+    held = _skip_label_result()
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"))
+    assert held["step"] is not None and released["step"] is not None and released["step"] > held["step"]
+    (cond,) = [c for c in released["conditions"] if c["id"] == "ci-skip-label.1"]
+    assert (cond["state"], cond["disposition"], cond["polarity"]) == ("not_applicable", "excluded_by_owner", "hazard")
+    assert released.get("hazards", []) == []
+
+
+def test_the_summary_names_the_excluded_hazard_beside_the_step():
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"))
+    step = released["step"]
+    summary = hl.headline(released, lt.default_model())["summary"]
+    assert summary.startswith(f"Step {step} (hazard ci-skip-label.1 excluded by owner: false positive) · ")
+    assert hl.excluded_hazards_note(released) == " (hazard ci-skip-label.1 excluded by owner: false positive)"
+
+
+def test_the_top_card_step_line_names_the_excluded_hazard():
+    from lib.top_card import card_lines
+
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"))
+    lead = card_lines(released, lt.default_model(), None)[0]
+    assert lead.startswith(f"Step {released['step']} of 4 (hazard ci-skip-label.1 excluded by owner: false positive): ")
+
+
+def test_two_excluded_hazards_are_each_named_and_a_positive_exclusion_is_not():
+    level = {"conditions": [
+        {"id": "a-hazard.1", "state": "not_applicable", "polarity": "hazard",
+         "disposition": "excluded_by_owner", "exclusion_kind": "other"},
+        {"id": "b-hazard.1", "state": "not_applicable", "polarity": "hazard",
+         "disposition": "excluded_by_owner", "exclusion_kind": "measured_elsewhere"},
+        {"id": "ci.1", "state": "not_applicable", "disposition": "excluded_by_owner", "exclusion_kind": "other"},
+        {"id": "c-hazard.1", "state": "met", "polarity": "hazard"}]}
+    assert hl.excluded_hazards_note(level) == (" (hazard a-hazard.1 excluded by owner: other;"
+                                              " hazard b-hazard.1 excluded by owner: measured elsewhere)")
+
+
+def test_no_excluded_hazard_leaves_the_step_unannotated():
+    held = _skip_label_result()
+    assert hl.excluded_hazards_note(held) == ""
+    assert "excluded by owner" not in hl.headline(held, lt.default_model())["summary"]
+
+
+def test_the_note_stays_on_the_held_step_when_the_next_step_was_not_measured():
+    released = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"), unread_next=True)
+    step, note = released["step"], " (hazard ci-skip-label.1 excluded by owner: false positive)"
+    summary = hl.headline(released, lt.default_model())["summary"]
+    assert summary.startswith(f"Step {step}{note}, Step {step + 1} not measured")
+
+
+def test_the_card_names_the_excluded_hazard_at_the_top_step_and_beside_an_unread_next_step():
+    from lib.top_card import card_lines
+
+    note = " (hazard ci-skip-label.1 excluded by owner: false positive)"
+    top = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"), top=True)
+    assert top["next_step"] is None
+    assert card_lines(top, lt.default_model(), None)[0].startswith(f"Holding Step {top['step']} of 4{note}")
+    assert hl.headline(top, lt.default_model())["summary"].startswith(f"Step {top['step']}{note} · ")
+    unread = _skip_label_result(_exclude("ci-skip-label.1", "false_positive"), unread_next=True)
+    step = unread["step"]
+    lead = card_lines(unread, lt.default_model(), None)[0]
+    assert lead.startswith(f"Step {step}, Step {step + 1} not measured · Step {step} of 4{note}: ")

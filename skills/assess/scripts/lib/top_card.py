@@ -16,6 +16,9 @@ precedes every gate line.
      reads ``1 advisory, and it blocks no Step.``; none reads ``Holding Step 4 of 4.``;
    - below it: ``Step 3 of 4: unattended agent changes.``, the Step's name in the model, its first
      letter lowered unless the name opens with an acronym (``CI-gated merges`` stays);
+   - beside the Step on any form that names a held Step, each hazard the owner excluded, since
+     an exclusion can release the gate the hazard holds (``headline.excluded_hazards_note``, #1767): ``Step 3 of 4 (hazard
+     ci-skip-label.1 excluded by owner: false positive): unattended agent changes.``;
    - below it, when every gate of the next Step that does not hold was not measured
      (``lib/scoring/step_reading.py``, #1640): ``Step 2, Step 3 not measured · Step 2 of 4:
      supervised agent changes.``, never the next Step;
@@ -118,8 +121,8 @@ from lib.card_facts import (CardFact, advisories, blocking_gates, fully_in_place
 from lib.headline_kinds import HeadlineKind, HeadlineKindError, disclosure_facts, require_kind
 from lib.scoring.gate_words import GATE_GAP, GATE_TASK
 from lib.scoring.instruction_gaps import gap_words, task_words
-from lib.scoring.headline import (GATE_CHANGE, GATE_NOUN, GLOSSARY_URL, gate_note, one_change_ceiling, reason_word,
-                                  verified_count)
+from lib.scoring.headline import (GATE_CHANGE, GATE_NOUN, GLOSSARY_URL, excluded_hazards_note, gate_note,
+                                  one_change_ceiling, reason_word, verified_count)
 from lib.scoring.step_reading import first_measured, next_unread, step_reading, unread_gap
 from lib.scoring.levels import MaturityModel
 from lib.model_change import model_changed_line
@@ -250,17 +253,19 @@ def _lead(level: Mapping[str, Any], model: MaturityModel) -> str | None:
     if step is None:
         target = nxt.get("step", 1) if isinstance(nxt, Mapping) else 1
         return f"Not yet at Step {target} of {top}."
+    note = excluded_hazards_note(level)  # #1767: the excluded hazard that released a gate, beside the Step
     if nxt is None:
         k = advisories(level, model)
         tail = ("" if k == 0 else " · 1 advisory, and it blocks no Step" if k == 1
                 else f" · {k} advisories, none blocks the Step")
-        return f"Holding Step {step} of {top}{tail}."
+        return f"Holding Step {step} of {top}{note}{tail}."
     name = step_name(model, step)
+    of = f"Step {step} of {top}{note}"
     reading = step_reading(level)
     if reading is not None:  # #1640: the next Step's open gates were not measured
-        held = f"Step {step} of {top}: {_lower_first(name)}" if name else f"Step {step} of {top}"
+        held = f"{of}: {_lower_first(name)}" if name else of
         return f"{reading} · {held}."  # the held Step's name stays beside its number
-    return f"Step {step} of {top}: {_lower_first(name)}." if name else f"Step {step} of {top}."
+    return f"{of}: {_lower_first(name)}." if name else f"{of}."
 
 
 def _conditions(level: Mapping[str, Any]) -> list[Mapping[str, Any]]:

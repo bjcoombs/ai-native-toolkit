@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from accretion_helpers import background_history
 from assess_core import build_and_publish_run
 from assess_core_helpers import (
     _minimal_repo,
@@ -238,6 +239,7 @@ def test_coverage_report_block_absent_shape(tmp_path: Path) -> None:
 # Accretion ratchet block (files that only ever grow)
 # --------------------------------------------------------------------------
 
+
 def _accreting_history(repo: Path, commit, rel_path: str, *, commits: int = 5) -> None:
     """Grow ``rel_path`` monotonically across ``commits`` commits, never deleting.
 
@@ -359,6 +361,7 @@ def test_accretion_skips_documentation_and_archive_paths_excluded_end_to_end(git
     repo, commit = git_repo
     assess_dir = repo / ".assess"
     assess_dir.mkdir()
+    background_history(repo, commit)
     _accreting_history(repo, commit, "notes/PLAN.md")
     _accreting_history(repo, commit, "src/big.py")
     _accreting_history(repo, commit, "tools/archive/legacy.py")

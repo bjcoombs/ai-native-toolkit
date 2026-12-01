@@ -22,10 +22,13 @@ settle (an unset variable, ``$(shell ...)``, a backtick, a recipe parameter) bec
   overrides. Each target of a multi-target rule gets its own recipe. A single-colon target
   defined twice keeps the merged prerequisites and only the last recipe with lines, as make
   does; ``::`` rules stay separate. A first rule whose target is a variable makes the default
-  goal ``UNRESOLVED``. ``shell_set`` records a ``SHELL``, ``.SHELLFLAGS``, ``.POSIX`` or just
-  ``set shell``: the lines may run with errexit or pipefail on. ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by a
-  rule whose target is a variable (``$(TESTS):``) or a top-level ``$(eval ...)`` /
-  ``$(foreach ...)`` line.
+  goal ``UNRESOLVED``. ``shell_set`` is only recorded, never read: it marks a ``SHELL``,
+  ``.SHELLFLAGS``, ``.POSIX`` or just ``set shell`` (the lines may run with errexit or pipefail
+  on), and a line masked under one already reads not measured through the masked-line rule of
+  ``lib.ci.ci_target_tests``. ``phony`` holds the ``.PHONY`` targets, and ``dynamic`` is set by
+  a rule whose target is a variable (``$(TESTS):``), a top-level ``$(eval ...)`` /
+  ``$(foreach ...)`` line, ``.SECONDEXPANSION`` (``check: $$(T)``) or a ``.DEFAULT:`` rule,
+  which runs for any prerequisite with no rule (#1834).
 - **just**: ``name := "literal"`` variables, ``alias``, ``import`` of a literal path (a nested
   import resolves from its own file's directory; a later recipe of the same name replaces an
   earlier one), dependencies before (``check: lint``) and after (``check: && test``) the body,
@@ -80,7 +83,7 @@ class RecipeFile:
     unread: str = ""
     phony: set[str] = field(default_factory=set)   # make: the ``.PHONY`` targets
     dynamic: bool = False   # make: a rule the reader cannot name (``$(T):``, ``$(eval ...)``)
-    shell_set: bool = False   # the shell or its flags are not the default (``.SHELLFLAGS``, ``set shell``)
+    shell_set: bool = False   # recorded only: the shell or its flags are not the default
 
 
 def _strip_prefix(command: str) -> tuple[str, bool]:
@@ -232,7 +235,9 @@ class _MakeReader:
                 self.file.default = UNRESOLVED   # $(BIN): main.go is the default goal, not read
             if target == ".PHONY":
                 self.phony += recipe.prereqs
-            self.file.dynamic = self.file.dynamic or "$" in target
+            # .SECONDEXPANSION (check: $$(T)) and .DEFAULT (a recipe for any prerequisite with no
+            # rule): what a prerequisite names is not read (#1834)
+            self.file.dynamic = self.file.dynamic or "$" in target or target in (".SECONDEXPANSION", ".DEFAULT")
             if target == ".POSIX":
                 self.file.shell_set = True   # make runs recipes with sh -ec
             if target in (".ONESHELL", ".IGNORE"):

@@ -102,12 +102,14 @@ from lib.instructions.instruction_claims import scan_instruction_claims
 from lib.instructions.instruction_files import nested_instruction_surface
 from lib.instructions.instruction_placement import scan_instruction_placement
 from lib.skill_disclosure import scan_skill_disclosure
+from lib.instructions.instruction_map import scan_instruction_map
 from lib.secrets_guard import scan_secrets_guard
 from lib.backlog_ready_outcomes import scan_backlog_ready_outcomes
 from lib.hosting.issue_outcomes import backlog_outcomes, offline_backlog_outcomes
 from lib.skill_script_tests import scan_skill_script_tests
 from lib.skill_personal_data import scan_skill_personal_data
 from lib.skill_library import scan_skill_library
+from lib.instructions.instruction_contradictions import scan_instruction_contradictions
 from lib.ci.ci_model_jobs import scan_ci_model_jobs
 from lib.ci.ci_hazards import scan_ci_hazards
 from lib.testing.behaviour_pins import pins_or_unknown
@@ -569,6 +571,10 @@ SCANS: tuple[ScanSpec, ...] = (
     # skill authoring guidance (body lines, tokens, name and description, references one level
     # deep). Feeds the skill-disclosure row; scoped per skill unit (unit_kinds = ["skill"]).
     _spec("skill_disclosure", scan_skill_disclosure),
+    # Instruction-file map readings (issue #1896): one record per instruction file joining
+    # tokens, complexity ratios, commits, load mode and disclosure breaks. A proxy for the
+    # map (#1850); no condition reads it.
+    _spec("instruction_map", scan_instruction_map),
     # Skill script tests (issue #1045): whether each skill's scripts have tests beside them in
     # its own folder (presence, not coverage). Scoped per skill unit (unit_kinds = ["skill"]).
     _spec("skill_script_tests", scan_skill_script_tests),
@@ -578,6 +584,9 @@ SCANS: tuple[ScanSpec, ...] = (
     # Committed skill library (issue #848): valid SKILL.md files in a known skill location, with
     # shared symlinks, a skills-lock.json and hashed manifests as evidence. Feeds the skill-library row.
     _spec("skill_library", scan_skill_library),
+    # Opposite rules in instruction files that load together (issue #1895): MUST or MAY against
+    # MUST NOT on one backticked subject, with /doc-contradictions as the backstop. Informational.
+    _spec("instruction_contradictions", scan_instruction_contradictions),
     # Model-backed CI jobs (issue #1242): each job that calls a model API (an eval harness, an
     # agent action or CLI, a model-provider secret) and whether a gate limits it. Feeds the
     # model-ci-gated row.
