@@ -4,7 +4,7 @@ The code heatmap scores Markdown as zero, so a 20,000-token `SKILL.md` looks as 
 
 | Channel | Reading |
 |---|---|
-| Size | `tokens`; the legend names the counter (`token_family`: ctok's family when it is installed, else `estimate_chars_4`) |
+| Size | `tokens`; the legend names the counter (`token_family`: ctok's family, `ctok_v4.8:<version>`, when it counted, else `estimate_chars_4`; a ctok that is installed but fails adds the reason, such as `estimate_chars_4:ctok_count_error`; `mixed` when the files differ). The skill's `uv run` core commands pass `--with` the pinned ctok, so on Python 3.12 or later they count with it; a run through plain `python` reads the estimate |
 | Hue | `conditional_share`, the share of instruction units with `if`, `when` or `unless`, in five OrRd bands (`<5%`, `5-15%`, `15-25%`, `25-40%`, `40%+`); grey for a file with no instruction units |
 | Saturation | commits in the block's `churn_window`, blended toward grey as the code heatmap does, but floored so a file with no recent commits keeps its band hue |
 | Blue border | loaded every session (`load: always`); a block 4px or under on a side has no room for it, so the legend names those files instead |

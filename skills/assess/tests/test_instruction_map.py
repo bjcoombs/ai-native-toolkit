@@ -12,7 +12,7 @@ import pytest
 import lib.instructions.token_counter as tc
 import lib.skill_disclosure as sd
 from lib.instructions.instruction_complexity import file_complexity
-from lib.instructions.instruction_map import MAP_RATIO_FIELDS, scan_instruction_map
+from lib.instructions.instruction_map import MAP_RATIO_FIELDS, MIXED_FAMILY, scan_instruction_map
 from lib.instructions.token_counter import ESTIMATE_FAMILY, count_tokens
 from lib.counts_only.content_free import counts_only_scans
 from lib.run.run_scope import Scope
@@ -177,6 +177,36 @@ def test_the_configured_excludes_drop_files(repo: Path) -> None:
     paths = [f["path"] for f in block["files"]]
     assert not [p for p in paths if p.endswith(".mdc") or p.endswith("/detail.md")]
     assert ".claude/skills/demo/SKILL.md" in paths
+
+
+def test_block_family_reads_mixed_when_ctok_fails_on_some_files(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # #1910: the block total must not carry ctok's family when some files were estimated.
+    import types
+    fake = types.ModuleType("ctok")
+
+    def token_count(text: str, family: str) -> int:
+        if "Never commit" in text:
+            raise ValueError("unsupported text")
+        return len(text.split())
+
+    fake.token_count = token_count  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "ctok", fake)
+    block = scan_instruction_map(repo)
+    families = {f["token_family"] for f in block["files"]}
+    assert f"{ESTIMATE_FAMILY}:ctok_count_error" in families and len(families) == 2
+    assert block["token_family"] == MIXED_FAMILY
+
+
+def test_block_family_is_the_one_family_when_every_file_agrees(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    fake = types.ModuleType("ctok")
+    fake.token_count = lambda text, family: len(text.split())  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "ctok", fake)
+    block = scan_instruction_map(repo)
+    assert {f["token_family"] for f in block["files"]} == {block["token_family"]}
+    assert block["token_family"].startswith(f"ctok_v{tc.CTOK_FAMILY}:")
 
 
 def test_no_instruction_file_reads_available_with_an_empty_list(tmp_path: Path) -> None:
