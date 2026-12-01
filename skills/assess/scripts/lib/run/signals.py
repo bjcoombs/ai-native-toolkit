@@ -120,7 +120,7 @@ from lib.run.scan_registry import SCANS, STAGES, ScanSpec, run_scans
 # A bump lists the signals whose meaning changed in lib/signal_meaning.py, which the
 # fleet comparison reads as absent in the earlier run (#867).
 # History: skills/assess/changes/history/signals_schema.md, newest entry first.
-SIGNALS_SCHEMA_VERSION = 5
+SIGNALS_SCHEMA_VERSION = 6
 
 # Run-context blocks ``assess_core`` assembles through its own table entries in
 # ``CORE_MODULES`` (#557, #558). Names only: the headless runner reports each as

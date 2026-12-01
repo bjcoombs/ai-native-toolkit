@@ -13,7 +13,7 @@
       "head_sha": "80545eaaf825042c9848c0474c45b1436755a2ff"
     }
   },
-  "level_result_version": 5,
+  "level_result_version": 6,
   "levels_version": "fleet-golden-1",
   "plugin_version": "0.0.0",
   "repos": {
@@ -61,7 +61,7 @@
       },
       "held_above": [],
       "in_place": [],
-      "level_result_version": 5,
+      "level_result_version": 6,
       "levels_version": "fleet-golden-1",
       "listed": [
         "instructions.1"
@@ -201,7 +201,7 @@
       },
       "held_above": [],
       "in_place": [],
-      "level_result_version": 5,
+      "level_result_version": 6,
       "levels_version": "fleet-golden-1",
       "listed": [
         "instructions.1"
@@ -341,7 +341,7 @@
       },
       "held_above": [],
       "in_place": [],
-      "level_result_version": 5,
+      "level_result_version": 6,
       "levels_version": "fleet-golden-1",
       "listed": [],
       "next_step": null,

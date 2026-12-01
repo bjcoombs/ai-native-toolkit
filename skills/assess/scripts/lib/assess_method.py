@@ -20,4 +20,4 @@ release, when the two history comments together passed the file-size limit.
 # with the version in the committed .assess/findings.json and explains the
 # finding moves instead of failing on them unexplained.
 # History: skills/assess/changes/history/assess_method.md, newest entry first.
-ASSESS_METHOD_VERSION = 40
+ASSESS_METHOD_VERSION = 41

@@ -6,6 +6,204 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+41 (5.1.0 release): 28 rule changes since 40.
+- issue #1745, the doc graph treats docs a tool loads by path as entry points:
+  `.agents/skills/*/SKILL.md`, `.github/skills/*/SKILL.md`, a `pull_request_template.md` at
+  the root, in `.github/` or in `docs/` and the `PULL_REQUEST_TEMPLATE/*.md` folder in those
+  places, `.github/ISSUE_TEMPLATE/*.md` and `.github/copilot-instructions.md`. None is an
+  orphan or unreachable, the docs each links count as reachable, and the link-or-delete
+  action no longer names one. Other files under `.agents/` and `.github/` read as before.
+- issue #1748, the disabled-test marker scan counts only a test switched off. A
+  conditional `@pytest.mark.skipif(...)`, `@unittest.skipIf(...)` or
+  `@unittest.skipUnless(...)` and the word `xfail` in a sentence no longer
+  count; `@pytest.mark.skip`, `@pytest.mark.xfail` and a `pytest.xfail(...)` call still
+  do, and a `pytest.skip(...)` call stays uncounted as before. `.mdx` and `.asciidoc`
+  files read as prose, like `.md` and `.adoc`: a todo or deprecation counts whole-line
+  and no suppression or disabled-test marker is read from them. Fewer disabled-test and
+  suppression markers can lift `disabled_test.stale` or `suppression.stale` below the
+  Layer 5 or Layer 3 cap, so a repository's Step may move up.
+- issue #1750, `change_controls` reads code owner review per branch and whether a CODEOWNERS
+  file there names an owner (an uncached contents read for every branch, never the
+  checkout). The deterministic report adds one line under the cross-practice
+  findings naming each branch that requires code owner review while no CODEOWNERS file names
+  an owner, since that rule asks no one. An unread setting or file gives no line. No Step
+  effect.
+- issue #1753, the agent-job-write-access hazard no longer says nothing stands between an
+  outsider's text and the write: its why names the trusted-author guard (a job-level `if:`
+  admitting only OWNER, MEMBER or COLLABORATOR), and its HAZARD line names a guarded job after
+  the unguarded ones, marked `trusted-author guard`. The hazard count is unchanged
+  (maintainer decision). The `core.agent_ops` collector revision moves from 7 to 8.
+- lying_map is calibrated (issue #1754). A doc matched to a code directory by its name
+  alone (`parallel-docs-tree` with a directory root) now reads confidence low, so the
+  low-confidence guard keeps it out of lying_map and stale_hubs ranks it at half weight;
+  a match to a module file keeps high. A page in an old version tree of a versioned docs
+  tree (every `docs/vN/` beside unversioned pages, otherwise every `vN` but the highest,
+  and Docusaurus `versioned_docs/`) is left out of lying_map only: it still counts in
+  doc_staleness.summary (measured_docs, stale_docs, stale_pct).
+- issue #1755, a dependency manifest under an example folder (a directory named
+  example, examples, sample, samples, demo or demos; `lib.path_classes` reads
+  `example`) reads note skipped_example and is left out of
+  agent_environment.pinning manifests_total and unlocked_total, as a
+  skipped_library row is. This loosens `layer-5-ci.2` (`unlocked_total eq 0`):
+  a repository whose only unlocked manifests sit in example folders moves from
+  unmet to met, or to not measured (`no_manifests`) when example manifests are
+  all it has, so a Step can move up. No reading moves down.
+- issue #1755, agent_environment.setup_ready and layer5_cap read the same counted
+  rows, so they move the same way: a repository with no committed setup whose
+  only unlocked manifests sit in example folders reads setup_ready true and no
+  setup_or_lockfile cap part. When every listed manifest is skipped, the cap
+  reason reads "no counted dependency manifest to install".
+- issue #1756, a nested chain of `hidden_coupling` directories reports once, at its deepest
+  level: a flagged directory whose crossing file pairs are all crossing pairs of one flagged
+  descendant is dropped from `hidden_coupling_findings` and `static_history_disagreement`. A
+  parent with a crossing pair no single descendant shares keeps its finding, and so does one
+  with no recorded crossing pair. `containment_by_dir` keeps every level and `bleeding_module`
+  rows are unchanged, so the finding count, the attention list and the Top 3 can change. No
+  condition reads these rows.
+- issue #1758, the accretion ratchet reads `reliable: false` with the reason `short_history`
+  when the non-merge history it walks spans fewer than 30 days or holds fewer than 30 commits
+  (both minimums uncalibrated). A few release snapshots over a few days no longer flag every
+  extended file as only ever growing. A `reliable: false` block, for any cause, adds no
+  attention rows and no Top 3 action; its files stay in `run-context.json` and the hotspot
+  growth line, which reads "history too short to judge" for a short history.
+- issue #1759, structure drift reads only drift candidates from a boundary doc's prose: a
+  slash command (`/x:next`, or a leading `/` whose first segment the repository lacks), an
+  excluded tree (`.git`, `tests/fixtures`), a URL, glob or placeholder, a git ref
+  (`refs/notes/x`) and a slug placeholder (`owner/repo`) are no longer listed in
+  `empty_ownership_patterns`. A stale path named under several headers of one doc is one row,
+  its headers joined in `declared_in`. `total_patterns`, `matched_patterns`,
+  `boundary_patterns` and `coverage_ratio` are unchanged. On this repository the Tier 0 list
+  falls from 555 to 290 entries.
+- issue #1761, when the mutmut 3 pass's uv runner fails because uv cannot obtain the
+  `.python-version` interpreter, the pass asks `uv python find` (downloads off) for an
+  installed interpreter inside `requires-python` and retries once with `--python` inside the
+  same budget, so such a package can now yield mutant records and `mutation_run` can move to
+  true. With none installed, the group's reason names the pin and says to update uv or
+  install that version.
+- issue #1762, the opt-in mutation pass's time budget is configurable: `[mutation]
+  budget_seconds` in `.assess/config.toml` (a positive number of seconds, 300 when absent or
+  malformed, held to one day at most). A group that runs out of it names the stage it was in (repository copy, git
+  snapshot, environment build, or the last phase mutmut announced: mutant generation,
+  type-check filter, baseline stats, baseline test run, mutant runs) and the setting that
+  extends it, in place of `exceeded 300s timeout`; a partial group's reason names them too.
+- issue #1776, the accretion ratchet follows renames. Its numstat walk detects renames with
+  `-M -l1000` pinned on the command line, so a rename credits only the lines it changed, and
+  folds each historical path into its current one through the shared rename map, so a moved
+  file keeps its history and its deletions. A moved file is no longer read as one large
+  addition with no history before it, and a file that only grows stays flagged under its
+  current name. When rename history cannot be read the walk reads renames as delete plus add
+  and the scan reports `reliable: false`, reason `rename history unreadable`; a walk with
+  rename detection that git cannot finish is read again without it, reason
+  `rename detection unavailable: <the git failure>`. A rename whose old name is reused later
+  splits that file's history at the move, so the reused name never keeps the moved lines. The rename map
+  and churn's per-commit file lists pin the same `-l1000`, so `diff.renameLimit` in git config
+  no longer changes which renames they see.
+- issue #1779, the Step ladder's sentence for each Step is the first sentence of that Step's
+  `decides` line in the maturity model, the words the Step table reads; the ladder's own table
+  (`STEP_MEANING`) is removed. A Step without `decides` reads its name only. The ladder's In
+  place line reads "Step 3 of 4, Unattended agent changes." then that sentence. Each gate band
+  ends with the gates its Step carries from the Steps below ("plus 1 gate carried from Step 2,
+  1 in place"), so the drawn gates plus the carried ones equal the top card's Step gate count.
+- issue #1779, a ladder gate whose conditions are all met reads "not yet", not "in place",
+  when a met hazard names it in `blocks`, as the level engine blocks it, so the ladder's
+  in-place gates equal the top card's Holding count.
+- The doc staleness scan reads the doc graph's working-notes set (issue #1780): the docs in
+  doc_graph.working_notes_docs (unlinked release-note fragments, session logs) leave
+  doc_staleness.docs, association.doc_count and the drift map, so the graph and the drift
+  section count one doc set. A fragment tree's README and a linked fragment stay in both.
+  stale_pct counts subject-mapped docs only, so no Step moves. The doc_graph and
+  doc_staleness collectors move to revisions 3 and 4.
+- issue #1781, the skill-script-tests check counts a test-named file outside a `tests`/`test`
+  folder (`test_*.py`, `*_test.go`, `*.test.ts`, `*.bats` and the like) as a test only when it
+  defines one (`def test`, `func Test`, an `it(`/`test(`/`describe(` block, `@test`);
+  otherwise it is a script. The same rule decides which outside test files `tested_elsewhere`
+  and the sibling-test probe can name, so a library module such as
+  `lib/testing/test_focus.py` no longer credits a script from a docstring. `tested_elsewhere`
+  lists test files named for the script or the skill first and records how many it cut
+  (`tested_elsewhere_cut`). `skills_untested` can move: a skill whose only "test" was such a
+  module now reads untested.
+- issue #1782, a hot file that is itself a test gives no `test_focus` row and stays in the
+  hotspot list, so the test-focus table no longer asks to measure coverage of a test file. Any
+  code file under a `tests`/`test` folder is a test whatever its name, so test helpers there
+  (and code in a package named `test`) lose their row too. A test-named file elsewhere counts
+  as a test only when it defines one, the skill-script-tests rule from #1781, so a library
+  module such as `lib/testing/test_focus.py` keeps its row. The same body check decides any
+  other test-shaped name in a language it covers (`test_utils.ts`, `foo_spec.ts`, a test name
+  under a `data/` package), so a helper keeps its row in every such language; a Go `*_test.go`
+  file, a name with no body pattern (`FooTest.java`) and anything under `__tests__/` are tests
+  by name. A test-named source module is never credited as its own test file: it reads
+  `sibling_test_only` only when a real test covers it, else `unsupported`. The other rows keep
+  the risk band their hotspot position gives. The mutation scope needs no test filter of its
+  own, and the SKILL.md Step 2d `jq` drops its copy.
+- issue #1783, the behaviour block no longer measures the tool's own outputs: every path with
+  an `.assess` component is dropped from the commit file-sets before co-change pairs,
+  `containment_by_dir` and the static-vs-history disagreement rows are built, in whole-repo
+  and scoped runs. A repository that commits `.assess/` no longer reports `.assess/hotspots`
+  as a `bleeding_module` or lists `.assess` in containment, so the attention list and the
+  Top 3 can change. The bulk-commit cap (`MAX_COMMIT_FILES_FOR_COUPLING`) now counts only the
+  remaining files, so a commit over the cap only because of its `.assess/` files has its code
+  files paired. No condition reads these rows.
+- issue #1790, a HAZARD line names where the hazard was found after its id:
+  `HAZARD: agent-job-write-access.1 (found in <workflow> job <job> (write scopes: ...)). Fix: ...`,
+  capped at two sources with a count of the rest. The CI hazards name their own files
+  (`ci_hazards.skip_label_files`, `test_failure_files`, `unchecked_instruction_files`) and the
+  instruction-rewrite hazard its workflow files. A hazard with no located source reads as before.
+- issue #1793, the since section and the top card say how many earlier Top 3 actions are
+  still marked open and how many of them this run no longer flags (the named condition reads
+  met, or the named finding names paths and none of the action's files), in place of a bare
+  "Closed since last run: 0". Credit stays with status done and its commit: nothing is marked
+  done or credited automatically.
+- issue #1834, the test gate settles more `make` and `just` steps that #1819 left not
+  measured or unmet. A GitHub step's `working-directory:` (or `defaults.run.working-directory`)
+  picks the one build file the step reads, when every step with that line agrees and the
+  directory holds tracked files. For a GitHub step line known to start at the root (no
+  `working-directory:` key or default, no earlier `cd` in its block), a root Makefile with an
+  explicit recipe for every asked target that runs a test is preferred over a candidate that
+  supplies the target only through a pattern rule (a Sphinx `docs/Makefile`). A recipe's committed shell script is followed, and `python <script>` /
+  `node <script>` in a recipe reads not measured, never unmet. A missing script on a CI line
+  reads `script_not_found` only when that script would run the test. `dune runtest`,
+  `dune test` and `dune build @runtest` run tests. A Makefile with `.SECONDEXPANSION` or
+  `.DEFAULT:` reads its unnamed prerequisites as not measured. Commands before a `cd` the
+  reader cannot settle are followed.
+- issue #1845, the advice for `skill-disclosure.1` asks for progressive disclosure, not only
+  moving detail out. The next-step wording gives the full list: fix the rule each file breaks;
+  for a body over the limit, make the file a router (the steps, decisions, triggers and
+  refusals, and at each step the reference to read); move data, tables, examples and long
+  detail into `references/` files linked straight from `SKILL.md`, one level deep, a long one
+  with a contents list; then run the same tasks several times on the old and new versions, not
+  once. The manifest fix, at most 300 characters, names the router, one level deep, the
+  repeated runs and the 500-line and 5,000-token limits. The why says a split works best when
+  `SKILL.md` becomes a short router. What the condition measures is unchanged.
+- issue #1859, the hotspot page's `Has test file` row no longer credits a test-named
+  source module as its own test. A library module such as `lib/testing/test_focus.py` that
+  defines no test needs a real test to read yes, as in the test-focus table, so the two pages
+  agree. A hot file that is itself a test (by the same `hot_file_is_test` check the focus
+  table uses) still credits itself.
+- issue #1870, the accretion ratchet follows copy-and-stub moves. A module copied to a new
+  path while its old path is rewritten into a stub is a copy, not a rename, so `-M` read the
+  new path as one large addition with no history. The accretion walk now reads with
+  `-B -M -l1000`, and a moved module's new path starts from the history its old path held
+  before the move, deletions included. Files moved this way can now be flagged on their
+  full history, or cleared by deletions made before the move. Only the accretion walk
+  follows copies: the shared rename map keeps renames, so churn, hotspots and the cross-run
+  diff are unchanged.
+- issue #1882, the mutmut 3 pass places a focus file outside any Python package (no
+  `pyproject.toml`, `setup.cfg` or `setup.py` on its path or at the root) under the package
+  whose test suite imports it. A root-level suite keeps the repository-root run. A sibling
+  package's suite gets a group rooted at that package, not run, whose reason says the file
+  lies outside it (mutmut mutates only files under the directory it runs from). With no
+  importing suite, the root group is not run and its reason says so. Either way the reason
+  is stated, in place of the raw import error the root run stored.
+- issue #1894, `skill_disclosure` lists four more breaks: `name_format` and
+  `description_person` (skills only), `windows_path` and `dated_instruction`. A file that
+  breaks only these is now counted in `files_breaking` and named in the skill disclosure
+  finding, with each rule in words. The `core.skill_disclosure` collector revision moves to 2.
+- issue #1895, the deterministic report adds one line under the cross-practice findings: the
+  pairs of opposite rules in instruction files that load together, each side as `path:line`,
+  or how many rules were compared when none pair, and in both cases `/doc-contradictions` as
+  the pass for rules that disagree in other words, rules with no code span and documents
+  against the code. Informational: no condition, Step or grade reads it, so no level moves.
+
 40 (5.0.0 release): 107 rule changes since 39.
 - `agent_ops` finds committed agent workflows (issues #815 and #847). A GitHub Actions
   workflow counts when its `on` names `schedule` or an issue, pull request, review or

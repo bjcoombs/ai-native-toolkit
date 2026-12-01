@@ -6,6 +6,13 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+6 (5.1.0 release): one change since 5.
+- issue #1790, each `hazards[]` entry gains `where` when the hazard's own block locates it: the
+  write-scoped agent jobs (`<path> job <job> (write scopes: ...)`), the instruction-rewrite
+  workflow files, or the `ci_hazards` files behind that hazard, the first two joined by `; ` and
+  the rest as `and N more`. Absent when no source is located. Counts-only drops it. Nothing
+  else moves.
+
 5 (5.0.0 release): 14 changes since 4.
 - declines and Step-blocking hazards (issue #828): a condition a decline record covers reads
   `declined` (never met, never counted, never holding a gate), and `declined[]` (`{id, source}`)

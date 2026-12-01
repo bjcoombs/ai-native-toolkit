@@ -6,6 +6,18 @@ The release PR's `make fold` writes each new entry at the top from the notes in
 
 <!-- make fold writes each new entry below this line, newest first. -->
 
+default-2026.12.01 (5.1.0 release): one change since default-2026.11.30.
+- skill-disclosure.1 reads four more skill authoring rules through
+  `skill_disclosure.files_breaking` (issue #1894, part of #1850). A skill's `name` is at most
+  64 characters of lowercase letters, digits and hyphens without `anthropic` or `claude`
+  (`name_format`); its `description` has no first- or second-person pronoun outside code
+  spans and quoted phrases (`description_person`); no skill or agent file has a backslash
+  path in a link target or code span outside fences (`windows_path`); and no sentence outside
+  fences and an "Old patterns" or "Deprecated" section ties an instruction to a month and year
+  or an ISO date with before, after, until or as of (`dated_instruction`). A repository whose
+  skills break only these rules now reads unmet where it read met. The criteria text is
+  unchanged.
+
 default-2026.11.30 (5.0.0 release): 25 changes since default-2026.11.24.
 - layer-8-agent-ops.2 reads `agent_ops.summary.agent_work_present` where it read
   `agent_ops.summary.routines_present` (issues #815 and #847). It is true on a tracked file
