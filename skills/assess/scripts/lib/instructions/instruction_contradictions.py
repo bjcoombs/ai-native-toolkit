@@ -16,8 +16,10 @@ Tagging (``tag_rule``), per ``instruction_complexity.split_units`` unit, on its 
   required, shall) or ``MAY`` (may, optional, is or are allowed to). The ``MUST NOT`` phrases
   are read first and blanked, so "must not" is not also a ``MUST``. A unit with words from two
   classes, a modal word after "not" ("not always"), a condition (if, when, unless) in the
-  unit or in a list item it sits under at any depth (``tag_units``), or a closing ``?`` is
-  not tagged.
+  unit or in a list item it sits under at any depth (``tag_units``), a scope phrase (before,
+  after, inside, during, while, within, outside, or "in a" or "in the" and a word: "before
+  pushing", "inside a worktree"), or a closing ``?`` is not tagged. "not" and the "n't" of a
+  contraction ("shouldn't always") both negate.
 - subject: the first word after the first modal phrase, lowercased, skipping ``to`` and the
   adverbs in ``_SKIPPED`` ("never directly run"), then the sorted distinct backticked spans
   of the unit's ``text``, as "run `make check`". No backticked span, or no word after the
@@ -68,7 +70,12 @@ MAX_TEXT: Final = 200
 _MUST_NOT = re.compile(r"\b(?:must\s+not|mustn['’]t|never|do\s+not|don['’]?t)\b", re.IGNORECASE)
 _MUST = re.compile(r"\b(?:must|always|required|shall)\b", re.IGNORECASE)
 _MAY = re.compile(r"\b(?:may|optional|(?:is|are)\s+allowed\s+to)\b", re.IGNORECASE)
-_NEGATED = re.compile(r"\b(?:not|n['’]t)\s*$", re.IGNORECASE)
+# "not" as a word, or the "n't" of a contraction (doesn't, shouldn't, can't), before a modal word.
+_NEGATED = re.compile(r"(?:\bnot|n['’]t)\s*$", re.IGNORECASE)
+# A scope phrase narrows a rule to some situations, so two such rules need not clash.
+_SCOPE = re.compile(
+    r"\b(?:before|after|inside|during|while|within|outside)\b|\bin\s+(?:a|the)\s+[A-Za-z]",
+    re.IGNORECASE)
 _WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 _SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 # plain_language.mask_prose's stand-in for a code span, the articles, and be and have, whose
@@ -148,7 +155,8 @@ def tag_rule(unit: InstructionUnit, path: str = "", under_condition: bool = Fals
     """The unit as a rule with a modality and subject, or None (see the module doc).
 
     ``under_condition``: a list item the unit sits under carries a condition."""
-    if under_condition or unit.conditions or unit.text.rstrip().endswith("?"):
+    if (under_condition or unit.conditions or unit.text.rstrip().endswith("?")
+            or _SCOPE.search(unit.prose)):
         return None
     spans = sorted({m.group(2).strip() for m in _SPAN.finditer(unit.text) if m.group(2).strip()})
     if not spans:

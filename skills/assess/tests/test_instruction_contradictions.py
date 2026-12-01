@@ -41,7 +41,7 @@ def _tag(sentence: str) -> tuple[str, str] | None:
 
 @pytest.mark.parametrize(("sentence", "expected"), [
     ("Always run `make check`.", ("MUST", "run `make check`")),
-    ("You must run `make check` before pushing.", ("MUST", "run `make check`")),
+    ("You must run `make check` first.", ("MUST", "run `make check`")),
     ("Never run `make check`.", ("MUST NOT", "run `make check`")),
     ("Do not run `make check`.", ("MUST NOT", "run `make check`")),
     ("Don't run `make check`.", ("MUST NOT", "run `make check`")),
@@ -65,6 +65,13 @@ def test_a_rule_is_tagged_with_its_modality_and_subject(sentence: str, expected:
     "If CI is red, never run `make deploy`.",  # a conditional rule is not paired
     "Always run `make check` and never run `make deploy`.",  # two modalities in one unit
     "It is not always safe to run `make check`.",  # a negated modal word
+    "You shouldn't always run `make check`.",  # a contraction negates too
+    "It doesn't always run `make check`.",
+    "You can't always run `make check`.",
+    "You must run `make check` before pushing.",  # a scope phrase narrows the rule
+    "Never run `make check` inside a worktree.",
+    "Always run `make check` in the release branch.",
+    "Never run `make check` while `make lint` runs.",
     "Should you always run `make check`?",  # a question states no rule
     "Run `never` and `always` as given.",  # modal words inside code spans are code
 ])
@@ -124,6 +131,19 @@ def test_be_rules_with_different_predicates_do_not_pair(tmp_path: Path) -> None:
 def test_a_rule_under_a_conditional_item_is_not_tagged(tmp_path: Path) -> None:
     _write(tmp_path, "CLAUDE.md", "- When releasing:\n  - Notes:\n    - Always run `make check`.\n"
            "- Never run `make check`.\n")
+    block = _scan(tmp_path)
+    assert block["rules_tagged"] == 1 and block["pairs"] == []
+
+
+def test_scoped_rules_do_not_pair(tmp_path: Path) -> None:
+    _write(tmp_path, "CLAUDE.md", "- You must run `make check` before pushing.\n"
+           "- Never run `make check` inside a worktree.\n")
+    block = _scan(tmp_path)
+    assert block["rules_tagged"] == 0 and block["pairs"] == []
+
+
+def test_a_contraction_negated_rule_does_not_pair(tmp_path: Path) -> None:
+    _write(tmp_path, "CLAUDE.md", "- You shouldn't always run `make check`.\n- Never run `make check`.\n")
     block = _scan(tmp_path)
     assert block["rules_tagged"] == 1 and block["pairs"] == []
 
