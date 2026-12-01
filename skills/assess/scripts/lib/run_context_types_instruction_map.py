@@ -29,7 +29,7 @@ class InstructionMapFile(TypedDict):
     kind: str  # instruction | rule | skill | agent | reference
     load: str  # always | on_demand
     tokens: int
-    token_family: str  # the counter: "ctok_v<family>@<version>", "estimate_chars_4" or "estimate_chars_4:ctok_<failure>"
+    token_family: str  # "ctok_v<family>:<version>", "estimate_chars_4" or "estimate_chars_4:ctok_<failure>"
     ratios: MapRatios
     sections: list[InstructionMapSection]
     commits: int | None  # commits in churn_window; None when git history cannot be read

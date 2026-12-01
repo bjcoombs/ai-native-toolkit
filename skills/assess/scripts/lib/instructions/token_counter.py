@@ -2,9 +2,10 @@
 
 ``count_tokens(text)`` returns a ``TokenReading`` of ``{tokens, family}``. When the optional
 package ctok (MIT, PyPI ``ctok``) imports, the count is ctok's reconstruction of Claude's
-tokenizer for the ``CTOK_FAMILY`` family and ``family`` reads ``ctok_v<family>@<package
-version>``. Otherwise the count is ``instruction_placement.est_tokens`` (``ceil(len(text) /
-4)``) and ``family`` says why (#1910):
+tokenizer for the ``CTOK_FAMILY`` family and ``family`` reads ``ctok_v<family>:<package
+version>`` (a colon, not ``@``, so the counts-only ``token`` rule keeps it). Otherwise the
+count is ``instruction_placement.est_tokens`` (``ceil(len(text) / 4)``) and ``family`` says
+why (#1910):
 
 - ``estimate_chars_4``: ctok is not installed.
 - ``estimate_chars_4:ctok_import_error``: ctok is installed but raised while loading (its
@@ -85,7 +86,7 @@ def _ctok_reading(text: str) -> TokenReading | str:
         tokens = int(token_count(text, CTOK_FAMILY))
     except Exception:  # any ctok failure on the text, a changed signature among them
         return f"{ESTIMATE_FAMILY}:ctok_count_error"
-    return {"tokens": tokens, "family": f"ctok_v{CTOK_FAMILY}@{_package_version(ctok)}"}
+    return {"tokens": tokens, "family": f"ctok_v{CTOK_FAMILY}:{_package_version(ctok)}"}
 
 
 def count_tokens(text: str) -> TokenReading:

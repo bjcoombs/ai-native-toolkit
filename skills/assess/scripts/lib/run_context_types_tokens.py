@@ -11,4 +11,4 @@ __all__ = ["TokenReading"]
 
 class TokenReading(TypedDict):
     tokens: int  # the token count of the text, 0 for empty text
-    family: str  # the counter: "ctok_v<family>@<package version>", "estimate_chars_4" or "estimate_chars_4:ctok_<failure>"
+    family: str  # the counter: "ctok_v<family>:<package version>", "estimate_chars_4" or "estimate_chars_4:ctok_<failure>"

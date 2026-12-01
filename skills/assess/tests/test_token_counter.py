@@ -50,7 +50,7 @@ def _no_ctok(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_ctok_present_names_the_ctok_family(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _fake_ctok(monkeypatch, "1.4.0")
     reading = count_tokens("three short words")
-    assert reading == {"tokens": 3, "family": f"ctok_v{tc.CTOK_FAMILY}@1.4.0"}
+    assert reading == {"tokens": 3, "family": f"ctok_v{tc.CTOK_FAMILY}:1.4.0"}
     # The family is passed explicitly as a string: ctok rejects a float version.
     assert calls == [("three short words", tc.CTOK_FAMILY)]
     assert isinstance(tc.CTOK_FAMILY, str)
@@ -123,11 +123,12 @@ def test_ctok_rejecting_the_call_signature_names_the_failure(monkeypatch: pytest
 
 
 @pytest.mark.parametrize("family", [
+    f"ctok_v{tc.CTOK_FAMILY}:1.4.0", f"ctok_v{tc.CTOK_FAMILY}:12.345.6789.post1",
     f"{ESTIMATE_FAMILY}:ctok_import_error", f"{ESTIMATE_FAMILY}:ctok_api_missing",
     f"{ESTIMATE_FAMILY}:ctok_count_error",
 ])
-def test_failure_families_survive_counts_only(family: str) -> None:
-    # token_family is a counts-only ``token``: a family the slug rule drops would hide the failure.
+def test_families_survive_counts_only(family: str) -> None:
+    # token_family is a counts-only ``token``: a family the slug rule drops would hide the counter.
     from lib.counts_only.counts_only_rules import TOKEN_RE
     assert TOKEN_RE.match(family)
 
@@ -142,14 +143,19 @@ def test_ctok_requirement_pins_an_exact_version_for_its_python_floor() -> None:
     assert re.fullmatch(r"ctok==\d+\.\d+\.\d+; python_version >= '3\.12'", tc.CTOK_REQUIREMENT)
 
 
-@pytest.mark.parametrize("marker", ["uv-core", "uv-core-mutation"])
-def test_skill_core_runs_declare_ctok(marker: str) -> None:
+_SKILL_DIR = Path(__file__).resolve().parents[1]
+
+
+def test_skill_core_runs_declare_ctok() -> None:
     # The map's readings are taken by assess_core.py; the /assess core runs opt in to ctok with
     # ``--with`` so the Assess Gate action and other core callers do not download it (#1910).
-    lines = (Path(tc.__file__).resolve().parents[3] / "SKILL.md").read_text(encoding="utf-8").splitlines()
-    command = lines[lines.index(f"<!-- chat-replace:{marker} -->") + 1]
-    assert command.startswith(f'uv run --with "{tc.CTOK_REQUIREMENT}" ')
-    assert "scripts/assess_core.py" in command
+    # Every ``uv run`` of the core in the skill's instructions, scoped runs included.
+    runs = [(doc.name, line) for doc in [_SKILL_DIR / "SKILL.md", *sorted((_SKILL_DIR / "references").glob("*.md"))]
+            for line in doc.read_text(encoding="utf-8").splitlines()
+            if line.startswith("uv run ") and "scripts/assess_core.py" in line]
+    assert len(runs) >= 3
+    for name, line in runs:
+        assert line.startswith(f'uv run --with "{tc.CTOK_REQUIREMENT}" '), (name, line)
 
 
 @pytest.mark.parametrize("present", [True, False])
