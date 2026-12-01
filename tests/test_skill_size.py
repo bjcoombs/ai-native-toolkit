@@ -17,13 +17,13 @@ REPO = Path(__file__).resolve().parent.parent
 
 CEILING_BYTES = 60_000
 
-# Path relative to the repository root -> the most bytes the file may hold
-# until its split lands (issue #1764 tracks each one).
 # How far an exempt cap may sit above the Read cap. An exempt file that large is
 # read in part until its split lands (assess-findings is capped at 75,000); the
 # bound stops a cap from being raised without limit while it waits.
 EXEMPT_SLACK_BYTES = 10_000
 
+# Path relative to the repository root -> the most bytes the file may hold
+# until its split lands (issue #1764 tracks each one).
 EXEMPT: dict[str, int] = {
     "skills/assess-findings/SKILL.md": 75_000,
     "skills/marathon/SKILL.md": 64_000,
