@@ -41,15 +41,15 @@ def _tag(sentence: str) -> tuple[str, str] | None:
 
 @pytest.mark.parametrize(("sentence", "expected"), [
     ("Always run `make check`.", ("MUST", "run `make check`")),
-    ("You must run `make check` first.", ("MUST", "run `make check`")),
+    ("You must run `make check`.", ("MUST", "run `make check`")),
     ("Never run `make check`.", ("MUST NOT", "run `make check`")),
     ("Do not run `make check`.", ("MUST NOT", "run `make check`")),
     ("Don't run `make check`.", ("MUST NOT", "run `make check`")),
     ("You must not run `make check`.", ("MUST NOT", "run `make check`")),
     ("You may run `make check`.", ("MAY", "run `make check`")),
-    ("You are allowed to edit `b.toml` and `a.toml`.", ("MAY", "edit `a.toml` `b.toml`")),
+    ("You are allowed to edit `b.toml`, `a.toml`.", ("MAY", "edit `a.toml` `b.toml`")),
     ("- **Always** Run `make lint`.", ("MUST", "run `make lint`")),
-    ("Never directly push to `main`.", ("MUST NOT", "push `main`")),
+    ("Never push to `main`.", ("MUST NOT", "push `main`")),
     ("Always apply `ruff` fixes.", ("MUST", "apply `ruff`")),
 ])
 def test_a_rule_is_tagged_with_its_modality_and_subject(sentence: str, expected: tuple[str, str]) -> None:
@@ -68,6 +68,11 @@ def test_a_rule_is_tagged_with_its_modality_and_subject(sentence: str, expected:
     "You shouldn't always run `make check`.",  # a contraction negates too
     "It doesn't always run `make check`.",
     "You can't always run `make check`.",
+    "You cannot always run `make check`.",
+    "Never push to `main` directly.",  # a qualified rule is not bare
+    "Always push to `main` via a PR.",
+    "Use `--admin` once checks pass; you must use `--admin` then.",
+    "You must run `make check` first.",
     "You must run `make check` before pushing.",  # a scope phrase narrows the rule
     "Never run `make check` inside a worktree.",
     "Always run `make check` in the release branch.",
@@ -140,6 +145,16 @@ def test_scoped_rules_do_not_pair(tmp_path: Path) -> None:
            "- Never run `make check` inside a worktree.\n")
     block = _scan(tmp_path)
     assert block["rules_tagged"] == 0 and block["pairs"] == []
+
+
+@pytest.mark.parametrize(("one", "two"), [
+    ("Never push to `main` directly.", "Always push to `main` via a PR."),
+    ("You must use `--admin` once checks pass.", "Never use `--admin`."),
+    ("You cannot always run `make check`.", "Never run `make check`."),
+])
+def test_compatible_rules_do_not_pair(tmp_path: Path, one: str, two: str) -> None:
+    _write(tmp_path, "CLAUDE.md", f"- {one}\n- {two}\n")
+    assert _scan(tmp_path)["pairs"] == []
 
 
 def test_a_contraction_negated_rule_does_not_pair(tmp_path: Path) -> None:

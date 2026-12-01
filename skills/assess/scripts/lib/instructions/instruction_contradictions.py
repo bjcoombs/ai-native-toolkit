@@ -15,17 +15,19 @@ Tagging (``tag_rule``), per ``instruction_complexity.split_units`` unit, on its 
 - modality: ``MUST NOT`` (never, must not, do not, don't), else ``MUST`` (must, always,
   required, shall) or ``MAY`` (may, optional, is or are allowed to). The ``MUST NOT`` phrases
   are read first and blanked, so "must not" is not also a ``MUST``. A unit with words from two
-  classes, a modal word after "not" ("not always"), a condition (if, when, unless) in the
-  unit or in a list item it sits under at any depth (``tag_units``), a scope phrase (before,
-  after, inside, during, while, within, outside, or "in a" or "in the" and a word: "before
-  pushing", "inside a worktree"), or a closing ``?`` is not tagged. "not" and the "n't" of a
-  contraction ("shouldn't always") both negate.
-- subject: the first word after the first modal phrase, lowercased, skipping ``to`` and the
-  adverbs in ``_SKIPPED`` ("never directly run"), then the sorted distinct backticked spans
-  of the unit's ``text``, as "run `make check`". No backticked span, or no word after the
-  modal phrase, gives no subject and no tag; so does a code span, an article ("is optional,
-  a ...") or a form of be or have there, since "`name` must be short" and "`name` must not be
-  empty" share that word but not their predicate.
+  classes, a modal word after "not", "cannot" or the "n't" of a contraction ("not always",
+  "shouldn't always"), a condition (if, when, unless) in the unit or in a list item it sits
+  under at any depth (``tag_units``), or a closing ``?`` is not tagged.
+- bare: only a bare rule is tagged. With the modal words, the verb, the code spans and the
+  articles taken out, at most one other word (``MAX_OTHER_WORDS``) may remain, as "you" in
+  "You must run `make check`." A longer rule is qualified ("before pushing", "inside a
+  worktree", "via a PR", "once checks pass", "directly") and two qualified rules need not
+  clash, so it stays untagged.
+- subject: the first word after the first modal phrase, lowercased, skipping ``to``, then the
+  sorted distinct backticked spans of the unit's ``text``, as "run `make check`". No
+  backticked span, or no word after the modal phrase, gives no subject and no tag; so does a
+  code span, an article ("is optional, a ...") or a form of be or have there, since "`name`
+  must be short" and "`name` must not be empty" share that word but not their predicate.
 
 Pairing (``scan_instruction_contradictions``): two tagged rules with one subject and opposite
 modality (``MUST`` with ``MUST NOT``, ``MAY`` with ``MUST NOT``; never ``MUST`` with ``MAY``)
@@ -59,7 +61,7 @@ from typing import Any, Final, TypedDict
 from lib.instructions.instruction_complexity import InstructionUnit, split_units
 
 __all__ = [
-    "BACKSTOP", "MAX_PAIRS", "MAX_TEXT", "ContradictionPair", "InstructionContradictionsBlock",
+    "BACKSTOP", "MAX_OTHER_WORDS", "MAX_PAIRS", "MAX_TEXT", "ContradictionPair", "InstructionContradictionsBlock",
     "Rule", "RuleSide", "scan_instruction_contradictions", "tag_rule", "tag_units",
 ]
 
@@ -71,20 +73,16 @@ _MUST_NOT = re.compile(r"\b(?:must\s+not|mustn['’]t|never|do\s+not|don['’]?t
 _MUST = re.compile(r"\b(?:must|always|required|shall)\b", re.IGNORECASE)
 _MAY = re.compile(r"\b(?:may|optional|(?:is|are)\s+allowed\s+to)\b", re.IGNORECASE)
 # "not" as a word, or the "n't" of a contraction (doesn't, shouldn't, can't), before a modal word.
-_NEGATED = re.compile(r"(?:\bnot|n['’]t)\s*$", re.IGNORECASE)
-# A scope phrase narrows a rule to some situations, so two such rules need not clash.
-_SCOPE = re.compile(
-    r"\b(?:before|after|inside|during|while|within|outside)\b|\bin\s+(?:a|the)\s+[A-Za-z]",
-    re.IGNORECASE)
+_NEGATED = re.compile(r"(?:\bnot|\bcannot|n['’]t)\s*$", re.IGNORECASE)
+MAX_OTHER_WORDS: Final = 1
+_ARTICLES: Final = frozenset({"a", "an", "the"})
 _WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
 _SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
-# plain_language.mask_prose's stand-in for a code span, the articles, and be and have, whose
+_CODE_SPAN: Final = "codespan"  # plain_language.mask_prose's stand-in for a code span
+# The code span, the articles, and be and have, whose
 # predicate (not the word) carries the rule: no subject verb follows.
-_NOT_VERBS: Final = frozenset({"codespan", "a", "an", "the", "be", "been", "being", "is", "are",
+_NOT_VERBS: Final = frozenset({_CODE_SPAN, *_ARTICLES, "be", "been", "being", "is", "are",
                                "have", "has", "had"})
-# Adverbs between the modal word and the verb ("never directly run").
-_SKIPPED: Final = frozenset({"to", "only", "just", "also", "directly", "explicitly", "manually",
-                             "automatically", "simply", "silently", "ever", "even", "still"})
 _OPPOSITE: Final = frozenset({frozenset({"MUST", "MUST NOT"}), frozenset({"MAY", "MUST NOT"})})
 
 
@@ -145,18 +143,28 @@ def _modality(prose: str) -> tuple[str, int] | None:
 def _verb(rest: str) -> str | None:
     for word in _WORD.findall(rest):
         lower = word.lower()
-        if lower in _SKIPPED:
+        if lower == "to":
             continue
         return None if lower in _NOT_VERBS else lower
     return None
+
+
+def _other_words(prose: str, verb: str) -> int:
+    """Words left once the modal phrases, the verb, the code spans and the articles are out."""
+    for pattern in (_MUST_NOT, _MUST, _MAY):
+        prose = pattern.sub(" ", prose)
+    words = [w.lower() for w in _WORD.findall(prose)]
+    words = [w for w in words if w != _CODE_SPAN and w not in _ARTICLES]
+    if verb in words:
+        words.remove(verb)
+    return len(words)
 
 
 def tag_rule(unit: InstructionUnit, path: str = "", under_condition: bool = False) -> Rule | None:
     """The unit as a rule with a modality and subject, or None (see the module doc).
 
     ``under_condition``: a list item the unit sits under carries a condition."""
-    if (under_condition or unit.conditions or unit.text.rstrip().endswith("?")
-            or _SCOPE.search(unit.prose)):
+    if under_condition or unit.conditions or unit.text.rstrip().endswith("?"):
         return None
     spans = sorted({m.group(2).strip() for m in _SPAN.finditer(unit.text) if m.group(2).strip()})
     if not spans:
@@ -166,6 +174,8 @@ def tag_rule(unit: InstructionUnit, path: str = "", under_condition: bool = Fals
         return None
     verb = _verb(unit.prose[modal[1]:])
     if verb is None:
+        return None
+    if _other_words(unit.prose, verb) > MAX_OTHER_WORDS:
         return None
     subject = " ".join([verb, *(f"`{s}`" for s in spans)])
     return Rule(path, unit.line, modal[0], subject, unit.text[:MAX_TEXT])

@@ -5306,7 +5306,13 @@
         "conditions": [],
         "findings": []
       },
-      "unknown_reasons": [],
+      "unknown_reasons": [
+        {
+          "code": "input_unread",
+          "means": "The nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read.",
+          "next_step": "Nothing to change in the repository; re-run the scan, and report the failure if it repeats."
+        }
+      ],
       "evidence": [],
       "grades": [
         "unclassified"

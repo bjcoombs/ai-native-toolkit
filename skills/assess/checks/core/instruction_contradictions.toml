@@ -13,6 +13,9 @@ reads = ["repo_root", "instruction_files", "nested_instructions", "skill_disclos
 stage = "post_offers"
 headless = { instruction_contradictions = "registered" }
 whys.instruction_contradictions = "When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means."
+unknown_reasons = [
+  { code = "input_unread", means = "The nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read.", next_step = "Nothing to change in the repository; re-run the scan, and report the failure if it repeats." },
+]
 shapes = [
   { path = "instruction_contradictions", type = "lib.instructions.instruction_contradictions:InstructionContradictionsBlock" },
 ]

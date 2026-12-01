@@ -964,7 +964,8 @@ Rules that load together and say opposite things about one subject. A subject is
 - Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_contradictions.backstop` token, `instruction_contradictions.pairs.a.modality` token, `instruction_contradictions.pairs.a.path` path, `instruction_contradictions.pairs.a.text` drop, `instruction_contradictions.pairs.b.modality` token, `instruction_contradictions.pairs.b.path` path, `instruction_contradictions.pairs.b.text` drop, `instruction_contradictions.pairs.subject` drop.
 - Used by: no row or finding yet.
 - Evidence: `unclassified`.
-- Not measured when: it cannot read its input; the block says why.
+- Not measured when:
+  - `input_unread`: The nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read. Nothing to change in the repository; re-run the scan, and report the failure if it repeats.
 
 ### `instruction_map`: Instruction-file map readings
 
