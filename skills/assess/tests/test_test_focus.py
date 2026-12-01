@@ -20,6 +20,7 @@ from lib.testing.test_focus import (
     compute_test_focus,
     mutation_scope,
 )
+from skill_text import read_skill
 
 
 def _hot(*paths: str) -> list[dict]:
@@ -465,10 +466,10 @@ def test_mutation_scope_never_holds_a_hot_test_file(tmp_path: Path) -> None:
 
 
 def test_skill_md_mutation_scope_jq_matches_the_core() -> None:
-    """SKILL.md Step 2d re-derives the mutation scope in jq: the signals with
+    """Step 2d (references/mutation-pass.md) re-derives the mutation scope in jq: the signals with
     test evidence and the mutable suffixes, and no test-file filter, because the
     block carries no test file (#1782)."""
-    skill = (Path(__file__).resolve().parents[1] / "SKILL.md").read_text(encoding="utf-8")
+    skill = read_skill(Path(__file__).resolve().parents[1] / "SKILL.md")
     focus_line = next(line for line in skill.splitlines() if line.startswith("FOCUS_FILES="))
     assert '.test_signal == "covered_but_hollow" or .test_signal == "sibling_test_only"' in focus_line
     assert "__tests__" not in focus_line
