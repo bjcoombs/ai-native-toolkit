@@ -123,6 +123,7 @@ def block_values(f: InstructionMapFile) -> dict[str, str | int | None]:
         "band": "none" if band is None else band,
         "commits": f["commits"],
         "disclosure-breaks": ",".join(f["disclosure_breaks"]) or None,
+        # .get: a run-context.json written before #1907 has no mirrors key and still renders.
         "mirrors": ",".join(f.get("mirrors", [])) or None,
     }
 
@@ -146,7 +147,7 @@ def block_title(f: InstructionMapFile, churn_window: str | None) -> str:
         lines.append(f"{f['commits']} commits ({churn_window or 'history'})")
     if f["disclosure_breaks"]:
         lines.append("breaks: " + ", ".join(f["disclosure_breaks"]))
-    if f.get("mirrors"):
+    if f.get("mirrors"):  # absent in a run-context.json written before #1907
         lines.append("mirrored by " + ", ".join(f["mirrors"]) + " (listed once)")
     return "\n".join(lines)
 

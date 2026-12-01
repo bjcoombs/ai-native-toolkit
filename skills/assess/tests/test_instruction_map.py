@@ -314,3 +314,18 @@ def test_an_import_without_a_markdown_suffix_stays(repo: Path) -> None:
     _git(repo, "commit", "-q", "-m", "import")
     files = {f["path"]: f for f in scan_instruction_map(repo)["files"]}
     assert files["docs/conventions.txt"]["load"] == "always"
+
+
+def test_a_mirror_entry_loads_always_when_only_the_claude_md_does(
+        repo: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A root AGENTS.md always loads, so the case needs a nested pair whose CLAUDE.md alone
+    is in the launch set (stood in here)."""
+    import lib.instructions.instruction_map as im
+    real = im.claude_code_budget
+    monkeypatch.setattr(im, "claude_code_budget", lambda *a, **k: {
+        **real(*a, **k), "files": [*real(*a, **k)["files"], "pkg/CLAUDE.md"]})
+    body = "# Pkg\n\nRun the pkg tests. If they fail, stop.\n"
+    _mirror_repo(repo, body, body)
+    files = {f["path"]: f for f in scan_instruction_map(repo)["files"]}
+    assert files["pkg/AGENTS.md"]["mirrors"] == ["pkg/CLAUDE.md"]
+    assert files["pkg/AGENTS.md"]["load"] == "always"
