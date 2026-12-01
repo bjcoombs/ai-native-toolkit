@@ -80,6 +80,7 @@ measure is left out, never written as 0. Codes such as `data-category`, `data-st
 | `complexity-heatmap.svg` | block | `data-path`, `data-loc`, `data-ccn`, `data-tokens`, `data-commits`; the root carries `data-churn-window` |
 | `doc-graph.svg` | doc | `data-path`, `data-lines` or `data-centrality`, `data-in`, `data-out`, `data-status`, `data-stale-days`, `data-subject-churn` |
 | `doc-graph.svg` | broken link | `data-path`, `data-status="broken"`, `data-sources`, `data-source-count` |
+| `instruction-map.svg` | block | `data-path`, `data-kind`, `data-load`, `data-tokens`, `data-token-family`, `data-conditional-share`, `data-nested-conditions`, `data-nested-per-unit`, `data-directive-density`, `data-band`, `data-commits`, `data-disclosure-breaks`; each marker carries `data-marker` (`always` or `disclosure`) and `data-for` |
 | `evidence-waffle.svg` | square | `data-practice`, `data-level`, `data-category`, `data-category-label`, `data-reason` |
 | `package-map.svg` | bar, cell | `data-package`, `data-loc`; `data-from`, `data-to`, `data-imports`, `data-bypass` |
 | `doc-drift.svg` | bar | `data-path`, `data-ratio`, `data-behind` |

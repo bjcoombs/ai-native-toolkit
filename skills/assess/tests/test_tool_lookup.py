@@ -230,6 +230,7 @@ SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
 @pytest.mark.parametrize(("script", "needs"), [
     ("complexity-treemap.py", "lizard"),
     ("doc-graph-svg.py", "matplotlib"),
+    ("instruction-map-svg.py", "squarify"),
 ])
 def test_svg_scripts_print_the_install_hint_in_a_bare_interpreter(
     tmp_path: Path, script: str, needs: str,
