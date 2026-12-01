@@ -952,6 +952,21 @@ Why the signals named here matter:
 
 - `instruction_claims.failed` feeds `layer-0-instructions.2:instruction_claims.failed`: An agent takes its instructions literally. A line saying a script runs in CI, or a version is pinned, that is no longer true sends it the wrong way with full confidence.
 
+### `instruction_contradictions`: Opposite rules in instruction files
+
+When two instruction files an agent reads together give opposite rules on one command or file, the agent follows whichever it read last. Naming both lines lets the team keep the rule it means.
+
+Rules that load together and say opposite things about one subject. A subject is a verb and the code in backticks. Always or may against never pairs. No condition reads it.
+
+- Collector: `core.instruction_contradictions`, reading `repo_root`, `instruction_files`, `nested_instructions`, `skill_disclosure`.
+- Network: no.
+- Headless: reported by headless and fleet runs.
+- Counts-only: numbers, booleans and nulls kept; strings by field: `instruction_contradictions.backstop` token, `instruction_contradictions.pairs.a.modality` token, `instruction_contradictions.pairs.a.path` path, `instruction_contradictions.pairs.a.text` drop, `instruction_contradictions.pairs.b.modality` token, `instruction_contradictions.pairs.b.path` path, `instruction_contradictions.pairs.b.text` drop, `instruction_contradictions.pairs.subject` drop.
+- Used by: no row or finding yet.
+- Evidence: `unclassified`.
+- Not measured when:
+  - `input_unread`: The nested instruction or skill disclosure scan it reads did not run. The block still reads available and gives no reason: only `files_considered` is lower, as those files are not read. Nothing to change in the repository; re-run the scan, and report the failure if it repeats.
+
 ### `instruction_map`: Instruction-file map readings
 
 The code heatmap scores markdown as zero, yet instruction files are the code an agent runs; this joins each file's size, branching, change and load mode so the instruction-file map can show where that code is heavy. A proxy: nothing scores it.
@@ -1513,6 +1528,7 @@ The scan registry sorted by name, including the private inputs other scans read.
 | `history_window` | Git history window | `current` | private input | no |
 | `hot_test_index` | Repository test index | `repo_root`, `current` | private input | no |
 | `instruction_claims` | Instruction claims | `repo_root`, `instruction_files` | `instruction_claims` | no |
+| `instruction_contradictions` | Opposite rules in instruction files | `repo_root`, `instruction_files`, `nested_instructions`, `skill_disclosure` | `instruction_contradictions` | no |
 | `instruction_file_size` | Instruction file size | `instruction_files` | `instruction_file_size` | no |
 | `instruction_files` | Graded instruction files | `instruction_grading` | private input | no |
 | `instruction_grading` | Instruction-file grading | `repo_root` | private input | no |
