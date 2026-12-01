@@ -307,7 +307,7 @@ uv run "${CLAUDE_SKILL_DIR}/scripts/doc-graph-svg.py" "$REPO_ROOT" -o "$REPO_ROO
 # diff, wiki files, run-context.json)
 # On a headless/CI run (as in Phase 1), append `--non-interactive` so every consent offer records as skipped; a normal interactive /assess omits the flag.
 <!-- chat-replace:uv-core -->
-uv run "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
+uv run --with "ctok==1.4.0; python_version >= '3.12'" "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
 # Then render the instruction-file map from run-context.json (a proxy, holds no Step): references/instruction-map.md (relative to this skill dir)
 ```
 
@@ -319,7 +319,7 @@ Either SVG is additive: if a script fails (no `uv`, no scoreable files, no docs)
 python -m pip install --user networkx grimp lizard==1.23.0 squarify matplotlib numpy  # once, no uv
 $REPO_ROOT = git rev-parse --show-toplevel; python "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT"
 ```
-Run each other `uv run` line in this skill as `python` with the same arguments. The full PowerShell sequence and the ripgrep lookup (`RG_PATH`, then `PATH`, then the WinGet package folder): `references/windows.md`. Installs, PATH notes and the make-free commands: the [Windows setup guide](../../docs/windows.md).
+Run each other `uv run` line in this skill as `python` with the same arguments, dropping any `--with` option and its requirement (the map's tokens then read `estimate_chars_4`). The full PowerShell sequence and the ripgrep lookup (`RG_PATH`, then `PATH`, then the WinGet package folder): `references/windows.md`. Installs, PATH notes and the make-free commands: the [Windows setup guide](../../docs/windows.md).
 <!-- chat-skip:end -->
 
 Interactivity is an explicit signal, never a stdin probe: pass `--non-interactive` only on a headless/CI run, otherwise the run is interactive by default. See `references/consent-lifecycle.md` for why (`isatty()` misreads a subprocess). Managed settings are opt-in: append `--managed-settings` only when the user asks for this machine's Claude Code managed settings to count toward the agent permissions practice (a central deny rule then counts, graded listed), or set `managed_settings = true` under `[agent_ops]` in `.assess/config.toml`. Off, the practice reads the repository alone. A census is opt-in: append `--period YYYY-MM-DD..YYYY-MM-DD` only when the user names an absolute period; the `change_census` block then counts every change merged in it, and any capped or refused read marks it incomplete with every count null. Practice packs are opt-in too: append `--pack FILE` (repeatable) only when the user names a `<name>.pack.toml`; its checks are read from the repository's files, never run, and land under `pack.<name>.<check>`, which a `--levels` model passed on the same run may read. A pack's own `[[rows]]` are layered onto the model (the default, the profile or the `--levels` file) in `--pack` order, so a company pack and a team pack apply together; each `level.conditions[]` entry then names its `source`, and the executive summary's `Practice packs ...` line names the pack beside each of its practices. Paste it as it stands. Append `--offline` only when the user asks for a run with no network call: `gh` and `glab` are never started, and each block that reads GitHub or GitLab reads not measured, never unmet; `docs/what-we-measure.md` ("Network use") lists them. An offline run skips the mutation offer and every write-back offer but uninstall (each of the others can reach GitHub or GitLab), and passes `--offline` to `assess_fix.py`: both scripts refuse `--offline` beside `--opt-in-mutation` or `--pr`.
@@ -376,7 +376,7 @@ REOFFER_MUT=$(jq -r '.reoffer_mutation // false' "$REPO_ROOT/.assess/run-context
 ```bash
 # 1. Re-run the test-pressure scan with the bounded mutation pass enabled
 <!-- chat-replace:uv-core-mutation -->
-uv run "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT" --opt-in-mutation  # plus the run's --profile NAME or --levels FILE and every --pack FILE, if it had them
+uv run --with "ctok==1.4.0; python_version >= '3.12'" "${CLAUDE_SKILL_DIR}/scripts/assess_core.py" "$REPO_ROOT" --opt-in-mutation  # plus the run's --profile NAME or --levels FILE and every --pack FILE, if it had them
 
 # 2. Regenerate the heatmap with the survivor overlay so covered-but-unpinned
 #    files get hatched and stop reading as safe green

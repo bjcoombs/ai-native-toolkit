@@ -31,8 +31,11 @@ memory files, their imports and the root rules with no ``paths``), the Codex roo
 agents, references, path-scoped rules and nested files, is ``on_demand``.
 
 **Readings per file.** ``tokens`` and ``token_family`` from ``token_counter.count_tokens``
-(ctok when it imports, else the 4-characters estimate: a missing ctok changes the family,
-never the block). ``ratios`` and ``sections`` (``heading``, ``start_line``, ``ratios``) from
+(ctok when it imports, else the 4-characters estimate: a missing or failing ctok changes the
+family, never the block; the /assess skill's core runs declare ctok, #1910). The block's
+``token_family`` is the files' one family, or ``mixed`` when ctok counted some files and
+failed on others, so the total is never labelled with one counter it does not wholly use.
+``ratios`` and ``sections`` (``heading``, ``start_line``, ``ratios``) from
 ``instruction_complexity.file_complexity``, keeping ``MAP_RATIO_FIELDS``. ``commits`` from
 ``git_churn.pick_churn_window`` over the listed files, as the code heatmap's hotspot view
 reads it; ``churn_window`` names the window chosen (``"last 12mo"`` ... ``"all-time"``), and
@@ -76,7 +79,10 @@ from lib.run_context_types_instruction_map import (
 )
 from lib.skill_disclosure import find_references, measure
 
-__all__ = ["KINDS", "MAP_RATIO_FIELDS", "scan_instruction_map"]
+__all__ = ["KINDS", "MAP_RATIO_FIELDS", "MIXED_FAMILY", "scan_instruction_map"]
+
+# The block's ``token_family`` when the files were counted by different counters (#1910).
+MIXED_FAMILY = "mixed"
 
 KINDS: Final = ("instruction", "rule", "skill", "agent", "reference")
 MAP_RATIO_FIELDS: Final = ("conditional_share", "nested_conditions", "nested_per_unit",
@@ -183,6 +189,7 @@ def scan_instruction_map(
                        "ratios": _map_ratios(s["ratios"])} for s in complexity["sections"]],
             commits=counts.get((repo / rel).resolve(), 0) if counts is not None else None,
             disclosure_breaks=breaks))
-    family = files[0]["token_family"] if files else count_tokens("")["family"]
+    families = {f["token_family"] for f in files}
+    family = (families.pop() if len(families) == 1 else MIXED_FAMILY) if files else count_tokens("")["family"]
     return InstructionMapBlock(available=True, proxy=True, token_family=family,
                                churn_window=window, files=files)

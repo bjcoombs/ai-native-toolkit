@@ -71,7 +71,7 @@ uv run "<assess-skill-dir>/scripts/complexity-treemap.py" "$REPO_ROOT" \
 # doc graph, doc staleness, dead-code, promissory-marker and change-coupling
 # scans to the subtree, routes every artifact under .assess/<slug>/, and records
 # `scope` / `scope_slug` in run-context.json for the report and badge.
-uv run "<assess-skill-dir>/scripts/assess_core.py" "$REPO_ROOT" --scope "$SCOPE"
+uv run --with "ctok==1.4.0; python_version >= '3.12'" "<assess-skill-dir>/scripts/assess_core.py" "$REPO_ROOT" --scope "$SCOPE"
 ```
 <!-- chat-skip:end -->
 
