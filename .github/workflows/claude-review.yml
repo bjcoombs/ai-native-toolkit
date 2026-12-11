@@ -78,7 +78,7 @@ jobs:
       - name: Run Claude Code Review
         id: model
         continue-on-error: true  # advisory: never gates merge (not a required context); the claude-review job turns its check red when the review errored so a missed review is visible
-        uses: anthropics/claude-code-action@d1f58ad5e6f4d2b79547e63e37c2116064135896  # v1.0.277
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f  # v1.0.296
         with:
           github_token: ${{ github.token }}
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
